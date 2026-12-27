@@ -86,7 +86,7 @@ public class SecondPressTests
             new(typeof(SettingsPage), [], "SetDisplayOrderAsync", Raise<BadgeSettingsForm>(f => f.OnSave.InvokeAsync(new([], []))))
                 { Saved = "Badge display saved." },
             new(typeof(SettingsPage), [], "SubmitAccountForVerificationAsync",
-                Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me"))))
+                Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me", null))))
                 { Saved = "Verification requested — a moderator will review it soon." },
             new(typeof(ModSubmissionsPage), [], "ApproveStoryAsync", Press("Approve")),
             new(typeof(ModSubmissionsPage), [], "RejectStoryAsync", Press("Confirm reject"), Press("Reject"), GiveReason),
@@ -156,7 +156,7 @@ public class SecondPressTests
             new(typeof(StoryArcManagerPanel), story, "UpdateArcAsync", Press("Save")),
             new(typeof(StoryArcManagerPanel), story, "DeleteArcAsync", Confirm(Press("Delete"))),
             new(typeof(StoryArcManagerPanel), story, "CreateArcAsync", Press("Add"), Press("+ Add arc")),
-            new(typeof(StoryEditorPage), story, "RequestLinkVerificationAsync", Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(71))),
+            new(typeof(StoryEditorPage), story, "RequestLinkVerificationAsync", Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync((71, null)))),
             new(typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "UpdateBlogPostAsync", SubmitBlogPost),
             new(typeof(SiteAnnouncementEditorPage), new() { ["BlogPostId"] = 7 }, "UpdateSiteBlogPostAsync", SubmitAnnouncement),
             new(typeof(ChapterEditorPage), chapter, "UpdateChapterContentAsync", SubmitChapter),
@@ -363,11 +363,11 @@ public class SecondPressTests
                 c => [of<RecommendationSection>(c).Recs![0].RecommendationId],
                 ("GetForStoryAsync", new List<RecommendationDto> { Rec with { Status = RecommendationStatusEnum.Approved } }),
                 AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Rejected)),
-            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [StoryStatusEnum.PendingApproval],
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [(StoryStatusEnum.PendingApproval, (string?)null)],
                 ("TransitionStatusAsync", StoryStatusEnum.PendingApproval)),
-            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [StoryStatusEnum.PendingApproval],
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [(StoryStatusEnum.PendingApproval, (string?)null)],
                 ("TransitionStatusAsync", StoryStatusEnum.InProgress)), // a trusted author's
-            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "RequestLinkVerificationAsync", "HandleRequestLinkVerification", _ => [71],
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "RequestLinkVerificationAsync", "HandleRequestLinkVerification", _ => [(71, (string?)null)],
                 ("GetStoryForEditAsync", new StoryEditDTO { ExternalLinks = [new() { StoryExternalLinkId = 71, VerificationRequested = true }] })),
             new(typeof(StoryArcManagerPanel), new() { ["StoryId"] = 7 }, "DeleteArcAsync", "DeleteRowAsync", firstArc, ("GetArcsForStoryAsync", Array.Empty<StoryArcDto>())),
             new(typeof(ModSpotlightPage), [], "RevokeSlotAsync", "RevokeAsync", c => [of<ModSpotlightPage>(c).RecentGrants![0].SlotId],
@@ -377,7 +377,7 @@ public class SecondPressTests
             new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "AdoptAsync", "AdoptOneAsync", c => [of<TagAdoptionDetailPage>(c).Page!.Rows[0].StoryId], adopted),
             new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "AdoptAllAsync", "AdoptAllAsync", nothing, adopted),
             new(typeof(SettingsPage), [], "SubmitAccountForVerificationAsync", "HandleSubmitExternalAccountAsync",
-                _ => [new AddExternalAccountRequest(1, "https://example.org/me", "me")], ("GetMyExternalAccountsAsync", AnAccount(VerificationStatusEnum.Unverified))),
+                _ => [new AddExternalAccountRequest(1, "https://example.org/me", "me", null)], ("GetMyExternalAccountsAsync", AnAccount(VerificationStatusEnum.Unverified))),
             new(typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "SwapStoriesAsync", "HandleSwapAsync",
                 c => [of<SeriesCreateEditPage>(c).Members![0].StoryId, of<SeriesCreateEditPage>(c).Members![1].StoryId], null),
             new(typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "SwapFoldersAsync", "HandleSwapAsync",
@@ -480,22 +480,41 @@ public class SecondPressTests
         desk.Calls.Skip(calls).Where(c => c.Contains("Async(")).Should().BeEmpty(); // an address is made up at every render
     }
 
-    private static ExternalAccountDto[] AnAccount(VerificationStatusEnum status) => [new(1, "A site", "https://example.org/me", "me", status, null)];
+    private static ExternalAccountDto[] AnAccount(VerificationStatusEnum status, string? reason = null) =>
+        [new(1, "A site", "https://example.org/me", "me", status, reason)];
 
-    // The page may have been open since before the moderator's answer.
-    [Fact]
-    public async Task AnAccountShownAsPending_ButRejectedSince_IsRequestedAgain()
+    // The page may have been open since before the moderator's answer. A request names the reason shown beside its button,
+    // so the server refuses one over a reason not yet read, which then shows with what was typed.
+    [Theory]
+    [InlineData("me")]
+    [InlineData("other")]
+    public async Task AnAccountShownAsPending_ButRejectedSince_IsRequestedAgain_OnceItsReasonIsShown(string handle)
     {
         await using AnswerDesk desk = new();
         desk.Answers["GetMyExternalAccountsAsync"] = AnAccount(VerificationStatusEnum.Unverified);
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SettingsPage), new Route());
         await desk.SettleAsync();
+        cut.Find("[aria-label$=' handle']").Change(handle);
+        Func<Task> asDrawn() => cut.Find("[aria-label^='Request review for']").AsDrawn();
+        async Task refusedAsync(Func<Task> press)
+        {
+            desk.RefuseNext("SubmitAccountForVerificationAsync", new ExternalVerificationValidationException(["Reviewed since."]));
+            _ = press();
+            await desk.SettleAsync();
+            cut.Find("[role='alert']").TextContent.Should().Contain("Reviewed since.");
+            cut.Markup.Should().Contain("Not confirmed — No code there.");
+            cut.Find("[aria-label$=' handle']").GetAttribute("value").Should().Be(handle);
+        }
+        Func<Task> press = asDrawn();
+        desk.Answers["GetMyExternalAccountsAsync"] = AnAccount(VerificationStatusEnum.Rejected, "No code there.");
 
-        desk.Answers["GetMyExternalAccountsAsync"] = AnAccount(VerificationStatusEnum.Rejected);
-        cut.Find("[aria-label^='Request review for']").Click();
+        await refusedAsync(press);
+        await refusedAsync(press); // made before the browser had the reason
+        _ = asDrawn()();
         await desk.SettleAsync();
 
-        desk.Calls.Should().ContainSingle(c => c.StartsWith("SubmitAccountForVerificationAsync("));
+        desk.Arguments.OfType<AddExternalAccountRequest>().Select(r => (r.Handle, r.RejectionReasonShown))
+            .Should().Equal((handle, null), (handle, null), (handle, "No code there."));
     }
 
     // Shown as pending, or as rejected where another tab has asked for the review anew.

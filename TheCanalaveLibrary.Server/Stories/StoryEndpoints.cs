@@ -148,9 +148,10 @@ public static class StoryEndpoints
         // Author lifecycle move (WU-StoryLifecycle, owner ruling). Returns the RESULTING status (a trusted
         // author's submit lands published, an untrusted one lands PendingApproval). Illegal/undefined
         // targets and a lost-update race are StoryValidationException → 400; a non-author → 403.
-        group.MapPost("/{storyId:int}/status", (IStoryWriteService stories, int storyId, StoryStatusEnum target) =>
+        group.MapPost("/{storyId:int}/status", (IStoryWriteService stories, int storyId, StoryStatusEnum target,
+                    [FromBody] string? rejectionReasonShown) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await stories.TransitionStatusAsync(storyId, target))))
+                    Results.Ok(await stories.TransitionStatusAsync(storyId, target, rejectionReasonShown))))
             .RequireAuthorization();
 
         // Multipart (layer5-wasm.md §"Streams and multipart"): the antiforgery middleware

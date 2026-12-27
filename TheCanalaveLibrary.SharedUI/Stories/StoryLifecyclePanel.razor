@@ -45,7 +45,7 @@
         <p class="mb-3 text-sm text-(--color-text-muted)">
             Waiting for a moderator's review. Changes you save now are what they'll see.
         </p>
-        <button type="button"
+        <button type="button" data-single-click
                 class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled="@IsBusy"
                 @onclick="() => RaiseAsync(StoryStatusEnum.Draft)">
@@ -54,6 +54,7 @@
     }
     else if (CurrentStatus == StoryStatusEnum.Rejected)
     {
+        string? reasonShown = RejectionReason; // beside the button: on a circuit, a press on it can come after another has been brought
         <p class="mb-2 text-sm text-(--color-text-muted)">A moderator didn't approve this story.</p>
         @if (!string.IsNullOrWhiteSpace(RejectionReason))
         {
@@ -61,10 +62,10 @@
                 <span class="font-medium">Reason:</span> @RejectionReason
             </p>
         }
-        <button type="button"
+        <button type="button" data-single-click
                 class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled="@IsBusy"
-                @onclick="() => RaiseAsync(StoryStatusEnum.Draft)">
+                @onclick="() => RaiseAsync(StoryStatusEnum.Draft, reasonShown)">
             Return to draft to revise
         </button>
     }
@@ -126,8 +127,9 @@
     /// removal, which commits on its own) — disables every button.</summary>
     [Parameter] public bool IsBusy { get; set; }
 
-    /// <summary>Raised with the requested target status.</summary>
-    [Parameter, EditorRequired] public EventCallback<StoryStatusEnum> OnTransition { get; set; }
+    /// <summary>Raised with the requested target status and the moderator's reason as it was shown beside the button, null
+    /// on a story shown as anything but Rejected.</summary>
+    [Parameter, EditorRequired] public EventCallback<(StoryStatusEnum Target, string? RejectionReasonShown)> OnTransition { get; set; }
 
     private StoryStatusEnum _selectedPublishedStatus;
     private StoryStatusEnum? _lastSeenStatus;
@@ -146,5 +148,6 @@
         }
     }
 
-    private Task RaiseAsync(StoryStatusEnum target) => OnTransition.InvokeAsync(target);
+    private Task RaiseAsync(StoryStatusEnum target, string? rejectionReasonShown = null) =>
+        OnTransition.InvokeAsync((target, rejectionReasonShown));
 }

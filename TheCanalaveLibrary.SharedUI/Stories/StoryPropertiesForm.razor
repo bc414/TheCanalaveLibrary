@@ -244,9 +244,10 @@
                             bool canRequest = VerifiedPlatformIds.Contains(link.ExternalPlatformId);
                             bool isRequested = LinkVerificationStatusHelper.GetDisplayStatus(link.VerificationStatus, link.VerificationRequested)
                                 is LinkVerificationDisplayStatus.PendingReview;
+                            string? reasonShown = link.RejectionReason; // beside the button: a reload changes the row's
                             <button type="button" data-single-click disabled="@(!canRequest || isRequested)"
                                     aria-label="Request verification"
-                                    @onclick="() => OnRequestLinkVerification.InvokeAsync(link.StoryExternalLinkId)"
+                                    @onclick="() => OnRequestLinkVerification.InvokeAsync((link.StoryExternalLinkId, reasonShown))"
                                     class="text-(--color-action-ink) hover:underline disabled:cursor-not-allowed disabled:text-(--color-text-muted) disabled:no-underline">
                                 Request verification
                             </button>
@@ -339,8 +340,9 @@
     /// </summary>
     [Parameter] public IReadOnlySet<short> VerifiedPlatformIds { get; set; } = new HashSet<short>();
 
-    /// <summary>Fires with the saved link's <c>StoryExternalLinkId</c> when the author requests per-link review (WU39).</summary>
-    [Parameter] public EventCallback<int> OnRequestLinkVerification { get; set; }
+    /// <summary>Fires with the saved link's <c>StoryExternalLinkId</c>, and the moderator's reason shown beside the button, if
+    /// any, when the author requests per-link review (WU39).</summary>
+    [Parameter] public EventCallback<(int StoryExternalLinkId, string? RejectionReasonShown)> OnRequestLinkVerification { get; set; }
 
     private EditorView? _editor;
 

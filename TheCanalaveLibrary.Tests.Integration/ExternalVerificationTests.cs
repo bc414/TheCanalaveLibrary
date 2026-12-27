@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -47,13 +48,13 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         return link.StoryExternalLinkId;
     }
 
-    private async Task SubmitAccountAsync(int userId, short platformId, string handle, string? profileUrl = null)
+    private async Task SubmitAccountAsync(int userId, short platformId, string handle, string? profileUrl = null, string? reasonShown = null)
     {
         SetActiveUser(userId);
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
         await svc.SubmitAccountForVerificationAsync(new AddExternalAccountRequest(
-            platformId, profileUrl ?? Reviewed(handle, platformId).ProfileUrl, handle));
+            platformId, profileUrl ?? Reviewed(handle, platformId).ProfileUrl, handle, reasonShown));
     }
 
     /// <summary>What the queue shows of an account submitted with <paramref name="handle"/> alone.</summary>
@@ -120,7 +121,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
 
         Func<Task> act = () => svc.SubmitAccountForVerificationAsync(
-            new AddExternalAccountRequest(7, "https://example.test/u/x", "x"));
+            new AddExternalAccountRequest(7, "https://example.test/u/x", "x", null));
 
         await act.Should().ThrowAsync<ExternalVerificationValidationException>();
     }
@@ -149,7 +150,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         await modSvc.RejectAccountVerificationAsync(identityId, Reviewed("gengarlover"), "Code not found on profile.");
 
         // Upsert — same (user, platform) pair, not a second row (unique index would reject a duplicate insert).
-        await SubmitAccountAsync(_authorId, 1, "gengarlover");
+        await SubmitAccountAsync(_authorId, 1, "gengarlover", reasonShown: "Code not found on profile.");
 
         SetActiveUser(_authorId);
         await using AsyncServiceScope readScope = Factory.Services.CreateAsyncScope();
@@ -385,7 +386,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
 
-        Func<Task> act = () => svc.RequestLinkVerificationAsync(linkId);
+        Func<Task> act = () => svc.RequestLinkVerificationAsync(linkId, null);
 
         await act.Should().ThrowAsync<ExternalVerificationValidationException>()
             .WithMessage("*account first*", "the account tier must be Verified before a per-link request is meaningful");
@@ -402,7 +403,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
 
-        Func<Task> act = () => svc.RequestLinkVerificationAsync(linkId);
+        Func<Task> act = () => svc.RequestLinkVerificationAsync(linkId, null);
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
@@ -417,7 +418,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(_authorId);
         await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
         IExternalVerificationWriteService svc = scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>();
-        await svc.RequestLinkVerificationAsync(linkId);
+        await svc.RequestLinkVerificationAsync(linkId, null);
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         ApplicationDbContext db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -487,7 +488,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(_authorId);
         await using (AsyncServiceScope authorScope = Factory.Services.CreateAsyncScope())
             await authorScope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>()
-                .RequestLinkVerificationAsync(linkId);
+                .RequestLinkVerificationAsync(linkId, "Listed author doesn't match.");
 
         using (IServiceScope verifyScope = Factory.Services.CreateScope())
         {
@@ -520,7 +521,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(_authorId);
         await using (AsyncServiceScope authorScope = Factory.Services.CreateAsyncScope())
             await authorScope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>()
-                .RequestLinkVerificationAsync(linkId);
+                .RequestLinkVerificationAsync(linkId, null);
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>()
@@ -529,10 +530,9 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Theory]
-    [InlineData(VerificationStatusEnum.Rejected, VerificationStatusEnum.Verified, VerificationStatusEnum.Verified)]
-    [InlineData(VerificationStatusEnum.Unverified, VerificationStatusEnum.Rejected, VerificationStatusEnum.Unverified)]
-    public async Task RequestLinkVerificationAsync_WhileAModeratorDecides_KeepsAnApprovalAndAsksAnewAfterARejection(
-        VerificationStatusEnum read, VerificationStatusEnum decided, VerificationStatusEnum expected)
+    [InlineData(VerificationStatusEnum.Rejected, VerificationStatusEnum.Verified)]
+    [InlineData(VerificationStatusEnum.Unverified, VerificationStatusEnum.Rejected)]
+    public async Task RequestLinkVerificationAsync_WhileAModeratorDecides_KeepsTheDecision(VerificationStatusEnum read, VerificationStatusEnum decided)
     {
         int linkId = await SeedExternalLinkAsync(await SeedStoryAsync(_authorId), requestedAt: DateTime.UtcNow);
         await VerifyAccountAsync(_authorId, 1, "gengarlover");
@@ -540,12 +540,52 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
 
         SetActiveUser(_authorId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        await WhileUncommittedAsync($"UPDATE story_external_links SET verification_status = {(short)decided}, rejection_reason = 'No'",
-            () => scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>().RequestLinkVerificationAsync(linkId));
+        Func<Task> request = () => WhileUncommittedAsync($"UPDATE story_external_links SET verification_status = {(short)decided}, rejection_reason = 'No'",
+            () => scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>().RequestLinkVerificationAsync(linkId, null));
+        if (decided == VerificationStatusEnum.Rejected)
+            await request.Should().ThrowAsync<ExternalVerificationValidationException>("nobody has read the reason");
+        else
+            await request();
 
         using IServiceScope verifyScope = Factory.Services.CreateScope();
         verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>().StoryExternalLinks.Single()
-            .VerificationStatus.Should().Be(expected);
+            .VerificationStatus.Should().Be(decided);
+    }
+
+    /// <summary>The page showed what is asked for as waiting, or as rejected for another reason than the one stored since.</summary>
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(true, "Listed author doesn't match.")]
+    [InlineData(false, null)]
+    [InlineData(false, "Code not found on profile.")]
+    public async Task ARequestOverARejection_IsStoredOnlyOnceItsReasonWasShown_ThroughTheWasmClient(bool link, string? shown)
+    {
+        const string reason = "Not “yours”, & no code. 🦎";
+        int storyId = await SeedStoryAsync(_authorId);
+        int linkId = await SeedExternalLinkAsync(storyId, requestedAt: DateTime.UtcNow);
+        await VerifyAccountAsync(_authorId, 1, "gengarlover");
+        string table = link ? "story_external_links" : "user_external_identities";
+        await ExecuteAsync($"UPDATE {table} SET verification_status = {(short)VerificationStatusEnum.Rejected}, rejection_reason = '{reason}'");
+        SetActiveUser(_authorId);
+        HttpClient http = Factory.CreateClient();
+        ClientExternalVerificationWriteService client = new(http);
+        Task askAsync(string? reasonShown) => link
+            ? client.RequestLinkVerificationAsync(linkId, reasonShown)
+            : client.SubmitAccountForVerificationAsync(new(1, "https://example-platform-1.test/users/other", "other", reasonShown));
+        async Task<(VerificationStatusEnum Status, string? Reason)> readAsync()
+        {
+            if (!link) return (await client.GetMyExternalAccountsAsync()).Select(a => (a.Status, a.RejectionReason)).Single();
+            StoryEditDTO story = (await new ClientStoryReadService(http).GetStoryForEditAsync(storyId))!;
+            return story.ExternalLinks.Select(l => (l.VerificationStatus, l.RejectionReason)).Single();
+        }
+
+        await FluentActions.Awaiting(() => askAsync(shown)).Should().ThrowAsync<ExternalVerificationValidationException>()
+            .WithMessage($"A moderator has reviewed {(link ? "this link" : "your * account")} since you last saw it here *");
+
+        (VerificationStatusEnum, string? Reason) now = await readAsync();
+        now.Should().Be((VerificationStatusEnum.Rejected, reason));
+        await askAsync(now.Reason);
+        (await readAsync()).Should().Be((VerificationStatusEnum.Unverified, null));
     }
 
     [Fact]
@@ -557,7 +597,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(_authorId);
         using IServiceScope scope = Factory.Services.CreateScope();
         await FluentActions.Awaiting(() => WhileUncommittedAsync("DELETE FROM story_external_links",
-                () => scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>().RequestLinkVerificationAsync(linkId)))
+                () => scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>().RequestLinkVerificationAsync(linkId, null)))
             .Should().ThrowAsync<KeyNotFoundException>().WithMessage($"Story link {linkId} was not found.");
     }
 

@@ -342,7 +342,7 @@ public class ApiErrorEnvelopeTests(PostgresFixture postgres) : IntegrationTestBa
         SetActiveUser(await SeedUserAsync("Verifier"));
 
         HttpResponseMessage response = await Factory.CreateClient().PostAsJsonAsync("/api/external-verification/accounts",
-            new AddExternalAccountRequest(999, "https://example.com/me", "me"));
+            new AddExternalAccountRequest(999, "https://example.com/me", "me", null));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync()).Should().Contain("Platform 999 doesn't exist.");

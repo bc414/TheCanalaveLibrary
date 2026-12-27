@@ -361,6 +361,47 @@ public class RecommendationSectionTests : BunitContext
         cut.FindAll("textarea, [role=alert]").Should().BeEmpty();
     }
 
+    /// <summary>Its story's author has asked for a revision since Edit was pressed: the edit names the request that the card
+    /// showed then, also once another action's reload has brought the new one, and the next press the one the refusal has brought.</summary>
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    [InlineData("It names the culprit.", false)]
+    public async Task AnEdit_AnswersTheRevisionRequestShownAsItWasOpened_AndStaysToAnswerTheNewOne(string? shown, bool reloadedMeanwhile)
+    {
+        const string note = "Reword the ending.", typed = "<p>Typed</p>";
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult(typed);
+        RecommendationDto read = MakeRec(5, isOwn: true, status: shown is null ? RecommendationStatusEnum.Approved : RecommendationStatusEnum.NeedsRevision, note: shown);
+        _fakeService.SetGetForStoryResult([read]);
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 42));
+        await cut.Find("[aria-label='Edit recommendation']").ClickAsync(new());
+        _fakeService.SetGetForStoryResult([read with { Status = RecommendationStatusEnum.NeedsRevision, RevisionRequestNote = note }]);
+        if (reloadedMeanwhile)
+        {
+            _fakeService.SetHiddenGemThrows = new RecommendationValidationException(["Not live."]);
+            await cut.Find("[aria-label='Designate as Hidden Gem']").ClickAsync(new());
+            cut.Markup.Should().Contain(note);
+        }
+        _fakeService.EditThrows = new RecommendationValidationException(["Asked since you saw it."]);
+        Func<Task> asDrawn() => cut.Find("[aria-label='Save Changes']").AsDrawn();
+        Func<Task> press = asDrawn();
+
+        await press();
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("Asked since you saw it.");
+        cut.Markup.Should().Contain(note);
+        cut.FindAll("[role=dialog]").Should().BeEmpty("the editor still holds the text");
+        await press(); // made before the browser had the refusal
+        _fakeService.EditThrows = null;
+        await asDrawn()();
+        _fakeService.EditCalls.Should().OnlyContain(e => e.RecommendationId == 5 && e.Text == typed);
+        _fakeService.EditCalls.Select(e => e.RevisionNoteShown).Should().Equal(shown, shown, note);
+        cut.FindComponents<RecommendationEditor>().Should().BeEmpty();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
     /// <summary>Also for a press made before the browser had the corrected text that another action's reload has brought.</summary>
     [Theory]
     [InlineData(false)]

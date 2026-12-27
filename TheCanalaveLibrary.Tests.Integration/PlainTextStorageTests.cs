@@ -150,7 +150,7 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
     {
         string longest = new('a', ExternalVerificationConstants.MaxHandleLength);
         await CallAsync<IExternalVerificationWriteService>(s => s.SubmitAccountForVerificationAsync(
-            new(1, "\u202Ahttps://a.test/\u202C", $"\u2068 {longest} \u2069")));
+            new(1, "\u202Ahttps://a.test/\u202C", $"\u2068 {longest} \u2069", null)));
         (await ReadAsync(db => db.UserExternalIdentities.Select(i => i.ProfileUrl + "|" + i.Handle)))
             .Should().Be($"https://a.test/|{longest}");
     }

@@ -72,8 +72,8 @@ public static class ExternalVerificationEndpoints
         // ── Writes — author, per-link tier ────────────────────────────────────────
 
         group.MapPost("/links/{storyExternalLinkId:int}/request",
-                (IExternalVerificationWriteService svc, int storyExternalLinkId) =>
-                    EndpointHelpers.NoContentAsync(() => svc.RequestLinkVerificationAsync(storyExternalLinkId)))
+                (IExternalVerificationWriteService svc, int storyExternalLinkId, [FromBody] string? rejectionReasonShown) =>
+                    EndpointHelpers.NoContentAsync(() => svc.RequestLinkVerificationAsync(storyExternalLinkId, rejectionReasonShown)))
             .RequireAuthorization();
 
         // ── Writes — moderator, account tier ──────────────────────────────────────

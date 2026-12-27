@@ -33,10 +33,10 @@ public sealed class ClientExternalVerificationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task RequestLinkVerificationAsync(int storyExternalLinkId)
+    public async Task RequestLinkVerificationAsync(int storyExternalLinkId, string? rejectionReasonShown)
     {
-        HttpResponseMessage response = await Http.PostAsync(
-            $"api/external-verification/links/{storyExternalLinkId}/request", content: null);
+        HttpResponseMessage response = await Http.PostAsJsonAsync(
+            $"api/external-verification/links/{storyExternalLinkId}/request", rejectionReasonShown);
         await ThrowIfWriteFailedAsync(response);
     }
 

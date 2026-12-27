@@ -16,8 +16,9 @@ public record ExternalAccountDto(
 /// <summary>A platform offering verification (<c>SupportsVerification == true</c>), with its placement instructions, for the Settings form.</summary>
 public record VerificationPlatformDto(short ExternalPlatformId, string Name, string? PlacementInstructions);
 
-/// <summary>Submits (or re-submits after rejection) an external account for account-tier review.</summary>
-public record AddExternalAccountRequest(short ExternalPlatformId, string ProfileUrl, string Handle);
+/// <summary>Submits (or re-submits after rejection) an external account for account-tier review. <see cref="RejectionReasonShown"/>
+/// is the moderator's reason that the page showed for the platform's account, null where it showed no rejection.</summary>
+public record AddExternalAccountRequest(short ExternalPlatformId, string ProfileUrl, string Handle, string? RejectionReasonShown);
 
 /// <summary>One pending account-tier request in the moderator queue — the mod opens <see cref="ProfileUrl"/> and looks for <see cref="VerificationCode"/>.</summary>
 public record PendingAccountVerificationDto(

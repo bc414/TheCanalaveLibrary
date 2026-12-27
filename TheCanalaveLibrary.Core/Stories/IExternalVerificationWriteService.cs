@@ -12,7 +12,8 @@ public interface IExternalVerificationWriteService : IExternalVerificationReadSe
     /// clearing any prior <c>DateReviewed</c>/<c>RejectionReason</c>; an account already <c>Verified</c>
     /// with that URL and handle is left as it is. Throws
     /// <see cref="ExternalVerificationValidationException"/> if the URL isn't absolute http/https, the
-    /// handle is blank, either is over-long, or the platform doesn't exist or support verification.
+    /// handle is blank, either is over-long, the platform doesn't exist or support verification, or the account has
+    /// been rejected for a reason other than <see cref="AddExternalAccountRequest.RejectionReasonShown"/>.
     /// </summary>
     Task SubmitAccountForVerificationAsync(AddExternalAccountRequest request);
 
@@ -22,9 +23,10 @@ public interface IExternalVerificationWriteService : IExternalVerificationReadSe
     /// <c>RejectionReason</c> so it rejoins the moderator queue; a link already <c>Verified</c> is left
     /// as it is. Requires the caller already hold a <c>Verified</c> account-tier identity for that
     /// link's platform — throws <see cref="ExternalVerificationValidationException"/> ("Verify your
-    /// &lt;platform&gt; account first.") otherwise.
+    /// &lt;platform&gt; account first.") otherwise, and where the link has been rejected for a reason other than
+    /// <paramref name="rejectionReasonShown"/>, the one the caller's page showed, null where it showed no rejection.
     /// </summary>
-    Task RequestLinkVerificationAsync(int storyExternalLinkId);
+    Task RequestLinkVerificationAsync(int storyExternalLinkId, string? rejectionReasonShown);
 
     /// <summary>Moderator-only: confirms the code was found on the profile URL, flips the account-tier identity to <c>Verified</c>. An account the member has since asked for with another address or handle than <paramref name="reviewed"/> is left as it is, with an <see cref="ExternalVerificationValidationException"/>, here and in <see cref="RejectAccountVerificationAsync"/>.</summary>
     Task ApproveAccountVerificationAsync(int userExternalIdentityId, ReviewedAccountDto reviewed);

@@ -221,12 +221,16 @@ public class ServerRecommendationWriteService(
                 throw new UnauthorizedAccessException(
                     "This recommendation was removed by the story author and can no longer be edited.");
 
+            // The edit answers the request, and its note goes: only one its recommender has read. The request takes the same lock.
+            bool wasNeedsRevision = rec.StatusId == NeedsRevisionStatusId;
+            if (wasNeedsRevision && rec.RevisionRequestNote != dto.RevisionNoteShown)
+                throw new RecommendationValidationException(
+                    ["The story's author has asked for a revision of this recommendation since you saw it, so nothing was saved. Read what they ask, then save again."]);
+
             string sanitizedText = sanitizer.Sanitize(dto.Text);
 
             List<string> errors = dto.CanSave(sanitizedText);
             if (errors.Count > 0) throw new RecommendationValidationException(errors);
-
-            bool wasNeedsRevision = rec.StatusId == NeedsRevisionStatusId;
 
             await writeDb.Entry(rec).Reference(r => r.RecommendationDetail).LoadAsync();
             rec.RecommendationDetail.Text = sanitizedText;

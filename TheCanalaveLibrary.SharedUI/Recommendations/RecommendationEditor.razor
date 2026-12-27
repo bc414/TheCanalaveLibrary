@@ -40,11 +40,14 @@
 
     @* ── Action row ──────────────────────────────────────────────────────────── *@
     <div class="flex items-center gap-2">
-        <button type="button" data-saves
+        @{
+            EventCallback<string> onSave = OnSave; // beside this button: on a circuit, a press on it can come after a refusal has brought another
+        }
+        <button type="button" data-single-click data-saves
                 class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
                 disabled="@(Busy || _saving || _currentLength < RecommendationConstants.MinLength)"
                 aria-label="@SaveLabel"
-                @onclick="HandleSaveAsync">
+                @onclick="() => HandleSaveAsync(onSave)">
             @SaveLabel
         </button>
 
@@ -114,14 +117,14 @@
         }
     }
 
-    private async Task HandleSaveAsync()
+    private async Task HandleSaveAsync(EventCallback<string> onSave)
     {
         if (_saving) return;
         _saving = true;
         try
         {
             if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
-            await OnSave.InvokeAsync(html);
+            await onSave.InvokeAsync(html);
         }
         finally
         {

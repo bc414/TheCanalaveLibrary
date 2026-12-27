@@ -999,7 +999,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         int storyId = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
 
         SetActiveUser(authorId);
-        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.Draft);
+        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.Draft, null);
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         Func<Task> approve = () => GetMod().ApproveStoryAsync(storyId);
@@ -1200,7 +1200,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         // Restored for real: the author's next submit takes the trust waiver again.
         int storyId = await SeedStoryAsync(authorId, status: StoryStatusEnum.Draft);
         SetActiveUser(authorId);
-        (await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.PendingApproval))
+        (await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.PendingApproval, null))
             .Should().Be(StoryStatusEnum.InProgress, "a restored author publishes directly again");
     }
 

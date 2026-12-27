@@ -33,7 +33,7 @@
         @foreach (VerificationPlatformDto platform in Platforms)
         {
             ExternalAccountDto? account = Accounts.FirstOrDefault(a => a.ExternalPlatformId == platform.ExternalPlatformId);
-            <div class="flex flex-col gap-2 border-t border-(--color-border) pt-3 first:border-t-0 first:pt-0">
+            <div @key="platform.ExternalPlatformId" class="flex flex-col gap-2 border-t border-(--color-border) pt-3 first:border-t-0 first:pt-0">
                 <span class="text-sm font-medium text-(--color-text)">@platform.Name</span>
 
                 @if (account is { Status: VerificationStatusEnum.Verified })
@@ -72,9 +72,9 @@
                                placeholder="Your handle"
                                aria-label="@($"{platform.Name} handle")"
                                class="w-40 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)" />
-                        <button type="button" disabled="@Busy"
+                        <button type="button" data-single-click disabled="@Busy"
                                 aria-label="@($"Request review for {platform.Name}")"
-                                @onclick="() => Submit(platform.ExternalPlatformId)"
+                                @onclick="() => Submit(platform.ExternalPlatformId, account?.RejectionReason)"
                                 class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
                             Request review
                         </button>
@@ -120,9 +120,9 @@
         _edits[platformId] = (url, handle?.Trim() ?? string.Empty);
     }
 
-    private async Task Submit(short platformId)
+    private async Task Submit(short platformId, string? rejectionReasonShown)
     {
         (string url, string handle) = GetEdit(platformId);
-        await OnSubmitAccount.InvokeAsync(new AddExternalAccountRequest(platformId, url, handle));
+        await OnSubmitAccount.InvokeAsync(new AddExternalAccountRequest(platformId, url, handle, rejectionReasonShown));
     }
 }

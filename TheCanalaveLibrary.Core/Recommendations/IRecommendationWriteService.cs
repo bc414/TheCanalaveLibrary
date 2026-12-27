@@ -23,10 +23,11 @@ public interface IRecommendationWriteService : IRecommendationReadService
     /// <summary>
     /// Edits the body of an existing recommendation. Author-only. Re-sanitizes and re-validates.
     /// Editing a <c>NeedsRevision</c> recommendation automatically returns it to <c>Approved</c>
-    /// (revision note cleared; story author best-effort notified). Refused on <c>Rejected</c>
-    /// recommendations — a removal is sticky until the story author unblocks it.
+    /// (revision note cleared; story author best-effort notified), where its note is
+    /// <see cref="UpdateRecommendationDto.RevisionNoteShown"/>: a request the caller has not seen is left as it is, and
+    /// so is the text. Refused on <c>Rejected</c> recommendations — a removal is sticky until the story author unblocks it.
     /// </summary>
-    /// <exception cref="RecommendationValidationException">Body too short.</exception>
+    /// <exception cref="RecommendationValidationException">Body too short, or a revision has been requested with a note other than the one shown.</exception>
     /// <exception cref="KeyNotFoundException">Recommendation not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the recommendation's author, or the recommendation is Rejected.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>

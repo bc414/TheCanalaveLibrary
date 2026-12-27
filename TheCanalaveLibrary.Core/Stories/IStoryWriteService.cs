@@ -23,15 +23,17 @@ public interface IStoryWriteService
     /// the published set stamps <c>PublishedDate</c> (never re-stamped). Never touches
     /// <c>LastUpdatedDate</c>; never writes <c>IsTakenDown</c>, and refuses every move while it is set
     /// (a taken-down story's status is frozen). See <c>layer2-services.md</c> §"Story Lifecycle".
+    /// A rejected story moves only where <paramref name="rejectionReasonShown"/>, null where the caller's page showed no
+    /// rejection, is the moderator's reason as it is stored: the reason is shown only until then.
     /// </summary>
     /// <returns>The status the story actually landed on — lets the UI tell "Published" from
     /// "Submitted for review".</returns>
     /// <exception cref="StoryValidationException">Undefined or illegal target, no valid
-    /// <c>PostApprovalStatus</c> at submit, the story is taken down, or the status changed since it
-    /// was read.</exception>
+    /// <c>PostApprovalStatus</c> at submit, the story is taken down, the status changed since it
+    /// was read, or the story was rejected for a reason other than the one shown.</exception>
     /// <exception cref="KeyNotFoundException">No story with <paramref name="storyId"/>.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>
-    Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus);
+    Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, string? rejectionReasonShown);
 
     /// <summary>
     /// Uploads a new cover image for <paramref name="storyId"/> and <b>commits it at once</b>: stores

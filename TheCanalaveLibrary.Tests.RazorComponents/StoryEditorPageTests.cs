@@ -204,6 +204,32 @@ public class StoryEditorPageTests : BunitContext
         cut.Markup.Should().NotContain("Moved back to draft.");
     }
 
+    /// <summary>A move names the reason shown beside its button, so the server refuses one over a reason not yet read.</summary>
+    [Fact]
+    public async Task AWithdrawal_OfAStoryRejectedSince_ShowsTheReason_ForTheNextPressToName()
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.PendingApproval);
+        Func<Task> withdraw = cut.FindButton("Withdraw").AsDrawn();
+        _reads.EditDto!.StoryStatusId = StoryStatusEnum.Rejected;
+        _reads.EditDto.RejectionReason = "Needs a summary.";
+        _writes.Failure = new StoryValidationException(["Reviewed since."]);
+
+        await withdraw();
+
+        cut.Markup.Should().Contain("Reviewed since.");
+        cut.Find("[data-testid=lifecycle-rejection-reason]").TextContent.Should().Contain("Needs a summary.");
+        await withdraw(); // made before the browser had the reason
+        Func<Task> revise = cut.FindButton("Return to draft to revise").AsDrawn();
+        _reads.EditDto.RejectionReason = "Still needs one."; // returned, submitted and rejected again in another tab
+        await revise();
+        await revise();
+        _writes.Failure = null;
+        _writes.Result = StoryStatusEnum.Draft;
+        await ClickAsync(cut, "Return to draft to revise");
+        _writes.ReasonsShown.Should().Equal(null, null, "Needs a summary.", "Needs a summary.", "Still needs one.");
+        ShownStatus(cut).Should().Be(StoryDisplayFormat.StatusLabel(StoryStatusEnum.Draft));
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
@@ -425,7 +451,7 @@ public class StoryEditorPageTests : BunitContext
         Services.AddSingleton(verification);
         IRenderedComponent<StoryEditorPage> cut = OpenADraftWithTagsAndALink();
         StoryPropertiesForm form = cut.FindComponent<StoryPropertiesForm>().Instance;
-        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
+        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync((12, null)));
         form.ViewModel.ExternalLinks.Should().BeEmpty();
         await cut.BackUpDraftAsync();
         JSInterop.Invocations["canalaveDeviceStore.save"].Should().BeEmpty("a later visit would offer that text as a draft");
@@ -719,7 +745,7 @@ public class StoryEditorPageTests : BunitContext
 
             await cut.Find("form").SubmitAsync(); // a click that beat the re-render
             await cut.InvokeAsync(() => cut.FindComponent<StoryLifecyclePanel>().Instance
-                .OnTransition.InvokeAsync(StoryStatusEnum.PendingApproval));
+                .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, null)));
             _writes.Calls.Should().Equal([$"Upload:{StoryId}:image/png:{CoverBytes.Length}"],
                 "no save starts while the cover call runs");
             _writes.Requested.Should().BeEmpty("no status change starts while the cover call runs");
@@ -752,7 +778,7 @@ public class StoryEditorPageTests : BunitContext
         PickCover(cut); // events that beat the re-render
         await cut.InvokeAsync(() => cut.FindComponent<StoryPropertiesForm>().Instance.OnRemoveCover.InvokeAsync());
         await cut.InvokeAsync(() => cut.FindComponent<StoryLifecyclePanel>().Instance
-            .OnTransition.InvokeAsync(StoryStatusEnum.PendingApproval));
+            .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, null)));
         _writes.Calls.Should().Equal(["Update"], "no cover call starts under a save");
         _writes.Requested.Should().BeEmpty("no status change starts under a save");
 
@@ -1049,7 +1075,7 @@ public class StoryEditorPageTests : BunitContext
             await cut.Find("form").SubmitAsync();
             await cut.InvokeAsync(() => cut.FindComponent<StoryPropertiesForm>().Instance.OnRemoveCover.InvokeAsync());
             await cut.InvokeAsync(() => cut.FindComponent<StoryLifecyclePanel>().Instance
-                .OnTransition.InvokeAsync(StoryStatusEnum.PendingApproval));
+                .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, null)));
             Task secondDelete = cut.InvokeAsync(() => cut.FindComponent<StoryDeleteDialog>().Instance.OnConfirmDelete.InvokeAsync());
             _writes.Calls.Should().Equal([$"Delete:{StoryId}"], "no save, cover call or second delete under a delete");
             _writes.Requested.Should().BeEmpty();
@@ -1612,7 +1638,7 @@ public class StoryEditorPageTests : BunitContext
             new StoryExternalLinkEditDto { StoryExternalLinkId = 12, ExternalPlatformId = 7, Url = "https://a.test/asked", VerificationRequested = true },
         ];
 
-        Task asking = cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
+        Task asking = cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync((12, null)));
         if (changedMeanwhile) cut.FindAll("input[placeholder='https://…']")[1].Change("https://a.test/other");
         request.SetResult();
         await asking;
@@ -1652,10 +1678,10 @@ public class StoryEditorPageTests : BunitContext
         _reads.EditDto!.ExternalLinks = links(requested: true);
 
         _reads.EditFailure = new SessionExpiredException();
-        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(11));
+        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync((11, null)));
         cut.Markup.Should().Contain("the links shown here are out of date");
         _reads.EditFailure = null;
-        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
+        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync((12, null)));
 
         form.ViewModel.ExternalLinks.Should().OnlyContain(l => l.VerificationRequested);
         cut.Markup.Should().NotContain("out of date");
@@ -1681,7 +1707,7 @@ public class StoryEditorPageTests : BunitContext
             new StoryExternalLinkEditDto { Url = "https://a.test/unsaved" },
         ]);
 
-        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync(12));
+        await cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync((12, null)));
 
         cut.Markup.Should().Contain(ExceptionPresenter.NotFoundMessage);
         form.ViewModel.ExternalLinks.Should().ContainSingle().Which.Url.Should().Be("https://a.test/unsaved");
@@ -1724,6 +1750,41 @@ public class StoryEditorPageTests : BunitContext
         form.Instance.ViewModel.ExternalLinks.Should().HaveCount(2);
     }
 
+    /// <summary>As a story's withdrawal does.</summary>
+    [Fact]
+    public async Task AVerificationRequest_OfALinkRejectedSince_ShowsTheReason_ForTheNextPressToName()
+    {
+        List<string?> shown = [];
+        IExternalVerificationWriteService verification =
+            ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync), _ => Task.FromResult<IReadOnlyList<ExternalAccountDto>>(
+                [new(2, "FanFiction.Net", "https://a.test/me", "me", VerificationStatusEnum.Verified, null)]))
+            .On(nameof(IExternalVerificationWriteService.RequestLinkVerificationAsync), args =>
+            {
+                shown.Add((string?)args[1]);
+                return Task.FromException(new ExternalVerificationValidationException(["Reviewed since."]));
+            });
+        Services.AddSingleton<IExternalVerificationReadService>(verification);
+        Services.AddSingleton(verification);
+        static StoryExternalLinkEditDto link(VerificationStatusEnum status, string? reason) => new()
+        {
+            StoryExternalLinkId = 12, ExternalPlatformId = 2, Url = "https://a.test/saved", VerificationStatus = status, RejectionReason = reason
+        };
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress,
+            with: dto => dto.ExternalLinks = [link(VerificationStatusEnum.Unverified, null)]);
+        Func<Task> asDrawn() => cut.Find("[aria-label='Request verification']").AsDrawn();
+        Func<Task> press = asDrawn();
+        _reads.EditDto!.ExternalLinks = [link(VerificationStatusEnum.Rejected, "Not yours.")];
+
+        await press();
+
+        cut.Markup.Should().Contain("Reviewed since.").And.Contain("Not confirmed — Not yours.");
+        await press(); // made before the browser had the reason
+        await asDrawn()();
+        shown.Should().Equal(null, null, "Not yours.");
+    }
+
     private static ChapterListEntryDto Chapter(int id, int number, string title) =>
         new(id, number, title, 100, true, null, false, 0, []);
 
@@ -1761,6 +1822,7 @@ public class StoryEditorPageTests : BunitContext
         public TaskCompletionSource? TransitionGate { get; set; }
 
         public List<StoryStatusEnum> Requested { get; } = [];
+        public List<string?> ReasonsShown { get; } = [];
 
         /// <summary>What was stored when the last transition came.</summary>
         public StoryUpdateDTO? SavedByTransition { get; private set; }
@@ -1773,9 +1835,10 @@ public class StoryEditorPageTests : BunitContext
         /// in call order.</summary>
         public List<string> Calls { get; } = [];
 
-        public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus)
+        public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, string? rejectionReasonShown)
         {
             Requested.Add(targetStatus);
+            ReasonsShown.Add(rejectionReasonShown);
             SavedByTransition = _saved;
             if (TransitionGate is not null) await TransitionGate.Task;
             if (Failure is not null) throw Failure;

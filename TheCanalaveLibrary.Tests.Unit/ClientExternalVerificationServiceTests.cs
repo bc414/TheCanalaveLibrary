@@ -87,7 +87,7 @@ public class ClientExternalVerificationServiceTests
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
         await svc.SubmitAccountForVerificationAsync(
-            new AddExternalAccountRequest(1, "https://archiveofourown.org/users/gengarlover", "gengarlover"));
+            new AddExternalAccountRequest(1, "https://archiveofourown.org/users/gengarlover", "gengarlover", null));
 
         handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
         handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/external-verification/accounts");
@@ -100,7 +100,7 @@ public class ClientExternalVerificationServiceTests
         var handler = new CannedHandler(HttpStatusCode.NoContent, "");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
-        await svc.RequestLinkVerificationAsync(42);
+        await svc.RequestLinkVerificationAsync(42, null);
 
         handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
         handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/external-verification/links/42/request");
@@ -195,7 +195,7 @@ public class ClientExternalVerificationServiceTests
         var handler = new CannedHandler(HttpStatusCode.BadRequest, """{"detail":"Verify your AO3 account first."}""");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.RequestLinkVerificationAsync(42);
+        Func<Task> act = () => svc.RequestLinkVerificationAsync(42, null);
 
         (await act.Should().ThrowAsync<ExternalVerificationValidationException>())
             .Which.Errors.Should().Equal("Verify your AO3 account first.");
@@ -207,7 +207,7 @@ public class ClientExternalVerificationServiceTests
         var handler = new CannedHandler(HttpStatusCode.NotFound, "");
         ClientExternalVerificationWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.RequestLinkVerificationAsync(999);
+        Func<Task> act = () => svc.RequestLinkVerificationAsync(999, null);
 
         await act.Should().ThrowAsync<KeyNotFoundException>();
     }

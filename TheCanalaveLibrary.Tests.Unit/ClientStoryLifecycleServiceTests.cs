@@ -25,7 +25,7 @@ public class ClientStoryLifecycleServiceTests
         var handler = new CannedHandler(HttpStatusCode.OK, ((short)StoryStatusEnum.Completed).ToString());
         ClientStoryWriteService svc = new(NewClient(handler));
 
-        StoryStatusEnum result = await svc.TransitionStatusAsync(7, StoryStatusEnum.PendingApproval);
+        StoryStatusEnum result = await svc.TransitionStatusAsync(7, StoryStatusEnum.PendingApproval, null);
 
         handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
         handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/stories/7/status?target=1");
@@ -38,7 +38,7 @@ public class ClientStoryLifecycleServiceTests
         var handler = new CannedHandler(HttpStatusCode.BadRequest, """{"detail":"Story validation failed."}""");
         ClientStoryWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.TransitionStatusAsync(7, StoryStatusEnum.Rejected);
+        Func<Task> act = () => svc.TransitionStatusAsync(7, StoryStatusEnum.Rejected, null);
 
         await act.Should().ThrowAsync<StoryValidationException>();
     }

@@ -113,7 +113,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     {
         int id = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml("original")));
 
-        await CallEditAsync(new UpdateRecommendationDto(id, ValidHtml("edited text xyz")));
+        await CallEditAsync(new UpdateRecommendationDto(id, ValidHtml("edited text xyz"), null));
 
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -129,7 +129,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
         Func<Task> act = async () => await CallEditAsync(
-            new UpdateRecommendationDto(id, ValidHtml("attacker text")));
+            new UpdateRecommendationDto(id, ValidHtml("attacker text"), null));
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
@@ -140,7 +140,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
         Func<Task> act = async () => await CallEditAsync(
-            new UpdateRecommendationDto(id, ValidHtml()));
+            new UpdateRecommendationDto(id, ValidHtml(), null));
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
@@ -582,7 +582,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         }
         async Task<string> shownAsync() => (await client.GetForStoryAsync(_storyWithAuthorId)).Single().BodyHtml;
         string read = await shownAsync();
-        await CallEditAsync(new UpdateRecommendationDto(recId, ValidHtml(" “It's” put <em>right</em> &amp; sent. 🦎")));
+        await CallEditAsync(new UpdateRecommendationDto(recId, ValidHtml(" “It's” put <em>right</em> &amp; sent. 🦎"), null));
 
         await FluentActions.Awaiting(() => actAsync(read)).Should().ThrowAsync<RecommendationValidationException>()
             .WithMessage("The recommender has changed this recommendation since you saw it, *");
@@ -607,7 +607,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         await CallRequestRevisionAsync(recId, "Reword the ending mention.");
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_recommenderUserId, showMatureContent: false));
-        await CallEditAsync(new UpdateRecommendationDto(recId, ValidHtml("revised body")));
+        await CallEditAsync(new UpdateRecommendationDto(recId, ValidHtml("revised body"), "Reword the ending mention."));
 
         Recommendation? rec = await LoadRecAsync(recId);
         rec!.StatusId.Should().Be((short)RecommendationStatusEnum.Approved,
@@ -620,6 +620,35 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
             n => n.RecipientUserId == _authorUserId
                  && n.NotificationTypeId == NotificationTypeEnum.RecommendationRevised);
         notifExists.Should().BeTrue("the story author must learn the flagged rec is live again");
+    }
+
+    /// <summary>The story's author asked after the recommender's page was read, for the first time or again with another note.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("It names the culprit.")]
+    public async Task AnEdit_AnswersOnlyTheRevisionRequestShown_ThroughTheWasmClient(string? shown)
+    {
+        const string note = "“Reword” the ending & cut chapter 12. 🦎";
+        int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyWithAuthorId, ValidHtml()));
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
+        await CallRequestRevisionAsync(recId, note);
+        SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_recommenderUserId, showMatureContent: false));
+        ClientRecommendationWriteService client = new(Factory.CreateClient());
+        async Task<RecommendationDto> readAsync() => (await client.GetForStoryAsync(_storyWithAuthorId)).Single();
+        FormattableString toldAuthor = $"SELECT COUNT(*)::int AS \"Value\" FROM notifications WHERE notification_type_id = {(int)NotificationTypeEnum.RecommendationRevised}";
+
+        await client.Awaiting(c => c.EditAsync(new(recId, ValidHtml("revised body"), shown))).Should().ThrowAsync<RecommendationValidationException>()
+            .WithMessage("The story's author has asked for a revision of this recommendation since you saw it, *");
+
+        RecommendationDto now = await readAsync();
+        (now.Status, now.RevisionRequestNote, now.BodyHtml).Should().Be((RecommendationStatusEnum.NeedsRevision, note, ValidHtml()));
+        (await CountAsync(toldAuthor)).Should().Be(0);
+
+        await client.EditAsync(new(recId, ValidHtml("revised body"), now.RevisionRequestNote));
+
+        now = await readAsync();
+        (now.Status, now.RevisionRequestNote, now.BodyHtml).Should().Be((RecommendationStatusEnum.Approved, null, ValidHtml("revised body")));
+        (await CountAsync(toldAuthor)).Should().Be(1);
     }
 
     // ── WU-RecLifecycle: RemoveAsync / UnblockAsync ───────────────────────────────
@@ -655,7 +684,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         await CallRemoveAsync(recId);
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_recommenderUserId, showMatureContent: false));
-        Func<Task> act = async () => await CallEditAsync(new UpdateRecommendationDto(recId, ValidHtml("sneaky edit")));
+        Func<Task> act = async () => await CallEditAsync(new UpdateRecommendationDto(recId, ValidHtml("sneaky edit"), null));
         await act.Should().ThrowAsync<UnauthorizedAccessException>("a removed rec is out of the recommender's hands");
     }
 

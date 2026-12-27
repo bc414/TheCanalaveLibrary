@@ -76,7 +76,7 @@ public class RecommendationValidationsTests
     [Fact]
     public void Update_ExactlyMinLength_ReturnsNoErrors()
     {
-        var dto = new UpdateRecommendationDto(1, "raw");
+        var dto = new UpdateRecommendationDto(1, "raw", null);
         string sanitized = Html(Chars(RecommendationConstants.MinLength));
         dto.CanSave(sanitized).Should().BeEmpty();
     }
@@ -84,7 +84,7 @@ public class RecommendationValidationsTests
     [Fact]
     public void Update_OneCharBelowMinLength_ReturnsError()
     {
-        var dto = new UpdateRecommendationDto(1, "raw");
+        var dto = new UpdateRecommendationDto(1, "raw", null);
         string sanitized = Html(Chars(RecommendationConstants.MinLength - 1));
         dto.CanSave(sanitized).Should().ContainSingle()
             .Which.Should().Contain("500");
@@ -93,7 +93,7 @@ public class RecommendationValidationsTests
     [Fact]
     public void Update_AboveMinLength_ReturnsNoErrors()
     {
-        var dto = new UpdateRecommendationDto(1, "raw");
+        var dto = new UpdateRecommendationDto(1, "raw", null);
         string sanitized = Html(Chars(RecommendationConstants.MinLength + 50));
         dto.CanSave(sanitized).Should().BeEmpty();
     }

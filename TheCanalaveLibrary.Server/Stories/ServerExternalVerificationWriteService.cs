@@ -95,22 +95,28 @@ public class ServerExternalVerificationWriteService(
         // fresh submission (settled: one row per user × platform, resubmission just resets it).
         // An account verified as it is asked for is left alone: a page opened before a moderator approved it
         // still offers the button, and the reset would undo the approval. In one statement, so that this also holds
-        // for an approval stored while the request was on its way.
-        await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
+        // for an approval stored while the request was on its way. So is a rejection whose reason the member has not
+        // read, which the reset would take away.
+        int stored = await WriteTransaction.RunAsync(writeDb, () => writeDb.Database.ExecuteSqlAsync($"""
             INSERT INTO user_external_identities AS stored
                 (user_id, external_platform_id, profile_url, handle, verification_status, date_requested)
             VALUES ({userId}, {request.ExternalPlatformId}, {profileUrl}, {handle}, {(short)VerificationStatusEnum.Unverified}, {DateTime.UtcNow})
             ON CONFLICT (user_id, external_platform_id) DO UPDATE SET
                 profile_url = EXCLUDED.profile_url, handle = EXCLUDED.handle, verification_status = EXCLUDED.verification_status,
                 date_requested = EXCLUDED.date_requested, date_reviewed = NULL, reviewed_by_moderator_user_id = NULL, rejection_reason = NULL
-            WHERE stored.verification_status <> {(short)VerificationStatusEnum.Verified}
-                OR stored.profile_url <> EXCLUDED.profile_url OR stored.handle <> EXCLUDED.handle
+            WHERE (stored.verification_status <> {(short)VerificationStatusEnum.Verified}
+                    OR stored.profile_url <> EXCLUDED.profile_url OR stored.handle <> EXCLUDED.handle)
+                AND (stored.verification_status <> {(short)VerificationStatusEnum.Rejected}
+                    OR stored.rejection_reason IS NOT DISTINCT FROM {request.RejectionReasonShown})
             """));
+        if (stored == 0 && await writeDb.UserExternalIdentities.AnyAsync(i => i.UserId == userId
+                && i.ExternalPlatformId == request.ExternalPlatformId && i.VerificationStatus == VerificationStatusEnum.Rejected))
+            throw RejectedSinceShown($"your {platform.Name} account");
     }
 
     // ── Author — per-link tier ────────────────────────────────────────────────────
 
-    public async Task RequestLinkVerificationAsync(int storyExternalLinkId)
+    public async Task RequestLinkVerificationAsync(int storyExternalLinkId, string? rejectionReasonShown)
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -144,17 +150,28 @@ public class ServerExternalVerificationWriteService(
 
         // Back to pending, clearing the prior review, as the account tier's re-submit does: the link
         // queue lists only Unverified links, so a Rejected link left Rejected would never reach it. The
-        // write itself leaves a verified link alone, since a moderator may have approved it meanwhile.
+        // write itself leaves a verified link alone, since a moderator may have approved it meanwhile, and one rejected
+        // for a reason the author has not read, which it would take away.
         DateTime now = DateTime.UtcNow;
         int requested = await WriteTransaction.RunAsync(writeDb, () => writeDb.StoryExternalLinks
-            .Where(l => l.StoryExternalLinkId == storyExternalLinkId && l.VerificationStatus != VerificationStatusEnum.Verified)
+            .Where(l => l.StoryExternalLinkId == storyExternalLinkId && l.VerificationStatus != VerificationStatusEnum.Verified
+                        && (l.VerificationStatus != VerificationStatusEnum.Rejected || l.RejectionReason == rejectionReasonShown))
             .ExecuteUpdateAsync(u => u
                 .SetProperty(l => l.VerificationStatus, VerificationStatusEnum.Unverified)
                 .SetProperty(l => l.DateVerificationRequested, now)
                 .SetProperty(l => l.RejectionReason, (string?)null)));
-        if (requested == 0 && !await writeDb.StoryExternalLinks.AnyAsync(l => l.StoryExternalLinkId == storyExternalLinkId))
-            throw new KeyNotFoundException($"Story link {storyExternalLinkId} was not found.");
+        if (requested > 0) return;
+        VerificationStatusEnum status = await writeDb.StoryExternalLinks
+            .Where(l => l.StoryExternalLinkId == storyExternalLinkId)
+            .Select(l => (VerificationStatusEnum?)l.VerificationStatus)
+            .SingleOrDefaultAsync()
+            ?? throw new KeyNotFoundException($"Story link {storyExternalLinkId} was not found.");
+        if (status == VerificationStatusEnum.Rejected) throw RejectedSinceShown("this link");
     }
+
+    /// <summary>The refusal of a new request over a rejection that its author has not been shown, the same in both tiers.</summary>
+    private static ExternalVerificationValidationException RejectedSinceShown(string what) =>
+        new([$"A moderator has reviewed {what} since you last saw it here and couldn't confirm it, so nothing was sent. Read the reason, then ask again."]);
 
     // ── Moderator — account tier ──────────────────────────────────────────────────
 

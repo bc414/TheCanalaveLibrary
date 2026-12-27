@@ -309,7 +309,16 @@ else
                 if (IsPendingOrVerified(request)) await AccountsLoader.ReloadAsync(ReadAccountsAsync);
                 if (!IsPendingOrVerified(request))
                 {
-                    await ExternalVerificationWriteService.SubmitAccountForVerificationAsync(request);
+                    try
+                    {
+                        await ExternalVerificationWriteService.SubmitAccountForVerificationAsync(request);
+                    }
+                    catch (ExternalVerificationValidationException)
+                    {
+                        // A moderator has rejected the account since: the reason is shown above what the member has typed.
+                        await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
+                        throw;
+                    }
                     await AccountsLoader.ReloadAsync(ReadAccountsAsync);
                 }
                 // Once: where the reload failed, its message confirms the request.

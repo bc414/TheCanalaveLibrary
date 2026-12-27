@@ -497,7 +497,7 @@ public class StoryPropertiesFormTests : BunitContext
     [Fact]
     public async Task SavedLink_ClickRequestVerification_RaisesCallback_WithLinkId()
     {
-        int? raisedId = null;
+        (int, string?)? raised = null;
         StoryPropertiesViewModel vm = MakeValidViewModel();
         vm.ExternalLinks =
         [
@@ -506,8 +506,8 @@ public class StoryPropertiesFormTests : BunitContext
                 StoryExternalLinkId = 42,
                 ExternalPlatformId = 1,
                 Url = "https://archiveofourown.org/works/123",
-                VerificationStatus = VerificationStatusEnum.Unverified,
-                VerificationRequested = false
+                VerificationStatus = VerificationStatusEnum.Rejected,
+                RejectionReason = "Another author's."
             }
         ];
 
@@ -516,12 +516,12 @@ public class StoryPropertiesFormTests : BunitContext
             p.Add(f => f.ViewModel, vm);
             p.Add(f => f.ExternalPlatforms, (IReadOnlyList<ExternalPlatformDto>)[Ao3Platform]);
             p.Add(f => f.VerifiedPlatformIds, (IReadOnlySet<short>)new HashSet<short> { 1 });
-            p.Add(f => f.OnRequestLinkVerification, EventCallback.Factory.Create<int>(this, id => raisedId = id));
+            p.Add(f => f.OnRequestLinkVerification, EventCallback.Factory.Create<(int, string?)>(this, press => raised = press));
         });
 
         await cut.Find("button[aria-label='Request verification']").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        raisedId.Should().Be(42);
+        raised.Should().Be((42, "Another author's."));
     }
 
     [Fact]

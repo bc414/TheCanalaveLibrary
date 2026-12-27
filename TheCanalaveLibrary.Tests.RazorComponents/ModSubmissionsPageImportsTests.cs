@@ -438,7 +438,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
         public Task SubmitAccountForVerificationAsync(AddExternalAccountRequest request) =>
             throw new NotImplementedException("Not exercised by ModSubmissionsPage.");
 
-        public Task RequestLinkVerificationAsync(int storyExternalLinkId) =>
+        public Task RequestLinkVerificationAsync(int storyExternalLinkId, string? rejectionReasonShown) =>
             throw new NotImplementedException("Not exercised by ModSubmissionsPage.");
 
         /// <summary>As the server does, where a test has changed the queue since the page read it.</summary>

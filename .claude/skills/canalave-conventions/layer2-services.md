@@ -1366,7 +1366,8 @@ before counting characters — same Core helper pattern as `ChapterText.CountWor
 `SubmitAsync` writes `StatusId = Approved` directly — permanently, not as a shortcut. Why the
 pre-publication gate was rejected: `.claude/rules/features/recommendations.md`.
 
-- **`NeedsRevision` is not sticky** — the recommender's `EditAsync` auto-returns it to Approved.
+- **`NeedsRevision` is not sticky** — the recommender's `EditAsync` auto-returns it to Approved, where
+  it names the request's note as the page showed it (`DEFAULTS.md` DF-0069).
 - **`Rejected` is sticky:** `EditAsync`/`DeleteAsync` refuse on Rejected, and the
   `(RecommenderId, StoryId)` unique index blocks resubmission — the persisted Rejected row IS the
   block record. Only **`UnblockAsync`** (author, from Rejected only) reverses it.
@@ -1859,7 +1860,9 @@ case). Reject is unguarded, so a moderator can always clear the queue.
 **Guard shape — every lifecycle write is conditional on the status it read.** One `ExecuteUpdateAsync`
 `WHERE story_id = @id AND story_status_id = @current`; 0 rows affected throws a user-facing validation
 exception ("reload" for the author, "already handled" for a moderator) instead of overwriting. This closes
-double-approve, approve-vs-withdraw and the author's own lost update. Approve wraps the status flip and the
+double-approve, approve-vs-withdraw and the author's own lost update. The author's move off `Rejected` is
+also conditional on the moderator's reason being the one the page showed, since the reason is shown only
+until then (`DEFAULTS.md` DF-0069). Approve wraps the status flip and the
 author's `ApprovedStorySubmissions + 1` in one `WriteTransaction` (0 rows → throw, nothing incremented); the
 `StoryApproved` notification stays best-effort after commit. No optimistic-concurrency token.
 

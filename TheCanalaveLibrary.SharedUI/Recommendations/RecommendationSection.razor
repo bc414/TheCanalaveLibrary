@@ -66,12 +66,13 @@ else
             @* Inline editor for this card (edit-in-place) *@
             @if (_editingId == rec.RecommendationId)
             {
+                string? note = _editNote; // beside the button, as the revision panel's text below
                 <div @key="@($"edit-{rec.RecommendationId}")" class="ml-4 mt-1">
                     <RecommendationEditor @ref="_editBox"
                                           SaveLabel="Save Changes"
                                           Html="@rec.BodyHtml"
                                           Busy="@_busy"
-                                          OnSave="html => HandleEditSaveAsync(rec.RecommendationId, box, html)"
+                                          OnSave="html => HandleEditSaveAsync(rec.RecommendationId, box, note, html)"
                                           OnCancel="HandleEditCancel" />
                 </div>
             }
@@ -218,6 +219,7 @@ else
     // ── Coordination state ────────────────────────────────────────────────────────
     private bool _composing;
     private int? _editingId;
+    private string? _editNote; // the revision request the edit answers, if any: a reload may bring another to the card above it
     // Counts what SetBox has opened and closed: a composer or an edit's box opened anew is another one, without the text
     // that was typed in the first.
     private int _boxes;
@@ -330,7 +332,9 @@ else
     }
 
     // A reload after another action may have taken the card away, and the box or panel below it.
-    private bool IsListed(int id) => Recs?.Exists(r => r.RecommendationId == id) is true;
+    private bool IsListed(int id) => Listed(id) is not null;
+
+    private RecommendationDto? Listed(int id) => Recs?.Find(r => r.RecommendationId == id);
 
     // ── Submit new ────────────────────────────────────────────────────────────────
     // `box` is that of the composer whose Submit was pressed: on a circuit its text comes a round trip later.
@@ -422,6 +426,7 @@ else
     private void HandleEditClick(int id)
     {
         SetBox(composing: false, editing: id);
+        _editNote = Listed(id)?.RevisionRequestNote;
         ClearErrors();
     }
 
@@ -431,8 +436,8 @@ else
         ClearEditorError();
     }
 
-    // `editId` and `box` are those of the box whose Save was pressed, as in HandleSubmitAsync.
-    private async Task HandleEditSaveAsync(int editId, int box, string html)
+    // `editId`, `box` and `note` are those of the box whose Save was pressed, as in HandleSubmitAsync.
+    private async Task HandleEditSaveAsync(int editId, int box, string? note, string html)
     {
         if (_busy || box != _boxes) return;
         _busy = true;
@@ -440,7 +445,7 @@ else
         ClearErrors();
         try
         {
-            await Recommendations.EditAsync(new UpdateRecommendationDto(editId, html));
+            await Recommendations.EditAsync(new UpdateRecommendationDto(editId, html, note));
             if (box == _boxes) SetBox(composing: false, editing: null); // opened anew meanwhile, it stays
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
@@ -452,6 +457,12 @@ else
         }
         catch (Exception ex)
         {
+            if (ex is RecommendationValidationException)
+            {
+                // Its story's author has asked for a revision: the text stays, to answer the note that the card above shows now.
+                await ReloadAfterRefusalAsync();
+                if (_editingId == editId) _editNote = Listed(editId)?.RevisionRequestNote;
+            }
             ShowSaveRefusal("Your edit was not saved.",
                 Logger.UserMessageFor(ex, "Editing recommendation {RecommendationId} failed unexpectedly", editId),
                 ex is SessionExpiredException, html, editorOpen: box == _boxes && IsListed(editId));
@@ -612,7 +623,7 @@ else
             {
                 // Changed by its recommender: the note stays, to be sent about the text that the card above shows now.
                 await ReloadAfterRefusalAsync();
-                if (_revisionRequestId == recId && Recs?.Find(r => r.RecommendationId == recId) is { } now) _revisionBody = now.BodyHtml;
+                if (_revisionRequestId == recId && Listed(recId) is { } now) _revisionBody = now.BodyHtml;
             }
             ShowSaveRefusal("Your revision request was not sent.",
                 Logger.UserMessageFor(ex, "Requesting a revision on recommendation {RecommendationId} failed unexpectedly", recId),
@@ -692,7 +703,7 @@ else
         ex is RecommendationValidationException or KeyNotFoundException;
 
     // Edit, Delete and Request revision refuse a card the story author has since removed as a
-    // permission refusal, and a deleted one as not found. Edit's validation refusals are not stale.
+    // permission refusal, and a deleted one as not found.
     private static bool IsRemovedUnderTheSection(Exception ex) =>
         ex is UnauthorizedAccessException or KeyNotFoundException;
 

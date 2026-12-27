@@ -1491,9 +1491,3 @@ next id: TA-0540
 - why: the framework's revalidation takes any exception of the check for a refusal: it logs an error and signs the page out, and a page that needs a sign-in then puts the invitation to sign in where a story was being typed; the database's own retries give up after about a minute; found by TA-0496's builder in the framework's source, by reading, not run; older than that item
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs
 - added: 2026-12-27
-
-### TA-0539 · bug · A recommender's edit takes away a revision request they have not seen
-- do: a recommender's edit answers only the revision request their page showed; where the story's author has asked for a revision since, or asked again with another note, nothing is stored, the recommendation stays hidden with the author's note, and the recommender is told so and sees the note, with what they typed still in the editor, so that the next Save Changes answers it
-- why: the edit names the recommendation by its id alone and takes any request it finds as answered, so the author's note is deleted before anyone has read it, readers see the recommendation again as it was, spoiler included, and the author is told that it has been revised; seen on 2026-12-27 by TA-0499's correctness reviewer on the running app in WebAssembly: Edit opened, the request stored from another session, Save Changes pressed with the text unchanged, and the recommendation was live again with its note gone and no message; a second request with another note by reading; older than that item
-- code: TheCanalaveLibrary.Core/Recommendations/UpdateRecommendationDto.cs, TheCanalaveLibrary.Core/Recommendations/IRecommendationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
-- added: 2026-12-27

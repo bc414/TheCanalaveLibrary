@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.DependencyInjection;
+using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
@@ -132,6 +133,25 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Rejected);
 
         (await TransitionAsync(storyId, StoryStatusEnum.Draft)).Should().Be(StoryStatusEnum.Draft);
+    }
+
+    /// <summary>The author's page showed the story as waiting, or as rejected for another reason than the one stored since.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("Needs a summary.")]
+    public async Task ARejectedStory_ReturnsToDraft_OnlyOnceItsReasonWasShown_ThroughTheWasmClient(string? shown)
+    {
+        int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Rejected);
+        await UpdateStoryAsync(storyId, u => u.SetProperty(s => s.TakedownReason, "Not “yours” & not a story. 🦎"));
+        HttpClient http = Factory.CreateClient();
+        ClientStoryWriteService client = new(http);
+
+        (await client.Awaiting(c => c.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, shown)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().ContainSingle().Which.Should().StartWith("A moderator has reviewed this story since you last saw it here");
+
+        StoryEditDTO now = (await new ClientStoryReadService(http).GetStoryForEditAsync(storyId))!;
+        now.StoryStatusId.Should().Be(StoryStatusEnum.Rejected);
+        (await client.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, now.RejectionReason)).Should().Be(StoryStatusEnum.Draft);
     }
 
     // ── Illegal moves ─────────────────────────────────────────────────────────────
@@ -317,7 +337,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
                 InterleavingCommandInterceptor.CreateService<ServerStoryWriteService>(scope, ConnectionString, moderatorApproves);
             await using (writeDb)
             {
-                (await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft))
+                (await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, null))
                         .Should().ThrowAsync<StoryValidationException>())
                     .Which.Errors.Should().ContainSingle(e => e.Contains("just changed"));
             }
@@ -341,7 +361,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
                 InterleavingCommandInterceptor.CreateService<ServerStoryWriteService>(scope, ConnectionString, moderatorTakesDown);
             await using (writeDb)
             {
-                await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft))
+                await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, null))
                     .Should().ThrowAsync<StoryValidationException>();
             }
         }
@@ -349,6 +369,30 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         moderatorTakesDown.Fired.Should().BeTrue();
         (await LoadAsync(storyId)).StoryStatusId.Should().Be(StoryStatusEnum.InProgress,
             "!IsTakenDown rides the conditional WHERE, so the frozen status survives the race");
+    }
+
+    [Fact]
+    public async Task Transition_RejectedAnewBetweenReadAndWrite_Throws_AndKeepsTheReasonNobodyHasRead()
+    {
+        int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Rejected);
+        await UpdateStoryAsync(storyId, u => u.SetProperty(s => s.TakedownReason, "Needs a summary."));
+        InterleavingCommandInterceptor moderatorRejectsAnew = new(ConnectionString, "UPDATE stories",
+            $"UPDATE stories SET takedown_reason = 'Still needs one.' WHERE story_id = {storyId}");
+
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            (ServerStoryWriteService write, ApplicationDbContext writeDb) =
+                InterleavingCommandInterceptor.CreateService<ServerStoryWriteService>(scope, ConnectionString, moderatorRejectsAnew);
+            await using (writeDb)
+            {
+                await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, "Needs a summary."))
+                    .Should().ThrowAsync<StoryValidationException>();
+            }
+        }
+
+        moderatorRejectsAnew.Fired.Should().BeTrue();
+        Story story = await LoadAsync(storyId);
+        (story.StoryStatusId, story.TakedownReason).Should().Be((StoryStatusEnum.Rejected, "Still needs one."));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -377,7 +421,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IStoryWriteService write = scope.ServiceProvider.GetRequiredService<IStoryWriteService>();
-        return await write.TransitionStatusAsync(storyId, target);
+        return await write.TransitionStatusAsync(storyId, target, null);
     }
 
     private async Task<Story> LoadAsync(int storyId)

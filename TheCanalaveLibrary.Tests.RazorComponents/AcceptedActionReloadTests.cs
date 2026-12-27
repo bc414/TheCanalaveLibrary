@@ -133,9 +133,9 @@ public class AcceptedActionReloadTests
             new("restore a dismissed tag", typeof(TagAdoptionsPage), [], "GetMyAdoptionIndexAsync",
                 change<TagAdoptionsPage>(p => p.Summaries = [p.Summaries![0] with { IsDismissed = true }]), Press("Restore")),
             new("request an account's review", typeof(SettingsPage), [], "GetMyExternalAccountsAsync",
-                Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me")))),
+                Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me", null)))),
             new("request a link's review", typeof(StoryEditorPage), story, "GetStoryForEditAsync",
-                Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(71))),
+                Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync((71, null)))),
             new("save a chapter", typeof(ChapterEditorPage), chapter, "GetChapterForEditAsync",
                 change<ChapterEditorPage>(p => p.EditSource = p.EditSource! with { IsPublished = true }), cut => cut.Find("form").Submit()),
             new("publish a chapter", typeof(ChapterEditorPage), chapter, "GetChapterForEditAsync", Press("Publish")),
@@ -435,7 +435,7 @@ public class AcceptedActionReloadTests
         new("a selection's sharing", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync", Press("Load saved"), Share(0)),
         new("a selection's copy", typeof(ProfilePage), OnTheSelectionsTab, "GetPublicSelectionsByUserAsync", Press("Add to my filters")),
         new("a story's status", typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetStoryForEditAsync",
-            Raise<StoryLifecyclePanel>(p => p.OnTransition.InvokeAsync(StoryStatusEnum.PendingApproval))),
+            Raise<StoryLifecyclePanel>(p => p.OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, null)))),
         new("a link's review", typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetMyExternalAccountsAsync", RequestReview(71)),
         new("a default version", typeof(ChapterEditorPage), OnAChapter, "GetChapterForEditAsync", Press("Set as default")),
     ];
@@ -445,12 +445,12 @@ public class AcceptedActionReloadTests
 
     /// <summary>Asks for the review of one of a story's links, 71 or 72.</summary>
     private static Action<IRenderedComponent<DynamicComponent>> RequestReview(int linkId) =>
-        Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync(linkId));
+        Raise<StoryPropertiesForm>(f => f.OnRequestLinkVerification.InvokeAsync((linkId, null)));
 
     private static Action<IRenderedComponent<DynamicComponent>> RemoveAVouch(int userId) => Raise<ProfileBanner>(b => b.OnRemoveVouch.InvokeAsync(userId));
 
     private static readonly Action<IRenderedComponent<DynamicComponent>> RequestAnAccount =
-        Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me")));
+        Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me", null)));
 
     private static readonly Action<IRenderedComponent<DynamicComponent>> RemoveAReveal =
         Raise<RevealManagementList>(l => l.OnRemove.InvokeAsync(l.Items[0]));
@@ -1539,7 +1539,7 @@ public class AcceptedActionReloadTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SettingsPage), new Route());
         await desk.SettleAsync();
         Action<IRenderedComponent<DynamicComponent>> request =
-            Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me")));
+            Raise<ExternalAccountsSettingsForm>(f => f.OnSubmitAccount.InvokeAsync(new(1, "https://example.org/me", "me", null)));
 
         desk.RefuseNext(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync), new InvalidOperationException("A fault."));
         request(cut);

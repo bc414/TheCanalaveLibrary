@@ -61,6 +61,7 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
 
     private static readonly string
         Remove = SetRecommendation(RecommendationStatusEnum.Rejected),
+        Ask = $"UPDATE recommendations SET status_id = {(short)RecommendationStatusEnum.NeedsRevision}, revision_request_note = 'Reword it'",
         Correct = "SELECT 1 FROM recommendations FOR NO KEY UPDATE; UPDATE recommendation_details SET text = '<p>corrected</p>'",
         Accept = $"UPDATE story_acknowledgments SET status_id = {(short)StoryAcknowledgmentStatus.Accepted}",
         Decline = $"UPDATE story_acknowledgments SET status_id = {(short)StoryAcknowledgmentStatus.Declined}",
@@ -84,6 +85,7 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
     {
         ["a revision beside a removal"] = (SetRecommendation(RecommendationStatusEnum.NeedsRevision), Remove, t => t.EditAsync()),
         ["an edit beside a removal"] = ("", Remove, t => t.EditAsync()),
+        ["an edit beside a request for a revision"] = ("", Ask, t => t.EditAsync()),
         ["a delete beside a removal"] = ("", Remove, t => t.RecommendAsync(t._memberId, s => s.DeleteAsync(t._recommendationId))),
         ["a Hidden Gem beside a removal"] = ("", Remove, t => t.RecommendAsync(t._memberId, s => s.SetHiddenGemAsync(t._recommendationId, true))),
         ["a spotlight beside a removal"] = ("", Remove, t => t.RecommendAsync(t._authorId, s => s.SetHighlightedByAuthorAsync(t._recommendationId, true))),
@@ -157,7 +159,7 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
     }
 
     private Task EditAsync() => RecommendAsync(_memberId, s => s.EditAsync(
-        new(_recommendationId, $"<p>{new string('a', RecommendationConstants.MinLength)}</p>")));
+        new(_recommendationId, $"<p>{new string('a', RecommendationConstants.MinLength)}</p>", null)));
 
     private Task AskRevisionAsync() => RecommendAsync(_authorId, s => s.RequestRevisionAsync(_recommendationId, "Too short", SeededRecommendation));
 

@@ -197,7 +197,7 @@ public class ServerStoryWriteService(
         await writeDb.SaveChangesAsync();
     }
 
-    public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus)
+    public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, string? rejectionReasonShown)
     {
         int userId = ActiveUser.RequireUserId();
 
@@ -211,6 +211,7 @@ public class ServerStoryWriteService(
                 s.AuthorId,
                 s.StoryStatusId,
                 s.IsTakenDown,
+                s.TakedownReason,
                 PostApprovalStatus = s.StoryDetail.PostApprovalStatus,
                 ApprovedStorySubmissions = s.Author != null ? s.Author.ApprovedStorySubmissions : 0,
                 CanAutoApprove = s.Author != null && s.Author.CanAutoApprove,
@@ -243,17 +244,23 @@ public class ServerStoryWriteService(
         StoryStatusEnum result = resolved.ResultingStatus;
         if (result == current)
             return current; // no-op: same-status request writes nothing
+        // The reason is shown only while the story is Rejected, so a Withdraw pressed since would hide it unread.
+        if (current == StoryStatusEnum.Rejected && story.TakedownReason != rejectionReasonShown)
+            throw new StoryValidationException(
+                ["A moderator has reviewed this story since you last saw it here and didn't approve it, so nothing was changed. Read the reason, then return it to draft."]);
 
         // ONE conditional update, guarded on the status just read — a concurrent change (a
         // moderator's approve/reject, the author's other tab) makes it affect 0 rows instead of
         // silently overwriting (lost-update guard; layer2-services.md §"Story Lifecycle").
         // !IsTakenDown rides the same WHERE, so a takedown landing between the read and this write
-        // affects 0 rows too. Deliberately untouched: LastUpdatedDate (a status move is not a content
+        // affects 0 rows too, and the reason rides it for a story rejected anew in between, for another one.
+        // Deliberately untouched: LastUpdatedDate (a status move is not a content
         // update — touching it would reopen the unpublish/republish bump vector) and IsTakenDown
         // itself (read, never written).
         DateTime now = DateTime.UtcNow;
         IQueryable<Story> guarded = writeDb.Stories
-            .Where(s => s.StoryId == storyId && s.StoryStatusId == current && !s.IsTakenDown);
+            .Where(s => s.StoryId == storyId && s.StoryStatusId == current && !s.IsTakenDown
+                        && (current != StoryStatusEnum.Rejected || s.TakedownReason == rejectionReasonShown));
 
         int affected = await WriteTransaction.RunAsync(writeDb, () =>
         {

@@ -82,7 +82,7 @@ public class ExternalVerificationEndpointsTests(PostgresFixture postgres) : Inte
         SetActiveUser(authorId);
         using (IServiceScope scope = Factory.Services.CreateScope())
             await scope.ServiceProvider.GetRequiredService<IExternalVerificationWriteService>()
-                .SubmitAccountForVerificationAsync(new AddExternalAccountRequest(1, "https://example-platform-1.test/users/x", "x"));
+                .SubmitAccountForVerificationAsync(new AddExternalAccountRequest(1, "https://example-platform-1.test/users/x", "x", null));
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
         ClientExternalVerificationWriteService client = new(Factory.CreateClient());
         PendingAccountVerificationDto pending = (await client.GetPendingAccountVerificationsAsync()).Single();
