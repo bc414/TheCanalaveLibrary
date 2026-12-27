@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0522
+next id: TA-0524
 
 ## Entries
 
@@ -1472,4 +1472,16 @@ next id: TA-0522
 - do: deleting an account takes each like it gave off the count shown on the comment, the blog post or the recommendation, right after the delete is committed
 - why: the like rows go with the account by the foreign key while `UserDeletionService` moves no like count, though each like and unlike does and the daily recompute counts the rows, so what the account liked shows a like more than it has until that pass; found on 2026-12-27 by TA-0061's finisher, by reading, not driven, older than that item, which corrected the counts on members' profiles
 - code: TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Server/Profiles/ContentCounterRecalculator.cs
+- added: 2026-12-27
+
+### TA-0522 · bug · What was last typed in a long form is lost on Log out, a reload or a step back past the page's document
+- do: what is typed and not saved in a story's, a chapter's, a blog post's or an announcement's form is on the device, or the browser asks before it goes, also when the page goes by a way Blazor does not hear of: Log out, a reload, another address typed, a closed tab, a step back to a page from before the document was loaded; a form that is untouched or whose save was accepted is left without a question
+- why: `DraftAutosave` backs the form up every ten seconds and as Blazor's own navigation leaves the page, so on these ways out up to ten seconds of typing go without a word, all of it where the page was opened less than ten seconds before; seen on 2026-12-27 by TA-0446's correctness reviewer in WebAssembly, where neither a step back to the previous document nor Log out left a draft on the device, the other ways by reading; the editor of a version just added is such a document of its own; older than that item
+- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/device-store.js, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor
+- added: 2026-12-27
+
+### TA-0523 · bug · Archive, or a new message sent, takes away a reply that is being typed
+- do: on /messages, Archive or Unarchive of the open conversation and the Send of a new message take no reply typed in the open conversation's box away without a word: the member is asked first, or finds the reply in its box when the conversation is opened next; an empty box is not asked about
+- why: the accepted archive leaves the conversation for /messages and the new message opens its own conversation, each over the open one's reply box, whose text is kept nowhere; seen on 2026-12-27 by TA-0446's correctness reviewer in WebAssembly for Archive, the new message by its and the finisher's reading; TA-0376 is about a reply that was sent and refused; older than TA-0446, whose correction does not serve here, since a reply has no backup on the device
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor
 - added: 2026-12-27
