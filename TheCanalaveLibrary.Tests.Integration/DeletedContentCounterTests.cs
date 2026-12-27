@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -176,7 +178,111 @@ public class DeletedContentCounterTests(PostgresFixture postgres) : IntegrationT
         await NothingIsCorrectedAsync();
     }
 
+    /// <summary>What an account liked, and what it said had helped it, stay, and their own counts lose it.</summary>
+    [Fact]
+    public async Task AnAccount_GoesFromTheCountsOfWhatItLiked_AndOfTheRecommendationThatHelpedIt()
+    {
+        ChapterComment unliked = On(_keptChapterId, _authorId);
+        await AddAsync(unliked);
+        (long commentId, int postId, int recommendationId) = await SeedLikedByAsync(_otherId, _thirdId);
+        await ReconcileContentAsync();
+        (await LikesAsync()).Should().Be((2, 0, 2, 2, 2));
+
+        await InScopeAsync<UserDeletionService>(async s => (await s.DeleteUserAsync(_thirdId)).Should().BeTrue());
+
+        (await LikesAsync()).Should().Be((1, 0, 1, 1, 1));
+        (await ReconcileContentAsync()).Should().Be(new ContentCounterRecalcResult(0));
+
+        async Task<(int Comment, int Unliked, int Post, int Recommendation, int Helped)> LikesAsync()
+        {
+            using IServiceScope scope = Factory.Services.CreateScope();
+            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Recommendation rec = await db.Recommendations.SingleAsync(r => r.RecommendationId == recommendationId);
+            return ((await db.BaseComments.SingleAsync(c => c.CommentId == commentId)).LikeCount,
+                (await db.BaseComments.SingleAsync(c => c.CommentId == unliked.CommentId)).LikeCount,
+                (await db.BlogPosts.SingleAsync(b => b.BlogPostId == postId)).LikeCount, rec.LikeCount, rec.SuccessfulRecCount);
+        }
+    }
+
+    /// <summary>What a member takes back moves its count, so the deletion under way does not move it again.</summary>
+    [Theory]
+    [InlineData("DELETE FROM followed_users", "UPDATE user_stats SET follower_count = 0")]
+    [InlineData("UPDATE user_story_interactions SET is_favorite = false", "UPDATE user_stats SET favorites_on_stories = 0")]
+    [InlineData("DELETE FROM comment_likes", "UPDATE base_comments SET like_count = 0")]
+    [InlineData("DELETE FROM blog_post_likes", "UPDATE base_blog_posts SET like_count = 0")]
+    [InlineData("DELETE FROM recommendation_likes", "UPDATE recommendations SET like_count = 0")]
+    public async Task WhatIsTakenBackWhileItsAccountIsDeleted_GoesOffItsCountOnce(string takeBack, string count)
+    {
+        await SeedFollowAsync(_thirdId, _authorId);
+        await FavoriteAsync(_thirdId, _keptStoryId);
+        await SeedLikedByAsync(_thirdId);
+        await ReconcileContentAsync();
+        await ReconcileAsync();
+
+        await WhileUncommittedAsync($"{takeBack} WHERE user_id = {_thirdId}; {count};",
+            () => InScopeAsync<UserDeletionService>(s => s.DeleteUserAsync(_thirdId)));
+
+        (await ReconcileContentAsync()).Should().Be(new ContentCounterRecalcResult(0));
+        await NothingIsCorrectedAsync();
+    }
+
+    /// <summary>
+    /// A row that goes with an account by the foreign key moves no count by itself: once an account's follows and
+    /// favorites were seen to, its likes still stayed counted. A counter new to this list, which is of all but the open
+    /// reports', is moved in <see cref="UserDeletionService"/> and asked for above, unless it goes with the account too.
+    /// </summary>
+    [Fact]
+    public async Task EveryCounterOfWhatGoesWithAnAccount_IsKnown()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        List<string> gone = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.SqlQuery<string>($"""
+            WITH RECURSIVE gone(id) AS (
+                SELECT '"AspNetUsers"'::regclass::oid
+                UNION
+                SELECT f.conrelid FROM pg_constraint f JOIN gone ON f.confrelid = gone.id
+                WHERE f.contype = 'f' AND f.confdeltype = 'c')
+            SELECT c.relname::text AS "Value" FROM gone JOIN pg_class c ON c.oid = gone.id
+            """).ToListAsync();
+
+        new[] { typeof(UserStatRecalculator), typeof(ContentCounterRecalculator) }
+            .SelectMany(recalculator => recalculator.GetFields(BindingFlags.NonPublic | BindingFlags.Static))
+            .Where(f => f.IsLiteral && f.Name.EndsWith("Agg") && Regex.Matches((string)f.GetRawConstantValue()!, @"\b(?:FROM|JOIN) (\w+)")
+                .Any(table => gone.Contains(table.Groups[1].Value)))
+            .Select(f => f.Name)
+            .Should().BeEquivalentTo(
+            [
+                "FollowerCountAgg", "AuthorsFollowedAgg", "FavoritesOnStoriesAgg", // moved
+                "CommentLikesAgg", "BlogPostLikesAgg", "RecommendationLikesAgg", "RecommendationSuccessesAgg", // moved
+                "RecommendationSuccessesEarnedAgg", // left to the daily recompute (owner ruling)
+                // The account's own, which go with it.
+                "StoriesReadAgg", "StoriesInProgressAgg", "StoriesIgnoredAgg", "GroupsJoinedAgg", "ChaptersReadAgg", "WordsReadAgg",
+                "RecommendationsFoundUsefulAgg", "AcknowledgedAsBetaReaderCountAgg",
+            ], "until the daily recompute each other counter would count what went with the account");
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────
+
+    /// <summary>A comment, a blog post and a recommendation that each of them likes, the recommendation having helped them.</summary>
+    private async Task<(long CommentId, int PostId, int RecommendationId)> SeedLikedByAsync(params int[] userIds)
+    {
+        ChapterComment comment = On(_keptChapterId, _authorId);
+        await AddAsync(comment);
+        int postId = await SeedProfileBlogPostAsync(_authorId);
+        int recommendationId = await SeedRecommendationAsync(null, _keptStoryId);
+        foreach (int userId in userIds)
+            await AddAsync(
+                new CommentLike { CommentId = comment.CommentId, UserId = userId },
+                new BlogPostLike { BlogPostId = postId, UserId = userId },
+                new RecommendationLike { RecommendationId = recommendationId, UserId = userId },
+                new RecommendationSuccess { RecommendationId = recommendationId, UserId = userId, DateRecorded = DateTime.UtcNow });
+        return (comment.CommentId, postId, recommendationId);
+    }
+
+    private async Task<ContentCounterRecalcResult> ReconcileContentAsync()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ContentCounterRecalculator>().RecalculateAllAsync();
+    }
 
     private sealed record Counts(int Stories = 0, long Words = 0, int Posts = 0, int Comments = 0, int RecsGiven = 0,
         int RecsReceived = 0, int Followers = 0, int Following = 0, int Groups = 0, int Favorites = 0, int Read = 0,

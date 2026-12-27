@@ -2187,14 +2187,19 @@ covers both `DisplayOrder > 0` and the zero-count rule, so a new display site ne
 it: a story with its words, its recommendations (its author's count and their givers'), its comments and what
 readers did with it (`StoriesRead`, `StoriesInProgress` and `StoriesIgnored`, and its author's
 `FavoritesOnStories`); a blog post of any subtype with its comments; a recommendation; a comment; and, with an
-account, the comments on its profile, the follows both ways and its favorites. `DeletedContentCounters`
-(`Server/Profiles/`) does it for a member's own delete and for a moderator's alike, from what `TptDelete` read
-or removed. `UncountedWriteTests` (Unit) finds a method that adds or deletes a counted row and moves no count,
-never one that moves only some of them.
+account, the comments on its profile, the follows both ways, its favorites, and, off the counts of what they
+were given to, its likes and the recommendations it said had helped it. `DeletedContentCounters`
+(`Server/Profiles/`) does it for content, for a member's own delete and for a moderator's alike, from what
+`TptDelete` read or removed; `UserDeletionService` does it for an account, from what its own statements removed,
+never leaving a row that stands in a count of what stays to the cascade. `UncountedWriteTests` (Unit) finds a
+method that adds or deletes a row counted for a member and moves no count, never one that moves only some of
+them; `DeletedContentCounterTests` (Integration) refuses a counter over what goes with an account by the
+cascade that its list does not name.
 
 **Left to the reconciler, which lowers each count to the extant rows on its next pass:**
 - what the counter ruling names as needing no code (`.claude/rules/layers/services.md` §"Counter recompute
-  principle"), the comments of a deleted chapter among them;
+  principle"), the comments of a deleted chapter and the `RecommendationSuccessesEarned` of those whose
+  recommendations had helped a deleted account among them;
 - the counters that only the reconciler fills.
 
 ### Counter mutation rule — all denormalized counters

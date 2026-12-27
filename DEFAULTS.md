@@ -448,10 +448,10 @@ next id: DF-0079
 - code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor
 - taken: 2026-12-26
 
-### DF-0076 · convention · When a hard delete lowers the counts on members' profiles
-- default: right after its commit, whoever deletes: every row that goes comes off the count of each member it stood in, as `DeletedContentCounters` does, and only what the counter ruling lets fall without code, and a counter that nothing but the daily recompute fills, waits for that recompute
-- why: until then a profile counts what is gone, beside a list without it; `UncountedWriteTests` finds a method that adds or deletes a counted row and moves no count, but not one that moves only some of them
-- code: TheCanalaveLibrary.Server/Profiles/DeletedContentCounters.cs, TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Tests.Unit/UncountedWriteTests.cs
+### DF-0076 · convention · When a hard delete lowers the counts that what it deletes stood in
+- default: right after its commit, whoever deletes: every row that goes comes off each count it stood in, a member's or, as a deleted account's likes do, that of content which stays; only what the counter ruling lets fall without code, and a counter that nothing but the daily recompute fills, waits for that recompute
+- why: until then a profile counts what is gone, beside a list without it, and what a deleted account liked shows a like more than it has; `DeletedContentCounterTests` names every counter of what goes with an account, but for other deletes `UncountedWriteTests` finds only a method that moves no count at all for a member's row, not one that moves some, nor a row counted for content alone
+- code: TheCanalaveLibrary.Server/Profiles/DeletedContentCounters.cs, TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Tests.Unit/UncountedWriteTests.cs, TheCanalaveLibrary.Tests.Integration/DeletedContentCounterTests.cs
 - taken: 2026-12-27
 
 ### DF-0077 · unseen · Whether a page is left though what is typed in its long form could not be kept on the device

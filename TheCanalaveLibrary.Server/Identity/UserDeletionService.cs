@@ -25,7 +25,8 @@ namespace TheCanalaveLibrary.Server;
 /// user's conversation rows are locked before the delete, so two participants deleting at once are
 /// serialized and the second one's emptiness check sees the first one's delete.</item>
 /// <item><b>After the commit</b>, outside the execution strategy, it takes the comments on the user's profile,
-/// the follows of and by them and their favorites off the other members' counts, and deletes the user's avatar blob
+/// the follows of and by them and their favorites off the other members' counts, and their likes and their word that a
+/// recommendation helped them off the counts shown on what they gave them to, and deletes the user's avatar blob
 /// (owner ruling): the path is captured inside the transaction, since the row that names it goes
 /// with the user, and the delete is best-effort, with the daily orphan sweep as the backstop. The covers
 /// of the user's stories stay: the stories survive anonymized.</item>
@@ -51,9 +52,11 @@ public class UserDeletionService(
         // delete cannot roll back with a failed commit.
         string? avatarPath = null;
 
-        // Whose counts the rows that go with the account stood in, as the committed attempt saw them.
+        // Whose and what content's counts the rows that go with the account stood in, as the committed attempt saw them.
         List<int?> wallCommentWriters = [], favoritedAuthors = [];
         List<int> followers = [], followed = [];
+        List<long> likedComments = [];
+        List<int> likedBlogPosts = [], likedRecommendations = [], helpfulRecommendations = [];
 
         bool deleted = await WriteTransaction.RunAsync(writeDb, async () =>
         {
@@ -117,15 +120,25 @@ public class UserDeletionService(
                 .ToListAsync();
             writeDb.FollowedUsers.RemoveRange(followsOnUser);
             followers = [.. followsOnUser.Select(f => f.UserId)];
-            // The user's own follows and favorites cascade; read for the counts they stood in.
-            followed = await writeDb.FollowedUsers
-                .Where(f => f.UserId == userId)
-                .Select(f => f.FollowedUserId)
-                .ToListAsync();
-            favoritedAuthors = await writeDb.UserStoryInteractions
-                .Where(i => i.UserId == userId && i.IsFavorite)
-                .Select(i => i.Story.AuthorId)
-                .ToListAsync();
+            // The user's own follows, favorites and likes, and their word that a recommendation helped them, would
+            // cascade. Deleted here instead, so that each count loses exactly what this took: a follow, a favorite or
+            // a like taken back at this moment has moved its count itself.
+            followed = await writeDb.Database.SqlQuery<int>(
+                $"""DELETE FROM followed_users WHERE user_id = {userId} RETURNING followed_user_id AS "Value" """).ToListAsync();
+            favoritedAuthors = await writeDb.Database.SqlQuery<int?>(
+                $"""
+                DELETE FROM user_story_interactions i USING stories s
+                WHERE i.user_id = {userId} AND i.is_favorite AND s.story_id = i.story_id
+                RETURNING s.author_id AS "Value"
+                """).ToListAsync();
+            likedComments = await writeDb.Database.SqlQuery<long>(
+                $"""DELETE FROM comment_likes WHERE user_id = {userId} RETURNING comment_id AS "Value" """).ToListAsync();
+            likedBlogPosts = await writeDb.Database.SqlQuery<int>(
+                $"""DELETE FROM blog_post_likes WHERE user_id = {userId} RETURNING blog_post_id AS "Value" """).ToListAsync();
+            likedRecommendations = await writeDb.Database.SqlQuery<int>(
+                $"""DELETE FROM recommendation_likes WHERE user_id = {userId} RETURNING recommendation_id AS "Value" """).ToListAsync();
+            helpfulRecommendations = await writeDb.Database.SqlQuery<int>(
+                $"""DELETE FROM recommendation_successes WHERE user_id = {userId} RETURNING recommendation_id AS "Value" """).ToListAsync();
 
             // --- 4. HANDLE 'Vouch' CONFLICT ---
             // Rule: Vouch.VouchedUserId is set to 'Restrict' (VouchingUserId side is Cascade).
@@ -208,7 +221,7 @@ public class UserDeletionService(
             return true;
         });
 
-        // --- 9. MOVE THE COUNTERS OF THE MEMBERS WHO STAY ---
+        // --- 9. MOVE THE COUNTERS OF THE MEMBERS AND THE CONTENT THAT STAY ---
         if (deleted)
         {
             await DeletedContentCounters.CommentsAsync(logger, writeDb, userId, wallCommentWriters);
@@ -219,6 +232,18 @@ public class UserDeletionService(
             await PostCommitCounter.MoveAsync(logger, nameof(UserStat.FollowerCount), userId, () => writeDb.UserStats
                 .Where(us => followed.Contains(us.UserId))
                 .ExecuteUpdateAsync(s => s.SetProperty(us => us.FollowerCount, us => us.FollowerCount - 1)));
+            await PostCommitCounter.MoveAsync(logger, nameof(BaseComment.LikeCount), userId, () => writeDb.BaseComments
+                .Where(c => likedComments.Contains(c.CommentId))
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.LikeCount, c => c.LikeCount - 1)));
+            await PostCommitCounter.MoveAsync(logger, nameof(BaseBlogPost.LikeCount), userId, () => writeDb.BlogPosts
+                .Where(b => likedBlogPosts.Contains(b.BlogPostId))
+                .ExecuteUpdateAsync(s => s.SetProperty(b => b.LikeCount, b => b.LikeCount - 1)));
+            await PostCommitCounter.MoveAsync(logger, nameof(Recommendation.LikeCount), userId, () => writeDb.Recommendations
+                .Where(r => likedRecommendations.Contains(r.RecommendationId))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.LikeCount, r => r.LikeCount - 1)));
+            await PostCommitCounter.MoveAsync(logger, nameof(Recommendation.SuccessfulRecCount), userId, () => writeDb.Recommendations
+                .Where(r => helpfulRecommendations.Contains(r.RecommendationId))
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.SuccessfulRecCount, r => r.SuccessfulRecCount - 1)));
         }
 
         // --- 10. DELETE THE AVATAR BLOB (owner ruling) ---

@@ -143,7 +143,9 @@ The corrected lists (`.claude/rules/features/account-deletion.md`):
   progress), likes, recommendation-success credits, custom lists, saved tag selections, badges, group
   memberships, content reveals, the notifications they received, their conversation-participant rows,
   the follows they made, the vouches they gave, co-author / beta-reader / acknowledgment credits,
-  tag-adoption states and verified external identities.
+  tag-adoption states and verified external identities. The favorites, the likes, the success credits and
+  the follows they made stand in the counts of what stays, so the service deletes those itself, just
+  before, and takes exactly what went off its count (`layer2-services.md` §"What a hard delete takes off").
 - **Destroyed or nulled by the service** (the RESTRICT edges, resolved before the delete): comments
   other people left on their profile (through `TptDelete`), follows and vouches they received, and the
   source of the notifications they caused (nulled; the recipient keeps the notification).
