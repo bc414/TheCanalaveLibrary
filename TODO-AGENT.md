@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0524
+next id: TA-0525
 
 ## Entries
 
@@ -1484,4 +1484,10 @@ next id: TA-0524
 - do: on /messages, Archive or Unarchive of the open conversation and the Send of a new message take no reply typed in the open conversation's box away without a word: the member is asked first, or finds the reply in its box when the conversation is opened next; an empty box is not asked about
 - why: the accepted archive leaves the conversation for /messages and the new message opens its own conversation, each over the open one's reply box, whose text is kept nowhere; seen on 2026-12-27 by TA-0446's correctness reviewer in WebAssembly for Archive, the new message by its and the finisher's reading; TA-0376 is about a reply that was sent and refused; older than TA-0446, whose correction does not serve here, since a reply has no backup on the device
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor
+- added: 2026-12-27
+
+### TA-0524 · bug · A blog post's editor shows an empty Linked Story box while that story is taken down
+- do: the editor of a blog post whose linked story a moderator has taken down shows which story the post links, by its title, and that readers do not see it, with `— none —` to take the link off; a save that leaves the box alone keeps the link, as it does now
+- why: the box offers the author's stories without those taken down, so nothing in it is selected and the author cannot tell this post from one that links no story, while each save sends the stored link again; seen in the browser by TA-0324's builder on 2026-12-27
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor
 - added: 2026-12-27
