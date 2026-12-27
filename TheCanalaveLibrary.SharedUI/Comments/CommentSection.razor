@@ -194,7 +194,7 @@ else
         : EventCallback.Factory.Create<long>(this, id => _reportDialog.OpenAsync(ReportedEntityType.Comment, id));
 
     // Like and Reply, for signed-in viewers only too: both writes require a signed-in caller, and an
-    // anonymous Like reached ToggleLikeAsync's signed-in check and showed the generic error.
+    // anonymous Like reached SetLikeAsync's signed-in check and showed the generic error.
     private EventCallback<(long CommentId, bool Like)> LikeCallback => CurrentUserId is null
         ? default
         : EventCallback.Factory.Create<(long CommentId, bool Like)>(this, HandleLike);
@@ -447,7 +447,7 @@ else
 
         try
         {
-            LikeResultDto result = await Comments.ToggleLikeAsync(id);
+            LikeResultDto result = await Comments.SetLikeAsync(id, like);
             _likesSaved++;
             idx = _comments.FindIndex(c => c.CommentId == id);
             if (idx >= 0)

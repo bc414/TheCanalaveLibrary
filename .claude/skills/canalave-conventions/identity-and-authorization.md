@@ -229,8 +229,8 @@ row, diff it against the payload, and call the guard only if some bit goes **fal
 - **A clear path performs no parent existence check either** — `writeDb` sees hidden rows, so "hidden
   but real succeeds, absent 404s" is itself an oracle. A clear on a nonexistent parent is a silent no-op.
 
-*Toggles.* A toggle whose caller already holds the row (a like) is a clear by definition: an existing
-like row makes the call an unlike, which skips the guard; the row's FK proves the parent exists.
+*Likes.* The request says which it is: a like is a raise and is guarded, whether or not the row is
+there, and an unlike is a clear and skips the guard.
 
 *A clear's response is a read, and stays gated* (`.claude/rules/layers/services.md` §"Visibility
 gating: raises vs clears").

@@ -85,15 +85,15 @@ public interface ICommentWriteService : ICommentReadService
     Task<long> PostUserProfileCommentAsync(PostUserProfileCommentDto dto);
 
     /// <summary>
-    /// Toggles a like on a comment. Requires an authenticated user. Returns the new
-    /// <see cref="LikeResultDto"/> with the updated denormalized <c>LikeCount</c> and the
-    /// caller's new like state. No notification generated (§6.11 — anti-addictive design).
-    /// A new like requires the comment and the content hosting it to be visible to the caller; an
-    /// unlike (the caller already holds a like row) is a clear and always succeeds, even when the
-    /// comment or its context is now hidden (owner ruling). The response is a read and stays
-    /// gated: an unlike on a hidden comment returns <c>(LikeCount: 0, IsLiked: false)</c>.
+    /// Likes a comment or takes the like back, as <paramref name="isLiked"/> says, whatever is stored by then;
+    /// what is so already stays. Requires an authenticated user. Returns the stored denormalized
+    /// <c>LikeCount</c> and the caller's like state. No notification generated (§6.11 — anti-addictive design).
+    /// A like requires the comment and the content hosting it to be visible to the caller; an unlike is a
+    /// clear and always succeeds, even when the comment or its context is now hidden (owner ruling). The
+    /// response is a read and stays gated: an unlike on a hidden comment, as on a missing one, returns
+    /// <c>(LikeCount: 0, IsLiked: false)</c>.
     /// </summary>
-    /// <exception cref="KeyNotFoundException">Comment not found, or (liking only) not visible to the caller.</exception>
+    /// <exception cref="KeyNotFoundException">Liking only: comment not found or not visible to the caller.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task<LikeResultDto> ToggleLikeAsync(long commentId);
+    Task<LikeResultDto> SetLikeAsync(long commentId, bool isLiked);
 }

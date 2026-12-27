@@ -102,6 +102,21 @@ public class BlogPostPageTests : BunitContext
             .GetAttribute("href").Should().Be($"/user/{AuthorId}");
     }
 
+    // ── Like ──────────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("♡", true)]
+    [InlineData("♥", false)]
+    public async Task LikeClick_SendsWhatTheButtonSaid(string heart, bool isLiked)
+    {
+        _auth.SignInAs(ViewerId);
+        var cut = RenderPage(MakePost() with { IsLikedByCurrentUser = !isLiked });
+
+        await cut.FindAll("button").Single(b => b.TextContent.Contains(heart)).ClickAsync(new());
+
+        _blogService.SetLikeCalls.Should().Equal((1, isLiked));
+    }
+
     // ── Edit link (WU-TptHardDelete) ──────────────────────────────────────────────
 
     private static IElement? EditLink(IRenderedComponent<BlogPostPage> cut) =>
@@ -282,8 +297,13 @@ public class BlogPostPageTests : BunitContext
         public Task DeleteBlogPostAsync(int blogPostId) =>
             throw new NotImplementedException();
 
-        public Task<LikeResultDto> ToggleLikeAsync(int blogPostId) =>
-            Task.FromResult(new LikeResultDto(1, true));
+        public List<(int Id, bool IsLiked)> SetLikeCalls { get; } = [];
+
+        public Task<LikeResultDto> SetLikeAsync(int blogPostId, bool isLiked)
+        {
+            SetLikeCalls.Add((blogPostId, isLiked));
+            return Task.FromResult(new LikeResultDto(1, isLiked));
+        }
 
         public Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto) =>
             throw new NotImplementedException();

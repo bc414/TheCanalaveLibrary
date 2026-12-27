@@ -85,16 +85,16 @@ public interface IRecommendationWriteService : IRecommendationReadService
     Task UnblockAsync(int recommendationId);
 
     /// <summary>
-    /// Toggles a like on a recommendation. Returns the updated denormalized count and the
-    /// caller's new like state. No notification — anti-addictive design (§6.11).
-    /// A new like requires the recommendation to be visible to the caller; an unlike (the
-    /// caller already holds a like row) is a clear and always succeeds, even when it or its story is
-    /// now hidden (owner ruling). The response is a read and stays gated: an unlike of a hidden
-    /// one returns <c>(LikeCount: 0, IsLiked: false)</c>.
+    /// Likes a recommendation or takes the like back, as <paramref name="isLiked"/> says, whatever is stored
+    /// by then; what is so already stays. Returns the stored denormalized count and the caller's like state.
+    /// No notification — anti-addictive design (§6.11).
+    /// A like requires the recommendation to be visible to the caller; an unlike is a clear and always
+    /// succeeds, even when it or its story is now hidden (owner ruling). The response is a read and stays
+    /// gated: an unlike of a hidden one, as of a missing one, returns <c>(LikeCount: 0, IsLiked: false)</c>.
     /// </summary>
-    /// <exception cref="KeyNotFoundException">Recommendation not found, or (liking only) not visible to the caller.</exception>
+    /// <exception cref="KeyNotFoundException">Liking only: recommendation not found or not visible to the caller.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    Task<LikeResultDto> ToggleLikeAsync(int recommendationId);
+    Task<LikeResultDto> SetLikeAsync(int recommendationId, bool isLiked);
 
     /// <summary>
     /// Sets or clears the Hidden Gem designation on a recommendation. Recommender-only.

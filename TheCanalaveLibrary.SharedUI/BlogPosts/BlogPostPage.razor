@@ -9,8 +9,8 @@
 
 @* Read-only blog-post view page. Slug is cosmetic — only BlogPostId (int) is the key.
    Pattern 1: separate view and edit pages (identity-and-authorization.md "Two content-editing patterns, by content weight").
-   Injects IBlogPostWriteService (which : IBlogPostReadService) so the authenticated like-toggle
-   can call ToggleLikeAsync. Author-only affordances (Edit link, profile posts only) are controlled by @if (isAuthor);
+   Injects IBlogPostWriteService (which : IBlogPostReadService) so the authenticated like
+   can call SetLikeAsync. Author-only affordances (Edit link, profile posts only) are controlled by @if (isAuthor);
    the server gate is the real authority (layer3.5-structure.md §"Owner-Conditional Edit Affordances").
    Anonymous visitors can view published posts — no @attribute [Authorize] here.
    [PersistentState] on Post and Polls eliminates the prerender→interactive double-fetch flicker;
@@ -359,7 +359,7 @@ else
 
         try
         {
-            LikeResultDto result = await BlogPostService.ToggleLikeAsync(BlogPostId);
+            LikeResultDto result = await BlogPostService.SetLikeAsync(BlogPostId, newLiked);
             if (load != _loads) return;
             _likeCount = result.LikeCount;
             _isLiked   = result.IsLiked;

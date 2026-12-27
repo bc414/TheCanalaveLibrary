@@ -147,10 +147,10 @@ public class CommentReadServiceTests(PostgresFixture postgres) : IntegrationTest
         // Post as authenticated _userId (already set in InitializeAsync).
         long id = await CallPostAsync(_chapterId, "<p>Like check</p>");
 
-        // Toggle like as the same user.
+        // Like as the same user.
         using IServiceScope likeScope = Factory.Services.CreateScope();
         ICommentWriteService writeSvc = likeScope.ServiceProvider.GetRequiredService<ICommentWriteService>();
-        await writeSvc.ToggleLikeAsync(id);
+        await writeSvc.SetLikeAsync(id, true);
 
         // Read as the liker → IsLikedByCurrentUser = true.
         CommentPageDto asLiker = await CallGetAsync(_chapterId, page: 1, pageSize: 100);

@@ -334,7 +334,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
             .Should().Be(0, "the bit was already set by the winner, so this card did not set it (the owner ruling's defining sentence)");
     }
 
-    // ── Atomic counters: VersionCount (owner ruling) and the like toggles' landed value ──
+    // ── Atomic counters: VersionCount (owner ruling) and the likes' landed value ─────────
 
     [Fact]
     public async Task AddAlternateVersion_AConcurrentIncrementLandingBeforeTheIncrement_IsNotLost()
@@ -371,8 +371,8 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         long commentId = await SeedCommentOnAPublishedChapterAsync();
         int otherLiker = await SeedUserAsync("OtherLiker");
 
-        // Another user's like (row + counter) lands between this call's load of the comment
-        // (LikeCount 0) and its own counter statement. The old return was "loaded value + delta" = 1.
+        // Another user's like (row + counter) lands just before this call's own counter statement.
+        // The old return was "loaded value + delta" = 1.
         SetActiveUser(_readerId);
         InterleavingCommandInterceptor interceptor = new(ConnectionString, "UPDATE base_comments",
             interleavedSql: $"""
@@ -385,7 +385,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         LikeResultDto result;
         await using (writeDb)
         {
-            result = await svc.ToggleLikeAsync(commentId);
+            result = await svc.SetLikeAsync(commentId, true);
         }
         interceptor.Fired.Should().BeTrue();
 
@@ -411,7 +411,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         LikeResultDto result;
         await using (writeDb)
         {
-            result = await svc.ToggleLikeAsync(recId);
+            result = await svc.SetLikeAsync(recId, true);
         }
         interceptor.Fired.Should().BeTrue();
 
@@ -493,7 +493,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         SetActiveUser(_readerId);
         LikeResultDto result = await LoseRaceAsync<ServerCommentWriteService, LikeResultDto>("INSERT INTO comment_likes",
             $"INSERT INTO comment_likes (comment_id, user_id) VALUES ({commentId}, {_readerId});",
-            svc => svc.ToggleLikeAsync(commentId));
+            svc => svc.SetLikeAsync(commentId, true));
 
         result.Should().Be(new LikeResultDto(0, true), "liked, as alone; the competing raw insert counted nothing, so neither does the loser");
     }
@@ -509,7 +509,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         SetActiveUser(_readerId);
         LikeResultDto result = await LoseRaceAsync<ServerCommentWriteService, LikeResultDto>("DELETE FROM comment_likes",
             $"DELETE FROM comment_likes WHERE comment_id = {commentId} AND user_id = {_readerId};",
-            svc => svc.ToggleLikeAsync(commentId));
+            svc => svc.SetLikeAsync(commentId, false));
 
         result.Should().Be(new LikeResultDto(1, false));
     }
@@ -521,7 +521,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         SetActiveUser(_readerId);
         LikeResultDto result = await LoseRaceAsync<ServerRecommendationWriteService, LikeResultDto>("INSERT INTO recommendation_likes",
             $"INSERT INTO recommendation_likes (recommendation_id, user_id) VALUES ({recId}, {_readerId});",
-            svc => svc.ToggleLikeAsync(recId));
+            svc => svc.SetLikeAsync(recId, true));
 
         result.Should().Be(new LikeResultDto(0, true));
     }
@@ -537,7 +537,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         SetActiveUser(_readerId);
         LikeResultDto result = await LoseRaceAsync<ServerRecommendationWriteService, LikeResultDto>("DELETE FROM recommendation_likes",
             $"DELETE FROM recommendation_likes WHERE recommendation_id = {recId} AND user_id = {_readerId};",
-            svc => svc.ToggleLikeAsync(recId));
+            svc => svc.SetLikeAsync(recId, false));
 
         result.Should().Be(new LikeResultDto(1, false));
     }
@@ -549,7 +549,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         SetActiveUser(_readerId);
         LikeResultDto result = await LoseRaceAsync<ServerBlogPostWriteService, LikeResultDto>("INSERT INTO blog_post_likes",
             $"INSERT INTO blog_post_likes (blog_post_id, user_id) VALUES ({postId}, {_readerId});",
-            svc => svc.ToggleLikeAsync(postId));
+            svc => svc.SetLikeAsync(postId, true));
 
         result.Should().Be(new LikeResultDto(0, true));
     }
@@ -565,7 +565,7 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         SetActiveUser(_readerId);
         LikeResultDto result = await LoseRaceAsync<ServerBlogPostWriteService, LikeResultDto>("DELETE FROM blog_post_likes",
             $"DELETE FROM blog_post_likes WHERE blog_post_id = {postId} AND user_id = {_readerId};",
-            svc => svc.ToggleLikeAsync(postId));
+            svc => svc.SetLikeAsync(postId, false));
 
         result.Should().Be(new LikeResultDto(1, false));
     }

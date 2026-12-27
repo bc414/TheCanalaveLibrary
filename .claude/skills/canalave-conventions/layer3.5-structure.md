@@ -330,11 +330,11 @@ event it acts: `DEFAULTS.md`.
 
 What a press on one does, and why: `DEFAULTS.md`. The markup copies the value beside the button
 (`bool isPublic = Detail.IsPublic;`), the press hands on the other one (`@onclick="() => SetVisibilityAsync(!isPublic)"`),
-and the handler returns where the component already holds it; a leaf raises it with the id (`CommentItem.OnToggleLike`).
-A lambda that names the field or the parameter itself reads it only when the press comes. A row that is a record can be
-handed on itself, since it still holds what was drawn (`AddToCustomListMenuInner`). `OnOffButtonTests` of the unit tests
-finds a press that hands on nothing; its header says what it passes over. In a component test, `AsDrawn` presses a button
-as it was.
+and the handler returns where the component already holds it, and otherwise names it to the write (`SetLikeAsync(id, like)`);
+a leaf raises it with the id (`CommentItem.OnToggleLike`). A lambda that names the field or the parameter itself reads it
+only when the press comes. A row that is a record can be handed on itself, since it still holds what was drawn
+(`AddToCustomListMenuInner`). `OnOffButtonTests` of the unit tests finds a press that hands on nothing; its header says
+what it passes over. In a component test, `AsDrawn` presses a button as it was.
 
 ## Rich-Text Editor Shells — Separate Leaves, Not a Shared Abstraction
 

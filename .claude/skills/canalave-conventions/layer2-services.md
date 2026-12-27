@@ -1387,8 +1387,9 @@ pre-publication gate was rejected: `.claude/rules/features/recommendations.md`.
 concurrent requests can overshoot by a bounded amount, the next action at the limit is rejected, and
 there is deliberately no corrective sweeper (§"Check-then-act posture").
 
-**Like toggle (no notification):** `ToggleLikeAsync` returns the landed count and state so the UI
-reconciles optimistic state without a re-read. No notification fires on a recommendation like —
+**Like (no notification):** `SetLikeAsync` is told whether the button said Like or Unlike (why:
+`DEFAULTS.md`) and returns the landed count and state so the UI reconciles optimistic state without a
+re-read. No notification fires on a recommendation like —
 anti-addictive design (§6.11), same as `CommentLike`.
 
 ### Attribution — metadata on the Read-It-Later bit
@@ -2223,7 +2224,7 @@ callers reading the same stale value both produce the same written result: one i
 serializes correctly under any isolation level.
 
 - **Return the landed value by re-reading it.** A method that reports the new count (the three
-  like toggles) reads it back after the `ExecuteUpdateAsync`. It never returns "the value it loaded
+  like calls) reads it back after the `ExecuteUpdateAsync`. It never returns "the value it loaded
   plus delta", because that is a pre-update read and it is wrong under concurrency.
 - **An absolute recompute-on-write is not a ±delta and is permitted.** `RefreshStoryWordCountAsync`
   sets `Story.WordCount` to a freshly summed total rather than adding to it, so there is no lost update

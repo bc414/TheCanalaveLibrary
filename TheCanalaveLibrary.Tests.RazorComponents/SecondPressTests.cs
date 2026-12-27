@@ -429,7 +429,7 @@ public class SecondPressTests
         PollDto poll = new(7, "A poll", null, new(2026, 1, 1), null, false, PollResultsVisibility.Always, PollAnonymityMode.Public, 1, "author",
             false, 3, PollStatus.Open, true, true, [], false, 0, []);
         StoryCharacterRow character(int id) => new(new TagChipDto { TagId = id, TagName = $"Character {id}" }, new StoryCharacterDto { CharacterTagId = id });
-        (string, object?) liked = ("ToggleLikeAsync", new LikeResultDto(1, true));
+        (string, object?) liked = ("SetLikeAsync", new LikeResultDto(1, true));
         Action<IRenderedComponent<DynamicComponent>> oneRec = Change<RecommendationSection>(s => s.Recs = [Rec]);
 
         return

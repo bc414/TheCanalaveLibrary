@@ -637,7 +637,7 @@ public class StaleRowReloadTests : BunitContext
         CommentPageDto page = new([Comment(1), Comment(2)], 2);
         Script<ICommentWriteService>()
             .On(nameof(ICommentReadService.GetChapterCommentsAsync), Read(() => page))
-            .On(nameof(ICommentWriteService.ToggleLikeAsync), _ => Task.FromException<LikeResultDto>(new KeyNotFoundException()))
+            .On(nameof(ICommentWriteService.SetLikeAsync), _ => Task.FromException<LikeResultDto>(new KeyNotFoundException()))
             .On(nameof(ICommentWriteService.EditCommentAsync), Refuse(new KeyNotFoundException()))
             .On(nameof(ICommentWriteService.DeleteCommentAsync), Refuse(new KeyNotFoundException()));
         Services.AddSingleton<IReportSubmissionService>(new FakeReportSubmissionService());

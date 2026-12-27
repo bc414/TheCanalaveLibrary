@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// Integration tests for <see cref="IRecommendationWriteService"/> (WU29). Covers:
 /// min-length reject; auto-approve on submit; one-per-user unique-violation friendly error;
-/// edit/delete author-only + anonymous guard; like toggle count round-trip; Hidden-Gem reject-at-5;
+/// edit/delete author-only + anonymous guard; like and unlike counts; Hidden-Gem reject-at-5;
 /// highlight reject-at-5/story; RecordSuccessAsync idempotency + SuccessfulRecCount increment;
 /// attribution-source row; end-to-end Hidden-Gem → notification row.
 /// Tier: Integration (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
@@ -167,16 +167,16 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
     }
 
-    // ── ToggleLikeAsync ───────────────────────────────────────────────────────────
+    // ── SetLikeAsync ──────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task ToggleLike_FirstLike_IncreasesCountAndReturnsIsLikedTrue()
+    public async Task SetLike_FirstLike_IncreasesCountAndReturnsIsLikedTrue()
     {
         int id = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         // Like as author user.
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        LikeResultDto result = await CallToggleLikeAsync(id);
+        LikeResultDto result = await CallSetLikeAsync(id, true);
 
         result.IsLiked.Should().BeTrue();
         result.LikeCount.Should().Be(1);
@@ -186,25 +186,25 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     }
 
     [Fact]
-    public async Task ToggleLike_Unlike_DecreasesCountAndReturnsIsLikedFalse()
+    public async Task SetLike_Unlike_DecreasesCountAndReturnsIsLikedFalse()
     {
         int id = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
-        await CallToggleLikeAsync(id); // like
-        LikeResultDto result = await CallToggleLikeAsync(id); // unlike
+        await CallSetLikeAsync(id, true);
+        LikeResultDto result = await CallSetLikeAsync(id, false);
 
         result.IsLiked.Should().BeFalse();
         result.LikeCount.Should().Be(0);
     }
 
     [Fact]
-    public async Task ToggleLike_Anonymous_ThrowsInvalidOperation()
+    public async Task SetLike_Anonymous_ThrowsInvalidOperation()
     {
         int id = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
-        Func<Task> act = async () => await CallToggleLikeAsync(id);
+        Func<Task> act = async () => await CallSetLikeAsync(id, true);
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
@@ -909,11 +909,11 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
         await scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>().DeleteAsync(id);
     }
 
-    private async Task<LikeResultDto> CallToggleLikeAsync(int id)
+    private async Task<LikeResultDto> CallSetLikeAsync(int id, bool isLiked)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>()
-            .ToggleLikeAsync(id);
+            .SetLikeAsync(id, isLiked);
     }
 
     private async Task CallSetHiddenGemAsync(int id, bool isHiddenGem)

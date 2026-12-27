@@ -113,23 +113,20 @@ public class CommentSectionTests : BunitContext
 
     // ── Like (optimistic reconciliation) ─────────────────────────────────────────
 
-    [Fact]
-    public async Task CommentSection_LikeClick_CallsToggleLikeAsync()
+    [Theory]
+    [InlineData("Like comment", true)]
+    [InlineData("Unlike comment", false)]
+    public async Task CommentSection_LikeClick_SendsWhatTheButtonSaid(string label, bool isLiked)
     {
-        long commentId = 10L;
-        _fakeService.SetGetResult(new CommentPageDto(
-            [MakeComment(commentId)], 1));
-        _fakeService.SetLikeResult(new LikeResultDto(1, true));
+        _fakeService.SetGetResult(new CommentPageDto([MakeComment(10, isLiked: !isLiked)], 1));
 
         IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
             .Add(c => c.ChapterId, 1)
             .Add(c => c.CurrentUserId, 42));
 
-        IElement likeBtn = cut.Find("button[aria-label='Like comment']");
-        await likeBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+        await cut.Find($"button[aria-label='{label}']").ClickAsync(new());
 
-        _fakeService.ToggleLikeCalls.Should().Contain(commentId,
-            "ToggleLikeAsync must be called with the clicked comment's id");
+        _fakeService.SetLikeCalls.Should().Equal((10L, isLiked));
     }
 
     [Fact]
@@ -149,7 +146,7 @@ public class CommentSectionTests : BunitContext
 
         // After reconciliation from the server result the like count should be 1
         cut.Markup.Should().Contain("1",
-            "the like count must be reconciled to the value returned by ToggleLikeAsync");
+            "the like count must be reconciled to the value returned by SetLikeAsync");
     }
 
     /// <summary>A second click took the first one's unconfirmed like as the state its refusal went back to,
@@ -178,7 +175,7 @@ public class CommentSectionTests : BunitContext
         write.SetException(new SessionExpiredException());
         await Task.WhenAll(first, second);
 
-        _fakeService.ToggleLikeCalls.Should().ContainSingle("a click is ignored while the comment's like is being saved");
+        _fakeService.SetLikeCalls.Should().ContainSingle("a click is ignored while the comment's like is being saved");
         cut.Find("button[aria-label='Like comment']").TextContent.Should().Contain(likes);
         cut.Markup.Contains("Edited.").Should().Be(reloaded);
     }
@@ -517,7 +514,7 @@ public class CommentSectionTests : BunitContext
     [InlineData(99, 2, 1)]   // signed in: Like on the root and the reply, Reply on the root only
     public void LikeAndReply_AreOfferedToSignedInViewersOnly(int? viewerId, int likes, int replies)
     {
-        // Wired for everyone, an anonymous Like reached ToggleLikeAsync's signed-in check and showed
+        // Wired for everyone, an anonymous Like reached SetLikeAsync's signed-in check and showed
         // the generic error, and an anonymous Reply opened a composer whose post could only fail.
         _fakeService.SetGetResult(new CommentPageDto(
             [MakeComment(1, authorId: 5, likeCount: 3), MakeComment(2, parentId: 1, authorId: 6)], 1));

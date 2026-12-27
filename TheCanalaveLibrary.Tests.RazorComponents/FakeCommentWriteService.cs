@@ -43,13 +43,13 @@ public class FakeCommentWriteService : ICommentWriteService
     public List<PostGroupCommentDto> PostGroupCalls { get; } = [];
     public List<UpdateCommentDto> EditCalls { get; } = [];
     public List<long> DeleteCalls { get; } = [];
-    public List<long> ToggleLikeCalls { get; } = [];
+    public List<(long Id, bool IsLiked)> SetLikeCalls { get; } = [];
 
     private LikeResultDto _likeResult = new(0, false);
 
     public void SetLikeResult(LikeResultDto result) => _likeResult = result;
 
-    /// <summary>What <see cref="ToggleLikeAsync"/> answers in place of the set result: pending to hold it, faulted to refuse it.</summary>
+    /// <summary>What <see cref="SetLikeAsync"/> answers in place of the set result: pending to hold it, faulted to refuse it.</summary>
     public Task<LikeResultDto>? LikeWrite { get; set; }
 
     public Task<long> PostChapterCommentAsync(PostChapterCommentDto dto)
@@ -80,9 +80,9 @@ public class FakeCommentWriteService : ICommentWriteService
         return Task.CompletedTask;
     }
 
-    public Task<LikeResultDto> ToggleLikeAsync(long commentId)
+    public Task<LikeResultDto> SetLikeAsync(long commentId, bool isLiked)
     {
-        ToggleLikeCalls.Add(commentId);
+        SetLikeCalls.Add((commentId, isLiked));
         return LikeWrite ?? Task.FromResult(_likeResult);
     }
 }

@@ -79,9 +79,9 @@ public class WriteGateTests(PostgresFixture postgres) : IntegrationTestBase(post
         using IServiceScope scope = Factory.Services.CreateScope();
         IBlogPostWriteService posts = scope.ServiceProvider.GetRequiredService<IBlogPostWriteService>();
 
-        await posts.ToggleLikeAsync(postId);
-        await posts.ToggleLikeAsync(postId);
-        LikeResultDto again = await posts.ToggleLikeAsync(postId);
+        await posts.SetLikeAsync(postId, true);
+        await posts.SetLikeAsync(postId, false);
+        LikeResultDto again = await posts.SetLikeAsync(postId, true);
 
         again.Should().Be(new LikeResultDto(LikeCount: 1, IsLiked: true));
     }

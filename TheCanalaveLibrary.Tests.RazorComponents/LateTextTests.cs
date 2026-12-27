@@ -228,7 +228,7 @@ public class LateTextTests
     private static async Task CommentsReadAgainAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut, params CommentDto[] read)
     {
         desk.Answers["GetChapterCommentsAsync"] = new CommentPageDto(read, read.Length);
-        desk.RefuseNext("ToggleLikeAsync", new KeyNotFoundException());
+        desk.RefuseNext("SetLikeAsync", new KeyNotFoundException());
         RaiseNth<CommentItem>(1, c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, !c.Comment.IsLikedByCurrentUser)))(cut);
         await desk.SettleAsync();
         cut.FindComponents<CommentItem>().Should().HaveCount(read.Length);
@@ -479,7 +479,7 @@ public class LateTextTests
     {
         AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)(cut);
         desk.Answers["GetForStoryAsync"] = read;
-        desk.RefuseNext("ToggleLikeAsync", new KeyNotFoundException());
+        desk.RefuseNext("SetLikeAsync", new KeyNotFoundException());
         Raise<RecommendationCard>(c => c.OnLike.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsLikedByCurrentUser)))(cut);
         await desk.SettleAsync();
         cut.FindComponents<RecommendationCard>().Should().HaveCount(read.Count);

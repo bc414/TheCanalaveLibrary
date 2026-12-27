@@ -89,9 +89,9 @@ public static class CommentEndpoints
                 EndpointHelpers.NoContentAsync(() => comments.DeleteCommentAsync(commentId)))
             .RequireAuthorization();
 
-        group.MapPost("/{commentId:long}/like", (ICommentWriteService comments, long commentId) =>
+        group.MapPut("/{commentId:long}/like", (ICommentWriteService comments, long commentId, bool isLiked) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await comments.ToggleLikeAsync(commentId))))
+                    Results.Ok(await comments.SetLikeAsync(commentId, isLiked))))
             .RequireAuthorization();
 
         return app;

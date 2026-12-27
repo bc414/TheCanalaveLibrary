@@ -154,21 +154,20 @@ public class RecommendationSectionTests : BunitContext
 
     // ── Optimistic like ───────────────────────────────────────────────────────────
 
-    [Fact]
-    public async Task RecommendationSection_LikeClick_CallsToggleLike()
+    [Theory]
+    [InlineData("Like recommendation", true)]
+    [InlineData("Unlike recommendation", false)]
+    public async Task RecommendationSection_LikeClick_SendsWhatTheButtonSaid(string label, bool isLiked)
     {
-        _fakeService.SetGetForStoryResult([MakeRec(3)]);
-        _fakeService.SetLikeResult(new LikeResultDto(1, true));
+        _fakeService.SetGetForStoryResult([MakeRec(3, isLiked: !isLiked)]);
 
         IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
             .Add(c => c.StoryId, 1)
             .Add(c => c.CurrentUserId, 77));
 
-        // Click the like button on the card.
-        await cut.Find("[aria-label*='Like']").ClickAsync(new());
+        await cut.Find($"[aria-label='{label}']").ClickAsync(new());
 
-        _fakeService.ToggleLikeCalls.Should().ContainSingle()
-            .Which.Should().Be(3, "ToggleLikeAsync must be called with the recommendation id");
+        _fakeService.SetLikeCalls.Should().Equal((3, isLiked));
     }
 
     /// <summary>A second click took the first one's unconfirmed like as the state its refusal went back to,
@@ -197,7 +196,7 @@ public class RecommendationSectionTests : BunitContext
         write.SetException(new SessionExpiredException());
         await Task.WhenAll(first, second);
 
-        _fakeService.ToggleLikeCalls.Should().ContainSingle("a click is ignored while the recommendation's like is being saved");
+        _fakeService.SetLikeCalls.Should().ContainSingle("a click is ignored while the recommendation's like is being saved");
         cut.Find("[aria-label='Like recommendation']").TextContent.Trim().Should().Be(likes);
         if (shownAfter is not null) cut.FindAll($"[aria-label=\"{shownAfter}\"]").Should().ContainSingle();
     }

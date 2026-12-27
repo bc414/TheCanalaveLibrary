@@ -106,9 +106,9 @@ public static class BlogPostEndpoints
                 EndpointHelpers.NoContentAsync(() => blogPosts.DeleteBlogPostAsync(blogPostId)))
             .RequireAuthorization();
 
-        group.MapPost("/{blogPostId:int}/like", (IBlogPostWriteService blogPosts, int blogPostId) =>
+        group.MapPut("/{blogPostId:int}/like", (IBlogPostWriteService blogPosts, int blogPostId, bool isLiked) =>
                 EndpointHelpers.ExecuteAsync(async () =>
-                    Results.Ok(await blogPosts.ToggleLikeAsync(blogPostId))))
+                    Results.Ok(await blogPosts.SetLikeAsync(blogPostId, isLiked))))
             .RequireAuthorization();
 
         group.MapPost("/group", (IBlogPostWriteService blogPosts, CreateGroupBlogPostDto dto) =>

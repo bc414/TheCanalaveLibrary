@@ -78,8 +78,8 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
             "INSERT INTO base_comments", t.DeleteTarget,
             s => s.PostUserProfileCommentAsync(new(t._targetId, null, "<p>hi</p>")),
             $"Profile user {t._targetId} not found."),
-        ["comment_likes.comment_id · ToggleLike"] = t => t.RefusesAsync<ServerCommentWriteService, KeyNotFoundException>(
-            "INSERT INTO comment_likes", t.DeleteComment, s => s.ToggleLikeAsync(t._commentId), $"Comment {t._commentId} not found."),
+        ["comment_likes.comment_id · SetLike"] = t => t.RefusesAsync<ServerCommentWriteService, KeyNotFoundException>(
+            "INSERT INTO comment_likes", t.DeleteComment, s => s.SetLikeAsync(t._commentId, true), $"Comment {t._commentId} not found."),
 
         ["followed_users.followed_user_id · Follow"] = t => t.RefusesAsync<ServerFollowingWriteService, KeyNotFoundException>(
             "INSERT INTO followed_users", t.DeleteTarget, s => s.FollowAsync(t._targetId), $"User {t._targetId} not found."),
@@ -99,8 +99,8 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
                 s => s.CreateBlogPostPollAsync(postId, dto), $"Blog post {postId} not found.");
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_polls")).Should().Be(0);
         },
-        ["blog_post_likes.blog_post_id · ToggleLike"] = t => t.RefusesAsync<ServerBlogPostWriteService, KeyNotFoundException>(
-            "INSERT INTO blog_post_likes", t.DeletePost, s => s.ToggleLikeAsync(t._postId), $"Blog post {t._postId} not found."),
+        ["blog_post_likes.blog_post_id · SetLike"] = t => t.RefusesAsync<ServerBlogPostWriteService, KeyNotFoundException>(
+            "INSERT INTO blog_post_likes", t.DeletePost, s => s.SetLikeAsync(t._postId, true), $"Blog post {t._postId} not found."),
         ["profile_blog_posts.story_id · CreateProfileBlogPost"] = t => t.RefusesAsync<ServerBlogPostWriteService, BlogPostValidationException>(
             "INSERT INTO base_blog_posts", t.DeleteOwnStory,
             s => s.CreateProfileBlogPostAsync(new() { Title = "Post", Content = "<p>text</p>", StoryId = t._ownStoryId }),
@@ -161,9 +161,9 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         ["recommendations.story_id · Submit"] = t => t.RefusesAsync<ServerRecommendationWriteService, KeyNotFoundException>(
             "INSERT INTO recommendations", t.DeleteStory,
             s => s.SubmitAsync(new(t._storyId, $"<p>{string.Join(' ', Enumerable.Repeat("word", 200))}</p>")), $"Story {t._storyId} not found."),
-        ["recommendation_likes.recommendation_id · ToggleLike"] = t => t.RefusesAsync<ServerRecommendationWriteService, KeyNotFoundException>(
+        ["recommendation_likes.recommendation_id · SetLike"] = t => t.RefusesAsync<ServerRecommendationWriteService, KeyNotFoundException>(
             "INSERT INTO recommendation_likes", t.DeleteRecommendation,
-            s => s.ToggleLikeAsync(t._recommendationId), $"Recommendation {t._recommendationId} not found."),
+            s => s.SetLikeAsync(t._recommendationId, true), $"Recommendation {t._recommendationId} not found."),
 
         ["story_lineages.source_story_id · RequestLineage"] = t => t.RefusesAsync<ServerStoryLineageWriteService, StoryLineageValidationException>(
             "INSERT INTO story_lineages", t.DeleteOwnStory,
@@ -753,7 +753,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
     [Fact]
     public async Task BlogPostLike_PostDeletedBeforeTheCountIsRead_StillAnswers() =>
         await InterleaveAsync<ServerBlogPostWriteService>("UPDATE base_blog_posts", DeletePost,
-            async s => (await s.ToggleLikeAsync(_postId)).Should().Be(new LikeResultDto(0, true)));
+            async s => (await s.SetLikeAsync(_postId, true)).Should().Be(new LikeResultDto(0, true)));
 
     private async Task RefusesAsync<TService, TException>(string marker, string deleteSql, Func<TService, Task> write, string message)
         where TService : notnull where TException : Exception =>

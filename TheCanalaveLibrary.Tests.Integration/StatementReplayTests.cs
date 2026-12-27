@@ -83,7 +83,7 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
         };
         await AddAsync(comment);
         await SetStatsAsync(_authorId, "comments_written = 1");
-        await LikeThenUnlikeAsync<ServerCommentWriteService>(svc => svc.ToggleLikeAsync(comment.CommentId));
+        await LikeThenUnlikeAsync<ServerCommentWriteService>((svc, isLiked) => svc.SetLikeAsync(comment.CommentId, isLiked));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
     {
         int postId = await SeedProfileBlogPostAsync(_authorId);
         await SetStatsAsync(_authorId, "blog_posts_written = 1");
-        await LikeThenUnlikeAsync<ServerBlogPostWriteService>(svc => svc.ToggleLikeAsync(postId));
+        await LikeThenUnlikeAsync<ServerBlogPostWriteService>((svc, isLiked) => svc.SetLikeAsync(postId, isLiked));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
     {
         int recommendationId = await SeedRecommendationAsync(_authorId, _storyId);
         await SetStatsAsync(_authorId, "recommendations_written = 1, recommendations_received = 1");
-        await LikeThenUnlikeAsync<ServerRecommendationWriteService>(svc => svc.ToggleLikeAsync(recommendationId));
+        await LikeThenUnlikeAsync<ServerRecommendationWriteService>((svc, isLiked) => svc.SetLikeAsync(recommendationId, isLiked));
     }
 
     [Fact]
@@ -305,13 +305,13 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
     private Task SetStatsAsync(int userId, string assignments) =>
         ExecuteAsync($"UPDATE user_stats SET {assignments} WHERE user_id = {userId};");
 
-    private async Task LikeThenUnlikeAsync<TService>(Func<TService, Task<LikeResultDto>> toggle) where TService : notnull
+    private async Task LikeThenUnlikeAsync<TService>(Func<TService, bool, Task<LikeResultDto>> setLike) where TService : notnull
     {
         LikeResultDto? answered = null;
-        await LosingTheReplyAsync<TService>(async svc => answered = await toggle(svc));
+        await LosingTheReplyAsync<TService>(async svc => answered = await setLike(svc, true));
         answered.Should().Be(new LikeResultDto(1, true));
         await AssertNothingToCorrectAsync();
-        await LosingTheReplyAsync<TService>(async svc => answered = await toggle(svc));
+        await LosingTheReplyAsync<TService>(async svc => answered = await setLike(svc, false));
         answered.Should().Be(new LikeResultDto(0, false));
         await AssertNothingToCorrectAsync();
     }

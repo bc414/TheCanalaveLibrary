@@ -43,11 +43,11 @@ public class CounterFailureTests(PostgresFixture postgres) : IntegrationTestBase
             await t.IsAcceptedAsync<ServerCommentWriteService>(counter, t._readerId, before: 0, after: 1,
                 s => s.PostChapterCommentAsync(new() { ChapterId = chapterId, CommentText = "<p>Hi.</p>" }));
         },
-        ["base_blog_posts.like_count · ToggleLike"] = async (t, counter) =>
+        ["base_blog_posts.like_count · SetLike"] = async (t, counter) =>
         {
             int postId = await t.SeedProfileBlogPostAsync(t._authorId);
             await t.IsAcceptedAsync<ServerBlogPostWriteService>(counter, postId, before: 0, after: 1,
-                async s => (await s.ToggleLikeAsync(postId)).Should().Be(new LikeResultDto(0, true)));
+                async s => (await s.SetLikeAsync(postId, true)).Should().Be(new LikeResultDto(0, true)));
         },
         ["user_stats.recommendation_successes_earned · RecordSuccess"] = async (t, counter) =>
         {

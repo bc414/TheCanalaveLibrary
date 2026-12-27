@@ -36,9 +36,10 @@ public sealed class ClientBlogPostWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task<LikeResultDto> ToggleLikeAsync(int blogPostId)
+    public async Task<LikeResultDto> SetLikeAsync(int blogPostId, bool isLiked)
     {
-        HttpResponseMessage response = await Http.PostAsync($"api/blog-posts/{blogPostId}/like", content: null);
+        HttpResponseMessage response = await Http.PutAsync(
+            $"api/blog-posts/{blogPostId}/like?isLiked={(isLiked ? "true" : "false")}", content: null);
         await ThrowIfWriteFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<LikeResultDto>())!;
     }

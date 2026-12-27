@@ -240,40 +240,27 @@ public class ServerBlogPostWriteService(
         await DeletedContentCounters.BlogPostAsync(logger, writeDb, blogPostId, authorId, commentWriters);
     }
 
-    public async Task<LikeResultDto> ToggleLikeAsync(int blogPostId)
+    public async Task<LikeResultDto> SetLikeAsync(int blogPostId, bool isLiked)
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Liking a blog post requires an authenticated user.");
 
-        // An existing like row makes this call an unlike — a clear on the caller's own row, which
-        // is never visibility-guarded (owner ruling). The row's FK already proves the post exists.
-        bool alreadyLiked = await writeDb.BlogPostLikes
-            .AnyAsync(l => l.BlogPostId == blogPostId && l.UserId == userId);
-
-        if (!alreadyLiked)
-        {
-            bool exists = await writeDb.BlogPosts.AnyAsync(b => b.BlogPostId == blogPostId);
-            if (!exists)
-                throw new KeyNotFoundException($"Blog post {blogPostId} not found.");
-        }
-
-        // Kind (g), raise only: writeDb is unfiltered, so the existence probe above proves nothing
-        // about visibility — a non-author could inflate LikeCount on someone's unpublished draft.
-        // Same message as a missing post (non-disclosure). On the unlike path the same answer
-        // decides only what the response may carry (below), never whether the clear lands.
+        // Kind (g), raise only: without it a non-author could inflate LikeCount on someone's
+        // unpublished draft. A hidden post answers as a missing one (non-disclosure). An unlike is a
+        // clear on the caller's own row, which is never guarded (owner ruling); there the answer
+        // decides only what the response may carry (below).
         bool postVisible;
         await using (ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync())
             postVisible = await BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, blogPostId);
-        if (!alreadyLiked && !postVisible)
+        if (isLiked && !postVisible)
             throw new KeyNotFoundException($"Blog post {blogPostId} not found.");
 
-        // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
-        // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
-        bool nowLiked = !alreadyLiked;
+        // Idempotent in the statement: one that is so already, or that loses to a concurrent one, lands
+        // 0 rows instead of a 500 and moves no counter.
         int delta;
         try
         {
-            delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
+            delta = await WriteTransaction.RunAsync(writeDb, async () => isLiked
                 ? await writeDb.Database.ExecuteSqlAsync($"""
                     INSERT INTO blog_post_likes (blog_post_id, user_id) VALUES ({blogPostId}, {userId})
                     ON CONFLICT (blog_post_id, user_id) DO NOTHING
@@ -312,7 +299,7 @@ public class ServerBlogPostWriteService(
             .FirstOrDefaultAsync(); // none once the post is deleted
 
         // No notification generated — anti-addictive design (BlogPostLike entity comment).
-        return new LikeResultDto(newCount, nowLiked);
+        return new LikeResultDto(newCount, isLiked);
     }
 
     public async Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto)

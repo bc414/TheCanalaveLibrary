@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// Integration tests for <see cref="IBlogPostWriteService"/> and <see cref="IBlogPostReadService"/>
 /// (WU31). Covers: create stamps AuthorId (client value ignored); sanitize-on-save (script stripped);
 /// author-only update and delete gates (non-owner → UnauthorizedAccessException); anonymous guard
-/// (all mutations → InvalidOperationException); toggle-like round-trip (LikeCount, BlogPostLike row,
+/// (all mutations → InvalidOperationException); like and unlike (LikeCount, BlogPostLike row,
 /// per-viewer IsLiked); BlogPostsWritten increment via UserStats; content-rating filter hides mature
 /// posts from non-mature viewer; draft visibility (GetByIdAsync returns null to non-authors).
 /// Tier: Integration (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
@@ -146,10 +146,10 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
-    // ── ToggleLikeAsync ──────────────────────────────────────────────────────────
+    // ── SetLikeAsync ─────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task ToggleLike_FirstLike_AddsRowAndIncrementsCount()
+    public async Task SetLike_FirstLike_AddsRowAndIncrementsCount()
     {
         // published: true is load-bearing (WU-ParentVisibility). CreatePostAsync defaults to a draft,
         // so this test used to have a non-author liking an unpublished post — the very leak the
@@ -158,7 +158,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         // Switch to the other user to like the author's post.
         SetActiveUser(_otherUserId);
 
-        LikeResultDto result = await CallToggleLikeAsync(id);
+        LikeResultDto result = await CallSetLikeAsync(id, true);
 
         result.IsLiked.Should().BeTrue();
         result.LikeCount.Should().Be(1);
@@ -168,24 +168,24 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Fact]
-    public async Task ToggleLike_SecondLike_RemovesRowAndDecrementsCount()
+    public async Task SetLike_Unlike_RemovesRowAndDecrementsCount()
     {
-        int id = await CreatePostAsync(published: true); // see the first-like test for why
+        int id = await CreatePostAsync(published: true); // see the like test for why
         SetActiveUser(_otherUserId);
 
-        await CallToggleLikeAsync(id); // like
-        LikeResultDto result = await CallToggleLikeAsync(id); // unlike
+        await CallSetLikeAsync(id, true);
+        LikeResultDto result = await CallSetLikeAsync(id, false);
 
         result.IsLiked.Should().BeFalse();
         result.LikeCount.Should().Be(0);
     }
 
     [Fact]
-    public async Task ToggleLike_Anonymous_ThrowsInvalidOperation()
+    public async Task SetLike_Anonymous_ThrowsInvalidOperation()
     {
         int id = await CreatePostAsync();
         SetActiveUser(FakeActiveUserContext.Anonymous());
-        Func<Task> act = () => CallToggleLikeAsync(id);
+        Func<Task> act = () => CallSetLikeAsync(id, true);
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
@@ -257,7 +257,7 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         int id = await CreatePostAsync(published: true);
         SetActiveUser(_otherUserId);
 
-        await CallToggleLikeAsync(id);
+        await CallSetLikeAsync(id, true);
 
         BlogPostDto? post = await CallGetByIdAsync(id);
         post!.IsLikedByCurrentUser.Should().BeTrue();
@@ -536,11 +536,11 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         await svc.DeleteBlogPostAsync(blogPostId);
     }
 
-    private async Task<LikeResultDto> CallToggleLikeAsync(int blogPostId)
+    private async Task<LikeResultDto> CallSetLikeAsync(int blogPostId, bool isLiked)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IBlogPostWriteService svc = scope.ServiceProvider.GetRequiredService<IBlogPostWriteService>();
-        return await svc.ToggleLikeAsync(blogPostId);
+        return await svc.SetLikeAsync(blogPostId, isLiked);
     }
 
     private async Task<BlogPostDto?> CallGetByIdAsync(int blogPostId)

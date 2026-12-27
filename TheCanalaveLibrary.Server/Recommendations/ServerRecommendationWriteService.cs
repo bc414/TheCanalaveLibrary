@@ -23,7 +23,7 @@ namespace TheCanalaveLibrary.Server;
 /// occupied — that persistence is what makes a removal sticky.</para>
 /// <para><b>Hidden Gem limit:</b> reject-at-5 (count against writeDb before setting). No auto-evict.
 /// On set, best-effort post-commit notification fires to the story author via INotificationProducer.</para>
-/// <para><b>Like toggle:</b> no notification — anti-addictive design (§6.11).</para>
+/// <para><b>Like:</b> no notification — anti-addictive design (§6.11).</para>
 /// </summary>
 public class ServerRecommendationWriteService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
@@ -268,37 +268,28 @@ public class ServerRecommendationWriteService(
         await DeletedContentCounters.RecommendationAsync(logger, writeDb, deleted);
     }
 
-    // ── Like toggle ──────────────────────────────────────────────────────────────
+    // ── Like ─────────────────────────────────────────────────────────────────────
 
-    public async Task<LikeResultDto> ToggleLikeAsync(int recommendationId)
+    public async Task<LikeResultDto> SetLikeAsync(int recommendationId, bool isLiked)
     {
         int userId = ActiveUser.RequireUserId();
 
-        Recommendation? rec = await writeDb.Recommendations
-            .Include(r => r.Likes.Where(l => l.UserId == userId))
-            .FirstOrDefaultAsync(r => r.RecommendationId == recommendationId);
-        if (rec is null)
-            throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
-
-        RecommendationLike? existing = rec.Likes.FirstOrDefault();
-
         // Kind (g), raise only: liking requires seeing. writeDb bypasses the Recommendation
-        // IsTakenDown filter, so without this a removed rec stayed likeable. An existing like row makes
-        // this call an unlike, a clear on the caller's own row, which is never guarded (owner ruling);
-        // there the answer decides only what the response may carry (below).
+        // IsTakenDown filter, so without this a removed rec stayed likeable. An unlike is a clear on
+        // the caller's own row, which is never guarded (owner ruling); there the answer decides only
+        // what the response may carry (below).
         bool visible;
         await using (ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync())
             visible = await RecommendationVisibilityGuard.IsRecommendationVisibleAsync(readDb, ActiveUser, recommendationId);
-        if (existing is null && !visible)
+        if (isLiked && !visible)
             throw new KeyNotFoundException($"Recommendation {recommendationId} not found.");
 
-        // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
-        // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
-        bool nowLiked = existing is null;
+        // Idempotent in the statement: one that is so already, or that loses to a concurrent one, lands
+        // 0 rows instead of a 500 and moves no counter.
         int delta;
         try
         {
-            delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
+            delta = await WriteTransaction.RunAsync(writeDb, async () => isLiked
                 ? await writeDb.Database.ExecuteSqlAsync($"""
                     INSERT INTO recommendation_likes (user_id, recommendation_id) VALUES ({userId}, {recommendationId})
                     ON CONFLICT (user_id, recommendation_id) DO NOTHING
@@ -307,7 +298,7 @@ public class ServerRecommendationWriteService(
                     .Where(l => l.RecommendationId == recommendationId && l.UserId == userId)
                     .ExecuteDeleteAsync());
         }
-        // The recommendation was deleted after the load: the same answer as a missing one.
+        // The recommendation was deleted after its check: the same answer as a missing one.
         catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation,
                                        "fk_recommendation_likes_recommendations_recommendation_id"))
         {
@@ -335,7 +326,7 @@ public class ServerRecommendationWriteService(
             .Where(r => r.RecommendationId == recommendationId)
             .Select(r => r.LikeCount)
             .FirstOrDefaultAsync();
-        return new LikeResultDto(landed, nowLiked);
+        return new LikeResultDto(landed, isLiked);
     }
 
     // ── Hidden Gem ───────────────────────────────────────────────────────────────

@@ -69,7 +69,7 @@ public class RecommendationReadServiceTests(PostgresFixture postgres) : Integrat
 
         // Like via write service as userId.
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_userId, showMatureContent: false));
-        await CallToggleLikeAsync(recId);
+        await CallLikeAsync(recId);
 
         List<RecommendationDto> recs = await CallGetForStoryAsync(_storyId);
         recs.Should().ContainSingle(r => r.RecommendationId == recId)
@@ -341,11 +341,11 @@ public class RecommendationReadServiceTests(PostgresFixture postgres) : Integrat
             .GetForStoryAsync(storyId);
     }
 
-    private async Task CallToggleLikeAsync(int id)
+    private async Task CallLikeAsync(int id)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<IRecommendationWriteService>()
-            .ToggleLikeAsync(id);
+            .SetLikeAsync(id, true);
     }
 
     private async Task<int> SeedRecAsync(

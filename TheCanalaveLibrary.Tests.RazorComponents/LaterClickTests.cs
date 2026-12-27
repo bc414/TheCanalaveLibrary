@@ -142,7 +142,7 @@ public class LaterClickTests
         CommentPageDto page(bool liked) => new([new(1, null, 9, "Someone", null, "<p>Text</p>", DateTime.UtcNow, liked ? 1 : 0, false, liked, null)], 1);
         await using AnswerDesk desk = new();
         desk.Answers[read] = page(liked: false);
-        desk.Answers[nameof(ICommentWriteService.ToggleLikeAsync)] = new LikeResultDto(1, true);
+        desk.Answers[nameof(ICommentWriteService.SetLikeAsync)] = new LikeResultDto(1, true);
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), new Route { ["GroupId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer });
         await desk.SettleAsync();
         desk.HoldNext(read);

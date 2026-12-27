@@ -42,10 +42,10 @@ public sealed class ClientRecommendationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task<LikeResultDto> ToggleLikeAsync(int recommendationId)
+    public async Task<LikeResultDto> SetLikeAsync(int recommendationId, bool isLiked)
     {
-        HttpResponseMessage response =
-            await Http.PostAsync($"api/recommendations/{recommendationId}/like", content: null);
+        HttpResponseMessage response = await Http.PutAsync(
+            $"api/recommendations/{recommendationId}/like?isLiked={(isLiked ? "true" : "false")}", content: null);
         await ThrowIfWriteFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<LikeResultDto>())!;
     }

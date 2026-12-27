@@ -59,9 +59,10 @@ public sealed class ClientCommentWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task<LikeResultDto> ToggleLikeAsync(long commentId)
+    public async Task<LikeResultDto> SetLikeAsync(long commentId, bool isLiked)
     {
-        HttpResponseMessage response = await Http.PostAsync($"api/comments/{commentId}/like", content: null);
+        HttpResponseMessage response = await Http.PutAsync(
+            $"api/comments/{commentId}/like?isLiked={(isLiked ? "true" : "false")}", content: null);
         await ThrowIfWriteFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<LikeResultDto>())!;
     }

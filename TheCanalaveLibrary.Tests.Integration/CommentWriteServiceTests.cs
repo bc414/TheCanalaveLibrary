@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// Integration tests for <see cref="ICommentWriteService"/> (WU19). Covers: post root + reply,
 /// <c>IsSpoiler</c> round-trip, sanitization (script stripping on save), edit (re-sanitizes,
-/// author-only), delete (hard-removes row, reparents replies, cascades likes), like toggle
+/// author-only), delete (hard-removes row, reparents replies, cascades likes), like and unlike
 /// (LikeCount, CommentLike row, per-viewer IsLiked), anonymous guards, and the profile-wall
 /// <c>AllowProfileComments</c> gate (WU-AccessGateSweep2) at the service and over HTTP.
 /// Tier: Integration (real Testcontainers Postgres via <see cref="PostgresFixture"/>).
@@ -270,7 +270,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         });
 
         // Like the comment, then delete it.
-        await CallToggleLikeAsync(id);
+        await CallSetLikeAsync(id, true);
 
         await CallDeleteAsync(id);
 
@@ -355,10 +355,10 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
-    // --- ToggleLikeAsync ---
+    // --- SetLikeAsync ---
 
     [Fact]
-    public async Task ToggleLike_Like_IncrementsLikeCountAndCreatesJunctionRow()
+    public async Task SetLike_Like_IncrementsLikeCountAndCreatesJunctionRow()
     {
         long id = await CallPostAsync(new PostChapterCommentDto
         {
@@ -366,7 +366,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
             CommentText = "<p>Like me.</p>"
         });
 
-        LikeResultDto result = await CallToggleLikeAsync(id);
+        LikeResultDto result = await CallSetLikeAsync(id, true);
 
         result.IsLiked.Should().BeTrue();
         result.LikeCount.Should().Be(1);
@@ -378,7 +378,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
-    public async Task ToggleLike_Unlike_DecrementsLikeCountAndRemovesJunctionRow()
+    public async Task SetLike_Unlike_DecrementsLikeCountAndRemovesJunctionRow()
     {
         long id = await CallPostAsync(new PostChapterCommentDto
         {
@@ -386,8 +386,8 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
             CommentText = "<p>Like then unlike.</p>"
         });
 
-        await CallToggleLikeAsync(id);                   // like → LikeCount = 1
-        LikeResultDto result = await CallToggleLikeAsync(id); // unlike → LikeCount = 0
+        await CallSetLikeAsync(id, true);
+        LikeResultDto result = await CallSetLikeAsync(id, false);
 
         result.IsLiked.Should().BeFalse();
         result.LikeCount.Should().Be(0);
@@ -399,7 +399,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
-    public async Task ToggleLike_Anonymous_ThrowsInvalidOperation()
+    public async Task SetLike_Anonymous_ThrowsInvalidOperation()
     {
         long id = await CallPostAsync(new PostChapterCommentDto
         {
@@ -409,7 +409,7 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
 
         SetActiveUser(FakeActiveUserContext.Anonymous());
 
-        Func<Task> act = async () => await CallToggleLikeAsync(id);
+        Func<Task> act = async () => await CallSetLikeAsync(id, true);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
@@ -534,13 +534,13 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         using IServiceScope scope = Factory.Services.CreateScope();
         ICommentWriteService svc = scope.ServiceProvider.GetRequiredService<ICommentWriteService>();
         SetActiveUser(_otherUserId);
-        await svc.ToggleLikeAsync(liked);
+        await svc.SetLikeAsync(liked, true);
         SetActiveUser(_userId);
-        await svc.ToggleLikeAsync(liked);
+        await svc.SetLikeAsync(liked, true);
         await SetAllowProfileCommentsAsync(_otherUserId, SocialInteractionPermission.Nobody);
 
-        await svc.Invoking(s => s.ToggleLikeAsync(notLiked)).Should().ThrowAsync<KeyNotFoundException>();
-        (await svc.ToggleLikeAsync(liked)).Should().Be(new LikeResultDto(0, false),
+        await svc.Invoking(s => s.SetLikeAsync(notLiked, true)).Should().ThrowAsync<KeyNotFoundException>();
+        (await svc.SetLikeAsync(liked, false)).Should().Be(new LikeResultDto(0, false),
             "the clear lands, and the owner's own like is not told");
         (await LoadBaseCommentAsync(liked))!.LikeCount.Should().Be(1);
     }
@@ -583,11 +583,11 @@ public class CommentWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         await svc.DeleteCommentAsync(commentId);
     }
 
-    private async Task<LikeResultDto> CallToggleLikeAsync(long commentId)
+    private async Task<LikeResultDto> CallSetLikeAsync(long commentId, bool isLiked)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ICommentWriteService svc = scope.ServiceProvider.GetRequiredService<ICommentWriteService>();
-        return await svc.ToggleLikeAsync(commentId);
+        return await svc.SetLikeAsync(commentId, isLiked);
     }
 
     private async Task<BaseComment?> LoadBaseCommentAsync(long id)

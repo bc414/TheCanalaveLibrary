@@ -538,38 +538,28 @@ public class ServerCommentWriteService(
             .Where(us => us.UserId == userId)
             .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + 1)));
 
-    public async Task<LikeResultDto> ToggleLikeAsync(long commentId)
+    public async Task<LikeResultDto> SetLikeAsync(long commentId, bool isLiked)
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Liking a comment requires an authenticated user.");
 
-        // Load comment + its existing CommentLike row for this user in one round-trip.
-        BaseComment? comment = await writeDb.BaseComments
-            .Include(c => c.Likes.Where(l => l.UserId == userId))
-            .FirstOrDefaultAsync(c => c.CommentId == commentId);
-        if (comment is null)
-            throw new KeyNotFoundException($"Comment {commentId} not found.");
-
-        CommentLike? existingLike = comment.Likes.FirstOrDefault();
-
-        // Kind (g), raise only: a new like must be refused when the content hosting the comment is
-        // invisible — and, because writeDb bypasses BaseComment's IsTakenDown filter, when the
-        // comment itself has been removed by a moderator. An existing like row makes this call an
-        // unlike, a clear on the caller's own row, which is never guarded (owner ruling); there
-        // the answer decides only what the response may carry (below).
+        // Kind (g), raise only: a like must be refused when the comment is missing, when the content
+        // hosting it is invisible and, because writeDb bypasses BaseComment's IsTakenDown filter, when
+        // the comment itself has been removed by a moderator. An unlike is a clear on the caller's own
+        // row, which is never guarded (owner ruling); there the answer decides only what the response
+        // may carry (below).
         bool contextVisible;
         await using (ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync())
             contextVisible = await CommentVisibilityGuard.IsCommentVisibleAsync(readDb, ActiveUser, commentId);
-        if (existingLike is null && !contextVisible)
+        if (isLiked && !contextVisible)
             throw new KeyNotFoundException($"Comment {commentId} not found.");
 
-        // Both halves resolve a concurrent double toggle in the statement: the loser's insert or delete
-        // lands 0 rows instead of a 500, answers as the toggle would alone, and moves no counter.
-        bool nowLiked = existingLike is null;
+        // Idempotent in the statement: one that is so already, or that loses to a concurrent one, lands
+        // 0 rows instead of a 500 and moves no counter.
         int delta;
         try
         {
-            delta = await WriteTransaction.RunAsync(writeDb, async () => nowLiked
+            delta = await WriteTransaction.RunAsync(writeDb, async () => isLiked
                 ? await writeDb.Database.ExecuteSqlAsync($"""
                     INSERT INTO comment_likes (comment_id, user_id) VALUES ({commentId}, {userId})
                     ON CONFLICT (comment_id, user_id) DO NOTHING
@@ -578,7 +568,7 @@ public class ServerCommentWriteService(
                     .Where(l => l.CommentId == commentId && l.UserId == userId)
                     .ExecuteDeleteAsync());
         }
-        // The comment was deleted after the load: the same answer as a missing one.
+        // The comment was deleted after its check: the same answer as a missing one.
         catch (Exception ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_comment_likes_base_comments_comment_id"))
         {
             throw new KeyNotFoundException($"Comment {commentId} not found.");
@@ -605,6 +595,6 @@ public class ServerCommentWriteService(
             .Where(c => c.CommentId == commentId)
             .Select(c => c.LikeCount)
             .FirstOrDefaultAsync();
-        return new LikeResultDto(landed, nowLiked);
+        return new LikeResultDto(landed, isLiked);
     }
 }

@@ -390,7 +390,7 @@ else
 
         try
         {
-            LikeResultDto result = await Recommendations.ToggleLikeAsync(id);
+            LikeResultDto result = await Recommendations.SetLikeAsync(id, like);
             _cardSaves++;
             idx = Recs.FindIndex(r => r.RecommendationId == id);
             if (idx >= 0)

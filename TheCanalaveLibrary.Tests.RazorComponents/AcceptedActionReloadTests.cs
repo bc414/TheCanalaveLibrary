@@ -541,7 +541,7 @@ public class AcceptedActionReloadTests
             @case.Act[^1](cut);
             await desk.SettleAsync();
 
-            desk.Calls.Should().Contain(c => c.StartsWith("ToggleLikeAsync("));
+            desk.Calls.Should().Contain(c => c.StartsWith("SetLikeAsync("));
             cut.Find("[role='alert']").TextContent.Should().Contain("out of date").And.NotContain(ExceptionPresenter.NotFoundMessage)
                 .And.NotContain("try again", "it would read as the like's own refusal");
         }
@@ -1689,7 +1689,7 @@ public class AcceptedActionReloadTests
         Action<IRenderedComponent<DynamicComponent>> like = Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, !c.Comment.IsLikedByCurrentUser)));
         if (afterIt)
         {
-            desk.HoldNext(nameof(ICommentWriteService.ToggleLikeAsync), new UnauthorizedAccessException());
+            desk.HoldNext(nameof(ICommentWriteService.SetLikeAsync), new UnauthorizedAccessException());
             like(cut);
             post(cut);
         }
@@ -1697,7 +1697,7 @@ public class AcceptedActionReloadTests
         {
             desk.HoldNext(nameof(ICommentWriteService.PostGroupCommentAsync));
             post(cut);
-            desk.RefuseNext(nameof(ICommentWriteService.ToggleLikeAsync), new UnauthorizedAccessException());
+            desk.RefuseNext(nameof(ICommentWriteService.SetLikeAsync), new UnauthorizedAccessException());
             like(cut);
         }
         await desk.SettleAsync();

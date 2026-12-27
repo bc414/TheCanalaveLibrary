@@ -30,7 +30,7 @@ public class LateAnswerTests
 
     public static TheoryData<Write> Writes() =>
     [
-        new(typeof(BlogPostPage), nameof(IBlogPostWriteService.ToggleLikeAsync), Id("BlogPostId"), Press("♡")),
+        new(typeof(BlogPostPage), nameof(IBlogPostWriteService.SetLikeAsync), Id("BlogPostId"), Press("♡")),
         new(typeof(GroupPage), nameof(IGroupWriteService.LeaveAsync), Id("GroupId"), Press("Leave")),
         new(typeof(GroupPage), nameof(IGroupWriteService.AddStoryAsync), Id("GroupId"), cut =>
         {

@@ -73,7 +73,7 @@ public class CancelledEditorTests
 
         // These two catch what the text itself is refused for apart from the rest.
         Editor submit = new(typeof(RecommendationSection), reader, "SubmitAsync", [recs(own: false), Press("Recommend this story")], saveRec,
-            LabelledCancel, "ToggleLikeAsync", likeRec, NotSaved: "Your recommendation was not submitted.");
+            LabelledCancel, "SetLikeAsync", likeRec, NotSaved: "Your recommendation was not submitted.");
         Editor renameFolder = new(typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "RenameFolderAsync", [Press("Rename")], Press("Save"),
             PressCancel, "CreateFolderAsync", createFolder, Press("Rename"), Waits: true);
 
@@ -82,13 +82,13 @@ public class CancelledEditorTests
             submit, submit with { Reason = new RecommendationValidationException(["Too long."]) },
             renameFolder, renameFolder with { Reason = new GroupValidationException(["That name is taken."]) },
             new(typeof(CommentSection), comments, "PostGroupCommentAsync", [reply(0)], Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>")),
-                LabelledCancel, "ToggleLikeAsync", likeComment, reply(1), NotSaved: "Your reply to AuthorUsername 7841 was not posted."),
+                LabelledCancel, "SetLikeAsync", likeComment, reply(1), NotSaved: "Your reply to AuthorUsername 7841 was not posted."),
             new(typeof(CommentSection), comments, "EditCommentAsync", [edit(0)], Raise<CommentItem>(c => c.OnEditSave.InvokeAsync("<p>Typed</p>")),
-                LabelledCancel, "ToggleLikeAsync", likeComment, edit(1), NotSaved: "Your edit of \"CommentText 7841\" was not saved."),
+                LabelledCancel, "SetLikeAsync", likeComment, edit(1), NotSaved: "Your edit of \"CommentText 7841\" was not saved."),
             new(typeof(RecommendationSection), reader, "EditAsync", [recs(own: true), Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId))],
-                saveRec, LabelledCancel, "ToggleLikeAsync", likeRec, NotSaved: "Your edit was not saved."),
+                saveRec, LabelledCancel, "SetLikeAsync", likeRec, NotSaved: "Your edit was not saved."),
             new(typeof(RecommendationSection), author, "RequestRevisionAsync", [recs(own: false), askRevision(0)], Press("Send revision request"),
-                PressCancel, "ToggleLikeAsync", likeRec, askRevision(1), NotSaved: "Your revision request was not sent."),
+                PressCancel, "SetLikeAsync", likeRec, askRevision(1), NotSaved: "Your revision request was not sent."),
             new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", [Press("Load saved"), onSelection(0, "Rename / edit note")], Press("Save"),
                 PressCancel, "UpdateAsync", onSelection(1, "Make public"), onSelection(1, "Rename / edit note")),
             new(typeof(CustomListPage), new() { ["ListId"] = 7 }, "RenameListAsync", [Press("Rename")], Press("Save"),

@@ -351,7 +351,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         page.Comments.Should().BeEmpty();
         page.TotalRootCount.Should().Be(0);
-        await comments.Invoking(c => c.ToggleLikeAsync(commentId)).Should().ThrowAsync<KeyNotFoundException>();
+        await comments.Invoking(c => c.SetLikeAsync(commentId, true)).Should().ThrowAsync<KeyNotFoundException>();
     }
 
     // ══ Blog posts ═══════════════════════════════════════════════════════════════
@@ -364,7 +364,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
 
-        Func<Task> act = () => Resolve<IBlogPostWriteService>(scope).ToggleLikeAsync(postId);
+        Func<Task> act = () => Resolve<IBlogPostWriteService>(scope).SetLikeAsync(postId, true);
 
         await act.Should().ThrowAsync<KeyNotFoundException>(
             "a non-author could inflate LikeCount on an unpublished draft");
@@ -1006,13 +1006,13 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     [Theory]
     [InlineData(true, RecommendationStatusEnum.Approved)]
     [InlineData(false, RecommendationStatusEnum.Rejected)]
-    public async Task Recommendations_ToggleLike_RemovedOne_Refused(bool takenDown, RecommendationStatusEnum status)
+    public async Task Recommendations_Like_RemovedOne_Refused(bool takenDown, RecommendationStatusEnum status)
     {
         int recId = await SeedRecommendationOfAsync(await SeedStoryAsync(_authorId), takenDown, status);
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        Func<Task> act = () => Resolve<IRecommendationWriteService>(scope).ToggleLikeAsync(recId);
+        Func<Task> act = () => Resolve<IRecommendationWriteService>(scope).SetLikeAsync(recId, true);
 
         await act.Should().ThrowAsync<KeyNotFoundException>("its story is visible, but the recommendation is not");
     }
@@ -1052,7 +1052,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
-    public async Task Comments_ToggleLike_ReplyToARemovedComment_Refused()
+    public async Task Comments_Like_ReplyToARemovedComment_Refused()
     {
         long parentId = await SeedWallCommentAsync();
         long replyId = await SeedWallCommentAsync(parentId);
@@ -1061,7 +1061,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         {
             SetActiveUser(userId);
             using IServiceScope scope = Factory.Services.CreateScope();
-            return await Resolve<ICommentWriteService>(scope).ToggleLikeAsync(replyId);
+            return await Resolve<ICommentWriteService>(scope).SetLikeAsync(replyId, true);
         }
 
         (await LikeAsync(_authorId)).Should().Be(new LikeResultDto(1, true), "the comment it answers is shown");
@@ -1181,7 +1181,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
     }
 
     [Fact]
-    public async Task Comments_ToggleLike_DraftParent_Refused()
+    public async Task Comments_Like_DraftParent_Refused()
     {
         // Seeded directly: posting the comment through the service would (correctly) be refused.
         int postId = await SeedProfileBlogPostAsync(isPublished: false);
@@ -1205,7 +1205,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
 
-        Func<Task> act = () => Resolve<ICommentWriteService>(scope).ToggleLikeAsync(commentId);
+        Func<Task> act = () => Resolve<ICommentWriteService>(scope).SetLikeAsync(commentId, true);
 
         await act.Should().ThrowAsync<KeyNotFoundException>(
             "the like is context-agnostic at the call site; the guard resolves the owning context");
@@ -1558,7 +1558,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
             "mark-all-unread is a clear of the caller's own rows");
     }
 
-    // ── Likes: an existing like row makes the toggle an unlike, i.e. a clear ─────────
+    // ── Likes: an unlike is a clear ──────────────────────────────────────────────────
 
     // LikeCount is seeded at 3 (two other likers plus the caller) so the response can tell "the
     // hidden parent's landed count" (2) from "nothing disclosed" (0). A clear's response is a read
@@ -1585,7 +1585,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        LikeResultDto result = await Resolve<IBlogPostWriteService>(scope).ToggleLikeAsync(postId);
+        LikeResultDto result = await Resolve<IBlogPostWriteService>(scope).SetLikeAsync(postId, false);
 
         result.Should().Be(new LikeResultDto(0, false),
             "the clear lands, but the hidden post's current LikeCount is not the caller's to learn");
@@ -1604,7 +1604,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        LikeResultDto result = await Resolve<IBlogPostWriteService>(scope).ToggleLikeAsync(postId);
+        LikeResultDto result = await Resolve<IBlogPostWriteService>(scope).SetLikeAsync(postId, false);
 
         result.Should().Be(new LikeResultDto(2, false),
             "the gate on the response only withholds a HIDDEN parent's count — control case");
@@ -1636,7 +1636,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
 
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
-        LikeResultDto result = await Resolve<ICommentWriteService>(scope).ToggleLikeAsync(commentId);
+        LikeResultDto result = await Resolve<ICommentWriteService>(scope).SetLikeAsync(commentId, false);
 
         result.Should().Be(new LikeResultDto(0, false), "a hidden comment's count is not disclosed");
         using IServiceScope verifyScope = Factory.Services.CreateScope();
@@ -1676,7 +1676,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
         SetActiveUser(_strangerId);
         using IServiceScope scope = Factory.Services.CreateScope();
         LikeResultDto result =
-            await Resolve<IRecommendationWriteService>(scope).ToggleLikeAsync(recId);
+            await Resolve<IRecommendationWriteService>(scope).SetLikeAsync(recId, false);
 
         result.Should().Be(new LikeResultDto(0, false),
             "a recommendation under a hidden story discloses no count");
@@ -2030,7 +2030,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
                 .Should().ThrowAsync<KeyNotFoundException>();
             await Resolve<IPollWriteService>(scope).Invoking(s => s.VoteAsync(pollId, [optionId], false, PollAnonymityMode.Public))
                 .Should().ThrowAsync<KeyNotFoundException>();
-            await Resolve<IBlogPostWriteService>(scope).Invoking(s => s.ToggleLikeAsync(postId))
+            await Resolve<IBlogPostWriteService>(scope).Invoking(s => s.SetLikeAsync(postId, true))
                 .Should().ThrowAsync<KeyNotFoundException>();
         }
 

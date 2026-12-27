@@ -98,10 +98,10 @@ public static class RecommendationEndpoints
                     EndpointHelpers.NoContentAsync(() => recs.DeleteAsync(recommendationId)))
             .RequireAuthorization();
 
-        group.MapPost("/{recommendationId:int}/like",
-                (IRecommendationWriteService recs, int recommendationId) =>
+        group.MapPut("/{recommendationId:int}/like",
+                (IRecommendationWriteService recs, int recommendationId, bool isLiked) =>
                     EndpointHelpers.ExecuteAsync(async () =>
-                        Results.Ok(await recs.ToggleLikeAsync(recommendationId))))
+                        Results.Ok(await recs.SetLikeAsync(recommendationId, isLiked))))
             .RequireAuthorization();
 
         group.MapPut("/{recommendationId:int}/hidden-gem", (
