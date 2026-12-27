@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0518
+next id: TA-0521
 
 ## Entries
 
@@ -1461,3 +1461,21 @@ next id: TA-0518
 - why: on a slow connection the browser drops the first answer, and the session with it, and the second press finds the code used: the member reads `Invalid recovery code entered.`, is not signed in and has one code fewer, and one who sent their last code and no longer has the app cannot sign in any more; seen on 2026-12-26 by TA-0273's correctness reviewer with a script on the running app, and by its finisher in a throwaway test that sent a member's only code twice and kept the second answer alone, where the app's code sent the same way signed the member in; older than TA-0273
 - code: TheCanalaveLibrary.Server/Identity/Pages/LoginWithRecoveryCode.razor, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
 - added: 2026-12-26
+
+### TA-0518 · bug · What is typed on in a group's, a new series' or a rejection's form after its button was pressed is lost once it is accepted
+- do: the fields of a group's form, of a new series', of a rejection's reason on /mod/submissions and, beside its text, of a new message take no typing from the press that saves them to the answer, or until the page has gone, in a `SaveHold` as DF-0031 has it, and the list of `SaveHoldTests` of the unit tests names them no more
+- why: the accepted save leaves the group's page, turns the new series' page into its editor and closes the rejection, each over what was typed since the press, and a new message's subject is open for a round trip of a circuit after its text was taken; the same mistake as TA-0379 and TA-0477, left out of that item as the ones that cost a user least, for its size; found on 2026-12-27 by its builder's search, by reading, not driven
+- code: TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Moderation/RejectReasonPanel.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Controls/SaveHold.razor, TheCanalaveLibrary.Tests.Unit/SaveHoldTests.cs
+- added: 2026-12-27
+
+### TA-0519 · bug · An arc, a poll or an import not saved yet is lost when the story's or the post's form beside it is saved
+- do: what is typed in an arc's row or a poll's form, or an import under review, and not saved yet, stays when the story's or the blog post's own form beside it is saved, as DF-0039 has it for a reload after an action
+- why: the accepted save loads the page anew, which takes away what those panels hold without a word, and the draft kept on the device holds the form alone; seen on 2026-12-27 by TA-0379's builder in the browser, for an arc's row, the poll and the import by reading; older than that item, which holds the panels only from the press of the save on
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor
+- added: 2026-12-27
+
+### TA-0520 · bug · What was typed in a field as the connection dropped is shown there but left out of the next save
+- do: on a circuit whose connection drops with a field's change on its way and comes back, what the field shows is what the next save of its form stores: the change reaches the server once the connection is back, or the save is not sent without it
+- why: a plain field tells the server of what was typed once, as it is left, and Blazor does not send a lost event again, while the page goes on showing the text; the press lost with it is made again and stores the form as the server knows it, without that field's last change, or is refused for a field that reads as filled in, and an accepted save then leaves the page or closes the form over what was typed; found on 2026-12-27 by TA-0379's finisher in blazor.web.js and the forms, by reading, not driven; older than that item, which gives a form back after a lost press
+- code: TheCanalaveLibrary.SharedUI/Controls/SaveHold.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/save-hold.js, TheCanalaveLibrary.Server/Components/ReconnectModal.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor
+- added: 2026-12-27
