@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0539
+next id: TA-0540
 
 ## Entries
 
@@ -1496,4 +1496,10 @@ next id: TA-0539
 - do: once a browser has logged out, or holds another member's session, its other open pages that run on the server no longer act for the member who left: nothing pressed there is stored in their name, nothing of theirs is read for it, and the page says that the session has ended, with a link to sign in, as the page in WebAssembly does; the pages of the member's other browsers stay signed in, since logging out ends one session alone
 - why: logging out leaves the account's security stamp as it was, so the page's own check passes without asking its browser which session it holds, and the page stays signed in for as long as it is open; on a shared computer the next person can read and act as the member there; seen by TA-0496's correctness reviewer on 2026-12-27 on the running app with the check set to 150 seconds for the test: with /story/5 open and Log out posted from another tab, the header still showed the member after the check and Favorite was stored in their name; `/Account/SessionStamp`, which the check asks once the stamp has changed, answers nothing for such a browser; older than that item
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
+- added: 2026-12-27
+
+### TA-0539 · bug · A recommender's edit takes away a revision request they have not seen
+- do: a recommender's edit answers only the revision request their page showed; where the story's author has asked for a revision since, or asked again with another note, nothing is stored, the recommendation stays hidden with the author's note, and the recommender is told so and sees the note, with what they typed still in the editor, so that the next Save Changes answers it
+- why: the edit names the recommendation by its id alone and takes any request it finds as answered, so the author's note is deleted before anyone has read it, readers see the recommendation again as it was, spoiler included, and the author is told that it has been revised; seen on 2026-12-27 by TA-0499's correctness reviewer on the running app in WebAssembly: Edit opened, the request stored from another session, Save Changes pressed with the text unchanged, and the recommendation was live again with its note gone and no message; a second request with another note by reading; older than that item
+- code: TheCanalaveLibrary.Core/Recommendations/UpdateRecommendationDto.cs, TheCanalaveLibrary.Core/Recommendations/IRecommendationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
 - added: 2026-12-27
