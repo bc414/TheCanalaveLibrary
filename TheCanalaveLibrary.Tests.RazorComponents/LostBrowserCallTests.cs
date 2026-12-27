@@ -207,6 +207,31 @@ public class LostBrowserCallTests : BunitContext
         desk.Calls.Should().NotContain(c => c.StartsWith("Send") || c.StartsWith("Edit") || c.StartsWith("Post"));
     }
 
+    // The reload after another action takes the box away while its press still waits for the text.
+    [Fact]
+    public async Task ARecommendationsEdit_WhoseTextIsLostOnTheWay_IsGivenBack_OnceItsCardHasGone()
+    {
+        await using AnswerDesk desk = Desk();
+        _browser.Html = $"<p>{new string('a', RecommendationConstants.MinLength)}</p>";
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs);
+        await desk.SettleAsync();
+        AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved, own: true)(cut);
+        Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId))(cut);
+        await EventuallyAsync(desk, () => !cut.Find("[aria-label='Save Changes']").HasAttribute("disabled"));
+        _browser.Lose("canalaveEditor.getHtml");
+        int asked = _browser.Calls("canalaveEditor.getHtml");
+        desk.Answers["GetForStoryAsync"] = new List<RecommendationDto>();
+        await cut.InvokeAsync(() => cut.Find("[aria-label='Save Changes']").Click());
+        AcceptedActionReloadTests.Highlight(0)(cut);
+        await EventuallyAsync(desk, () => cut.FindComponents<RecommendationEditor>().Count == 0 && _browser.Calls("canalaveEditor.getHtml") > asked + 2);
+
+        _browser.Answer("canalaveEditor.getHtml");
+
+        await EventuallyAsync(desk, () => cut.FindAll("[role=dialog] [role=alert]").Count == 1);
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain(_browser.Html);
+        desk.Calls.Should().NotContain(c => c.StartsWith("EditAsync"));
+    }
+
     private async Task<(IRenderedComponent<DynamicComponent> Cut, Action Leave)> OpenABoxAsync(AnswerDesk desk, string button)
     {
         Route conversation(int id) => new() { ["ConversationId"] = id };

@@ -129,6 +129,9 @@
         }
     }
 
+    /// <summary><see cref="EditorView.TakeHtmlAsync"/> of what is typed here.</summary>
+    public Task<string?> TakeTextAsync() => _editor!.TakeHtmlAsync();
+
     public async ValueTask DisposeAsync()
     {
         _sampleTimer?.Dispose();

@@ -224,6 +224,103 @@ public class LateTextTests
         cut.FindComponents<CommentEditor>().Should().HaveCount(2, "what is typed in it is not yet sent");
     }
 
+    // A like refused since its comment is gone has the comments read again.
+    private static async Task CommentsReadAgainAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut, params CommentDto[] read)
+    {
+        desk.Answers["GetChapterCommentsAsync"] = new CommentPageDto(read, read.Length);
+        desk.RefuseNext("ToggleLikeAsync", new KeyNotFoundException());
+        RaiseNth<CommentItem>(1, c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, !c.Comment.IsLikedByCurrentUser)))(cut);
+        await desk.SettleAsync();
+        cut.FindComponents<CommentItem>().Should().HaveCount(read.Length);
+    }
+
+    private static IEnumerable<string> GivenBack(IRenderedComponent<DynamicComponent> cut) =>
+        cut.FindAll("[role=dialog] p").Select(p => p.TextContent).Where(p => p.StartsWith("Typed"));
+
+    [Theory]
+    [InlineData(true, "Typed")]
+    [InlineData(false, "Typed")]
+    [InlineData(false, "")]
+    public async Task ACommentsBox_WhoseCommentIsNoLongerThere_GivesBackWhatIsTypedInIt(bool edit, string typed)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        CommentDto[] all = [.. cut.FindComponents<CommentItem>().Select(c => c.Instance.Comment)];
+        (edit ? Edit(0) : Reply(0))(cut);
+        TextOnItsWay(desk).SetResult($"<p>{typed}</p>");
+
+        await CommentsReadAgainAsync(desk, cut, all[1]);
+
+        cut.FindComponents<CommentEditor>().Should().ContainSingle("a new comment's is left");
+        cut.FindAll("[role=dialog] [role=alert]").Select(a => a.TextContent.Trim()).Should().Equal(typed == "" ? []
+            : [$"{(edit ? $"Your edit of \"{all[0].CommentText}\" was not saved." : $"Your reply to {all[0].AuthorUsername} was not posted.")} The comment is gone or has moved."]);
+        GivenBack(cut).Should().HaveCount(typed == "" ? 0 : 1);
+    }
+
+    // The comment it answered is deleted: it stands alone from then on, in another place, where a box would open anew.
+    [Fact]
+    public async Task AReplysEdit_OnceItStandsAlone_IsGivenBack()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        CommentDto[] all = [.. cut.FindComponents<CommentItem>().Select(c => c.Instance.Comment)];
+        CommentDto reply = all[1] with { ParentCommentId = all[0].CommentId };
+        await CommentsReadAgainAsync(desk, cut, all[0], reply);
+        Edit(1)(cut);
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        await CommentsReadAgainAsync(desk, cut, all[0], reply);
+        cut.FindComponents<CommentEditor>().Should().HaveCount(2, "nothing has moved");
+
+        await CommentsReadAgainAsync(desk, cut, all[1]);
+
+        cut.FindComponents<CommentEditor>().Should().ContainSingle();
+        GivenBack(cut).Should().ContainSingle();
+    }
+
+    // Deleted elsewhere while its edit is on its way, whose box was opened anew: both texts go with it.
+    [Fact]
+    public async Task ACommentsEditRefused_OnceItIsGone_GivesBackWhatWasTypedSinceToo()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        Edit(0)(cut);
+        TextOnItsWay(desk).SetResult("<p>Typed since</p>");
+        desk.HoldNext("EditCommentAsync", new KeyNotFoundException());
+        Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"))(cut);
+        Edit(1)(cut);
+        Edit(0)(cut);
+        desk.Answers["GetChapterCommentsAsync"] = new CommentPageDto([], 0);
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponents<CommentEditor>().Should().ContainSingle();
+        GivenBack(cut).Should().BeEquivalentTo("Typed", "Typed since");
+    }
+
+    // Its box goes with its comment while the browser is still asked for the text, which is sent and refused all the same.
+    [Fact]
+    public async Task ACommentsEdit_WhosePressIsOnItsWay_IsGivenBackOnce()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        CommentDto second = cut.FindComponents<CommentItem>()[1].Instance.Comment;
+        Edit(0)(cut);
+        JSRuntimeInvocationHandler<string> text = TextOnItsWay(desk);
+        cut.Find("[aria-label='Save']").Click();
+        await CommentsReadAgainAsync(desk, cut, second);
+        desk.RefuseNext("EditCommentAsync", new KeyNotFoundException());
+
+        text.SetResult("<p>Typed</p>");
+        cut.WaitForAssertion(() => desk.Calls.Should().Contain(c => c.StartsWith("EditCommentAsync")));
+        await desk.SettleAsync();
+
+        GivenBack(cut).Should().ContainSingle();
+    }
+
     private static async Task<(IRenderedComponent<DynamicComponent> Cut, Action<IRenderedComponent<DynamicComponent>> Open)> OpenABoxAsync(AnswerDesk desk, string button)
     {
         bool recommends = button is "Submit Recommendation" or "Save Changes";
@@ -299,6 +396,7 @@ public class LateTextTests
         await desk.ReleaseAsync();
 
         cut.FindAll("[role=dialog] p").Should().Contain(p => p.TextContent == "Typed");
+        cut.FindAll("[role=dialog] [role=alert]").Should().ContainSingle("what is on its way is given back by its refusal alone");
     }
 
     [Fact]
@@ -346,6 +444,147 @@ public class LateTextTests
         cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Typed</p>");
         cut.FindComponents<RecommendationEditor>().Should().ContainSingle("what is typed in it is not yet sent")
             .Which.Instance.SaveLabel.Should().Be(deleted ? "Submit Recommendation" : "Save Changes");
+    }
+
+    // The submission was stored, by this press or by another tab, and a refused like has the list read again before the answer.
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task ARecommendationsAnswer_LeavesTheBoxOpenedSince(bool anew, bool accepted)
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, Action<IRenderedComponent<DynamicComponent>> open) = await OpenABoxAsync(desk, "Submit Recommendation");
+        desk.HoldNext("SubmitAsync", accepted ? null : new RecommendationValidationException(["You have already submitted one."]));
+        Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"))(cut);
+        if (anew)
+        {
+            Raise<RecommendationEditor>(e => e.OnCancel.InvokeAsync())(cut);
+            open(cut);
+        }
+        await ReadAgainAsync(desk, cut, [Rec]);
+        if (!anew) Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId))(cut);
+        RecommendationEditor since = cut.FindComponent<RecommendationEditor>().Instance;
+        since.SaveLabel.Should().Be(anew ? "Submit Recommendation" : "Save Changes");
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponents<RecommendationEditor>().Should().ContainSingle().Which.Instance.Should().BeSameAs(since, "what is typed in it is not yet sent");
+        cut.FindAll("[role=dialog] p").Select(p => p.TextContent).Where(p => p == "Typed").Should().HaveCount(accepted ? 0 : 1);
+    }
+
+    // A like refused since its recommendation is gone has the list read again.
+    private static async Task ReadAgainAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut, List<RecommendationDto> read)
+    {
+        AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)(cut);
+        desk.Answers["GetForStoryAsync"] = read;
+        desk.RefuseNext("ToggleLikeAsync", new KeyNotFoundException());
+        Raise<RecommendationCard>(c => c.OnLike.InvokeAsync((c.Rec.RecommendationId, !c.Rec.IsLikedByCurrentUser)))(cut);
+        await desk.SettleAsync();
+        cut.FindComponents<RecommendationCard>().Should().HaveCount(read.Count);
+    }
+
+    [Theory]
+    [InlineData("Submit Recommendation", false)]
+    [InlineData("Save Changes", false)]
+    [InlineData("Save Changes", true)]
+    public async Task ARecommendationBeingTyped_StaysOrIsGivenBack_OnceAReloadFindsItsPlaceTakenOrGone(string button, bool refused)
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, _) = await OpenABoxAsync(desk, button);
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        bool edits = button == "Save Changes";
+        if (refused)
+        {
+            desk.RefuseNext("EditAsync", new SessionExpiredException());
+            Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"))(cut);
+            await desk.SettleAsync();
+        }
+
+        await ReadAgainAsync(desk, cut, edits ? [] : [Rec]);
+
+        cut.FindComponents<RecommendationEditor>().Should().HaveCount(edits ? 0 : 1);
+        cut.FindAll("[role=dialog] p").Select(p => p.TextContent).Where(p => p == "Typed").Should().HaveCount(edits ? 1 : 0);
+        if (edits) return;
+        desk.RefuseNext("SubmitAsync", new SessionExpiredException());
+        Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"))(cut);
+        await desk.SettleAsync();
+        cut.FindComponents<RecommendationEditor>().Should().ContainSingle();
+        cut.FindAll("[role=alert]").Should().ContainSingle();
+        cut.FindAll("[role=dialog]").Should().BeEmpty("the box still holds the text");
+    }
+
+    // Deleted elsewhere while its edit is on its way, whose box was opened anew: both texts go with it.
+    [Fact]
+    public async Task ARecommendationsEditRefused_OnceItIsGone_GivesBackWhatWasTypedSinceToo()
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, Action<IRenderedComponent<DynamicComponent>> open) = await OpenABoxAsync(desk, "Save Changes");
+        TextOnItsWay(desk).SetResult("<p>Typed since</p>");
+        desk.HoldNext("EditAsync", new KeyNotFoundException());
+        Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"))(cut);
+        Raise<RecommendationEditor>(e => e.OnCancel.InvokeAsync())(cut);
+        open(cut);
+        desk.Answers["GetForStoryAsync"] = new List<RecommendationDto>();
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponents<RecommendationEditor>().Should().BeEmpty();
+        cut.FindAll("[role=dialog] p").Select(p => p.TextContent).Should().Contain(["Typed", "Typed since"]);
+    }
+
+    // Another action's reload finds the recommendation gone while the note below it is being typed, was refused and is still
+    // there, or is on its way with more typed since.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task ARevisionNoteBeingTyped_IsGivenBack_OnceItsRecommendationIsGone(bool sent, bool refused)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs);
+        await desk.SettleAsync();
+        AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)(cut);
+        Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId))(cut);
+        cut.Find("textarea").Input("Typed");
+        if (sent)
+        {
+            desk.HoldNext("RequestRevisionAsync", new KeyNotFoundException());
+            Press("Send revision request")(cut);
+            cut.Find("textarea").Input("Typed since");
+        }
+        if (refused)
+        {
+            desk.RefuseNext("RequestRevisionAsync", new SessionExpiredException());
+            Press("Send revision request")(cut);
+            await desk.SettleAsync();
+        }
+        desk.Answers["GetForStoryAsync"] = new List<RecommendationDto>();
+
+        AcceptedActionReloadTests.Highlight(0)(cut);
+        await desk.SettleAsync();
+
+        cut.FindComponents<RecommendationCard>().Should().BeEmpty();
+        GivenBack(cut).Should().Equal(sent ? "Typed since" : "Typed");
+        if (!sent) return;
+        await desk.ReleaseAsync();
+        GivenBack(cut).Should().BeEquivalentTo("Typed since", "Typed");
+    }
+
+    [Fact]
+    public async Task ARecommendationsEdit_GoesWithTheRecommendationItsWriterDeletes()
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, _) = await OpenABoxAsync(desk, "Save Changes");
+        desk.Answers["GetForStoryAsync"] = new List<RecommendationDto>();
+        Raise<RecommendationCard>(c => c.OnDelete.InvokeAsync(c.Rec.RecommendationId))(cut);
+
+        cut.FindComponents<ConfirmDialog>().Single(d => d.Instance.IsOpen).FindButton("Delete").Click();
+        await desk.SettleAsync();
+
+        cut.FindComponents<RecommendationEditor>().Should().BeEmpty();
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
     }
 
     [Theory]

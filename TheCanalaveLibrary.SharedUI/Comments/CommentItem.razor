@@ -48,7 +48,8 @@
     @* ── Body — edit mode swaps CommentEditor for RichTextView in-place ─────── *@
     @if (IsEditing)
     {
-        <CommentEditor Html="@Comment.CommentText"
+        <CommentEditor @ref="_editBox"
+                       Html="@Comment.CommentText"
                        ShowSpoilerToggle="AllowSpoilerEdit"
                        Spoiler="EditSpoiler"
                        SpoilerChanged="EditSpoilerChanged"
@@ -216,6 +217,11 @@
     [Parameter] public EventCallback<(string? Html, string Why)> OnEditUnread { get; set; }
 
     [Parameter] public EventCallback OnEditCancel { get; set; }
+
+    private CommentEditor _editBox = default!;
+
+    /// <summary><see cref="CommentEditor.TakeTextAsync"/> of the open edit's box.</summary>
+    public Task<string?> TakeEditAsync() => _editBox.TakeTextAsync();
 
     // Ephemeral — re-hides on every page load (spec §5.9.1)
     private bool _isRevealed;

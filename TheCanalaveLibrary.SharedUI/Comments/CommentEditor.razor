@@ -103,6 +103,10 @@
         }
     }
 
+    /// <summary><see cref="EditorView.TakeHtmlAsync"/> of what is typed here. Null also while a press of Save waits for its
+    /// answer: a refusal, or <see cref="OnUnread"/>, gives that text back.</summary>
+    public async Task<string?> TakeTextAsync() => _saving ? null : await _editor!.TakeHtmlAsync();
+
     private Task GiveBackAsync(string? html, string why) => _cancelled ? Task.CompletedTask : OnUnread.InvokeAsync((html, why));
 
     private Task HandleCancelAsync()

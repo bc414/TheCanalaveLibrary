@@ -203,6 +203,20 @@
         }
     }
 
+    /// <summary>
+    /// The text, for a host that is about to take the editor off the page: asked for while it is still there, and again
+    /// where the browser's answer is lost. Null where the browser has none any more.
+    /// </summary>
+    public async Task<string?> TakeHtmlAsync()
+    {
+        string? left = null;
+        return await TryGetHtmlAsync((html, _) =>
+        {
+            left = html;
+            return Task.CompletedTask;
+        }) ?? left;
+    }
+
     private async Task<string?> GetLeftHtmlAsync()
     {
         try

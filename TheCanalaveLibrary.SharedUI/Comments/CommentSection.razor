@@ -38,6 +38,7 @@ else
             bool? spoiler = _target == CommentTarget.Chapter ? _editSpoiler : null;
 
             <CommentItem @key="root.CommentId"
+                         @ref="_items[root.CommentId]"
                          Comment="root"
                          IsOwnComment="@(root.AuthorId is not null && root.AuthorId == CurrentUserId)"
                          ViewerIsStoryAuthor="@ViewerIsStoryAuthor"
@@ -60,7 +61,8 @@ else
             {
                 var reply = rep;
                 <div @key="reply.CommentId" class="ml-8">
-                    <CommentItem Comment="reply"
+                    <CommentItem @ref="_items[reply.CommentId]"
+                                 Comment="reply"
                                  IsOwnComment="@(reply.AuthorId is not null && reply.AuthorId == CurrentUserId)"
                                  ViewerIsStoryAuthor="@ViewerIsStoryAuthor"
                                  IsEditing="@(_editingId == reply.CommentId)"
@@ -80,7 +82,8 @@ else
             @if (_replyingToId == root.CommentId)
             {
                 <div @key="@($"reply-to-{root.CommentId}")" class="ml-8 mt-1">
-                    <CommentEditor ShowSpoilerToggle="false"
+                    <CommentEditor @ref="_replyBox"
+                                   ShowSpoilerToggle="false"
                                    SaveLabel="Reply"
                                    Busy="@_busy"
                                    OnSave="html => HandleReplySaveAsync(root, box, html)"
@@ -217,6 +220,8 @@ else
     // Counts what SetBox has opened and closed: a box closed and opened again for the same comment is another one, without
     // the text that was typed in the first.
     private int _boxes;
+    private CommentEditor _replyBox = default!;
+    private readonly Dictionary<long, CommentItem> _items = []; // as last drawn: an open edit's text is asked for through its own
     private NoticeDialog _notice = null!; // a refused save's, once its box has gone
     private bool _composeSpoiler;
     // The open edit's spoiler flag — seeded from the comment on Edit, sent only for a chapter root;
@@ -310,9 +315,25 @@ else
             };
             if (load != _loads) return;
         } while (likes != _likesSaved); // the answer may be older than one saved meanwhile
+        CommentDto? boxed = _comments.Find(c => c.CommentId == (_replyingToId ?? _editingId));
         Page            = page;
         _comments       = Page.Comments.ToList();
         _totalRootCount = Page.TotalRootCount;
+        // A reply whose comment was deleted has no parent any more and is drawn elsewhere, with a new box.
+        if (boxed is null || _comments.Exists(c => (c.CommentId, c.ParentCommentId) == (boxed.CommentId, boxed.ParentCommentId))) return;
+        _ = GiveBackAsync(boxed);
+        SetBox(null, null);
+    }
+
+    // The box open on the comment goes with it. The text is asked for while the box is still there, and not waited for: a
+    // circuit's browser may take a minute to answer.
+    private async Task GiveBackAsync(CommentDto comment)
+    {
+        bool reply = _replyingToId is not null;
+        string? html = await (reply ? _replyBox.TakeTextAsync() : _items[comment.CommentId].TakeEditAsync());
+        if (!RichTextContent.IsBlank(html))
+            ShowSaveRefusal(reply ? NotPosted(comment) : NotSaved(comment), "The comment is gone or has moved.",
+                isSessionExpired: false, html, editorOpen: false);
     }
 
     // The comment is gone, deleted or removed since this section loaded: keep the refusal and reload, so its

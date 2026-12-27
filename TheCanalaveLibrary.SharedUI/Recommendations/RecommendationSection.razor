@@ -67,7 +67,8 @@ else
             @if (_editingId == rec.RecommendationId)
             {
                 <div @key="@($"edit-{rec.RecommendationId}")" class="ml-4 mt-1">
-                    <RecommendationEditor SaveLabel="Save Changes"
+                    <RecommendationEditor @ref="_editBox"
+                                          SaveLabel="Save Changes"
                                           Html="@rec.BodyHtml"
                                           Busy="@_busy"
                                           OnSave="html => HandleEditSaveAsync(rec.RecommendationId, box, html)"
@@ -111,8 +112,9 @@ else
 
 @* ── New-recommendation composer (auth + not-yet-recommended + not own story) ──── *@
 @* Self-rec is blocked server-side (WU-RecLifecycle — a recommendation is a peer endorsement);
-   don't offer the author an affordance that can only fail. *@
-@if (CurrentUserId is not null && !_alreadyRecommended && CurrentUserId != StoryAuthorId)
+   don't offer the author an affordance that can only fail. Open, the composer stays with what is typed in it, also
+   once a reload has brought the viewer's own recommendation. *@
+@if (CurrentUserId is not null && (_composing || !_alreadyRecommended) && CurrentUserId != StoryAuthorId)
 {
     <div class="mt-6">
         @if (!_composing)
@@ -218,6 +220,8 @@ else
     // Counts what SetBox has opened and closed: a composer or an edit's box opened anew is another one, without the text
     // that was typed in the first.
     private int _boxes;
+    private int? _sentBox; // the edit's box whose text is being saved, which a refusal of that save gives back
+    private RecommendationEditor _editBox = default!;
     private bool _showDeleteConfirm;
     private int _pendingDeleteId;
     // The editors' and the revision panel's buttons wait while it is set. A second press that came before they did is
@@ -243,6 +247,7 @@ else
     // WU-RecLifecycle author-action state
     private int? _revisionRequestId;
     private string _revisionNote = string.Empty;
+    private string? _sentNote; // the note being sent, which a refusal of that request gives back
     private bool _showRemoveConfirm;
     private int _pendingRemoveId;
 
@@ -292,8 +297,27 @@ else
             saves = _cardSaves;
             recs = await Recommendations.GetForStoryAsync(StoryId);
         } while (saves != _cardSaves); // the answer may be older than one saved meanwhile
-        return () => (Recs, _alreadyRecommended) = (recs, recs.Any(r => r.IsOwnRecommendation));
+        return () =>
+        {
+            (Recs, _alreadyRecommended) = (recs, recs.Any(r => r.IsOwnRecommendation));
+            if (_editingId is int edited && !IsListed(edited))
+            {
+                if (_sentBox != _boxes) _ = GiveBackEditAsync();
+                SetBox(composing: false, editing: null);
+            }
+            if (_revisionRequestId is int asked && !IsListed(asked))
+            {
+                if (_revisionNote != _sentNote && !string.IsNullOrWhiteSpace(_revisionNote))
+                    _notice.Show("The recommendation whose revision you were requesting is no longer here.", isSessionExpired: false, text: _revisionNote);
+                _revisionRequestId = null;
+            }
+        };
     }
+
+    // The recommendation being edited is gone, and its box goes with it. The text is asked for while the box is still there,
+    // and not waited for: a circuit's browser may take a minute to answer.
+    private async Task GiveBackEditAsync() =>
+        _notice.Show("The recommendation you were editing is no longer here.", isSessionExpired: false, await _editBox.TakeTextAsync());
 
     // The composer or one card's edit is open, or neither. Asked for as it stands, it stays, with what is typed in it.
     private void SetBox(bool composing, int? editing)
@@ -316,13 +340,13 @@ else
         try
         {
             await Recommendations.SubmitAsync(new RecommendationSubmitDto(StoryId, html));
-            SetBox(composing: false, editing: null);
+            if (box == _boxes) SetBox(composing: false, editing: null); // another may have been opened meanwhile
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
             await ReloadAfterRefusalAsync();
-            if (_alreadyRecommended) SetBox(composing: false, editing: null); // the refusal after it, which gives back what that takes away
+            if (_alreadyRecommended && box == _boxes) SetBox(composing: false, editing: null); // the refusal after it, which gives back what that takes away
             ShowSaveRefusal("Your recommendation was not submitted.", ExceptionPresenter.GetUserMessage(ex),
                 isSessionExpired: false, html, editorOpen: box == _boxes);
         }
@@ -330,7 +354,7 @@ else
         {
             ShowSaveRefusal("Your recommendation was not submitted.",
                 Logger.UserMessageFor(ex, "Submitting a recommendation for story {StoryId} failed unexpectedly", StoryId),
-                ex is SessionExpiredException, html, editorOpen: box == _boxes && !_alreadyRecommended);
+                ex is SessionExpiredException, html, editorOpen: box == _boxes);
         }
         finally
         {
@@ -410,6 +434,7 @@ else
     {
         if (_busy || box != _boxes) return;
         _busy = true;
+        _sentBox = box;
         ClearErrors();
         try
         {
@@ -432,6 +457,7 @@ else
         finally
         {
             _busy = false;
+            _sentBox = null;
         }
     }
 
@@ -450,6 +476,7 @@ else
         try
         {
             await Recommendations.DeleteAsync(_pendingDeleteId);
+            if (_editingId == _pendingDeleteId) SetBox(composing: false, editing: null); // deleted with it, so not given back
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
@@ -557,6 +584,7 @@ else
         if (_busy || _revisionRequestId is not int recId || string.IsNullOrWhiteSpace(_revisionNote)) return;
         (int panel, string note) = (_revisionPanels, _revisionNote);
         _busy = true;
+        _sentNote = note;
         ClearErrors();
         try
         {
@@ -584,6 +612,7 @@ else
         finally
         {
             _busy = false;
+            _sentNote = null;
         }
     }
 

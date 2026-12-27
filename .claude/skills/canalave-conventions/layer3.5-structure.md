@@ -359,7 +359,8 @@ it awaits one (`ChapterPropertiesForm.GetTextsAsync`; `LateTextTests` of the uni
 too late), and a host of several shells gives each a callback that names its own entity, and the flags beside its text,
 as drawn (`CommentSection`, `MessagesPage`), and one for a text that was not read before its shell had gone
 (`MessageComposer.OnUnread`), which the host gives back in its notice. After a Cancel that closes the shell before its
-text has come, nothing is sent, and nothing is said of it (`CommentEditor`).
+text has come, nothing is sent, and nothing is said of it (`CommentEditor`). A host whose reload takes a shell away
+with its row asks for the text as it goes, and gives it back too (`EditorView.TakeHtmlAsync`).
 The owning composite (never the shell leaf) sanitizes and persists.
 
 ## Chapter Versioning — Progressive Disclosure
