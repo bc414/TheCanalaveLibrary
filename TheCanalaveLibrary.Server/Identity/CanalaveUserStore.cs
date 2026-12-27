@@ -27,6 +27,8 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
     /// </summary>
     public override async Task<IdentityResult> CreateAsync(User user, CancellationToken cancellationToken = default)
     {
+        // Stored with the account: its counters are moved by updates, which change nothing where it has no row.
+        user.UserStat ??= new UserStat();
         try
         {
             return await base.CreateAsync(user, cancellationToken);

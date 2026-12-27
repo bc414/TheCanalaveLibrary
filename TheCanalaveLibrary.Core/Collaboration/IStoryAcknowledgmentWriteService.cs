@@ -36,8 +36,8 @@ public interface IStoryAcknowledgmentWriteService : IStoryAcknowledgmentReadServ
     /// id to validate or spoof (a stronger shape than passing the id and checking it matches).
     /// Throws <see cref="KeyNotFoundException"/> if no such credit exists; throws
     /// <see cref="StoryAcknowledgmentValidationException"/> if it is not Pending. For role Beta
-    /// Reader, increments <c>UserStat.AcknowledgedAsBetaReaderCount</c> and checks the
-    /// <c>BetaReader</c> badge threshold (≥1), best-effort.
+    /// Reader, increments <c>UserStat.AcknowledgedAsBetaReaderCount</c> and awards the
+    /// <c>BetaReader</c> badge, whatever the counter says, each best-effort.
     /// </summary>
     Task AcceptAsync(int storyId, short roleId);
 

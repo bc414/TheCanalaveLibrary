@@ -2112,13 +2112,10 @@ person's cooperation — an acknowledgment accepted, a lineage link approved), n
 // After primary SaveChangesAsync + counter PostCommitCounter.MoveAsync:
 try
 {
-    int total = await writeDb.UserStats
-        .Where(us => us.UserId == targetUserId)
-        .Select(us => us.SomeCounter)
-        .FirstOrDefaultAsync();
-    // AwardAsync is idempotent and sets UserBadge.EarnedCount to the counter in the same call —
-    // no separate write keeps the two in step. It reads the counter again, which another award may have moved.
-    if (total >= 1) await badgeService.AwardAsync(targetUserId, SiteBadges.SomeBadge, total);
+    // The stored event earns the badge, never the counter, whose move may have failed: the recompute corrects the
+    // counter and awards nothing (CounterFailureTests asks it of each badge with a counter). AwardAsync reads the
+    // counter itself and keeps UserBadge.EarnedCount in step with it, 1 at the least.
+    await badgeService.AwardAsync(targetUserId, SiteBadges.SomeBadge, 1);
 }
 catch (Exception ex)
 {
@@ -2143,6 +2140,8 @@ cycles since `IBadgeWriteService` depends only on `ApplicationDbContext` /
 `.claude/rules/layers/services.md` §"Counter transactionality wording"). A counter is moved in a
 second, separately committed `ExecuteUpdateAsync` *after* the primary write's `SaveChangesAsync`.
 
+- **The row is stored with the account** (`CanalaveUserStore.CreateAsync`, which every
+  `UserManager.CreateAsync` comes to): the update changes nothing, without a word, where a member has none.
 - **It runs in `PostCommitCounter.MoveAsync`** (`Server/Data/PostCommitCounter.cs`, whose doc comment says
   why; `PostCommitCounterTests` finds one that does not): a failure is logged as a warning, and the write,
   which is stored, still answers as accepted. A read that only the counter needs is made in it, or before
@@ -2230,8 +2229,8 @@ value that was already right.
 
 Recompute is set-based raw SQL (`UserStatRecalculator`, `Server/Profiles/`), following
 `SiteDailyStatAggregator`'s style — one `UPDATE ... FROM (SELECT ... GROUP BY owner_id)` per counter
-family, not a per-user loop. Step 1 inserts any missing `UserStat` rows first (real-time
-`ExecuteUpdateAsync` silently no-ops when the row doesn't exist).
+family, not a per-user loop. Step 1 inserts any missing `UserStat` rows first, for an
+account that was not stored with one (§"UserStats Updates").
 
 **Direction of authority.** "Mirror the wired formula" is a rule for *writing* a recompute: it must
 not invent a different question. When the two disagree, **the recompute is the definition and the

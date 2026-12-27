@@ -253,15 +253,13 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
 
     // ─────────────────────────────────────────────────────────────────────────────
     // GroupsJoined — owner rulings (creating counts as joining; the join upsert).
-    // Each test seeds UserStat rows for both users (SeedUserAsync never creates one, and the
-    // post-commit ExecuteUpdateAsync silently no-ops without it) and ends with the owner ruling's convergence
-    // assertion: a recompute pass corrects nothing (testing.md §"Counter convergence").
+    // Each test ends with the owner ruling's convergence assertion: a recompute pass corrects nothing
+    // (testing.md §"Counter convergence").
     // ─────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task CreateGroup_CountsAsJoining_GroupsJoinedIsOne()
     {
-        await SeedUserStatsAsync();
         SetActiveUser(_userId);
         await CreateGroupAsync(new CreateGroupDto { GroupName = "Counted" });
 
@@ -272,7 +270,6 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     [Fact]
     public async Task CreateThenLeave_GroupsJoinedIsZero_NeverNegative()
     {
-        await SeedUserStatsAsync();
         SetActiveUser(_userId);
         int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Left" });
         await LeaveGroupAsync(groupId);
@@ -284,7 +281,6 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     [Fact]
     public async Task CreateLeaveRejoin_GroupsJoinedIsOne()
     {
-        await SeedUserStatsAsync();
         SetActiveUser(_userId);
         int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Back again" });
         await AssertRecomputeAgreesAsync();
@@ -299,7 +295,6 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     [Fact]
     public async Task JoinTwice_CountsOnce()
     {
-        await SeedUserStatsAsync();
         SetActiveUser(_userId);
         int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Twice" });
 
@@ -314,7 +309,6 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     [Fact]
     public async Task ConcurrentDoubleJoin_NeitherThrows_OneRow_CountsExactlyOnce()
     {
-        await SeedUserStatsAsync();
         SetActiveUser(_userId);
         int groupId = await CreateGroupAsync(new CreateGroupDto { GroupName = "Race" });
 
@@ -333,12 +327,6 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
         await AssertRecomputeAgreesAsync();
     }
 
-    private async Task SeedUserStatsAsync()
-    {
-        await SeedUserStatAsync(_userId);
-        await SeedUserStatAsync(_otherUserId);
-    }
-
     private async Task<int> GroupsJoinedAsync(int userId)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -347,7 +335,7 @@ public class GroupServiceTests(PostgresFixture postgres) : IntegrationTestBase(p
     }
 
     /// <summary>The owner ruling's convergence assertion: the wired GroupsJoined and the recompute agree, so a
-    /// pass corrects nothing (and inserts no row — both users were seeded).</summary>
+    /// pass corrects nothing (and inserts no row).</summary>
     private async Task AssertRecomputeAgreesAsync()
     {
         using IServiceScope scope = Factory.Services.CreateScope();

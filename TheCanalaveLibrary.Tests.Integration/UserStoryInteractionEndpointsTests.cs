@@ -138,7 +138,6 @@ public class UserStoryInteractionEndpointsTests(PostgresFixture postgres) : Inte
     {
         int recId = await SeedRecommendationAsync(recommenderId: await SeedUserAsync(), storyId: _publicFavoriteStoryId);
         int readerId = await SeedUserAsync("two-tab-reader");
-        await SeedUserStatAsync(readerId);
         SetActiveUser(readerId);
         ClientUserStoryInteractionWriteService client = new(Factory.CreateClient());
         // Made after the saving page read the marks: a recommendation card's Read It Later, and the story finished.

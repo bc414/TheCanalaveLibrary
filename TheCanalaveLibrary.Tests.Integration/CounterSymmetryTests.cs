@@ -26,8 +26,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// The interleaved tests skip that pass: their competing rows bypass the counter by design.
 /// </para>
 /// <para>
-/// <b>Per-test seeding:</b> users, stories and the recommendation via the base helpers; <c>UserStat</c>
-/// rows for every user whose counter is asserted (SeedUserAsync never creates one); the group via the
+/// <b>Per-test seeding:</b> users, stories and the recommendation via the base helpers; the group via the
 /// real service; the pre-existing USI row inline.
 /// </para>
 /// Tier: Integration (Testcontainers Postgres).
@@ -45,8 +44,6 @@ public class CounterSymmetryTests(PostgresFixture postgres) : IntegrationTestBas
         _authorId = await SeedUserAsync("Author");
         _readerId = await SeedUserAsync("Reader");
         _storyId = await SeedStoryAsync(_authorId);
-        await SeedUserStatAsync(_authorId);
-        await SeedUserStatAsync(_readerId);
     }
 
     // ── group_members (owner rulings) ────────────────────────────────────────────

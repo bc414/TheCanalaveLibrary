@@ -23,10 +23,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <c>ChapterReadingPageTests</c> for the guard/param-plumbing coverage.
 ///
 /// <b>Per-test seeding:</b> user via <c>SeedUserAsync</c>, story via <c>SeedStoryAsync</c> (status
-/// parameter selects Completed vs InProgress), chapters via <c>SeedChapterAsync</c>. A
-/// <see cref="UserStat"/> row is seeded explicitly where
-/// counters are asserted (<see cref="IntegrationTestBase.SeedUserAsync"/> does not create one, and
-/// the counter <c>ExecuteUpdateAsync</c> calls silently no-op without it). Respawn resets between
+/// parameter selects Completed vs InProgress), chapters via <c>SeedChapterAsync</c>. Respawn resets between
 /// tests (testing.md). Tier: Integration (Testcontainers Postgres via <see cref="PostgresFixture"/>).
 /// </summary>
 [Collection("Postgres")]
@@ -47,7 +44,6 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     public async Task MarkCompletedAsync_SetsIsCompleted_AndStampsCompletedDate()
     {
         (int storyId, int chapterId) = await SeedCompletedStoryAsync();
-        await SeedUserStatAsync(_userId);
 
         await MarkCompletedAsync(storyId, chapterId);
 
@@ -64,7 +60,6 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     public async Task MarkCompletedAsync_AlreadyCompleted_IsNoOp_NoDoubleCounterIncrement()
     {
         (int storyId, int chapterId) = await SeedCompletedStoryAsync();
-        await SeedUserStatAsync(_userId);
 
         await MarkCompletedAsync(storyId, chapterId);
         await MarkCompletedAsync(storyId, chapterId); // re-fire — mirrors a re-visit/re-scroll of the final chapter
@@ -96,7 +91,6 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     public async Task MarkCompletedAsync_UserHadStarted_IncrementsStoriesRead_AndDecrementsStoriesInProgress()
     {
         (int storyId, int chapterId) = await SeedCompletedStoryAsync();
-        await SeedUserStatAsync(_userId);
         // Through the real service, not a raw EF seed — StoriesInProgress must actually be +1'd
         // here (the bug this test caught: MarkStartedAsync never applied this delta, so
         // MarkCompletedAsync's decrement below drove the counter negative).
@@ -115,7 +109,6 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     public async Task MarkCompletedAsync_UserHadNotStarted_IncrementsStoriesRead_OnlyDoesNotTouchStoriesInProgress()
     {
         (int storyId, int chapterId) = await SeedCompletedStoryAsync();
-        await SeedUserStatAsync(_userId);
 
         await MarkCompletedAsync(storyId, chapterId); // "read elsewhere" style completion, never started here
 
@@ -128,7 +121,6 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     public async Task MarkCompletedAsync_AChapterPublishedSinceTheLastOneWasOpened_LeavesTheStoryUncompleted()
     {
         (int storyId, int chapterId) = await SeedCompletedStoryAsync();
-        await SeedUserStatAsync(_userId);
         int published = await SeedChapterAsync(storyId, chapterNumber: 2);
         await SeedChapterAsync(storyId, chapterNumber: 3, isPublished: false);
 
@@ -160,7 +152,6 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     public async Task MarkStartedAsync_IncrementsStoriesInProgress_OnGenuineFlip()
     {
         int storyId = await SeedStoryAsync(status: StoryStatusEnum.InProgress);
-        await SeedUserStatAsync(_userId);
 
         await MarkStartedAsync(storyId);
 
@@ -171,7 +162,6 @@ public class CompletionProducerTests(PostgresFixture postgres) : IntegrationTest
     public async Task MarkStartedAsync_Idempotent_SecondCall_DoesNotDoubleIncrementStoriesInProgress()
     {
         int storyId = await SeedStoryAsync(status: StoryStatusEnum.InProgress);
-        await SeedUserStatAsync(_userId);
 
         await MarkStartedAsync(storyId);
         await MarkStartedAsync(storyId); // re-visit — must not double-count

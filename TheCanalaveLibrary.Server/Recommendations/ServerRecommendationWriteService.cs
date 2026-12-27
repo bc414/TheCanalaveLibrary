@@ -561,11 +561,6 @@ public class ServerRecommendationWriteService(
         if (recommenderId.HasValue && recommenderId.Value != userId)
         {
             // Increment the per-recommender aggregate counter.
-            // ExecuteUpdateAsync is a no-op when no UserStat row exists — the award is skipped
-            // harmlessly (counter stays 0, threshold not met). No write path creates a UserStat row
-            // at registration: UserStatRecalculator's missing-row insert is the first populator, and
-            // its next pass recomputes this counter from recommendation_successes. Integration tests
-            // must seed a row explicitly.
             await PostCommitCounter.MoveAsync(logger, nameof(UserStat.RecommendationSuccessesEarned), recommenderId.Value, () => writeDb.UserStats
                 .Where(us => us.UserId == recommenderId.Value)
                 .ExecuteUpdateAsync(s => s.SetProperty(
@@ -574,14 +569,8 @@ public class ServerRecommendationWriteService(
 
             try
             {
-                // Read the new total and award/keep EarnedCount in step. No tiers (RecommenderSilver
-                // retired): a badge is
-                // earned at ≥1 and displays this count.
-                int total = await writeDb.UserStats
-                    .Where(us => us.UserId == recommenderId.Value)
-                    .Select(us => us.RecommendationSuccessesEarned)
-                    .FirstOrDefaultAsync();
-                if (total >= 1) await badges.AwardAsync(recommenderId.Value, SiteBadges.Recommender, total);
+                // The success just stored earns it, not the counter, whose move may have failed.
+                await badges.AwardAsync(recommenderId.Value, SiteBadges.Recommender, 1);
             }
             catch (Exception ex)
             {

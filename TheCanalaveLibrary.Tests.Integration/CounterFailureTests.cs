@@ -30,7 +30,6 @@ public class CounterFailureTests(PostgresFixture postgres) : IntegrationTestBase
         _authorId = await SeedUserAsync("Author");
         _readerId = await SeedUserAsync("Reader");
         _otherId = await SeedUserAsync("Other");
-        foreach (int userId in new[] { _authorId, _readerId, _otherId }) await SeedUserStatAsync(userId);
         _storyId = await SeedStoryAsync(_authorId);
         SetActiveUser(_readerId);
     }
@@ -125,6 +124,11 @@ public class CounterFailureTests(PostgresFixture postgres) : IntegrationTestBase
     [MemberData(nameof(WriteNames))]
     public Task AStoredWriteWhoseCounterFails_IsAccepted_AndCountedByTheNextPass(string name) => Writes[name](this, name.Split(" · ")[0]);
 
+    /// <summary>There it is asked for its badge.</summary>
+    [Fact]
+    public void EachCounterOfABadge_FailsInAWriteAbove() =>
+        SiteBadges.CounterColumnByBadge.Values.Should().OnlyContain(column => Writes.Keys.Any(name => name.StartsWith($"user_stats.{column} · ")));
+
     [Fact]
     public async Task AFollowWhoseFirstCounterFails_MovesTheSecond_AndNotifies()
     {
@@ -169,6 +173,10 @@ public class CounterFailureTests(PostgresFixture postgres) : IntegrationTestBase
 
         (await FailingAsync($"SET {column[1]} = ", write)).Should().ContainEquivalentOf(column[1].Replace("_", ""), "the warning names what was not moved");
         (await ValueAsync(counter, subjectId)).Should().Be(before);
+        // Before the recompute, which awards no badge: one that waited for its counter came only with a second credit.
+        foreach ((string badge, string _) in SiteBadges.CounterColumnByBadge.Where(b => counter == $"user_stats.{b.Value}"))
+            (await CountAsync($"SELECT COALESCE(MAX(earned_count), 0) AS \"Value\" FROM user_badges WHERE user_id = {subjectId} AND badge_key = {badge}"))
+                .Should().Be(1, "what was just stored earned the badge, and one that counts 0 is not shown");
 
         using IServiceScope scope = Factory.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ContentCounterRecalculator>().RecalculateAllAsync();

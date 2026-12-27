@@ -523,10 +523,6 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task ApproveLineage_InspiredByCrossAuthor_IncrementsTargetAuthorCounter()
     {
-        // The post-commit ExecuteUpdateAsync producer is a silent no-op when the target
-        // author has no UserStat row yet (SeedUserAsync never creates one). Integration tests
-        // must seed one explicitly through the base SeedUserStatAsync.
-        await SeedUserStatAsync(_otherUserId);
         int sourceStoryId = await SeedStoryAsync(authorId: _authorId);
         int targetStoryId = await SeedStoryAsync(authorId: _otherUserId);
 
@@ -576,7 +572,6 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
     public async Task RejectLineage_PreviouslyApproved_IsRefused_AndKeepsTheApprovalAndItsCount()
     {
         // A page opened before another tab approved the request still offers Reject.
-        await SeedUserStatAsync(_otherUserId);
         int sourceStoryId = await SeedStoryAsync(authorId: _authorId);
         int targetStoryId = await SeedStoryAsync(authorId: _otherUserId);
 
@@ -611,7 +606,6 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
     [Fact]
     public async Task DeleteLineage_PreviouslyApproved_DecrementsCounter()
     {
-        await SeedUserStatAsync(_otherUserId);
         int sourceStoryId = await SeedStoryAsync(authorId: _authorId);
         int targetStoryId = await SeedStoryAsync(authorId: _otherUserId);
 

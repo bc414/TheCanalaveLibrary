@@ -73,8 +73,6 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task Create_IncrementsUserStatsBlogPostsWritten()
     {
-        await SeedUserStatAsync(_authorId);
-
         int before = await GetBlogPostsWrittenAsync(_authorId);
 
         await CreatePostAsync();
@@ -349,7 +347,6 @@ public class BlogPostWriteServiceTests(PostgresFixture postgres) : IntegrationTe
         // one's probe and its first statement, the post lock (InterleavingCommandInterceptor), so this one
         // deletes 0 base rows. It must answer 404, as a sequential re-delete does, and leave the counter
         // alone — the old stub delete threw on 0 rows; the raw-SQL delete must not report success instead.
-        await SeedUserStatAsync(_authorId);
         int id = await CreatePostAsync();
         int before = await GetBlogPostsWrittenAsync(_authorId);
         InterleavingCommandInterceptor otherClickDeletes = new(ConnectionString, "SELECT 1 FROM base_blog_posts",

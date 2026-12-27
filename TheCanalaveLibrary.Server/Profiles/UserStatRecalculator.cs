@@ -49,10 +49,8 @@ public sealed record UserStatRecalcResult(int RowsInserted, long CountersCorrect
 /// mints badges would hide a broken producer instead of surfacing it — the same reasoning that keeps
 /// <c>SpotlightCount</c> deferred above.
 ///
-/// Step 1 inserts any missing <c>UserStat</c> row before recomputing — no write path creates one at
-/// user registration (checked: DataSeeder only seeds fixture users), so this is not just a safety
-/// net but the primary mechanism by which most real users get a row at all. Real-time
-/// <c>ExecuteUpdateAsync</c> increments are silent no-ops for users without one.
+/// Step 1 inserts any missing <c>UserStat</c> row before recomputing: an account is stored with its row
+/// (<see cref="CanalaveUserStore.CreateAsync"/>), so this is for one stored otherwise, or before that was so.
 ///
 /// Scoped, deliberately separate from the hosted <see cref="UserStatRecalculationWorker"/> so
 /// integration tests can trigger a pass deterministically without hosting timing — same split as

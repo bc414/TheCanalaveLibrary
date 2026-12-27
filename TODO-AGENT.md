@@ -259,7 +259,7 @@ next id: TA-0516
 - added: 2026-12-01
 
 ### TA-0067 · ruling · A freshly seeded development database's user stats match its content
-- do: the development seed's user stats, follower and followed counts included, equal what the nightly recompute derives from the seeded rows, every seeded user has a stats row, and a recompute run straight after a reset corrects nothing
+- do: the development seed's user stats, follower and followed counts included, equal what the nightly recompute derives from the seeded rows, and a recompute run straight after a reset corrects nothing
 - why: the seed hand-sets approximate counters while its class doc promises counters matching the content, so a fresh workbench shows wrong profile stats until the first nightly pass and an unfollow can drive a seeded follower count to −1, misleading any browser check of a counter; the use pass of 2026-12-24 met it: its newcomer read `0 recs given` over a tab that lists one, and `0 words` over a story of 36 (was tracker H18, tracker H24)
 - code: TheCanalaveLibrary.Server/Data/DataSeeder.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs
 - source: .claude/rules/layers/services.md
@@ -342,9 +342,9 @@ next id: TA-0516
 - added: 2026-12-22
 
 ### TA-0226 · polish · Some comments say what the code no longer does
-- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the summary of `IBadgeWriteService.AwardAsync` says that a badge with a counter takes the counter as it is read again, and `earnedCount` only where there is none; and the class comment of `AccountChangePlaceTests` says that its scan does not see a set-based delete, or the scan sees one
-- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; TA-0283 had the award read the counter again, found by its second look on 2026-12-25; the last by the second looks of launch 57 on 2026-12-26
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Core/Badges/IBadgeWriteService.cs, TheCanalaveLibrary.Tests.Unit/AccountChangePlaceTests.cs
+- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the class comment of `AccountChangePlaceTests` says that its scan does not see a set-based delete, or the scan sees one
+- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; the last by the second looks of launch 57 on 2026-12-26
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Tests.Unit/AccountChangePlaceTests.cs
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
@@ -734,12 +734,6 @@ next id: TA-0516
 - code: TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerTagWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs
 - added: 2026-12-24
 
-### TA-0356 · bug · A member who earns a badge before their first daily recount never gets it
-- do: a member whose credit as a beta reader is accepted, or whose recommendation helped a reader, has the badge from then on, also when their counters have no row yet or could not be moved
-- why: the award asks the counter whether there is anything to award, and a new member has no row of counters until the daily recompute makes one, so the counter reads 0 and no badge is given; the recompute then sets the count to 1 and by ruling awards nothing, so the badge comes only with a second credit; seen by TA-0268's builder on 2026-12-24 in a throwaway integration test for the credit, the recommendation by reading
-- code: TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Badges/ServerBadgeWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
-- added: 2026-12-24
-
 ### TA-0358 · polish · Five notifications that fail after their write are logged as errors, not warnings
 - do: a notification that fails after a write that is stored is logged as a warning, as the logging conventions say of every best-effort step, when a credit is asked for, a lineage link is asked for or approved, a spotlight slot is granted and a fanon link invites authors; and a test has the read of a story's author fail after a recommendation is revised, whose answer stays accepted
 - why: the write went through and the loss is accepted by design, so an error in the log sends whoever reads it after nothing, while the same failure in every other service is a warning; found by TA-0268's finisher on 2026-12-24 by reading; the missing test by its second look, which found that code right by reading
@@ -957,12 +951,6 @@ next id: TA-0516
 - do: with each of the reading backgrounds, all that stands on it can be read at the contrast `.claude/rules/layers/style.md` asks for: a blog post's text, and every text editor's toolbar, its menus and its hint text
 - why: the blog post's page puts the site's own ink on its text, over the reader's, and the editor's stylesheet colours its buttons for a white page; seen by the visitor on a phone of the use pass of 2026-12-24, for whom a post was a black box with nothing to read in it, twice, and with the newcomer for the editors, rgb 68,68,68 on rgb 34,33,29
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/RichText/ContentSurface.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.Server/Styles/app.css
-- added: 2026-12-24
-
-### TA-0400 · bug · A new member's profile shows no stats until the next daily recount
-- do: a member's profile shows the row of stats from the moment the account exists, and what the member does or receives on the first day is counted in it
-- why: the row of counters is made only by the daily recompute, and until then the profile takes its absence for a wish to hide it and the counters move nothing; seen by the newcomer of the use pass of 2026-12-24 on two new accounts over half an hour, with a follower, a comment and a group; it shares its cause with TA-0356
-- code: TheCanalaveLibrary.Server/Profiles/ServerUserProfileReadService.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/ExternalLoginRegistrationService.cs
 - added: 2026-12-24
 
 ### TA-0401 · bug · The text editor's buttons have no name

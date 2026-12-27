@@ -12,11 +12,12 @@ public interface IBadgeWriteService : IBadgeReadService
     /// <paramref name="badgeKey"/>) if it does not already exist. The new row is visible by
     /// default, after every badge the user already holds.
     /// <para>
-    /// No-tiers model (WU-StatBadgeProducers): <paramref name="earnedCount"/> is the producing
-    /// counter's current value, written to <c>UserBadge.EarnedCount</c> in the same call — on
-    /// both first award AND on every subsequent qualifying event, so the displayed count never
-    /// drifts from the counter that earned it. One call keeps both in step; callers never write
-    /// <c>EarnedCount</c> directly.
+    /// No-tiers model (WU-StatBadgeProducers): <c>UserBadge.EarnedCount</c> is brought up to the
+    /// producing counter's current value in the same call — on both first award AND on every
+    /// subsequent qualifying event, so the displayed count never drifts from the counter that
+    /// earned it. <paramref name="earnedCount"/> is the least it can be, 1 for the event the caller
+    /// has just stored: the counter falls short of it where its move failed, and a badge with a
+    /// counter is not shown at 0. Callers never write <c>EarnedCount</c> directly.
     /// </para>
     /// <para>
     /// Returns <c>true</c> if newly awarded; <c>false</c> if the user already held this badge

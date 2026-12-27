@@ -33,12 +33,12 @@ public class ServerBadgeWriteService(
         UserBadge? existing = await writeDb.UserBadges
             .FirstOrDefaultAsync(ub => ub.UserId == userId && ub.BadgeKey == badgeKey);
 
-        // The counter as it stands now: another award may have moved it, and stored the badge, since the caller read it.
+        // The counter as it stands now, which is behind the caller's count where its move failed.
         // Not locked, so two at once can still leave the count behind until UserStatRecalculator's next pass.
         if (SiteBadges.CounterColumnByBadge.TryGetValue(badgeKey, out string? counter))
         {
             string sql = $"SELECT {counter} AS \"Value\" FROM user_stats WHERE user_id = {{0}}";
-            earnedCount = (await writeDb.Database.SqlQueryRaw<int>(sql, userId).ToListAsync()).FirstOrDefault(earnedCount);
+            earnedCount = (await writeDb.Database.SqlQueryRaw<int>(sql, userId).ToListAsync()).Append(earnedCount).Max();
         }
 
         if (existing is not null)

@@ -84,7 +84,6 @@ public class UserDeletionServiceTests(PostgresFixture postgres) : IntegrationTes
     public async Task DeleteUserAsync_CascadesIntoUserStat()
     {
         int userId = await SeedUserAsync();
-        await SeedUserStatAsync(userId);
 
         await DeleteUserViaServiceAsync(userId);
 

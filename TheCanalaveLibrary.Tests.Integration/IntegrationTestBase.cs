@@ -122,20 +122,14 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
     }
 
     /// <summary>
-    /// Inserts the user's <c>UserStat</c> row, optionally pre-setting counters through
-    /// <paramref name="configure"/>. <see cref="SeedUserAsync"/> creates none, and no production
-    /// path creates one at registration (<c>UserStatRecalculator</c> is the real first populator),
-    /// so every counter producer, an <c>ExecuteUpdateAsync</c>, is a <b>silent no-op</b> without it.
-    /// Call it before exercising any counter-touching path. Hoisted from nine private copies by
-    /// WU-TrackerFixes (2026-10-13).
+    /// Sets counters in the user's <c>UserStat</c> row, which <see cref="SeedUserAsync"/> stores with the
+    /// account, all of them 0.
     /// </summary>
-    protected async Task SeedUserStatAsync(int userId, Action<UserStat>? configure = null)
+    protected async Task SeedUserStatAsync(int userId, Action<UserStat> configure)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        UserStat stat = new() { UserId = userId };
-        configure?.Invoke(stat);
-        db.UserStats.Add(stat);
+        configure(await db.UserStats.SingleAsync(us => us.UserId == userId));
         await db.SaveChangesAsync();
     }
 

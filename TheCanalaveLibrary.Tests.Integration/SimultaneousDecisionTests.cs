@@ -31,8 +31,6 @@ public class SimultaneousDecisionTests(PostgresFixture postgres) : IntegrationTe
         await base.InitializeAsync();
         _authorId = await SeedUserAsync("Author");
         _memberId = await SeedUserAsync("Member");
-        await SeedUserStatAsync(_authorId);
-        await SeedUserStatAsync(_memberId);
         _storyId = await SeedStoryAsync(_authorId);
         _membersStoryId = await SeedStoryAsync(_memberId);
         _recommendationId = await SeedRecommendationAsync(_memberId, _storyId);

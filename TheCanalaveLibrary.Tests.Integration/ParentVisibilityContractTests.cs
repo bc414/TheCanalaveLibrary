@@ -1120,7 +1120,7 @@ public class ParentVisibilityContractTests(PostgresFixture postgres) : Integrati
             .Should().BeFalse("the refusal must leave no credit row behind");
         (await verifyDb.Recommendations.Where(r => r.RecommendationId == recId)
             .Select(r => r.SuccessfulRecCount).FirstAsync())
-            .Should().Be(0, "and must not have moved the counter that feeds the badge threshold");
+            .Should().Be(0, "and must not have moved the recommendation's counter");
     }
 
     [Fact]

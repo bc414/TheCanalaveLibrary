@@ -90,7 +90,6 @@ public class ChapterReadMarkServiceTests(PostgresFixture postgres) : Integration
     [InlineData("INSERT INTO user_story_interaction_dates", true)]
     public async Task MarkRead_WhoseStorysStartOrCompletionFails_StoresNothing(string statement, bool all)
     {
-        await SeedUserStatAsync(_userId);
         await ExecuteAsync($"UPDATE stories SET story_status_id = {(short)StoryStatusEnum.Completed} WHERE story_id = {_storyId};");
         InterleavingCommandInterceptor fails = new(ConnectionString, statement, failWith: new DbUpdateException("The statement failed."));
         using IServiceScope scope = Factory.Services.CreateScope();

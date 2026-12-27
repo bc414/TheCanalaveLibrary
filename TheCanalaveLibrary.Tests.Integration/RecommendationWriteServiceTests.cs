@@ -358,13 +358,11 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
 
     // ── Tastemaker badge award chain (WU36) ──────────────────────────────────────
     // Tests for the RecommendationSuccessesEarned counter and Recommender badge award that
-    // fires inside RecordSuccessAsync. Each test that touches the counter must seed a UserStat
-    // row for _recommenderUserId (IntegrationTestBase.SeedUserAsync does NOT create one).
+    // fires inside RecordSuccessAsync.
 
     [Fact]
     public async Task RecordSuccess_IncreasesRecommendationSuccessesEarned()
     {
-        await SeedUserStatAsync(_recommenderUserId);
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         // Record success as a different user (not the recommender) to avoid the self-farm guard.
@@ -379,7 +377,6 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     [Fact]
     public async Task RecordSuccess_Idempotent_StatDoesNotDoubleCount()
     {
-        await SeedUserStatAsync(_recommenderUserId);
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
@@ -395,7 +392,6 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     public async Task RecordSuccess_SelfRecord_DoesNotIncrementStat()
     {
         // Recommender marks their own rec as helpful — anti-self-farm guard must fire.
-        await SeedUserStatAsync(_recommenderUserId);
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         // Active user is already _recommenderUserId (set in InitializeAsync).
@@ -409,6 +405,7 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
 
         int earned = await LoadRecommendationSuccessesEarned(_recommenderUserId);
         earned.Should().Be(0, "self-record (reader == recommender) must not increment the counter");
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_badges")).Should().Be(0, "nor earn the badge");
     }
 
     [Fact]
@@ -441,12 +438,10 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     }
 
     // No-tiers model (WU-StatBadgeProducers) — a badge is earned at ≥1 and displays its count;
-    // RecommenderSilver (threshold 50) is retired. Mutation-sanity: disabling the
-    // `if (total >= 1)` award check makes RecordSuccess_AtFirstSuccess_AwardsRecommenderBadge fail.
+    // RecommenderSilver (threshold 50) is retired.
     [Fact]
     public async Task RecordSuccess_AtFirstSuccess_AwardsRecommenderBadge()
     {
-        await SeedUserStatAsync(_recommenderUserId);
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));
@@ -459,20 +454,6 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
             .FirstOrDefaultAsync(ub => ub.UserId == _recommenderUserId && ub.BadgeKey == SiteBadges.Recommender);
         badge.Should().NotBeNull("the FIRST qualifying success must award the Recommender badge — no threshold");
         badge!.EarnedCount.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task RecordSuccess_ZeroSuccesses_DoesNotAwardBadge()
-    {
-        // Seed the counter row but record no qualifying success — confirms the award check itself
-        // gates on the counter, not merely on the row existing.
-        await SeedUserStatAsync(_recommenderUserId);
-
-        using IServiceScope scope = Factory.Services.CreateScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        bool badgeExists = await db.UserBadges
-            .AnyAsync(ub => ub.UserId == _recommenderUserId && ub.BadgeKey == SiteBadges.Recommender);
-        badgeExists.Should().BeFalse("zero qualifying successes must not award the badge");
     }
 
     [Fact]
@@ -739,7 +720,6 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     [Fact]
     public async Task RecordSuccess_WithoutAnAttribution_IsRefused_AndCreditsNothing()
     {
-        await SeedUserStatAsync(_recommenderUserId);
         int recId = await CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()));
 
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorUserId, showMatureContent: false));

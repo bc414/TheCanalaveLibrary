@@ -857,28 +857,15 @@ public class DataSeeder(
 
         // Counter values are hand-set approximations of the seeded content above (e.g. WordsWritten),
         // close enough to render plausible stats — not exact derived totals.
-        context.UserStats.AddRange(
-            new UserStat
-            {
-                UserId = users.Test.Id,
-                StoriesWritten = 2, CommentsWritten = 3, RecommendationsWritten = 1,
-                StoriesRead = 1, StoriesInProgress = 2, StoriesIgnored = 2,
-                FollowerCount = 1, AuthorsFollowed = 2, FavoritesOnStories = 0,
-                RecommendationSuccessesEarned = 1, // ReaderGamma's helpful mark on TestUser's rec
-            },
-            new UserStat
-            {
-                UserId = users.AuthorAlpha.Id,
-                StoriesWritten = 5, WordsWritten = 400, CommentsWritten = 2, BlogPostsWritten = 3,
-                FollowerCount = 2, AuthorsFollowed = 1, FavoritesOnStories = 2,
-                RecommendationsReceived = 1, GroupsJoined = 1,
-            },
-            new UserStat
-            {
-                UserId = users.AuthorBeta.Id,
-                StoriesWritten = 5, WordsWritten = 250, FollowerCount = 0, AuthorsFollowed = 0,
-                RecommendationsReceived = 1,
-            });
+        UserStat test = users.Test.UserStat!, alpha = users.AuthorAlpha.UserStat!, beta = users.AuthorBeta.UserStat!;
+        (test.StoriesWritten, test.CommentsWritten, test.RecommendationsWritten) = (2, 3, 1);
+        (test.StoriesRead, test.StoriesInProgress, test.StoriesIgnored) = (1, 2, 2);
+        (test.FollowerCount, test.AuthorsFollowed) = (1, 2);
+        test.RecommendationSuccessesEarned = 1; // ReaderGamma's helpful mark on TestUser's rec
+        (alpha.StoriesWritten, alpha.WordsWritten, alpha.CommentsWritten, alpha.BlogPostsWritten) = (5, 400, 2, 3);
+        (alpha.FollowerCount, alpha.AuthorsFollowed, alpha.FavoritesOnStories) = (2, 1, 2);
+        (alpha.RecommendationsReceived, alpha.GroupsJoined) = (1, 1);
+        (beta.StoriesWritten, beta.WordsWritten, beta.RecommendationsReceived) = (5, 250, 1);
 
         // One earned badge for TestUser so the badge curation UI (settings) and the UserCard
         // badge row render a populated state; visible by default (DisplayOrder 1). Award

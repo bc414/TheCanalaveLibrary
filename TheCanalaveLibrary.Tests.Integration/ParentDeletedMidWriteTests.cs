@@ -431,6 +431,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         },
         ["user_stats.user_id · RecalculateAll"] = async t =>
         {
+            await t.ExecuteAsync("DELETE FROM user_stats;");
             await t.LeavesOutAsync<UserStatRecalculator>(t.DeleteTarget, s => s.RecalculateAllAsync());
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM user_stats WHERE user_id = {t._actorId}")).Should().Be(1);
         },
@@ -510,7 +511,6 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         },
         ["the story · the word count after UpdateChapterContent"] = async t =>
         {
-            await t.SeedUserStatAsync(t._actorId);
             int chapterId = await t.WithAsync<IChapterWriteService, int>(s => s.CreateChapterAsync(new() { StoryId = t._ownStoryId, ChapterText = "<p>one</p>" }));
             await t.WithAsync<IChapterWriteService>(s => s.SetPublishedAsync(chapterId, true));
             int contentId = await t.CountAsync($"SELECT primary_content_id::int AS \"Value\" FROM chapters WHERE chapter_id = {chapterId}");

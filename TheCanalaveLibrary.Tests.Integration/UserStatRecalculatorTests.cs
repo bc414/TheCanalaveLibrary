@@ -19,23 +19,17 @@ public class UserStatRecalculatorTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task RecalculateAllAsync_InsertsMissingUserStatRow()
     {
-        int userId = await SeedUserAsync("NoRowYet");
-
-        using (IServiceScope scope = Factory.Services.CreateScope())
-        {
-            ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            (await db.UserStats.AnyAsync(s => s.UserId == userId)).Should().BeFalse(
-                "SeedUserAsync never creates a UserStat row — no production write path does either");
-        }
+        int userId = await SeedUserAsync("NoRow");
+        await ExecuteAsync("DELETE FROM user_stats;"); // the row its account was stored with
 
         UserStatRecalcResult result = await RecalculateAsync();
-        result.RowsInserted.Should().BeGreaterThanOrEqualTo(1);
+        result.RowsInserted.Should().Be(1);
 
         using (IServiceScope scope = Factory.Services.CreateScope())
         {
             ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             UserStat? stat = await db.UserStats.SingleOrDefaultAsync(s => s.UserId == userId);
-            stat.Should().NotBeNull("the recalc worker is this user's first UserStat populator");
+            stat.Should().NotBeNull();
             stat!.StoriesRead.Should().Be(0);
         }
     }
@@ -44,6 +38,7 @@ public class UserStatRecalculatorTests(PostgresFixture postgres) : IntegrationTe
     public async Task RecalculateAllAsync_IsIdempotent_SecondPassCorrectsNothing()
     {
         int userId = await SeedUserAsync("Idempotent");
+        await ExecuteAsync("DELETE FROM user_stats;");
         int storyId = await SeedStoryAsync(userId);
         using (IServiceScope scope = Factory.Services.CreateScope())
         {

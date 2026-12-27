@@ -34,8 +34,6 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
         _modId = await SeedUserAsync("Mod");
         _storyId = await SeedStoryAsync(_authorId);
         await SeedUserStatAsync(_authorId, us => us.StoriesWritten = 1);
-        await SeedUserStatAsync(_readerId);
-        await SeedUserStatAsync(_modId);
         SetActiveUser(_readerId);
     }
 

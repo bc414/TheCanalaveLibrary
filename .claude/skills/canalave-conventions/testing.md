@@ -260,10 +260,9 @@ helpers on `IntegrationTestBase`:
   copy.
 - `SeedProfileBlogPostAsync(authorId)` and `SeedSiteBlogPostAsync(authorId)` — insert a published,
   E-rated profile post or site announcement and return its `BlogPostId`; do not add a private copy.
-- `SeedUserStatAsync(int userId, Action<UserStat>? configure = null)` — inserts the user's
-  `UserStat` row, optionally pre-setting counters (`s => s.StoriesWritten = n`). No production path
-  creates the row at registration, so every counter producer (an `ExecuteUpdateAsync`) silently
-  no-ops without it. One shared helper — do not add a private copy; wrap it when a test needs a
+- `SeedUserStatAsync(int userId, Action<UserStat> configure)` — sets counters
+  (`s => s.StoriesWritten = n`) in the user's `UserStat` row, which `SeedUserAsync` stores with the
+  account, all of them 0. One shared helper — do not add a private copy; wrap it when a test needs a
   computed value.
 - `SetProfileVisibilityAsync(userId, visibility)` and `SetAccountStatusAsync(userId, status,
   suspendedUntilUtc = null)` — set those columns on a seeded user; do not add a private copy.
@@ -421,15 +420,12 @@ convergence: after a wired op, the reconciler corrects nothing".
   purpose, and the flip-delta double count under true concurrency is accepted
   (`.claude/rules/layers/services.md` §"Check-then-act posture per family"). A reconciler pass would
   correct both by design. Such a test asserts the counter value only.
-- **Seed `UserStat` rows first** (`IntegrationTestBase.SeedUserStatAsync`). `SeedUserAsync` never
-  creates one, and the real-time `ExecuteUpdateAsync` silently no-ops without it, so a counter test
-  that skips the seed asserts 0 == 0.
-  Seed a row for every user whose counter the test reads, plus every user the op touches, so that
-  `CountersCorrected == 0` is not polluted by the recalculator's own missing-row inserts. Seed it
-  with the ground truth the test's direct inserts already created: a `SeedStoryAsync` story bypasses
-  `CreateStoryAsync`'s `+1`, so its author's row needs `StoriesWritten` = their story count.
-- Assert `UserStatRecalcResult.RowsInserted == 0` too when every user was seeded: it proves the
-  convergence assertion compared real rows.
+- **Seed the counters of what the test inserts directly** (`IntegrationTestBase.SeedUserStatAsync`), for
+  every user whose counter the test reads and every user the op touches: a `SeedStoryAsync` story bypasses
+  `CreateStoryAsync`'s `+1`, so its author's row needs `StoriesWritten` = their story count, or
+  `CountersCorrected == 0` fails on it.
+- Assert `UserStatRecalcResult.RowsInserted == 0` too: it proves the convergence assertion compared
+  real rows.
 
 ## Unit of work, partial sends, drains and tiebreaks
 

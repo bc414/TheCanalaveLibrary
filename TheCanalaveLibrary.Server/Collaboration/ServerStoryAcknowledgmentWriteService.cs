@@ -147,11 +147,8 @@ public class ServerStoryAcknowledgmentWriteService(
 
         try
         {
-            int total = await writeDb.UserStats
-                .Where(us => us.UserId == userId)
-                .Select(us => us.AcknowledgedAsBetaReaderCount)
-                .FirstOrDefaultAsync();
-            if (total >= 1) await badges.AwardAsync(userId, SiteBadges.BetaReader, total);
+            // The credit just stored earns it, not the counter, whose move may have failed.
+            await badges.AwardAsync(userId, SiteBadges.BetaReader, 1);
         }
         catch (Exception ex)
         {

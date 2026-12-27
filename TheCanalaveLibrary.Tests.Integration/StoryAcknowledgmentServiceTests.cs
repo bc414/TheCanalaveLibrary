@@ -147,11 +147,6 @@ public class StoryAcknowledgmentServiceTests(PostgresFixture postgres) : Integra
     [Fact]
     public async Task Accept_BetaReaderRole_FlipsToAcceptedAndIncrementsCounter()
     {
-        // The post-commit ExecuteUpdateAsync producer is a silent no-op when the recipient
-        // has no UserStat row yet (SeedUserAsync never creates one — no production write path
-        // does either; UserStatRecalculator is the real first populator). Integration tests must
-        // seed one explicitly through the base SeedUserStatAsync.
-        await SeedUserStatAsync(_recipientId);
         int storyId = await SeedStoryAsync(authorId: _authorId);
         SetActiveUser(_authorId);
         await RequestAsync(storyId, _recipientId, BetaReaderRoleId);
@@ -184,7 +179,6 @@ public class StoryAcknowledgmentServiceTests(PostgresFixture postgres) : Integra
     [Fact]
     public async Task Accept_AtFirstAcceptance_AwardsBetaReaderBadgeWithEarnedCountOne()
     {
-        await SeedUserStatAsync(_recipientId);
         int storyId = await SeedStoryAsync(authorId: _authorId);
         SetActiveUser(_authorId);
         await RequestAsync(storyId, _recipientId, BetaReaderRoleId);
@@ -200,7 +194,6 @@ public class StoryAcknowledgmentServiceTests(PostgresFixture postgres) : Integra
     [Fact]
     public async Task Accept_SecondCredit_UpdatesEarnedCountWithoutDuplicateBadgeRow()
     {
-        await SeedUserStatAsync(_recipientId);
         int storyOne = await SeedStoryAsync(authorId: _authorId);
         int storyTwo = await SeedStoryAsync(authorId: _authorId);
         SetActiveUser(_authorId);
@@ -275,7 +268,6 @@ public class StoryAcknowledgmentServiceTests(PostgresFixture postgres) : Integra
     [Fact]
     public async Task Revoke_WhileAccepted_RemovesRowAndDecrementsCounter()
     {
-        await SeedUserStatAsync(_recipientId);
         int storyId = await SeedStoryAsync(authorId: _authorId);
         SetActiveUser(_authorId);
         await RequestAsync(storyId, _recipientId, BetaReaderRoleId);

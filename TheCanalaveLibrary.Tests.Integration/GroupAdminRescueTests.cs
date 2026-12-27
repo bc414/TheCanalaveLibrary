@@ -24,8 +24,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// founder's history label the ledger row with the group's name.</para>
 ///
 /// <para><b>Seeding (testing.md "FK parents"):</b> users via <c>SeedUserAsync</c>; the group through
-/// <c>CreateGroupAsync</c>/<c>JoinAsync</c> so the member rows exist, with a <c>UserStat</c> row seeded
-/// first for the counter assertion. Reason 1 ("Other") and notification type 62 are migration-seeded.
+/// <c>CreateGroupAsync</c>/<c>JoinAsync</c> so the member rows exist. Reason 1 ("Other") and
+/// notification type 62 are migration-seeded.
 /// <c>AssignGroupAdminAsync</c> is a moderator work-surface write, so it is not enrolled in
 /// <c>ParentVisibilityContractTests</c>.</para>
 ///
@@ -53,7 +53,6 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
     [Fact]
     public async Task Assign_AfterTheFounderDeletedTheirAccount_PromotesTheMember_FilesTheLedgerRow_NotifiesNullSourced()
     {
-        await SeedUserStatAsync(_memberId);
         int groupId = await CreateGroupWithMemberAsync();
         using (IServiceScope scope = Factory.Services.CreateScope())
             (await scope.ServiceProvider.GetRequiredService<UserDeletionService>().DeleteUserAsync(_creatorId))

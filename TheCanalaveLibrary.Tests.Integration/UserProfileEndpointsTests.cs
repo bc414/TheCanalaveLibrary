@@ -75,6 +75,23 @@ public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTe
         header.Should().NotBeNull("the owner must always be able to view their own private profile");
     }
 
+    /// <summary>Until the next daily recount an account had no row of counters: its profile showed no stats, as if
+    /// they were hidden, and what happened on the first day moved none of them.</summary>
+    [Fact]
+    public async Task GetProfile_ANewAccount_ShowsItsStats_AndCountsItsFirstDay()
+    {
+        int newMemberId = await SeedUserAsync();
+        SetActiveUser(await SeedUserAsync("follower"));
+        HttpClient client = Factory.CreateClient();
+        async Task<UserStatsDto?> StatsAsync() =>
+            (await client.GetFromJsonAsync<ProfileHeaderDto>($"/api/user-profiles/{newMemberId}"))!.Stats;
+
+        (await StatsAsync()).Should().Be(new UserStatsDto(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IFollowingWriteService>().FollowAsync(newMemberId);
+        (await StatsAsync())!.FollowerCount.Should().Be(1);
+    }
+
     private async Task SeedBioAsync(int userId, string text)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
