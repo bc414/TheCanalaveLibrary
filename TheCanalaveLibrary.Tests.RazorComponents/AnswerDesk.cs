@@ -39,6 +39,7 @@ internal sealed class AnswerDesk : BunitContext
     public AnswerDesk(Action<IServiceCollection>? services = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true).SetResult(true); // unasked, a device that refuses
         services?.Invoke(Services);
         Services.AddLogging(logging => logging.AddProvider(Log));
         Services.AddScoped<DeviceStore>();

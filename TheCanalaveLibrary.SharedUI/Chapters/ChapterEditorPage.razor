@@ -61,7 +61,7 @@ else
                     {
                         bool isCurrent = version.ChapterContentId == _contentId;
                         string versionLabel = version.VersionName ?? (version.IsPrimary ? "Primary" : $"Version {version.VersionOrder}");
-                        @* The one being edited is no link: its address may not be the page's, and following it would drop what is typed. *@
+                        @* The one being edited is no link: its address may not be the page's, and following it would load the editor anew over what is typed. *@
                         <a href="@(isCurrent ? null : VersionEditUrl(version))"
                            aria-current="@(isCurrent ? "page" : null)"
                            class="@(isCurrent
@@ -118,7 +118,7 @@ else
             </div>
         }
 
-        <SaveHold Held="@_leaving">
+        <SaveHold Held="@(_leaving || _inFlight.Contains("alternate"))">
             @* ── Draft safety (error-handling.md §"Editor draft safety") ─────────── *@
             <div class="mb-4">
                 <DraftAutosave @ref="_autosave" @key="@DraftKey"
@@ -163,7 +163,7 @@ else
         @if (!_isNew && _chapterId.HasValue)
         {
             <div class="mt-4 border-t border-(--color-border) pt-4">
-                <button type="button" data-single-click
+                <button type="button" data-single-click data-saves
                         class="text-sm text-(--color-text-muted) hover:text-(--color-text) hover:underline"
                         @onclick="AddAlternateAsync">
                     + Add alternate version
@@ -701,11 +701,19 @@ else
         if (_chapterId is null || EditSource is null || !_inFlight.Add("alternate")) return;
         _viewModel.ClearServerErrors();
         bool leaving = false;
+        int storyId = StoryId; // as in the form's own save
         try
         {
+            // What is typed is this version's: it waits on the device until this one is opened again.
+            if (_autosave is not null && !await _autosave.KeepAsync())
+            {
+                _viewModel.ServerValidationErrors.Add("The new version was not added, because what you have typed here "
+                    + "could not be kept on this device. Save your changes first, or try again.");
+                return;
+            }
             long altContentId = await ChapterService.AddAlternateVersionAsync(_chapterId.Value, new CreateChapterDto
             {
-                StoryId     = StoryId,
+                StoryId     = storyId,
                 // Starts as a copy of the edited version's saved text, since every chapter save refuses
                 // blank text, and of its rating, so the copied text is gated as it was; a rating left
                 // below a story rating raised since fails the floor, so the copy inherits the story's.

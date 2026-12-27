@@ -1094,7 +1094,7 @@ next id: TA-0522
 ### TA-0432 · bug · A refused save of the story form, or of a reply, says why where the author is not looking
 - do: a save refused by the story form shows what is wrong in view from the button pressed, or takes the author to it, and a refused reply says so at the reply's own box; the same for every other form longer than the screen that a search finds with its message at the other end
 - why: the story form's button stands at its foot and its messages at the top and beside the fields, about 1,200 pixels higher, so the button seems to do nothing, and a reply's refusal stands under the box for a new comment at the foot of the page; seen by the author and the visitor on a phone of the use pass of 2026-12-24; the same mistake as TA-0165, TA-0073 and TA-0301
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
 - added: 2026-12-24
 
 ### TA-0433 · bug · A story's original dates are asked for and shown nowhere
@@ -1161,12 +1161,6 @@ next id: TA-0522
 - do: a comment marked as a spoiler opens for the story's author without the question whether they have finished the story, as a blog post's does for its author
 - why: the comment asks only whether the viewer has marked the story completed, which an author cannot do of their own; seen by the visitor on a phone of the use pass of 2026-12-24
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
-- added: 2026-12-24
-
-### TA-0446 · bug · Add alternate version drops what is typed in the chapter editor
-- do: `+ Add alternate version` in the chapter editor loses nothing typed in the form: what is typed is saved or kept for the version it was typed in before the page goes on to the new version, and where that cannot be done the page stays and says why
-- why: the press copies the saved text and loads the new version's editor, and what was typed since the last backup, ten seconds at most, goes without a word, while an older backup is only offered once the first version is opened again; seen in the browser by TA-0428's builder on 2026-12-24 in WebAssembly, where a text typed just before the press was neither in the new version nor on the device, older than that item
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor
 - added: 2026-12-24
 
 ### TA-0447 · bug · A chapter's title cannot be taken away again

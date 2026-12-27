@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0077
+next id: DF-0078
 
 ## Entries
 
@@ -452,4 +452,10 @@ next id: DF-0077
 - default: right after its commit, whoever deletes: every row that goes comes off the count of each member it stood in, as `DeletedContentCounters` does, and only what the counter ruling lets fall without code, and a counter that nothing but the daily recompute fills, waits for that recompute
 - why: until then a profile counts what is gone, beside a list without it; `UncountedWriteTests` finds a method that adds or deletes a counted row and moves no count, but not one that moves only some of them
 - code: TheCanalaveLibrary.Server/Profiles/DeletedContentCounters.cs, TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Tests.Unit/UncountedWriteTests.cs
+- taken: 2026-12-27
+
+### DF-0077 · unseen · Whether a page is left though what is typed in its long form could not be kept on the device
+- default: by a link or a step back it is, with a line in the log and no word to the member; a press that stores something and leads away without saving the form stores nothing and stays, and says why
+- why: a device that refuses one backup refuses the next, so a page that waited for one would hold its author there at every link, while such a press can be made again once the form is saved; the cost is that on such a device, or on a circuit whose browser does not answer in time, what was typed and not saved goes with the page and nobody is told
+- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-27

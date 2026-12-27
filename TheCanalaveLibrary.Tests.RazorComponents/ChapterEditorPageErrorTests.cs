@@ -56,6 +56,7 @@ public class ChapterEditorPageErrorTests : BunitContext
     public ChapterEditorPageErrorTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true).SetResult(true);
         Services.AddLogging();
         Services.AddSingleton<IStoryReadService>(_reads);
 
@@ -548,6 +549,28 @@ public class ChapterEditorPageErrorTests : BunitContext
         _addedVersion = null;
         await cut.FindButton("+ Add alternate version").ClickAsync(new MouseEventArgs());
         _addedVersion.Should().BeNull("the page is on its way out, and one press adds one version");
+    }
+
+    // The press loaded the new version's editor over what had been typed since the last backup.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddAlternateVersion_KeepsWhatIsTyped_ForTheVersionItWasTypedIn_AndStaysWhereTheDeviceRefusesIt(bool refused)
+    {
+        IRenderedComponent<ChapterEditorPage> cut = OpenAnAlternate(published: true);
+        _addedVersion = null;
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>Typed.</p>");
+        JSRuntimeInvocationHandler<bool> device = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true).SetResult(!refused);
+
+        await cut.FindButton("+ Add alternate version").ClickAsync(new MouseEventArgs());
+
+        device.Invocations.Should().ContainSingle().Which.Arguments.Should().Match(a =>
+            (string)a.First()! == $"draft:chapter:{ContentId}" && ((string)a.Last()!).Contains("Typed."));
+        cut.FindAll("[role='alert']").Select(a => a.TextContent.Contains("The new version was not added, because")).Should().Equal(refused ? [true] : []);
+        cut.FindComponent<SaveHold>().Instance.IsHeld().Should().Be(!refused);
+        if (refused) _addedVersion.Should().BeNull();
+        else _addedVersion!.ChapterText.Should().Be("<p>Text.</p>", "it starts from what is saved");
+        Services.GetRequiredService<BunitNavigationManager>().Uri.Should().Be(refused ? "http://localhost/" : "http://localhost/story/7/chapter/1/2/edit");
     }
 
     // Another tab gave the story another rating while this editor was open. The page went on judging by the one it had

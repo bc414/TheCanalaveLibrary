@@ -898,6 +898,7 @@ public class StoryEditorPageTests : BunitContext
         JSRuntimeInvocationHandler<bool> save = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true);
         _writes.CoverFailure = new ImageUploadValidationException("Images must be JPEG, PNG or WebP files.");
         BunitNavigationManager nav = Services.GetRequiredService<BunitNavigationManager>();
+        nav.NavigateTo("/story/new");
         IRenderedComponent<StoryEditorPage> cut = Render<StoryEditorPage>();
         PickCover(cut);
         await cut.Find("#story-title").ChangeAsync(new() { Value = "A brand new story" });

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Bunit;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using TheCanalaveLibrary.Core;
@@ -138,6 +139,39 @@ public class DraftAutosaveTests : BunitContext
         cut.Markup.Should().NotContain("unsaved draft");
     }
 
+    // The form stays open while its publish is answered, which clears the backup: one begun before that holds an older text.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ABackupBegunBeforeASaveWasAnswered_IsMadeAgain_WithWhatWasTypedSince(bool onItsWayToTheDevice)
+    {
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(null);
+        JSInterop.SetupVoid("canalaveDeviceStore.clear", Key).SetVoidResult();
+        JSRuntimeInvocationHandler<bool> device = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true);
+        Dictionary<string, string?> form(string text) => new() { ["Text"] = text };
+        TaskCompletionSource<Dictionary<string, string?>> asked = new();
+        Queue<Task<Dictionary<string, string?>>> answers = new([asked.Task, Task.FromResult(form("typed since"))]);
+        IRenderedComponent<DraftAutosave> cut = Render<DraftAutosave>(p => p
+            .Add(a => a.DraftKey, Key)
+            .Add(a => a.Fields, () => [])
+            .Add(a => a.Texts, asLoaded => asLoaded ? Task.FromResult(form("loaded")) : answers.Dequeue())
+            .Add(a => a.OnRestore, _ => Task.FromResult<IReadOnlyList<string>>([])));
+
+        Task<bool> kept = cut.InvokeAsync(() => cut.Instance.KeepAsync());
+        if (onItsWayToTheDevice)
+        {
+            asked.SetResult(form("saved"));
+            cut.WaitForAssertion(() => device.Invocations.Should().ContainSingle());
+        }
+        await cut.InvokeAsync(() => cut.Instance.ClearAsync(saved: form("saved")));
+        asked.TrySetResult(form("saved"));
+        device.SetResult(true);
+
+        (await kept).Should().BeTrue();
+        device.Invocations.Should().HaveCount(onItsWayToTheDevice ? 2 : 1);
+        device.Invocations.Last().Arguments[1].Should().BeOfType<string>().Which.Should().Contain("typed since");
+    }
+
     [Fact]
     public async Task APress_WhileADraftIsBeingPutInTheForm_ChangesNothing()
     {
@@ -184,13 +218,13 @@ public class DraftBackupTests : BunitContext
     private string _title = "";
 
     /// <summary>Opens the editor afresh, as after the last visit was left, with the stored text in it.</summary>
-    private async Task<IRenderedComponent<DraftAutosave>> VisitAsync(string stored = Loaded)
+    private async Task<IRenderedComponent<DraftAutosave>> VisitAsync(string stored = Loaded, int interval = 150)
     {
         await this.LeaveAsync();
         _browser.Html = _browser.LoadedHtml = stored;
         return Render<DraftAutosave>(p => p
             .Add(a => a.DraftKey, Key)
-            .Add(a => a.Interval, TimeSpan.FromMilliseconds(150))
+            .Add(a => a.Interval, TimeSpan.FromMilliseconds(interval))
             .Add(a => a.Fields, () => new() { ["Title"] = _title })
             .Add(a => a.Texts, async asLoaded => new()
             {
@@ -387,6 +421,61 @@ public class DraftBackupTests : BunitContext
 
         await EventuallyAsync(() => _browser.Calls("canalaveEditor.getHtml").Should().BeGreaterThan(2));
         _browser.Calls("canalaveDeviceStore.save").Should().Be(0);
+    }
+
+    // A link to another version of the chapter, or back to reading it, took up to ten seconds of typing with it.
+    [Theory]
+    [InlineData("typed", "/groups")]
+    [InlineData(Loaded, "/groups")]
+    [InlineData("typed", "/")] // where the page is already, so the form stays
+    public async Task WhatIsTypedSinceTheLastRound_IsBackedUpAsThePageIsLeft(string text, string to)
+    {
+        await LeaveADraftAsync("older");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000); // one round alone, as the editor opens
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        _browser.Html = text;
+
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        await cut.InvokeAsync(() => navigation.NavigateTo(to));
+
+        await EventuallyAsync(() => navigation.Uri.Should().EndWith(to));
+        Kept().Should().Equal(text == Loaded || to == "/" ? ["older"] : ["typed", "older"]);
+    }
+
+    [Theory]
+    [InlineData("canalaveDeviceStore.load")]
+    [InlineData("canalaveEditor.getHtml")]
+    [InlineData("canalaveDeviceStore.save")]
+    public async Task APage_IsLeft_ThoughTheBrowserDoesNotAnswer(string function)
+    {
+        await LeaveADraftAsync("older");
+        _browser.Lose(function);
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        _browser.Html = "typed";
+
+        NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
+        await cut.InvokeAsync(() => navigation.NavigateTo("/groups"));
+
+        await EventuallyAsync(() => navigation.Uri.Should().EndWith("/groups"));
+        Kept().Should().Equal("older");
+    }
+
+    [Fact]
+    public async Task APressThatKeepsTheForm_WhileTheStoredDraftIsStillBeingRead_HasItOfferedOnce()
+    {
+        await LeaveADraftAsync("older");
+        _browser.Lose("canalaveDeviceStore.load");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        int reads = _browser.Calls("canalaveEditor.getLoadedHtml");
+
+        Task<bool> kept = cut.InvokeAsync(() => cut.Instance.KeepAsync());
+        _browser.Answer("canalaveDeviceStore.load");
+
+        (await kept).Should().BeTrue();
+        await EventuallyAsync(() => _browser.Calls("canalaveEditor.getLoadedHtml").Should().Be(reads + 2, "the round and the press each ask"));
+        await cut.InvokeAsync(() => { });
+        Offers(cut).Should().Be(1);
+        Kept().Should().Equal("older");
     }
 
     // The page that was left would store its form over what the one opened since keeps.

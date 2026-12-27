@@ -1,16 +1,20 @@
 @namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.Extensions.Logging
 @implements IDisposable
 @inject DeviceStore Store
+@inject NavigationManager Navigation
 @inject IToastService Toasts
 @inject ILogger<DraftAutosave> Logger
 
 @* Editor draft-safety component (error-handling.md §"Editor draft safety"). Embed once inside
    a long-form edit page's form branch; it (1) offers to restore a device-local backup left by a
    previous session/teardown, and (2) autosaves the in-progress draft every 10 seconds while
-   the user edits. The hosting editor supplies Fields and Texts (pull what the form holds — same
+   the user edits, and as Blazor's own navigation leaves the page (KeepBeforeLeavingAsync says what
+   that takes in). The hosting editor supplies Fields and Texts (pull what the form holds — same
    pull-don't-push contract as EditorView) and OnRestore (apply a draft back onto the form), and
-   calls ClearAsync via @ref after a successful submit and Rebase where it changes the form itself.
+   calls ClearAsync via @ref after a successful submit, Rebase where it changes the form itself,
+   and KeepAsync before an action that leads away from the form without saving it.
    A form nobody typed in is not backed up: it is compared with what it held as it was loaded, however late the
    browser first answers. Else a later visit would offer an old text that nobody typed, over one stored elsewhere since.
    A stored draft leaves the device only once it is restored or discarded: until then every backup
@@ -60,7 +64,7 @@
     /// naming each thing that can no longer be brought back, such as a tag deleted since.</summary>
     [Parameter, EditorRequired] public Func<IReadOnlyDictionary<string, string?>, Task<IReadOnlyList<string>>> OnRestore { get; set; } = default!;
 
-    /// <summary>The time between two backups. Tests shorten it.</summary>
+    /// <summary>The time between two backups, and the longest a link waits for the one made as the page is left. Tests shorten it.</summary>
     [Parameter] public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
 
     private readonly List<DraftEnvelope> _offers = []; // what the device held, neither restored nor discarded yet
@@ -68,13 +72,14 @@
     private bool _restoring;         // meanwhile the form is half filled, and nothing of it is backed up
     private string? _restoreError;
     private IReadOnlyList<string> _leftOut = []; // of the draft restored last
-    private int _presses;            // counts restores, discards and submits: a round begun before one is dropped
+    private int _presses;            // counts restores, discards and submits: a round begun before one starts anew
     private Dictionary<string, string?> _loaded = []; // the content as this page loaded it, whatever it has saved since
     private Dictionary<string, string?>? _baseline; // the loaded or last saved content — never worth saving
     private DraftEnvelope? _own;     // what the device holds of the form itself
     private bool _saveFailureLogged;
     private bool _tickFailureLogged;
     private CancellationTokenSource? _cts;
+    private IDisposable? _leaving;
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -87,6 +92,32 @@
         // earliest safe moment for both the localStorage read and the autosave loop.
         _cts = new CancellationTokenSource();
         _ = RunAutosaveLoopAsync(_cts.Token);
+        _leaving = Navigation.RegisterLocationChangingHandler(KeepBeforeLeavingAsync);
+    }
+
+    // A link, a NavigateTo or a step back to a page opened since the document was loaded takes what was typed since the last
+    // round with it. The page is left all the same where that cannot be kept, and at most one Interval later where the
+    // browser does not answer. Blazor hears of no other way out, and nothing is backed up there: a form's own post, as Log out
+    // is, a reload, a closed tab, a step back past the document.
+    private async ValueTask KeepBeforeLeavingAsync(LocationChangingContext context)
+    {
+        if (Navigation.ToAbsoluteUri(context.TargetLocation).AbsoluteUri == Navigation.Uri) return; // the form stays
+        try
+        {
+            await KeepAsync().WaitAsync(Interval);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The draft {DraftKey} was not backed up as its page was left", DraftKey);
+        }
+    }
+
+    /// <summary>Call via @ref before an action that leads away from the form without saving it: backs the form up now, where
+    /// it holds anything unsaved. False where the device refused it or the browser did not hand the texts over.</summary>
+    public async Task<bool> KeepAsync()
+    {
+        if (!_storedRead) await OfferStoredAsync(); // a backup made before it would go over what the device holds
+        return _storedRead && await BackUpAsync();
     }
 
     private async Task RunAutosaveLoopAsync(CancellationToken ct)
@@ -128,6 +159,7 @@
     {
         DraftEnvelope? stored = await Store.LoadAsync<DraftEnvelope>(DraftKey);
         if (await TryReadTextsAsync(asLoaded: true) is not { } loaded) return; // the next round asks again
+        if (_storedRead) return; // a round and a KeepAsync at once: the other has made the offers
         foreach ((string key, string? text) in loaded)
         {
             _loaded[key] = text;
@@ -144,28 +176,33 @@
         else StateHasChanged();
     }
 
-    private async Task BackUpAsync()
+    // True where the device holds all that is unsaved in the form.
+    private async Task<bool> BackUpAsync()
     {
-        if (_restoring) return;
+        if (_restoring) return true; // the draft put in the form stays on the device
         int presses = _presses;
-        if (await TryReadTextsAsync(asLoaded: false) is not { } texts || presses != _presses) return;
+        if (await TryReadTextsAsync(asLoaded: false) is not { } texts) return false;
+        if (presses != _presses) return await BackUpAsync();
 
         Dictionary<string, string?> fields = new(Fields().Concat(texts));
         _baseline ??= fields; // after a submit, the next capture is the content just saved
-        if (Same(fields, _baseline) || Same(fields, _own?.Fields)) return;
+        if (Same(fields, _baseline) || Same(fields, _own?.Fields)) return true;
 
         DraftEnvelope form = new(DateTime.UtcNow, fields);
         if (await StoreAsync(form))
         {
-            if (presses == _presses) _own = form;
+            if (presses != _presses) return await BackUpAsync(); // that press may have written over it
+            _own = form;
+            return true;
         }
-        else if (!_saveFailureLogged)
+        if (!_saveFailureLogged)
         {
             // Once per component instance — the draft-safety net is quietly absent on
             // this device (private mode/quota); the user's normal submit path still works.
             Logger.LogWarning("Draft autosave to localStorage failed for {DraftKey} — device refused the write", DraftKey);
             _saveFailureLogged = true;
         }
+        return false;
     }
 
     // Leaves the device with the form's own backup, where it has one, and every draft still on offer.
@@ -222,7 +259,7 @@
     {
         if (_restoring) return;
         _restoreError = null;
-        _presses++; // this write takes the place of a backup still on its way, which the next round makes again
+        _presses++; // this write takes the place of a backup still on its way, which is then made again
         _offers.Remove(draft);
         await StoreAsync(_own);
     }
@@ -267,6 +304,7 @@
 
     public void Dispose()
     {
+        _leaving?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
     }

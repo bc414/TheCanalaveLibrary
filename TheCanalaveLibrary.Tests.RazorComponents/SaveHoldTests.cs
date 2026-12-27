@@ -73,6 +73,8 @@ public class SaveHoldTests
             new("new story", typeof(StoryEditorPage), [], "CreateStoryAsync", editor, submitStory) { StaysHeld = true, Submits = true },
             new("chapter", typeof(ChapterEditorPage), chapter, "UpdateChapterContentAsync", "#chapter-title",
                 Raise<ChapterPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { StaysHeld = true, Submits = true },
+            // The desk's versions are without the new one, so the page stays; ChapterEditorPageErrorTests has one that goes on to it.
+            new("another version", typeof(ChapterEditorPage), chapter, "AddAlternateVersionAsync", "#chapter-title", Press("+ Add alternate version")),
             new("post", typeof(BlogPostEditorPage), new() { ["BlogPostId"] = 7 }, "UpdateBlogPostAsync", "#blogpost-title",
                 Raise<BlogPostPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { StaysHeld = true, Submits = true },
             new("post", typeof(GroupBlogPostEditorPage), new() { ["GroupId"] = 7 }, "CreateGroupBlogPostAsync", "#blogpost-title",
