@@ -273,12 +273,6 @@
     private readonly RejectReasonState _accountReject = new();
     private PendingAccountVerificationDto? _accountToReject; // as its row was when the panel was opened: a reload may change it
 
-    /// <summary>How long after a refused approval a press is taken for a double click's second one, which Windows can be set to
-    /// wait 0.9 seconds for. Tests set it.</summary>
-    [Parameter] public TimeSpan DoubleClickTime { get; set; } = TimeSpan.FromSeconds(1);
-
-    private System.Diagnostics.Stopwatch? _sinceAccountRefusal; // started once the queue was read again
-
     private int? _actingLinkId;
     private readonly RejectReasonState _linkReject = new();
 
@@ -421,9 +415,6 @@
 
     private async Task ApproveAccountAsync(PendingAccountVerificationDto shown)
     {
-        // The second click of a double click is no answer to a refusal nobody has read yet: it would approve the account
-        // as it is now, or the row that took its place.
-        if (_sinceAccountRefusal?.Elapsed < DoubleClickTime) return;
         if (_actingAccountId is not null || PendingAccounts?.Any(a => a.UserExternalIdentityId == shown.UserExternalIdentityId) is not true) return;
         _actingAccountId = shown.UserExternalIdentityId;
         _accountReject.SetError(null);
@@ -440,7 +431,6 @@
             if (_accountReject.RejectingId == shown.UserExternalIdentityId) _accountReject.Cancel();
             _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
             await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
-            _sinceAccountRefusal = System.Diagnostics.Stopwatch.StartNew();
         }
         catch (Exception ex)
         {

@@ -18,7 +18,7 @@ class Element {
 
 /** A page that shows one element wherever it is clicked, but for those `at` a place of their own, by x. */
 function page(shown, { storage = new Map(), opened = 0 } = {}) {
-  let hear;
+  const hear = {};
   const found = (x) => self.at[x] ?? self.shown;
   const self = {
     shown,
@@ -29,12 +29,25 @@ function page(shown, { storage = new Map(), opened = 0 } = {}) {
     click(time, { x = 100, detail = 1, pointerType = 'mouse', on = found(x) } = {}) {
       let through = true;
       const drop = () => (through = false);
-      hear({ target: on, timeStamp: time - opened, clientX: x, clientY: 100, detail, pointerType, preventDefault: drop, stopPropagation: drop });
+      hear.click({ target: on, timeStamp: time - opened, clientX: x, clientY: 100, detail, pointerType, preventDefault: drop, stopPropagation: drop });
       return through;
+    },
+    /** Whether Enter's press at `time` goes through; one held down presses again and again. */
+    enter(time, repeat = false) {
+      hear.keydown({ key: 'Enter', repeat });
+      const through = self.click(time, { x: 0, detail: 0 });
+      if (!repeat) hear.keyup({ key: 'Enter', repeat });
+      return through;
+    },
+    /** Whether Space's press, held down before it is let go at `time`, goes through. */
+    space(time) {
+      hear.keydown({ key: ' ', repeat: true });
+      hear.keyup({ key: ' ', repeat: false });
+      return self.click(time, { x: 0, detail: 0 });
     },
   };
   runInNewContext(script, {
-    window: { addEventListener: (_, listener) => (hear = listener) },
+    window: { addEventListener: (type, listener) => (hear[type] = listener) },
     document: { elementFromPoint: found },
     location: self.location,
     performance: { timeOrigin: opened },
@@ -124,6 +137,20 @@ test('a second click on a page loaded anew is dropped', () => {
   const loaded = page(button(), { storage, opened: 100 });
   assert.ok(!loaded.click(300, { x: 104 }));
   assert.ok(loaded.click(1500));
+});
+
+test('Enter held down, or a key pressed twice, counts once on a marked button, and as often as it is pressed on another', () => {
+  for (const marked of [false, true]) {
+    const p = page(button({ marked }));
+    assert.ok(p.enter(0));
+    for (const time of [600, 630, 660]) assert.equal(p.enter(time, true), !marked, 'held down');
+    assert.ok(p.enter(2000));
+    assert.equal(p.enter(2300), !marked, 'twice');
+    assert.ok(p.enter(2600), 'who presses on and on is heard again after a moment');
+    assert.ok(p.space(4000), 'Space presses once, however long it is held');
+    p.shown = button({ marked });
+    assert.ok(p.enter(4200), 'the next button');
+  }
 });
 
 test("a key's press goes through, and so does a second click whose first the page never heard", () => {

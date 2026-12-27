@@ -104,7 +104,7 @@
     </div>
 
     <div class="flex items-center gap-3">
-        <button type="button" disabled="@IsBusy" @onclick="SubmitAsync"
+        <button type="button" data-single-click disabled="@IsBusy" @onclick="SubmitAsync"
                 class="rounded-md bg-(--color-mission) px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50">
             @SubmitLabel
         </button>

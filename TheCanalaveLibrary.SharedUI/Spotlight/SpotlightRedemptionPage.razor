@@ -180,7 +180,7 @@
                         </div>
                     </div>
 
-                    <button type="button" disabled="@(_busy || _pickedBlockStart is null)"
+                    <button type="button" data-single-click disabled="@(_busy || _pickedBlockStart is null)"
                             class="w-fit rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
                             @onclick="RedeemAsync">
                         Book the spotlight

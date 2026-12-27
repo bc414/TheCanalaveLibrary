@@ -90,7 +90,7 @@
                                 </select>
                             </div>
                         }
-                        <button type="button" @onclick="HandleCreateAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_newName))"
+                        <button type="button" data-single-click @onclick="HandleCreateAsync" disabled="@(_busy || string.IsNullOrWhiteSpace(_newName))"
                                 class="rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
                             @(_busy ? "Saving…" : "Create Folder")
                         </button>

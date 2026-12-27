@@ -12,7 +12,12 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// a loop draws and whose press writes, or is handed to the host, and asks for the mark. It does not see what the answer
 /// moves, which the list below says, nor a button that writes nothing, as a poll option's Remove or a page's number, one
 /// drawn by a component that each row has of its own, as a poll's Archive, or by a fragment, as a chapter's read mark, one
-/// that writes through a class instead of an interface, as a draft's Discard, or a form on an account page. Tier: Unit.
+/// that writes through a class instead of an interface, as a draft's Discard, or a form on an account page.
+/// <para>A second scan asks for the mark on a save whose refusal has the page read again and drop what can no longer be had:
+/// a second press is accepted then, for what is left, and takes the refusal with it. A poll was stored so without an option,
+/// a chapter without the rating picked for it (2026-12-26), as a vote and an approval had been before. It passes over a press
+/// that hands something on, as a poll's Vote, a button of a form or a dialog whose save is its host's, and a page that reads
+/// again by code of its own, without <c>refused: true</c>, as <c>GroupAdminRescuePanel</c> does. Tier: Unit.</para>
 /// </summary>
 public class SingleClickTests
 {
@@ -27,6 +32,20 @@ public class SingleClickTests
         ["SavedTagSelectionLoadFlyoutInner.razor TogglePublicAsync"] = "its menu closes over buttons that store nothing",
         ["TagDirectorySection.razor OnDeleteTag.InvokeAsync"] = "stores nothing: it opens a dialog",
         ["TagDirectorySection.razor OnEditTag.InvokeAsync"] = "stores nothing: it opens a dialog",
+    };
+
+    // What a second press does once the first one's refusal has had the page read again.
+    private static readonly Dictionary<string, string> StoringNothingElse = new()
+    {
+        ["CustomListPage.razor CloneAsync"] = "asks for the same copy again, or finds the list gone",
+        ["CustomListPage.razor SaveRenameAsync"] = "sends the same name again, or finds the list gone",
+        ["ModReportsPage.razor ResolveNoActionAsync"] = "sends the same again, or nothing where the report's panel has closed",
+        ["ModReportsPage.razor SoftRemoveAsync"] = "sends the same again, or nothing where the report's panel has closed",
+        ["ModSpotlightPage.razor GrantAsync"] = "asks for the same slot again",
+        ["PollView.razor CloseAsync"] = "nothing: the poll is not open",
+        ["PollView.razor RetractVoteAsync"] = "withdraws the vote, as the first was to",
+        ["SeriesCreateEditPage.razor HandleAddAsync"] = "sends the same story again, or nothing where it can no longer be added",
+        ["TagAdoptionDetailPage.razor AdoptAllAsync"] = "nothing: the offer is gone",
     };
 
     [Fact]
@@ -46,6 +65,13 @@ public class SingleClickTests
             .Should().BeEquivalentTo(NeedingNoMark.Keys,
                 "a double click's second click lands on what the first one's answer brought under the pointer");
 
+    [Fact]
+    public void EveryButtonWhoseRefusalHasThePageReadAgainIsMarkedOrListed() =>
+        UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
+            .SelectMany(f => UnmarkedReReading(f.Text).Select(press => $"{f.Name} {press}")).Distinct()
+            .Should().BeEquivalentTo(StoringNothingElse.Keys,
+                "a second press would store what the refusal tells of, and take it away before it is read");
+
     [Theory]
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "MoveUp(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "MoveDown(")]
@@ -53,6 +79,7 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "Show(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterList.razor", "ToggleReadAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterList.razor", "MarkAllAsync(true)")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "ChapterPropertiesForm.razor", "type=\"submit\"")]
     [InlineData("TheCanalaveLibrary.SharedUI", "CustomListPage.razor", "RemoveStoryAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "DraftAutosave.razor", "DiscardAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "DraftAutosave.razor", "RestoreAsync(")]
@@ -63,7 +90,9 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "PaginationControls.razor", "HandlePage(p)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PairingBuilder.razor", "RemovePairing(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PollEditorForm.razor", "RemoveOption(")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "PollEditorForm.razor", "\"SubmitAsync\"")]
     [InlineData("TheCanalaveLibrary.SharedUI", "PollView.razor", "SetArchivedAsync(")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "PollView.razor", "VoteAsync([.. Picked.Options]")]
     [InlineData("TheCanalaveLibrary.SharedUI", "RecommendationCard.razor", "OnToggleHighlight.InvokeAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "RecommendationCard.razor", "OnUnblock.InvokeAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "SavedTagSelectionLoadFlyoutInner.razor", "ApplyAsync(")]
@@ -103,6 +132,30 @@ public class SingleClickTests
             }
             """).Any().Should().Be(found);
 
+    [Theory]
+    [InlineData("<button @onclick=\"SaveAsync\">Save</button>", true)]
+    [InlineData("<button data-single-click @onclick=\"SaveAsync\">Save</button>", false)]
+    [InlineData("<button @onclick=\"() => SaveNamedAsync(name)\">Save</button>", false)]
+    [InlineData("<button @onclick=\"LoadAsync\">Try again</button>", false)]
+    public void TheScanSeesASaveWhoseRefusalHasThePageReadAgain(string button, bool found) =>
+        UnmarkedReReading($$"""
+            @inject IThings Things
+            {{button}}
+            @code {
+                private Task SaveAsync() => SaveNamedAsync(_picked);
+
+                private async Task SaveNamedAsync(string? name)
+                {
+                    try { await Things.SaveAsync(name); }
+                    catch (Exception ex) { _error = ex.Message; await ReloadAsync(); }
+                }
+
+                private Task ReloadAsync() => Loader.ReloadAsync(ReadAsync, refused: true);
+
+                private Task LoadAsync() => Loader.ShowAsync(ReadAsync);
+            }
+            """).Any().Should().Be(found);
+
     // What a press calls, for each button a loop draws that has no mark and whose press writes or goes to the host.
     private static IEnumerable<string> UnmarkedButtons(string source)
     {
@@ -118,5 +171,14 @@ public class SingleClickTests
                     && (press.EndsWith(".InvokeAsync") || writing.IsMatch(press + "(")))
                     yield return press;
         }
+    }
+
+    // What a press calls, for each button that has no mark, whose press hands on nothing, so that it sends what the page
+    // holds by then, and whose refusal has the page read again.
+    private static IEnumerable<string> UnmarkedReReading(string source)
+    {
+        Regex rereading = StaleRowRefusalTests.Reaching(UncaughtRefusalTests.Component(source).Methods, "refused: true");
+        return Regex.Matches(source, @"(?s)<button\b.*?</button>").Select(b => b.Value).Where(b => !b.Contains("data-single-click"))
+            .Select(b => Regex.Match(b, @"@onclick=""(\w+)""").Groups[1].Value).Where(press => rereading.IsMatch(press));
     }
 }

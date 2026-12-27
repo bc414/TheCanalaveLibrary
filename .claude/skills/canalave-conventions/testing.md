@@ -232,7 +232,7 @@ that is made again until it is answered never comes to an end under one.
 - Steps that a component must meet within a time (a debounce, a toast's stay) are made in one turn of the
   dispatcher, `await cut.InvokeAsync(() => { … })`, since its timer's handler waits for that turn to end
   (`UserStoryInteractionPanelTests.PendingToggle_*`). A component that compares times itself takes the time as a
-  parameter (`PollView.DoubleClickTime`).
+  parameter.
 - What a test looks at stays until it has seen it, as a browser call is lost from `CircuitJSRuntime.Lose` until the
   test's own `Answer`.
 

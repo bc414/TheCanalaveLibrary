@@ -170,8 +170,7 @@ public class PollViewTests : BunitContext
                 return Task.FromException<PollDto?>(new PollValidationException("Refused."));
             });
         Services.AddSingleton(polls);
-        IRenderedComponent<PollView> cut = Render<PollView>(p => p
-            .Add(c => c.Poll, stored).Add(c => c.CurrentUserId, 5).Add(c => c.DoubleClickTime, TimeSpan.MaxValue));
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p.Add(c => c.Poll, stored).Add(c => c.CurrentUserId, 5));
         stored = stored with { AnonymityMode = PollAnonymityMode.Public };
         cut.FindAll("input[name='poll-7']")[1].Change(true);
 
@@ -183,14 +182,7 @@ public class PollViewTests : BunitContext
 
         await cut.FindButton("Vote").ClickAsync(new());
 
-        named.Should().Equal([PollAnonymityMode.Anonymous], "a double click's second click is no answer to the refusal");
-        cut.Find("[role=alert]").TextContent.Should().Contain("Refused.");
-
-        cut.Render(p => p.Add(c => c.DoubleClickTime, TimeSpan.Zero)); // that time is over
-        await cut.FindButton("Vote").ClickAsync(new());
-
         named.Should().Equal(PollAnonymityMode.Anonymous, PollAnonymityMode.Public);
-        new PollView().DoubleClickTime.Should().Be(TimeSpan.FromSeconds(1), "the site draws the poll without a time of its own");
     }
 
     [Theory]

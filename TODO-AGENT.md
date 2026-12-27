@@ -1359,12 +1359,6 @@ next id: TA-0516
 - code: TheCanalaveLibrary.Tests.Unit/UnlockedReplacementTests.cs, TheCanalaveLibrary.Tests.Unit/SplitSaveTests.cs
 - added: 2026-12-24
 
-### TA-0486 · bug · A double click on a save stores what is left of it once the first click was refused
-- do: after a refused save of a poll's edit, of a new folder or of a spotlight booking, the second click of a double click sends nothing, so that the refusal is read before anything is stored without what it tells of; a press made later still saves; and the pause that does this, which Vote on a poll and a moderator's Approve on an outside account each keep in a copy of their own, goes where `data-single-click` on the button does all that is needed, and is otherwise written once, its length too, and used by all of them
-- why: these refusals have the page read again and drop what can no longer be had, so a second click that comes after that is accepted and takes the refusal with it: a poll is saved without the option another removed or with the voting settings a vote has locked, a folder is made at the top level or with a lower rating, and a spotlight is booked without its recommendation, or with the next slot; found by TA-0484's finisher on 2026-12-24 by reading, after its correctness reviewer had seen the like on a poll's Vote, which since then takes no press for a second after a refusal; that a second press on the poll's save is accepted is what `APollVotedOn_OrLackingAnOption_WhileItWasEdited` in `StaleRowReloadTests` shows; older than that item
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
-- added: 2026-12-24
-
 ### TA-0487 · bug · A story's start or completion that fails to be stored while its reader scrolls is not tried again on that visit
 - do: the reading page stores that the story was started, or completed, again at the next report of the scroll when the write before it failed
 - why: the page notes each as done before it sends it, so one request lost on a poor connection leaves a story read to its end neither started nor completed until the chapter is opened again, and nothing says so; found by TA-0357's builder on 2026-12-24 by reading, not run

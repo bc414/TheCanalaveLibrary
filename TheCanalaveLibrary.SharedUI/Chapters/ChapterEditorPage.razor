@@ -80,7 +80,7 @@ else
                     <div class="mt-3 flex flex-wrap gap-2 border-t border-(--color-border) pt-3">
                         @if (!_currentVersion.IsPrimary)
                         {
-                            <button type="button"
+                            <button type="button" data-single-click
                                     class="text-sm text-(--color-action-ink) hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
                                     disabled="@_viewModel.IsLoading"
                                     @onclick="SetAsPrimaryAsync">
@@ -111,7 +111,7 @@ else
                 else
                 {
                     <span class="text-sm text-(--color-text-muted)">Draft</span>
-                    <button type="button" class="text-sm text-(--color-action-ink) hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                    <button type="button" data-single-click class="text-sm text-(--color-action-ink) hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
                             disabled="@_viewModel.IsLoading"
                             @onclick="PublishAsync">Publish</button>
                 }
@@ -161,7 +161,7 @@ else
         @if (!_isNew && _chapterId.HasValue)
         {
             <div class="mt-4 border-t border-(--color-border) pt-4">
-                <button type="button"
+                <button type="button" data-single-click
                         class="text-sm text-(--color-text-muted) hover:text-(--color-text) hover:underline"
                         @onclick="AddAlternateAsync">
                     + Add alternate version

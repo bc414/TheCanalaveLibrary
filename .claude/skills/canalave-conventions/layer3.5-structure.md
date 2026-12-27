@@ -306,12 +306,14 @@ The aggravating pattern that turns a positional reuse into a bug is exactly the 
 cache guard — it caches on first render and then ignores all subsequent parameter updates. If you see
 that guard on a per-row field, add `@key` on the parent loop.
 
-## `data-single-click` on a Row's Button
+## `data-single-click`: a Double Click Counts Once
 
-On a button marked `data-single-click` a double click counts once. `SingleClickTests` of the unit tests finds
-an unmarked one that a loop draws and that writes; its header says which it passes over. A key's press goes
-through all the same, so a handler's own `_busy` check is still needed: it answers a second press while the
-first is on its way. The row's `@key`, how a press names its row, and on which event it acts: `DEFAULTS.md`.
+On a button marked `data-single-click` a double click counts once, and so does a key pressed twice or held down.
+`SingleClickTests` of the unit tests finds two kinds of button without it: one that a loop draws and that writes,
+and one whose refusal has the page read again and drop what can no longer be had, so that a second press would store
+what is left; its header says which it passes over. A handler's own `_busy` check is still needed: it answers a press
+that comes later than that, the first being still on its way. The row's `@key`, how a press names its row, and on which
+event it acts: `DEFAULTS.md`.
 
 ## An On/Off Button Hands On What It Said
 

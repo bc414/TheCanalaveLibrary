@@ -11,7 +11,10 @@
  * The browser counts the clicks (detail) by the system's own double-click time, whatever has come under
  * the pointer in between, but counts anew once the pointer has moved a few pixels, and may count every tap
  * of a finger as a first one. So a click soon after another and close to it is taken for its second one
- * too, a finger's from further off. A key's press counts as none, and is let be.
+ * too, a finger's from further off.
+ *
+ * A key's press counts as none, and is let be, but on a marked button: Enter held down there, or a key pressed twice,
+ * counts once too. Where its answer comes at once the button keeps the focus, and would hear the next press.
  */
 (function () {
     // What a click on an element presses: the control it is in or labels, or itself, as the ground beside a dialog.
@@ -29,11 +32,30 @@
         last = JSON.parse(sessionStorage.getItem(kept)) ?? last;
     } catch { }
 
+    function drop(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    // A held Enter presses its button again and again; Space presses once, as it is let go.
+    let held = false;
+    for (const type of ['keydown', 'keyup'])
+        window.addEventListener(type, (e) => (held = e.repeat && e.key === 'Enter'), true);
+
+    let keyed = { time: -Infinity }; // the last key's press let through on a marked button
+
     // On the window, ahead of Blazor's own listener on the document.
     window.addEventListener('click', function (e) {
-        if (e.detail === 0) return;
-        const x = e.clientX, y = e.clientY, path = location.pathname, press = pressed(e.target);
         const time = performance.timeOrigin + e.timeStamp;
+        if (e.detail === 0) {
+            const button = e.target.closest('[data-single-click]');
+            if (button === null) return;
+            if (held || (button === keyed.button && time - keyed.time < 500)) drop(e);
+            else keyed = { button, time };
+            return;
+        }
+
+        const x = e.clientX, y = e.clientY, path = location.pathname, press = pressed(e.target);
         // One that the browser counts as a second is none here where its first was not heard, as on a disabled button.
         const second = time - last.time < (e.detail > 1 ? 1000 : 500)
             && Math.hypot(x - last.x, y - last.y) < (e.pointerType === 'mouse' ? 10 : 24);
@@ -41,8 +63,7 @@
         const dropped = second && (marked || path !== last.path
             || (press !== last.press && pressed(document.elementFromPoint(last.x, last.y)) !== last.press));
         if (dropped) {
-            e.preventDefault();
-            e.stopPropagation();
+            drop(e);
             // Who clicks on and on is heard again a moment after the first click, which may have been on a page that had
             // yet to come alive; on a marked button only after a pause, since each click heard there takes another row.
             if (!marked) return;

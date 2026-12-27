@@ -229,7 +229,7 @@ public class ModSubmissionsPageImportsTests : BunitContext
     [Theory]
     [InlineData(false)] // approve
     [InlineData(true)]  // reject
-    public async Task AnAccountChangedSinceItsRowWasShown_IsRefused_AndShownAsItIsNow(bool reject)
+    public async Task AnAccountChangedSinceItsRowWasShown_IsRefused_AndShownAsItIsNow_ForTheNextDecision(bool reject)
     {
         SeedOneRow(link: false);
         IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
@@ -240,27 +240,10 @@ public class ModSubmissionsPageImportsTests : BunitContext
         cut.Find("[role=alert]").TextContent.Should().Contain("This request has changed.");
         cut.Markup.Should().Contain("Handle: someone-else");
         (_verification.ApprovedAccount, _verification.RejectedAccount).Should().Be((null, null));
-    }
 
-    [Fact]
-    public async Task ADoubleClickOnApprove_DoesNotApproveTheAccountAsTheRefusalShowsIt()
-    {
-        SeedOneRow(link: false);
-        IRenderedComponent<ModSubmissionsPage> cut = await RenderOnImportsTabAsync();
-        cut.Instance.DoubleClickTime.Should().Be(TimeSpan.FromSeconds(1));
-        cut.Render(p => p.Add(c => c.DoubleClickTime, TimeSpan.MaxValue));
-        _verification.PendingAccounts = [_verification.PendingAccounts[0] with { Handle = "someone-else" }];
+        await DecideAsync(cut, reject);
 
-        await cut.FindButton("Approve").ClickAsync(new());
-        await cut.FindButton("Approve").ClickAsync(new());
-
-        _verification.ApprovedAccount.Should().BeNull("nobody has read the refusal yet");
-        cut.Find("[role=alert]").TextContent.Should().Contain("This request has changed.");
-
-        cut.Render(p => p.Add(c => c.DoubleClickTime, TimeSpan.Zero)); // that time is over
-        await cut.FindButton("Approve").ClickAsync(new());
-
-        _verification.ApprovedAccount!.Value.Reviewed.Handle.Should().Be("someone-else");
+        (_verification.ApprovedAccount?.Reviewed.Handle, _verification.RejectedAccount?.Id).Should().Be(reject ? (null, 7) : ("someone-else", null));
     }
 
     [Fact]
