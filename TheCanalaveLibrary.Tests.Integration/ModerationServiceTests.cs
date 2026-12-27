@@ -111,6 +111,67 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
             .WithMessage("*cannot be reported*");
     }
 
+    // ── A target id past the int range names nothing, never the row its low 32 bits would ──
+
+    private const long IntRange = 1L << 32; // a cast to int takes id + IntRange for id
+
+    [Theory]
+    [InlineData(ReportedEntityType.Story)]
+    [InlineData(ReportedEntityType.User)]
+    [InlineData(ReportedEntityType.BlogPost)]
+    [InlineData(ReportedEntityType.Recommendation)]
+    public async Task SubmitReportAsync_AnIdPastTheIntRange_IsRefusedAsNotFound_AndStoresNothing(ReportedEntityType type)
+    {
+        int id = await SeedIntKeyedTargetAsync(type, await SeedUserAsync("Owner"));
+        short reasonId = await GetFirstReasonIdAsync();
+
+        SetActiveUser(_reporterId);
+        Func<Task> act = () => GetSubmission().SubmitReportAsync(new SubmitReportRequest(type, id + IntRange, reasonId, null));
+
+        await act.Should().ThrowAsync<KeyNotFoundException>();
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM reports")).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(ReportedEntityType.Story)]
+    [InlineData(ReportedEntityType.User)]
+    [InlineData(ReportedEntityType.BlogPost)]
+    [InlineData(ReportedEntityType.Recommendation)]
+    public async Task ResolvingAStoredReport_PastTheIntRange_TouchesNoOtherItem(ReportedEntityType type)
+    {
+        int id = await SeedIntKeyedTargetAsync(type, await SeedUserAsync("Owner"));
+        long reportId = await base.SeedReportAsync(type, id + IntRange, _reporterId);
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        Func<Task> warn = () => GetMod().ApplyAccountActionAsync(reportId, ModeratorActionType.WarnUser, "Whose?");
+        await warn.Should().ThrowAsync<ModerationValidationException>().WithMessage("*no account to act on*");
+
+        if (type == ReportedEntityType.User) // an account is never removed
+            await GetMod().ResolveNoActionAsync(reportId, null);
+        else
+            await GetMod().ResolveWithRemovalAsync(reportId, "Removed.", hardDelete: true);
+
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        int activeReports = await (type switch
+        {
+            ReportedEntityType.Story => db.Stories.Where(s => s.StoryId == id).Select(s => s.ActiveReportCount),
+            ReportedEntityType.User => db.Users.Where(u => u.Id == id).Select(u => u.ActiveReportCount),
+            ReportedEntityType.BlogPost => db.BlogPosts.Where(b => b.BlogPostId == id).Select(b => b.ActiveReportCount),
+            _ => db.Recommendations.Where(r => r.RecommendationId == id).Select(r => r.ActiveReportCount),
+        }).SingleAsync();
+        activeReports.Should().Be(0);
+    }
+
+    /// <summary>Inserts a target of a reportable type whose key is an <c>int</c>, owned by <paramref name="ownerId"/>.</summary>
+    private async Task<int> SeedIntKeyedTargetAsync(ReportedEntityType type, int ownerId) => type switch
+    {
+        ReportedEntityType.Story => await SeedStoryAsync(ownerId),
+        ReportedEntityType.User => ownerId,
+        ReportedEntityType.BlogPost => await SeedProfileBlogPostAsync(ownerId),
+        _ => await SeedRecommendationAsync(ownerId, await SeedStoryAsync()),
+    };
+
     // ── ClaimReportAsync / ResolveNoActionAsync ────────────────────────────────────
 
     [Fact]

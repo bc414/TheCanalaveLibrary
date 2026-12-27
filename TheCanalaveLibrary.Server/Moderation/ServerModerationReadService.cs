@@ -263,12 +263,12 @@ public class ServerModerationReadService(
         {
             var type = group.Key;
             var ids = group.Select(r => r.ReportedEntityId).Distinct().ToList();
+            var intIds = ids.Select(PolymorphicId.ToIntKey).OfType<int>().ToList();
 
             switch (type)
             {
                 case ReportedEntityType.Story:
                 {
-                    var intIds = ids.Select(id => (int)id).ToList();
                     var data = await (
                         from s in readDb.Stories
                             // elevated read: mod queue is a work surface — sees taken-down content
@@ -287,7 +287,6 @@ public class ServerModerationReadService(
                 }
                 case ReportedEntityType.User:
                 {
-                    var intIds = ids.Select(id => (int)id).ToList();
                     var data = await readDb.Users
                         .Where(u => intIds.Contains(u.Id))
                         .Select(u => new { u.Id, u.UserName, u.ActiveReportCount })
@@ -320,7 +319,6 @@ public class ServerModerationReadService(
                 }
                 case ReportedEntityType.BlogPost:
                 {
-                    var intIds = ids.Select(id => (int)id).ToList();
                     var data = await readDb.BlogPosts
                         .IgnoreQueryFilters(["IsTakenDown"]) // elevated read: mod queue sees taken-down content
                         .Where(b => intIds.Contains(b.BlogPostId))
@@ -334,7 +332,6 @@ public class ServerModerationReadService(
                 }
                 case ReportedEntityType.Recommendation:
                 {
-                    var intIds = ids.Select(id => (int)id).ToList();
                     var data = await readDb.Recommendations
                         .IgnoreQueryFilters(["IsTakenDown"]) // elevated read: mod queue sees taken-down content
                         .Where(r => intIds.Contains(r.RecommendationId))
@@ -362,7 +359,6 @@ public class ServerModerationReadService(
                     // Ledger-only rows (the assign-admin action, owner ruling): born resolved, so they
                     // appear under "Show resolved" and in the per-user history. Without this arm Step 3
                     // would drop them silently. Groups have no ActiveReportCount (0).
-                    var intIds = ids.Select(id => (int)id).ToList();
                     var groups = await readDb.Groups
                         // elevated read: mod queue is a work surface — not scoped by the moderator's
                         // personal mature setting.

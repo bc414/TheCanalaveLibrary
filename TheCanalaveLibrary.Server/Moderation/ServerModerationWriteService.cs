@@ -946,23 +946,23 @@ public class ServerModerationWriteService(
     private async Task<int?> ResolveAnswerableUserIdAsync(ReportedEntityType type, long id) => type switch
     {
         ReportedEntityType.User =>
-            await writeDb.Users.AnyAsync(u => u.Id == (int)id) ? (int?)id : null,
+            await writeDb.Users.AnyAsync(u => u.Id == PolymorphicId.ToIntKey(id)) ? PolymorphicId.ToIntKey(id) : null,
         // PrivateMessage.SenderUserId is SetNull on account deletion, hence nullable.
         ReportedEntityType.Message => (await writeDb.PrivateMessages
             .Where(m => m.MessageId == id).Select(m => new { m.SenderUserId }).SingleOrDefaultAsync())?.SenderUserId,
         ReportedEntityType.Story => (await writeDb.Stories
-            .Where(s => s.StoryId == (int)id).Select(s => new { s.AuthorId }).SingleOrDefaultAsync())?.AuthorId,
+            .Where(s => s.StoryId == PolymorphicId.ToIntKey(id)).Select(s => new { s.AuthorId }).SingleOrDefaultAsync())?.AuthorId,
         ReportedEntityType.Comment => (await writeDb.BaseComments
             .Where(c => c.CommentId == id).Select(c => new { c.UserId }).SingleOrDefaultAsync())?.UserId,
         ReportedEntityType.BlogPost => (await writeDb.BlogPosts
-            .Where(b => b.BlogPostId == (int)id).Select(b => new { b.AuthorId }).SingleOrDefaultAsync())?.AuthorId,
+            .Where(b => b.BlogPostId == PolymorphicId.ToIntKey(id)).Select(b => new { b.AuthorId }).SingleOrDefaultAsync())?.AuthorId,
         ReportedEntityType.Recommendation => (await writeDb.Recommendations
-            .Where(r => r.RecommendationId == (int)id).Select(r => new { r.RecommenderId }).SingleOrDefaultAsync())?.RecommenderId,
+            .Where(r => r.RecommendationId == PolymorphicId.ToIntKey(id)).Select(r => new { r.RecommenderId }).SingleOrDefaultAsync())?.RecommenderId,
         // The owner-ruled seventh-type amendment: the founder, read directly — never a lookup of current admins,
         // which would break the snapshot rule and return nothing in the admin-less scenario. NULL once
         // the founder deleted their account: expected, the one designed NULL.
         ReportedEntityType.Group => (await writeDb.Groups
-            .Where(g => g.GroupId == (int)id).Select(g => new { g.CreatorId }).SingleOrDefaultAsync())?.CreatorId,
+            .Where(g => g.GroupId == PolymorphicId.ToIntKey(id)).Select(g => new { g.CreatorId }).SingleOrDefaultAsync())?.CreatorId,
         _ => throw new InvalidOperationException($"No answerable-account rule for {type}"),
     };
 
@@ -996,7 +996,7 @@ public class ServerModerationWriteService(
         {
             case ReportedEntityType.Story:
                 return await writeDb.Stories
-                    .SingleOrDefaultAsync(s => s.StoryId == (int)id);
+                    .SingleOrDefaultAsync(s => s.StoryId == PolymorphicId.ToIntKey(id));
 
             case ReportedEntityType.Comment:
                 return await writeDb.BaseComments
@@ -1004,11 +1004,11 @@ public class ServerModerationWriteService(
 
             case ReportedEntityType.BlogPost:
                 return await writeDb.BlogPosts
-                    .SingleOrDefaultAsync(b => b.BlogPostId == (int)id);
+                    .SingleOrDefaultAsync(b => b.BlogPostId == PolymorphicId.ToIntKey(id));
 
             case ReportedEntityType.Recommendation:
                 return await writeDb.Recommendations
-                    .SingleOrDefaultAsync(r => r.RecommendationId == (int)id);
+                    .SingleOrDefaultAsync(r => r.RecommendationId == PolymorphicId.ToIntKey(id));
 
             default:
                 throw new InvalidOperationException($"LoadModeratableAsync does not handle '{type}' — use the direct path.");
@@ -1031,18 +1031,18 @@ public class ServerModerationWriteService(
 
         bool visible = type switch
         {
-            ReportedEntityType.Story =>
-                await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, (int)id, liftTakedown: true),
-            ReportedEntityType.BlogPost =>
-                await BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, (int)id, liftTakedown: true),
+            ReportedEntityType.Story => PolymorphicId.ToIntKey(id) is int storyId
+                && await StoryVisibilityGuard.IsStoryVisibleAsync(readDb, ActiveUser, storyId, liftTakedown: true),
+            ReportedEntityType.BlogPost => PolymorphicId.ToIntKey(id) is int postId
+                && await BlogPostVisibilityGuard.IsBlogPostVisibleAsync(readDb, ActiveUser, postId, liftTakedown: true),
             // The guard passes an account that does not exist.
-            ReportedEntityType.User =>
-                await readDb.Users.AnyAsync(u => u.Id == (int)id)
-                && await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, (int)id),
+            ReportedEntityType.User => PolymorphicId.ToIntKey(id) is int userId
+                && await readDb.Users.AnyAsync(u => u.Id == userId)
+                && await ProfileVisibilityGuard.IsProfileVisibleAsync(readDb, ActiveUser, userId),
             ReportedEntityType.Comment =>
                 await CommentVisibilityGuard.IsCommentVisibleAsync(readDb, ActiveUser, id, liftTakedown: true),
-            ReportedEntityType.Recommendation =>
-                await RecommendationVisibilityGuard.IsRecommendationVisibleAsync(readDb, ActiveUser, (int)id, liftTakedown: true),
+            ReportedEntityType.Recommendation => PolymorphicId.ToIntKey(id) is int recId
+                && await RecommendationVisibilityGuard.IsRecommendationVisibleAsync(readDb, ActiveUser, recId, liftTakedown: true),
             // Messages are participant-scoped: "visible" means the reporter is a participant of the
             // message's conversation. Message ids are sequential longs, so without this
             // any signed-in user could put a stranger's private message in front of moderators. A
@@ -1069,12 +1069,12 @@ public class ServerModerationWriteService(
         {
             case ReportedEntityType.Story:
                 await writeDb.Stories
-                    .Where(s => s.StoryId == (int)id)
+                    .Where(s => s.StoryId == PolymorphicId.ToIntKey(id))
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.ActiveReportCount, x => x.ActiveReportCount + delta));
                 break;
             case ReportedEntityType.User:
                 await writeDb.Users
-                    .Where(u => u.Id == (int)id)
+                    .Where(u => u.Id == PolymorphicId.ToIntKey(id))
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.ActiveReportCount, x => x.ActiveReportCount + delta));
                 break;
             case ReportedEntityType.Comment:
@@ -1084,12 +1084,12 @@ public class ServerModerationWriteService(
                 break;
             case ReportedEntityType.BlogPost:
                 await writeDb.BlogPosts
-                    .Where(b => b.BlogPostId == (int)id)
+                    .Where(b => b.BlogPostId == PolymorphicId.ToIntKey(id))
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.ActiveReportCount, x => x.ActiveReportCount + delta));
                 break;
             case ReportedEntityType.Recommendation:
                 await writeDb.Recommendations
-                    .Where(r => r.RecommendationId == (int)id)
+                    .Where(r => r.RecommendationId == PolymorphicId.ToIntKey(id))
                     .ExecuteUpdateAsync(s => s.SetProperty(x => x.ActiveReportCount, x => x.ActiveReportCount + delta));
                 break;
             case ReportedEntityType.Message:
@@ -1124,8 +1124,8 @@ public class ServerModerationWriteService(
         // Owner ruling: a taken-down recommendation can't be shown as a reminder
         // or collect credit, so every reader's attribution naming it is staged for deletion — committed
         // by the caller's SaveChangesAsync with the takedown. A takedown reversal doesn't restore them.
-        if (type == ReportedEntityType.Recommendation)
-            await RecommendationAttribution.StageSweepAsync(writeDb, (int)id);
+        if (entity is Recommendation recommendation)
+            await RecommendationAttribution.StageSweepAsync(writeDb, recommendation.RecommendationId);
 
         return entity.AuthorUserId;
     }
@@ -1154,17 +1154,17 @@ public class ServerModerationWriteService(
             int? authorId = entity.AuthorUserId;
             string? coverPath = null;
 
-            if (type == ReportedEntityType.Story)
+            if (entity is Story story)
             {
                 // Captured before the delete (owner ruling): the listing row that names the cover cascades away.
                 coverPath = await writeDb.StoryListings
-                    .Where(l => l.StoryId == (int)id)
+                    .Where(l => l.StoryId == story.StoryId)
                     .Select(l => l.CoverArtRelativeUrl)
                     .FirstOrDefaultAsync();
-                await TptDelete.StoryCommentsAsync(writeDb, (int)id);
+                await TptDelete.StoryCommentsAsync(writeDb, story.StoryId);
             }
-            else if (type == ReportedEntityType.BlogPost)
-                await TptDelete.BlogPostDependentsAsync(writeDb, (int)id);
+            else if (entity is BaseBlogPost post)
+                await TptDelete.BlogPostDependentsAsync(writeDb, post.BlogPostId);
 
             writeDb.Remove((object)entity);
             return new HardDeleteOutcome(authorId, coverPath);

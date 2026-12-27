@@ -1128,8 +1128,9 @@ Never N+1. The traps:
 - **Ordering ends in a unique key** (`NotificationId`), applied before `Skip/Take`: fan-out rows can
   share a `DateCreated`, and a non-unique order lets offset paging skip or repeat rows across pages.
 - **`KindFor` is one copy**: `NotificationEnricher`'s private switch; never fork it into a caller.
-- **Every kind's PK is `int`**, so each `long` id set is narrowed to `int` first (ids above
-  `int.MaxValue` simply miss) — the SQL stays `int = int` and keeps its index.
+- **Every kind's PK is `int`**, so each `long` id goes through `PolymorphicId.ToIntKey` first, as a
+  report's target id does: one outside the `int` range is null and misses, where a cast would take it
+  for another row's (`PolymorphicIdTests` finds one). The SQL stays `int = int` and keeps its index.
 
 **`TargetContextTitle` — the second name a junction or child anchor yields.** Resolving the one
 anchor can name a second object for free; the DTO carries it as an optional trailing

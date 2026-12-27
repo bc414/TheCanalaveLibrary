@@ -95,7 +95,7 @@ public static class NotificationEnricher
         foreach ((NotificationTypeEnum typeId, long relatedEntityId) in pairs)
         {
             if (resolved.ContainsKey((typeId, relatedEntityId))) continue;
-            if (!TryNarrow(relatedEntityId, out int id)) continue;
+            if (PolymorphicId.ToIntKey(relatedEntityId) is not int id) continue;
 
             if (kindLookups.TryGetValue(KindFor(typeId), out var byId) &&
                 byId.TryGetValue(id, out NotificationTarget target))
@@ -105,21 +105,6 @@ public static class NotificationEnricher
         }
 
         return resolved;
-    }
-
-    /// <summary>
-    /// Every resolvable kind has an <c>int</c> key: an id outside the <c>int</c> range cannot name
-    /// one, so it misses instead of overflowing.
-    /// </summary>
-    private static bool TryNarrow(long relatedEntityId, out int id)
-    {
-        if (relatedEntityId is >= int.MinValue and <= int.MaxValue)
-        {
-            id = (int)relatedEntityId;
-            return true;
-        }
-        id = 0;
-        return false;
     }
 
     /// <summary>
@@ -251,7 +236,7 @@ public static class NotificationEnricher
             .Where(g => g.Key != RelatedEntityKind.None)
             .ToDictionary(
                 g => g.Key,
-                g => g.Select(p => TryNarrow(p.RelatedEntityId, out int id) ? (int?)id : null)
+                g => g.Select(p => PolymorphicId.ToIntKey(p.RelatedEntityId))
                       .OfType<int>()
                       .ToHashSet());
 
