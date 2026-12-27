@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0536
+next id: TA-0539
 
 ## Entries
 
@@ -1478,4 +1478,22 @@ next id: TA-0536
 - do: the recovery codes the browser shows after Generate was pressed twice are the stored ones, whichever of the two presses reached the server first
 - why: each press stores codes in place of the last, and the browser keeps the answer to the press it sent last; where that one is worked first and the other, given up by then, is worked all the same, the member keeps codes that sign nobody in; seen on 2026-12-27 by TA-0502's correctness reviewer with a script on the running app that sent the kept press 3 milliseconds before the other and gave that one up 10 later, in 12 of 12 pairs, and in none of 36 in three other orders, the one a browser sends them in among them; before TA-0502 two presses that overlapped had the second refused, and two that did not ended the same way, by reading
 - code: TheCanalaveLibrary.Server/Identity/Pages/Manage/GenerateRecoveryCodes.razor, TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs
+- added: 2026-12-27
+
+### TA-0536 · bug · A comment sent from a page whose session has ended says that something went wrong, not to sign in again
+- do: posting, editing, deleting and liking a comment take the caller's id from the shared `RequireUserId` guard, so that a page that runs on the server and whose session has ended while it was open shows that the session has expired, with a link to sign in, as every other save there does and as the page in WebAssembly does; what was typed stays in its box; a scan fails for a server service that checks for a missing sign-in inline and throws its own `InvalidOperationException`
+- why: the seven methods repeat the check inline and throw a bare `InvalidOperationException`, which such a page shows as `Something went wrong on our end. Please try again.` with an error id, and logs as an error; TA-0496 put the other inline checks through the guard, but for the two fanon adoption reads, which are TA-0025's, and left this file, which TA-0499 changed in the same step; seen by its correctness reviewer on 2026-12-27 on the running app: Post Comment on /user/5, on a circuit whose session a ban had ended, answered with that line and an error id, and the typed text stayed in its box (was TA-0076)
+- code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Core/Identity/ActiveUserContextExtensions.cs
+- added: 2026-12-27
+
+### TA-0537 · bug · A page on the server signs its member out when the database does not answer at the page's half-hourly check
+- do: a page that runs on the server and whose check of the session fails, as when the database is restarted at that moment, stays signed in with what is typed in it and is checked again soon after, until a check is answered; one that is answered ends the page or keeps it as now
+- why: the framework's revalidation takes any exception of the check for a refusal: it logs an error and signs the page out, and a page that needs a sign-in then puts the invitation to sign in where a story was being typed; the database's own retries give up after about a minute; found by TA-0496's builder in the framework's source, by reading, not run; older than that item
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs
+- added: 2026-12-27
+
+### TA-0538 · bug · After Log out in one tab, a page that the same browser has open on the server goes on as the member
+- do: once a browser has logged out, or holds another member's session, its other open pages that run on the server no longer act for the member who left: nothing pressed there is stored in their name, nothing of theirs is read for it, and the page says that the session has ended, with a link to sign in, as the page in WebAssembly does; the pages of the member's other browsers stay signed in, since logging out ends one session alone
+- why: logging out leaves the account's security stamp as it was, so the page's own check passes without asking its browser which session it holds, and the page stays signed in for as long as it is open; on a shared computer the next person can read and act as the member there; seen by TA-0496's correctness reviewer on 2026-12-27 on the running app with the check set to 150 seconds for the test: with /story/5 open and Log out posted from another tab, the header still showed the member after the check and Favorite was stored in their name; `/Account/SessionStamp`, which the check asks once the stamp has changed, answers nothing for such a browser; older than that item
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
 - added: 2026-12-27
