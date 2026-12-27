@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0551
+next id: TA-0553
 
 ## Entries
 
@@ -1509,4 +1509,16 @@ next id: TA-0551
 - do: on /messages, a reply typed and not sent is in its box again when its conversation is opened next, after a press on another conversation, a link out of Messages or a notification; one that was sent or emptied is not
 - why: another conversation or page takes the open one's place, reply box included, and the text is kept nowhere; Archive and the Send of a new message, which led away by themselves, stay for it since TA-0523; a backup on the device, as the long forms have, would leave the text of a private message there, on which nothing is on record; seen in WebAssembly by TA-0523's correctness reviewer on 2026-12-27, where the box was empty, without a word, after a look at another conversation in the list; the link and the notification by reading; older than that item
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor
+- added: 2026-12-27
+
+### TA-0551 · bug · What was typed on a page is gone once its connection has been away for longer than the server keeps the page
+- do: where a page's circuit is gone by the time its connection returns, what was typed on the page and not saved is there again once the page has come back, or the member is told that it is gone; a long form goes on offering its draft
+- why: the server keeps a page whose connection is away for three minutes, by the framework's default, and after that the browser has it made anew from what it kept of it, or loads it again, so a member whose laptop slept or whose phone was put away finds the fields as they were stored, without a word; a new page seen on 2026-12-27 by TA-0520's builder on /settings, its circuit paused and resumed by a script, where a font size typed before was back to the stored one, the three minutes and the reload by reading; older than that item, which sends a change again only to the circuit that drew the field
+- code: TheCanalaveLibrary.Server/Components/ReconnectModal.razor.js, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js
+- added: 2026-12-27
+
+### TA-0552 · bug · A setting that saves as it is picked shows a choice that was never stored, once the connection dropped with it on its way
+- do: on a circuit whose connection drops with the change of a control marked `data-stores-at-once` on its way and comes back, the control shows what is stored, or the page says that the change did not go through, so that the user makes it again by hand; it is never sent again by itself, which goes against Brian's choice of 2026-07-06 in `.claude/rules/layers/error-handling.md`; the controls are the tick boxes of the notification settings and of the discovery defaults, a story's folder in a group, the profile picture and a stored story's cover
+- why: Blazor sends no lost event again and the server, which never heard of it, draws nothing new, so a member who turned an email off as the connection dropped sees it off and goes on getting it; found by reading on 2026-12-27 by TA-0520's finisher, not driven; older than that item, which sends a lost change again for a form's fields alone
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/DiscoverySettingsForm.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
 - added: 2026-12-27
