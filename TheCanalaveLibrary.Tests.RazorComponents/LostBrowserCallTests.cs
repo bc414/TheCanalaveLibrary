@@ -178,6 +178,80 @@ public class LostBrowserCallTests : BunitContext
         cut.FindAll("form [role=alert]").Should().BeEmpty();
     }
 
+    // Its editor has left the page by the time the call has run into its limit, and the browser keeps it until then.
+    [Theory]
+    [InlineData("Send Reply")]
+    [InlineData("Save")]
+    [InlineData("Reply")]
+    public async Task ATextLostOnTheWay_OnceItsBoxHasGone_IsGivenBack_AndNotSent(string button)
+    {
+        await using AnswerDesk desk = Desk();
+        (IRenderedComponent<DynamicComponent> cut, Action leave) = await OpenABoxAsync(desk, button);
+        _browser.Html = Typed;
+        _browser.Lose("canalaveEditor.getHtml");
+        int forgotten = _browser.Calls("canalaveEditor.forget");
+        await cut.InvokeAsync(() => // in one turn, so that the call's limit cannot run out in between
+        {
+            cut.Find($"[aria-label='{button}']").Click();
+            leave();
+        });
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveEditor.getHtml") > 1, "it is asked for again");
+        _browser.Calls("canalaveEditor.forget").Should().Be(forgotten, "the browser has nothing to give once it has let the editor go");
+
+        _browser.Answer("canalaveEditor.getHtml");
+
+        await EventuallyAsync(desk, () => cut.FindAll("[role=dialog] [role=alert]").Count == 1);
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain("Your ").And.Contain(ExceptionPresenter.GenericMessage);
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain(Typed);
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveEditor.forget") == forgotten + 1);
+        desk.Calls.Should().NotContain(c => c.StartsWith("Send") || c.StartsWith("Edit") || c.StartsWith("Post"));
+    }
+
+    private async Task<(IRenderedComponent<DynamicComponent> Cut, Action Leave)> OpenABoxAsync(AnswerDesk desk, string button)
+    {
+        Route conversation(int id) => new() { ["ConversationId"] = id };
+        IRenderedComponent<DynamicComponent> cut = button == "Send Reply"
+            ? desk.Open(typeof(MessagesPage), conversation(6))
+            : desk.Open(typeof(CommentSection), new Route { ["ChapterId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        if (button == "Send Reply") return (cut, () => AnswerDesk.Move(cut, conversation(7)));
+
+        void open(int nth) => RaiseNth<CommentItem>(nth, c => (button == "Save" ? c.OnEdit : c.OnReply).InvokeAsync(c.Comment.CommentId))(cut);
+        open(0);
+        return (cut, () => open(1));
+    }
+
+    [Fact]
+    public async Task ATextLostOnTheWay_OfABoxThatWasCancelled_IsNotSpokenOf()
+    {
+        await using AnswerDesk desk = Desk();
+        (IRenderedComponent<DynamicComponent> cut, _) = await OpenABoxAsync(desk, "Reply");
+        _browser.Lose("canalaveEditor.getHtml");
+        AngleSharp.Dom.IElement cancel = cut.Find("[aria-label='Cancel']"); // as the browser still has it after the press, not disabled
+        await cut.InvokeAsync(() => // in one turn, as above
+        {
+            cut.Find("[aria-label='Reply']").Click();
+            cancel.Click();
+        });
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveEditor.getHtml") > 1);
+
+        _browser.Answer("canalaveEditor.getHtml");
+
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveEditor.forget") == 1);
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AnEditorThatLeavesWithNoTextOnItsWay_IsLetGo()
+    {
+        await using AnswerDesk desk = Desk();
+        (_, Action leave) = await OpenABoxAsync(desk, "Save");
+
+        leave();
+
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveEditor.forget") == 1);
+    }
+
     // ── What a page starts in the browser ─────────────────────────────────────────
 
     [Fact]

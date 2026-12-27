@@ -201,6 +201,8 @@ public class CancelledEditorTests
         cut.FindAll("[role=alert]").Should().ContainSingle("the text is not saved, and its editor is gone")
             .Which.TextContent.Should().Contain($"{editor.NotSaved} {editor.Message}".TrimStart());
 
+        // A notice, which gives the text back, is over the page until it is closed.
+        cut.FindComponents<NoticeDialog>().SelectMany(n => n.FindAll("button")).SingleOrDefault()?.Click();
         editor.Open[^1](cut);
 
         cut.FindAll("[role=alert]").Should().BeEmpty("the editor opens on another text");

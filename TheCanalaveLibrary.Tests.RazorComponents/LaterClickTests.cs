@@ -499,7 +499,31 @@ public class LaterClickTests
         await desk.ReleaseAsync();
 
         cut.Find("[role=alert]").TextContent.Should().Contain("Your revision request was not sent.");
+        cut.FindAll("[role=dialog] p").Should().Contain(p => p.TextContent == "First", "its note is given back");
         cut.Find("textarea").GetAttribute("value").Should().Be("Second");
+    }
+
+    // The panel goes with the recommendation, and what was typed there while the request was on its way with it.
+    [Theory]
+    [InlineData(false, "First, and more")]
+    [InlineData(true, "First\n\nFirst, and more")]
+    public async Task ARevisionRequestRefusedSinceItsRecommendationIsGone_GivesBackWhatWasTypedSinceToo(bool openedAnew, string givenBack)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs);
+        await desk.SettleAsync();
+        AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)(cut);
+        Action<IRenderedComponent<DynamicComponent>> ask = Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId));
+        InTurn(ask, Type("textarea", "First"))(cut);
+        desk.HoldNext(nameof(IRecommendationWriteService.RequestRevisionAsync), new KeyNotFoundException());
+        Press("Send revision request")(cut);
+        if (openedAnew) InTurn(Press("Cancel"), ask)(cut);
+        Type("textarea", "First, and more")(cut);
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("textarea").Should().BeEmpty();
+        cut.FindAll("[role=dialog] p").Should().Contain(p => p.TextContent == givenBack);
     }
 
     [Fact]
@@ -515,6 +539,7 @@ public class LaterClickTests
         await desk.ReleaseAsync();
 
         cut.Find("[role=dialog]").TextContent.Should().Contain("Auto-approve was not changed for");
+        cut.FindAll("[role=dialog] p").Should().Contain(p => p.TextContent == "First", "its reason is given back");
         cut.Find("#auto-approve-reason").GetAttribute("value").Should().Be("Second");
     }
 

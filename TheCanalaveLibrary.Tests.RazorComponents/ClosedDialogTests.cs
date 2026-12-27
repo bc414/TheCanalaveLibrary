@@ -25,9 +25,10 @@ public class ClosedDialogTests
     /// <param name="About">What the notice names.</param>
     /// <param name="Field">The field typed in, found by its css.</param>
     /// <param name="Type">Types a text in that field.</param>
+    /// <param name="GivesBack">The notice has that text, to copy.</param>
     public sealed record Case(Type Component, Route Parameters, string Write, string About, string Field,
         Action<IRenderedComponent<DynamicComponent>> Open, Action<IRenderedComponent<DynamicComponent>, string> Type,
-        Action<IRenderedComponent<DynamicComponent>> Save, Action<IRenderedComponent<DynamicComponent>>? OpenAnother = null)
+        Action<IRenderedComponent<DynamicComponent>> Save, Action<IRenderedComponent<DynamicComponent>>? OpenAnother = null, bool GivesBack = false)
     {
         public override string ToString() => $"{Component.Name} {Write}";
     }
@@ -50,9 +51,9 @@ public class ClosedDialogTests
                 {
                     cut.Find("#report-reason").Change(cut.FindAll("#report-reason option")[1].GetAttribute("value"));
                     cut.Find("#report-notes").Change(text);
-                }, Press("Submit Report"), Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, 7))),
+                }, Press("Submit Report"), Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, 7)), GivesBack: true),
             new(typeof(ModUsersPage), user, "ApplyAccountActionToUserAsync", "Your earlier action on \"Username", "textarea",
-                Press("Warn"), change("textarea"), Press("Confirm"), Press("Ban")),
+                Press("Warn"), change("textarea"), Press("Confirm"), Press("Ban"), GivesBack: true),
             new(typeof(FanonAxisPage), new() { ["AxisSlug"] = "characters" }, "LinkGroupAsync", "was not linked.", "[placeholder='New tag name']",
                 OpenLinkPanel, change("[placeholder='New tag name']"), Press("Create “First” and notify"), PressNth("Link to tag…", 1)),
         ];
@@ -115,6 +116,9 @@ public class ClosedDialogTests
             IRenderedComponent<NoticeDialog> notice = cut.FindComponent<NoticeDialog>();
             notice.Find("[role=alert]").TextContent.Should().Contain(c.About).And.Contain(refusal.Message);
             notice.SignInLinks().Should().Be(1);
+            if (c.GivesBack) notice.FindAll("p").Should().Contain(p => p.TextContent == "First");
+            notice.Find("[role=dialog]").ParentElement!.Click();
+            notice.FindAll("[role=alert]").Should().HaveCount(c.GivesBack ? 1 : 0, "a click beside it does not throw a text away");
         }
     }
 
@@ -190,7 +194,7 @@ public class ClosedDialogTests
         await desk.SettleAsync();
         await desk.ReleaseAsync();
 
-        cut.FindAll("[role=dialog] [role=alert] li").Select(m => m.TextContent).Should().SatisfyRespectively(
+        cut.FindAll("[role=dialog] [role=alert]").Select(m => m.TextContent).Should().SatisfyRespectively(
             m => m.Should().Contain(Refused), m => m.Should().Contain(new SessionExpiredException().Message));
         cut.SignInLinks().Should().Be(1);
     }
@@ -214,7 +218,7 @@ public class ClosedDialogTests
 
         await desk.ReleaseAsync();
 
-        cut.FindAll("[role=dialog] [role=alert] li").Select(m => m.TextContent).Should().SatisfyRespectively(
+        cut.FindAll("[role=dialog] [role=alert]").Select(m => m.TextContent).Should().SatisfyRespectively(
             m => m.Should().Contain("was not deleted").And.Contain(Refused), m => m.Should().Contain("Your action went through"));
     }
 

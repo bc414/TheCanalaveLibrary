@@ -33,6 +33,7 @@ else
         @foreach (var r in Roots)
         {
             var root = r;
+            int box = _boxes;
             // Null leaves the flag alone: a comment on anything but a chapter has none, and the server refuses its edit with one.
             bool? spoiler = _target == CommentTarget.Chapter ? _editSpoiler : null;
 
@@ -48,7 +49,8 @@ else
                          OnToggleLike="@LikeCallback"
                          OnReply="@ReplyCallback"
                          OnEdit="HandleEditClick"
-                         OnEditSave="html => HandleEditSaveAsync(root, spoiler, html)"
+                         OnEditSave="html => HandleEditSaveAsync(root, box, spoiler, html)"
+                         OnEditUnread="unread => ShowSaveRefusal(NotSaved(root), unread.Why, false, unread.Html, editorOpen: false)"
                          OnEditCancel="HandleEditCancel"
                          OnDelete="HandleDeleteClick"
                          OnReport="@ReportCallback" />
@@ -66,7 +68,8 @@ else
                                  UserHasCompletedStory="@UserHasCompletedStory"
                                  OnToggleLike="@LikeCallback"
                                  OnEdit="HandleEditClick"
-                                 OnEditSave="html => HandleEditSaveAsync(reply, null, html)"
+                                 OnEditSave="html => HandleEditSaveAsync(reply, box, null, html)"
+                                 OnEditUnread="unread => ShowSaveRefusal(NotSaved(reply), unread.Why, false, unread.Html, editorOpen: false)"
                                  OnEditCancel="HandleEditCancel"
                                  OnDelete="HandleDeleteClick"
                                  OnReport="@ReportCallback" />
@@ -80,7 +83,8 @@ else
                     <CommentEditor ShowSpoilerToggle="false"
                                    SaveLabel="Reply"
                                    Busy="@_busy"
-                                   OnSave="html => HandleReplySaveAsync(root, html)"
+                                   OnSave="html => HandleReplySaveAsync(root, box, html)"
+                                   OnUnread="unread => ShowSaveRefusal(NotPosted(root), unread.Why, false, unread.Html, editorOpen: false)"
                                    OnCancel="HandleReplyCancel" />
                 </div>
             }
@@ -120,6 +124,8 @@ else
                OnConfirm="HandleDeleteConfirmAsync" />
 
 <ReportDialog @ref="_reportDialog" />
+
+<NoticeDialog @ref="_notice" Title="Comment not saved" />
 
 @* ── Inline error feedback ───────────────────────────────────────────────────── *@
 @if (_error is not null || _editorError is not null || _composerError is not null || _reloadError is not null)
@@ -208,6 +214,10 @@ else
     // ── Coordination state ────────────────────────────────────────────────────────
     private long? _editingId;
     private long? _replyingToId;
+    // Counts what SetBox has opened and closed: a box closed and opened again for the same comment is another one, without
+    // the text that was typed in the first.
+    private int _boxes;
+    private NoticeDialog _notice = null!; // a refused save's, once its box has gone
     private bool _composeSpoiler;
     // The open edit's spoiler flag — seeded from the comment on Edit, sent only for a chapter root;
     // the same shape as _composeSpoiler (WU-ParityAndRemaining).
@@ -349,19 +359,33 @@ else
 
     private void ClearEditorError() => (_editorError, _editorErrorIsSessionExpired) = (null, false);
 
-    // The open editor's own, or the last action's once that editor is closed or another is open, which then says what
-    // was not saved.
-    private void ShowSaveRefusal(string notSaved, string message, bool isSessionExpired, bool editorOpen)
+    // One of the two is open at most, or neither. Asked for as it stands, it stays, with what is typed in it.
+    private void SetBox(long? replyingTo, long? editing)
     {
-        if (editorOpen) (_editorError, _editorErrorIsSessionExpired) = (message, isSessionExpired);
-        else (_error, _errorIsSessionExpired) = ($"{notSaved} {message}", isSessionExpired);
+        if ((_replyingToId, _editingId) == (replyingTo, editing)) return;
+        (_replyingToId, _editingId) = (replyingTo, editing);
+        _boxes++;
     }
 
-    // Whether another save is on its way, during which none is taken: an editor still open keeps its text for another press,
-    // and one that has gone says that its text was not saved.
-    private bool TurnsAway(string notSaved, bool editorOpen)
+    // The box a save was pressed in still holds its text: it has not been closed, nor has a reload taken its comment away.
+    private bool IsOpen(int box, CommentDto comment) => box == _boxes && _comments.Exists(c => c.CommentId == comment.CommentId);
+
+    // The open editor's own, or, once that editor has gone, a notice that says what was not saved and gives its text back.
+    private void ShowSaveRefusal(string notSaved, string message, bool isSessionExpired, string? html, bool editorOpen)
     {
-        if (_busy && !editorOpen) (_error, _errorIsSessionExpired) = ($"{notSaved} Something else was still being saved.", false);
+        if (editorOpen) (_editorError, _editorErrorIsSessionExpired) = (message, isSessionExpired);
+        else _notice.Show($"{notSaved} {message}", isSessionExpired, html);
+    }
+
+    private static string NotPosted(CommentDto root) => $"Your reply to {root.AuthorUsername ?? "[deleted user]"} was not posted.";
+
+    private static string NotSaved(CommentDto comment) => $"Your edit of \"{SocialDescriptionHelper.Clean(comment.CommentText, 60)}\" was not saved.";
+
+    // Whether another save is on its way, during which none is taken: an editor still open keeps its text for another press,
+    // and one that has gone gives it back.
+    private bool TurnsAway(string notSaved, string html, bool editorOpen)
+    {
+        if (_busy && !editorOpen) _notice.Show($"{notSaved} Something else was still being saved.", false, html);
         return _busy;
     }
 
@@ -369,6 +393,7 @@ else
     private async Task HandlePageChanged(int page)
     {
         _currentPage = page;
+        SetBox(null, null); // it goes with its comment
         ClearErrors();
         await LoadAsync();
     }
@@ -428,24 +453,22 @@ else
     // ── Reply ─────────────────────────────────────────────────────────────────────
     private void HandleReplyClick(long id)
     {
-        _replyingToId = id;
-        _editingId = null; // close any open edit
+        SetBox(replyingTo: id, editing: null);
         ClearErrors();
     }
 
     private void HandleReplyCancel()
     {
-        _replyingToId = null;
+        SetBox(null, null);
         ClearEditorError();
     }
 
-    // `root` is the comment whose Reply box was pressed: on a circuit its text comes a round trip later, when that box may
-    // have closed or another comment's be open.
-    private async Task HandleReplySaveAsync(CommentDto root, string html)
+    // `root` and `box` are those of the Reply box that was pressed: on a circuit its text comes a round trip later, when that
+    // box may have closed or another comment's be open.
+    private async Task HandleReplySaveAsync(CommentDto root, int box, string html)
     {
         long parentId = root.CommentId;
-        string notPosted = $"Your reply to {root.AuthorUsername ?? "[deleted user]"} was not posted.";
-        if (TurnsAway(notPosted, editorOpen: _replyingToId == parentId)) return;
+        if (TurnsAway(NotPosted(root), html, editorOpen: IsOpen(box, root))) return;
         _busy = true;
         ClearErrors();
         try
@@ -482,15 +505,15 @@ else
                         ProfileUserId!.Value, parentId, html));
                     break;
             }
-            if (_replyingToId == parentId) _replyingToId = null; // another comment's may have been opened meanwhile
+            if (box == _boxes) SetBox(null, null); // another may have been opened meanwhile
             await ShowNewestAsync();
         }
         catch (Exception ex)
         {
             // No reload even when the comment is gone: it would take the typed reply with it.
-            ShowSaveRefusal(notPosted,
+            ShowSaveRefusal(NotPosted(root),
                 Logger.UserMessageFor(ex, "Posting a reply to comment {CommentId} failed unexpectedly", parentId),
-                ex is SessionExpiredException, editorOpen: _replyingToId == parentId);
+                ex is SessionExpiredException, html, editorOpen: IsOpen(box, root));
         }
         finally
         {
@@ -501,25 +524,23 @@ else
     // ── Edit ──────────────────────────────────────────────────────────────────────
     private void HandleEditClick(long id)
     {
-        _editingId    = id;
-        _editSpoiler  = _comments.FirstOrDefault(c => c.CommentId == id)?.IsSpoiler ?? false;
-        _replyingToId = null; // close any open reply composer
+        SetBox(replyingTo: null, editing: id);
+        _editSpoiler = _comments.FirstOrDefault(c => c.CommentId == id)?.IsSpoiler ?? false;
         ClearErrors();
     }
 
     private void HandleEditCancel()
     {
-        _editingId = null;
+        SetBox(null, null);
         ClearEditorError();
     }
 
-    // `comment` and `spoiler` are those of the editor whose Save was pressed, never the open one's: on a circuit its text
-    // comes a round trip later, when another comment's may be open.
-    private async Task HandleEditSaveAsync(CommentDto comment, bool? spoiler, string html)
+    // `comment`, `box` and `spoiler` are those of the editor whose Save was pressed, never the open one's: on a circuit its
+    // text comes a round trip later, when another comment's may be open.
+    private async Task HandleEditSaveAsync(CommentDto comment, int box, bool? spoiler, string html)
     {
         long id = comment.CommentId;
-        string notSaved = $"Your edit of \"{SocialDescriptionHelper.Clean(comment.CommentText, 60)}\" was not saved.";
-        if (TurnsAway(notSaved, editorOpen: _editingId == id)) return;
+        if (TurnsAway(NotSaved(comment), html, editorOpen: IsOpen(box, comment))) return;
         _busy  = true;
         ClearErrors();
         try
@@ -530,15 +551,15 @@ else
                 CommentText = html,
                 IsSpoiler   = spoiler
             });
-            if (_editingId == id) _editingId = null;
+            if (box == _boxes) SetBox(null, null);
             await ReloadAfterActionAsync();
         }
         catch (Exception ex)
         {
-            if (ex is KeyNotFoundException && _editingId == id) _editingId = null;
-            ShowSaveRefusal(notSaved,
+            if (ex is KeyNotFoundException && box == _boxes) SetBox(null, null);
+            ShowSaveRefusal(NotSaved(comment),
                 Logger.UserMessageFor(ex, "Editing comment {CommentId} failed unexpectedly", id),
-                ex is SessionExpiredException, editorOpen: _editingId == id);
+                ex is SessionExpiredException, html, editorOpen: IsOpen(box, comment));
             if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
         }
         finally

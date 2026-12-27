@@ -69,6 +69,10 @@
     /// composite (never this leaf) passes it to the write service, which sanitizes before persisting.</summary>
     [Parameter] public EventCallback<string> OnSave { get; set; }
 
+    /// <summary>Raised instead of <see cref="OnSave"/> where the text was not read in time and this box has left the page
+    /// meanwhile, other than by its Cancel: with the text, null where the browser has none any more, and why it was not saved.</summary>
+    [Parameter] public EventCallback<(string? Html, string Why)> OnUnread { get; set; }
+
     /// <summary>When wired, a Cancel button appears. Deliberately left unwired on the persistent
     /// new-comment composer (nothing to cancel back to).</summary>
     [Parameter] public EventCallback OnCancel { get; set; }
@@ -88,7 +92,7 @@
         _cancelled = false;
         try
         {
-            if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html || _cancelled) return;
+            if (_editor is null || await _editor.TryGetHtmlAsync(GiveBackAsync) is not { } html || _cancelled) return;
             if (_emptied && RichTextContent.IsBlank(html)) return; // a second press, whose refusal would stand over what was posted
             _emptied = false;
             await OnSave.InvokeAsync(html);
@@ -98,6 +102,8 @@
             _saving = false;
         }
     }
+
+    private Task GiveBackAsync(string? html, string why) => _cancelled ? Task.CompletedTask : OnUnread.InvokeAsync((html, why));
 
     private Task HandleCancelAsync()
     {

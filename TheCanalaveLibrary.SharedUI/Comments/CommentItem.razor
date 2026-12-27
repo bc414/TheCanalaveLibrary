@@ -55,6 +55,7 @@
                        SaveLabel="Save"
                        Busy="@EditBusy"
                        OnSave="OnEditSave"
+                       OnUnread="OnEditUnread"
                        OnCancel="OnEditCancel" />
     }
     else if (Comment.IsSpoiler && !_isRevealed)
@@ -210,6 +211,9 @@
 
     /// <summary>Raised with new HTML when the user saves an edit (CommentEditor.OnSave bubbles here).</summary>
     [Parameter] public EventCallback<string> OnEditSave { get; set; }
+
+    /// <summary><see cref="CommentEditor.OnUnread"/> of the edit's box.</summary>
+    [Parameter] public EventCallback<(string? Html, string Why)> OnEditUnread { get; set; }
 
     [Parameter] public EventCallback OnEditCancel { get; set; }
 

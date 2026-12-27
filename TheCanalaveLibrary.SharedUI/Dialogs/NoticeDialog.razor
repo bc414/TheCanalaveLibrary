@@ -5,7 +5,8 @@
 
 @* What is said once the dialog or panel it belongs to is gone, such as a save refused after its dialog was closed, or
    opened for something else. On what shows by then it would read as that one's own, so each message names what it is
-   about. Built on Modal; the host keeps it outside whatever closes.
+   about. A text that was typed there is given back with it, to copy. Built on Modal; the host keeps it outside whatever
+   closes.
 
    Usage:
      <NoticeDialog @ref="_notice" Title="Tag directory" />
@@ -13,9 +14,30 @@
      _notice.Show($"\"{name}\" was not saved. {why}", ex is SessionExpiredException);
 *@
 
-<Modal IsOpen="@(_messages.Count > 0)" IsOpenChanged="(bool _) => Close()" Title="@Title" PanelClass="max-w-lg w-full">
+@* A click beside the dialog, which it can come up under, closes it only where no text goes with it. *@
+<Modal IsOpen="@(_notices.Count > 0)" IsOpenChanged="(bool _) => { if (!_notices.Exists(n => n.HasText)) Close(); }"
+       Title="@Title" PanelClass="max-w-lg w-full max-h-full overflow-y-auto">
     <ChildContent>
-        <ErrorAlert Messages="@_messages" ShowSignIn="@_isSessionExpired" />
+        <div class="flex flex-col gap-3">
+            @foreach (Notice notice in _notices)
+            {
+                <ErrorAlert Message="@notice.Message" ShowSignIn="@notice.IsSessionExpired" />
+                @if (notice.HasText)
+                {
+                    <p class="text-sm text-(--color-text)">What you wrote is kept only here. Copy it before you close this or leave the page.</p>
+                }
+                @if (notice.Html is not null)
+                {
+                    <ContentSurface Variant="ContentSurfaceVariant.Inline">
+                        <RichTextView HtmlContent="@notice.Html" />
+                    </ContentSurface>
+                }
+                @if (notice.Text is not null)
+                {
+                    <p class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) whitespace-pre-line">@notice.Text</p>
+                }
+            }
+        </div>
     </ChildContent>
     <Footer>
         <button type="button"
@@ -29,29 +51,30 @@
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
 
-    private readonly List<string> _messages = [];
-    private bool _isSessionExpired;
+    private sealed record Notice(string Message, bool IsSessionExpired, string? Html, string? Text)
+    {
+        public bool HasText => Html is not null || Text is not null;
+    }
+
+    private readonly List<Notice> _notices = [];
     private bool _pageLeft;
 
     /// <summary>Shows <paramref name="message"/>, beside any other not closed yet: neither has been read. Once the page
     /// has been left it is shown to no one, and logged, as <c>LogUnshown</c> does a refusal.</summary>
-    public void Show(string message, bool isSessionExpired)
+    /// <param name="html">The rich text that was not saved, where its editor has gone.</param>
+    /// <param name="text">The same of a plain text box.</param>
+    public void Show(string message, bool isSessionExpired, string? html = null, string? text = null)
     {
         if (_pageLeft)
         {
             Logger.LogWarning("Not shown, since its page had been left: {Message}", message);
             return;
         }
-        _messages.Add(message);
-        _isSessionExpired |= isSessionExpired;
+        _notices.Add(new(message, isSessionExpired, RichTextContent.NullIfBlank(html), string.IsNullOrWhiteSpace(text) ? null : text));
         StateHasChanged();
     }
 
-    private void Close()
-    {
-        _messages.Clear();
-        _isSessionExpired = false;
-    }
+    private void Close() => _notices.Clear();
 
     public void Dispose() => _pageLeft = true;
 }

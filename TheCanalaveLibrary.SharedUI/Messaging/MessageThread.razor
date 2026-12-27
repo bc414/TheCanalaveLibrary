@@ -92,6 +92,7 @@ else
             }
             <MessageComposer @ref="_composer"
                              OnSend="OnSendReply"
+                             OnUnread="OnReplyUnread"
                              SendLabel="Send Reply"
                              Busy="@BusySending" />
         </div>
@@ -107,6 +108,9 @@ else
 
     /// <summary>Raised when the user submits a reply. Raw HTML from EditorView.</summary>
     [Parameter] public EventCallback<string> OnSendReply { get; set; }
+
+    /// <summary><see cref="MessageComposer.OnUnread"/> of the reply's box.</summary>
+    [Parameter] public EventCallback<(string? Html, string Why)> OnReplyUnread { get; set; }
 
     /// <summary>Raised when the user clicks "Load older messages".</summary>
     [Parameter] public EventCallback OnLoadOlderMessages { get; set; }

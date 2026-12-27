@@ -45,6 +45,10 @@
     /// </summary>
     [Parameter] public EventCallback<string> OnSend { get; set; }
 
+    /// <summary>Raised instead of <see cref="OnSend"/> where the text was not read in time and this box has left the page
+    /// meanwhile: with the text, null where the browser has none any more, and why it was not sent.</summary>
+    [Parameter] public EventCallback<(string? Html, string Why)> OnUnread { get; set; }
+
     /// <summary>When wired, a Cancel button appears beside Send.</summary>
     [Parameter] public EventCallback OnCancel { get; set; }
 
@@ -65,7 +69,7 @@
         IsSending = _held = true;
         try
         {
-            if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
+            if (_editor is null || await _editor.TryGetHtmlAsync((text, why) => OnUnread.InvokeAsync((text, why))) is not { } html) return;
             if (_emptied && RichTextContent.IsBlank(html)) return; // a second press, whose refusal would stand over what was sent
             _emptied = false;
             await OnSend.InvokeAsync(html);

@@ -81,7 +81,8 @@ calls `IJSRuntime` straight only for what may be let go when lost, a call that w
 that only ends what is being left; `BrowserCallTests` of the unit tests lists those as `LetGoWhenLost` and
 finds any other. A read or a load a press asks for is one try, `InvokeOnceAsync`, whose `TimeoutException`
 the press says like any other failure, an editor's through `EditorView.TryGetHtmlAsync` where the handler
-catches nothing itself. What a page starts in the browser, and what `DeviceStore` reads and keeps, is made
+catches nothing itself, which hands the text to its `giveBack` where the editor has left the page meanwhile.
+What a page starts in the browser, and what `DeviceStore` reads and keeps, is made
 again until it is answered, `InvokeUntilAnsweredAsync`, so its script has to stand being called twice, and
 the page shows what it has before it awaits one.
 
@@ -153,7 +154,8 @@ keep its Sign-in link honest:
   show their refusal in an `ErrorAlert` beside the controls that caused it, and log an unexpected
   failure at `Error` like any other catch site (`GroupPage`).
 - **An editor's Cancel takes the message of its own refused save away, and no other action's.** Opening
-  the editor anew takes it away too, also one that came after the Cancel. Where the message shows
+  the editor anew takes it away too, also one that came after the Cancel, but for one told in a
+  `NoticeDialog`, which stays until it is closed. Where the message shows
   outside the editor, the component therefore tells it from the others: in a place of its own
   (`CommentSection`) or by what was refused (`SavedTagSelectionLoadFlyoutInner`). `CancelledEditorTests`
   of the unit tests finds a Cancel that clears no message, not one that clears another's, nor an editor

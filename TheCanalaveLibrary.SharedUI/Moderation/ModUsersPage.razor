@@ -491,7 +491,7 @@
         {
             (string message, bool isSessionExpired) = await RefusalAsync(ex);
             if (panel == _panels) (_actionError, _actionErrorIsSessionExpired) = (message, isSessionExpired);
-            else _notice.Show($"Your earlier action on \"{username}\" did not go through. {message}", isSessionExpired);
+            else _notice.Show($"Your earlier action on \"{username}\" did not go through. {message}", isSessionExpired, text: submission.Reason);
         }
         finally { if (userId == UserId) _acting = false; }
     }
@@ -567,7 +567,7 @@
         {
             (string message, bool isSessionExpired) = await RefusalAsync(ex);
             if (form == _autoApproveForms) (_autoApproveError, _autoApproveErrorIsSessionExpired) = (message, isSessionExpired);
-            else _notice.Show($"Auto-approve was not changed for \"{username}\". {message}", isSessionExpired);
+            else _notice.Show($"Auto-approve was not changed for \"{username}\". {message}", isSessionExpired, text: reason);
         }
         finally { if (userId == UserId) _acting = false; }
     }

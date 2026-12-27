@@ -380,7 +380,10 @@ public class RecommendationSectionTests : BunitContext
         _fakeService.GetForStoryCalls.Should().HaveCount(2, "a refusal reloads the list");
         cut.Markup.Should().Contain("Body 5", "the recommendation that now exists shows");
         cut.FindComponents<RecommendationEditor>().Should().BeEmpty("the composer closes");
-        cut.Find("[role=alert]").TextContent.Should().Contain("You have already submitted a recommendation for this story.");
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should()
+            .Contain("Your recommendation was not submitted. You have already submitted a recommendation for this story.");
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Great</p>", "the text that went with the composer is given back");
+        cut.FindButton("Close").Click();
 
         // Deleting that recommendation offers the composer again, closed.
         _fakeService.SetGetForStoryResult([]);
@@ -409,6 +412,7 @@ public class RecommendationSectionTests : BunitContext
         cut.FindComponents<RecommendationEditor>().Should().BeEmpty("the editor of a removed card closes");
         cut.FindAll("[aria-label='Edit recommendation']").Should().BeEmpty("a removed card offers no Edit");
         cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Changed</p>", "the text that went with the editor is given back");
     }
 
     [Fact]

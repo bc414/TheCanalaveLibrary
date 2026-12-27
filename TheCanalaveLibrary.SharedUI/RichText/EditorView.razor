@@ -2,7 +2,7 @@
 @using Microsoft.Extensions.Logging
 @using Microsoft.JSInterop
 @using Microsoft.JSInterop.Infrastructure
-@implements IDisposable
+@implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject ILogger<EditorView> Logger
 
@@ -120,6 +120,7 @@
     private string? _previewHtml;
     private string? _readError;
     private int _reads;
+    private int _unread; // presses whose text has not come yet
     private bool _hasLeft; // the page: the browser of a circuit still sends a press of the button beside it for a moment
 
     // Quill owns the editor DOM from the first render on: its constructor moves the markup rendered
@@ -144,7 +145,7 @@
         _quillOwnsContent = true;
 
         // Blazored calls the browser to make the editor once, and where a circuit loses that call the box stays dead.
-        await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => true, "canalaveEditor.start", _host, Placeholder);
+        await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => true, "canalaveEditor.start", _host, Placeholder, _host.Id);
     }
 
     // Mirrors RichTextView's typography (layer4-style.md "Reader Settings as CSS") so the editing
@@ -161,7 +162,7 @@
     /// sanitizes whatever this returns before persisting — this component never does. Never Blazored's GetHTML, whose
     /// call to the browser has no time limit on a circuit: a lost one would never end.
     /// </summary>
-    public Task<string> GetHtmlAsync() => JS.InvokeOnceAsync<string>("canalaveEditor.getHtml", _host);
+    public Task<string> GetHtmlAsync() => JS.InvokeOnceAsync<string>("canalaveEditor.getHtml", _host, _host.Id);
 
     /// <summary>
     /// The text the editor opened with, as Quill wrote it out before anything could be typed. <see cref="GetHtmlAsync"/>
@@ -174,23 +175,56 @@
     /// read, which the editor then says under itself, keeping what was typed, and once the editor has left the page, as a
     /// reply's does when it is posted: nothing is left to read or to say it in.
     /// </summary>
-    public async Task<string?> TryGetHtmlAsync()
+    /// <param name="giveBack">Called where the text could not be read and the editor has left the page meanwhile, which
+    /// leaves no place to say it in: with the text, which the browser has kept, null where it has none, and with what the
+    /// editor would have said.</param>
+    public async Task<string?> TryGetHtmlAsync(Func<string?, string, Task>? giveBack = null)
     {
         if (_hasLeft) return null;
         int read = ++_reads;
         _readError = null;
-        string? html = null;
+        _unread++;
         try
         {
-            html = await GetHtmlAsync() ?? string.Empty; // null means unread, and nothing else
+            return await GetHtmlAsync() ?? string.Empty; // null means unread, and nothing else
         }
         catch (Exception ex)
         {
             string message = Logger.UserMessageFor(ex, "Reading the editor's text failed unexpectedly");
             if (read == _reads) _readError = message; // a later press may have gone through meanwhile
+            if (_hasLeft && giveBack is not null) await giveBack(await GetLeftHtmlAsync(), message);
+            return null;
         }
-        StateHasChanged();
-        return html;
+        finally
+        {
+            _unread--;
+            if (_hasLeft) _ = ForgetAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task<string?> GetLeftHtmlAsync()
+    {
+        try
+        {
+            return await JS.InvokeUntilAnsweredAsync<string>(() => true, "canalaveEditor.getHtml", _host, _host.Id);
+        }
+        catch (JSException ex)
+        {
+            Logger.LogError(ex, "Reading the text of an editor that has left the page failed unexpectedly");
+            return null;
+        }
+    }
+
+    // The browser keeps an editor that has left the page until this, and a press may still wait for its text.
+    private async Task ForgetAsync()
+    {
+        if (!_quillOwnsContent || _unread > 0) return;
+        try { await JS.InvokeVoidAsync("canalaveEditor.forget", _host.Id); }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException or ObjectDisposedException)
+        {
+            // Expected as the page goes. Where the call was lost, the browser keeps the editor until the page is loaded anew.
+        }
     }
 
     /// <summary>
@@ -211,5 +245,9 @@
 
     private void ClosePreview() => _isPreviewMode = false;
 
-    public void Dispose() => _hasLeft = true;
+    public ValueTask DisposeAsync()
+    {
+        _hasLeft = true;
+        return new(ForgetAsync());
+    }
 }

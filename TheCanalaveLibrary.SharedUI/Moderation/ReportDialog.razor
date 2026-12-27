@@ -164,7 +164,7 @@
     {
         if (_submitting || _submitted || _selectedReasonId == 0) return;
 
-        int open = _opens;
+        (int open, string? notes) = (_opens, _notes);
         _submitting = true;
         _errorMessage = null;
         _errorIsSessionExpired = false;
@@ -173,13 +173,13 @@
         try
         {
             await ReportSubmission.SubmitReportAsync(new SubmitReportRequest(
-                _entityType, _entityId, _selectedReasonId, _notes));
+                _entityType, _entityId, _selectedReasonId, notes));
             if (open == _opens) _submitted = true;
         }
         catch (Exception ex) when (open != _opens)
         {
             _notice.Show($"Your earlier report was not sent. {Logger.UserMessageFor(ex, "Submitting a report failed unexpectedly after its dialog was closed")}",
-                ex is SessionExpiredException);
+                ex is SessionExpiredException, text: notes);
         }
         catch (Exception ex)
         {

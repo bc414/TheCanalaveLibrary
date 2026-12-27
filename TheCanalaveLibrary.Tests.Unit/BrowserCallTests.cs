@@ -15,6 +15,7 @@ public class BrowserCallTests
     {
         ["ChapterReadingPage.razor readingProgress.dispose"] = "the page is being left",
         ["StoryPage.razor viewPing.dispose"] = "the page is being left",
+        ["EditorView.razor canalaveEditor.forget"] = "the editor has left the page; the browser keeps it until the page is loaded anew",
         ["ManualTreeStore.cs canalaveManualTree.zoomBy"] = "made twice it would zoom twice; the map stays as it was for another press",
         ["ManualTreeStore.cs canalaveManualTree.panBy"] = "made twice it would pan twice; the map stays as it was",
         ["ManualTreeStore.cs canalaveManualTree.fit"] = "the map stays as it was for another press",

@@ -11,14 +11,20 @@
 }
 
 window.canalaveEditor = {
+    // Every editor's host by its id, until forget: Blazor finds none that has left the page, and its text may still be asked for.
+    hosts: new Map(),
     // Makes the editor as Blazored does. No host: the editor has left the page.
-    start: function (host, placeholder) {
+    start: function (host, placeholder, id) {
         if (!host) return;
+        canalaveEditor.hosts.set(id, host);
         const [toolbar, box] = host.children;
         QuillFunctions.createQuill(box, toolbar, false, placeholder, 'snow', null, 'info', false);
     },
-    getHtml: function (host) {
-        return Quill.find(host.querySelector('.ql-container')).root.innerHTML;
+    forget: function (id) {
+        canalaveEditor.hosts.delete(id);
+    },
+    getHtml: function (host, id) {
+        return Quill.find((host ?? canalaveEditor.hosts.get(id)).querySelector('.ql-container')).root.innerHTML;
     },
     getLoadedHtml: function (host) {
         return host.querySelector('.ql-container').loadedHtml;

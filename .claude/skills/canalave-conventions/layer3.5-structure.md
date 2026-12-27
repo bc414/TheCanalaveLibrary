@@ -136,7 +136,8 @@ answer asks whether what it was saved from is still what is open: by its key whe
 (`FanonAxisPage`), by a count of openings and closings where the same one can be opened again
 (`ReportDialog`, `TagDirectoryPage`). If it is not, the answer leaves the one open by then alone and gives a
 refusal, naming what was not saved, to a `NoticeDialog` beside it, outside whatever closes, which logs it once
-the page has been left. An inline panel follows the same rule (`ModSubmissionsPage` keeps its one panel where
+the page has been left. The text that went with what was closed goes to the notice too, which gives it back to
+copy (`DEFAULTS.md` DF-0032). An inline panel follows the same rule (`ModSubmissionsPage` keeps its one panel where
 it is). `ClosedDialogTests` of the unit tests finds a `Modal` that does neither, not a panel.
 
 **An editor closes once its save is accepted, never before,** so a refused save leaves what was typed for it:
@@ -346,8 +347,9 @@ On a circuit the text comes a round trip after the press, when something else ma
 it is for is settled first: a page copies its route's id before it asks, a form of several editors asks them all before
 it awaits one (`ChapterPropertiesForm.GetTextsAsync`; `LateTextTests` of the unit tests finds a handler that does either
 too late), and a host of several shells gives each a callback that names its own entity, and the flags beside its text,
-as drawn (`CommentSection`, `MessagesPage`). After a Cancel that closes the shell before its text has come, nothing is
-sent (`CommentEditor`).
+as drawn (`CommentSection`, `MessagesPage`), and one for a text that was not read before its shell had gone
+(`MessageComposer.OnUnread`), which the host gives back in its notice. After a Cancel that closes the shell before its
+text has come, nothing is sent, and nothing is said of it (`CommentEditor`).
 The owning composite (never the shell leaf) sanitizes and persists.
 
 ## Chapter Versioning — Progressive Disclosure

@@ -346,7 +346,10 @@ username text, so a matching `alt` double-announces to screen readers.
   3. **`Modal.razor`** — outside-click closes via its own backdrop `@onclick` today. It does **not**
      use `[data-flyout-catcher]`, deliberately: a catcher is defined as a *transparent sibling
      rendered before the panel*, and a modal backdrop is neither transparent nor a sibling — it
-     *contains* the panel. Escape-key precedence for modals (and the focus-trap machinery) is
+     *contains* the panel. Two dialogs take no outside-click: one that stays open while its
+     save is on its way (`layer3.5-structure.md` "Container Composite"), and a `NoticeDialog` that
+     gives a text back, which comes up under whatever the user is pressing and holds the only copy;
+     its Close alone takes it away. Escape-key precedence for modals (and the focus-trap machinery) is
      WU-A11y-Keyboard's scope, not decided here.
   New flyouts MUST use one of these three shapes. `dismiss.js` selects by document order, not
   z-order, and has zero automated coverage, so any change to it must be purely additive and manually

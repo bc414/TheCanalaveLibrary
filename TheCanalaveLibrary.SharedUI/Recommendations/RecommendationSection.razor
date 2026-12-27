@@ -42,6 +42,7 @@ else
         @foreach (var r in Recs)
         {
             var rec = r;
+            int box = _boxes;
             bool viewerIsStoryAuthor = CurrentUserId is not null && CurrentUserId == StoryAuthorId;
             bool isLive = rec.Status == RecommendationStatusEnum.Approved;
             bool isRejected = rec.Status == RecommendationStatusEnum.Rejected;
@@ -69,7 +70,7 @@ else
                     <RecommendationEditor SaveLabel="Save Changes"
                                           Html="@rec.BodyHtml"
                                           Busy="@_busy"
-                                          OnSave="HandleEditSaveAsync"
+                                          OnSave="html => HandleEditSaveAsync(rec.RecommendationId, box, html)"
                                           OnCancel="HandleEditCancel" />
                 </div>
             }
@@ -128,10 +129,11 @@ else
         }
         else
         {
+            int box = _boxes;
             <h3 class="mb-2 text-sm font-semibold text-(--color-text)">Write a recommendation</h3>
             <RecommendationEditor SaveLabel="Submit Recommendation"
                                    Busy="@_busy"
-                                   OnSave="HandleSubmitAsync"
+                                   OnSave="html => HandleSubmitAsync(box, html)"
                                    OnCancel="HandleComposeCancel" />
         }
     </div>
@@ -157,6 +159,8 @@ else
 
 @* ── Report dialog — the section hosts its own, the CommentSection pattern ── *@
 <ReportDialog @ref="_reportDialog" />
+
+<NoticeDialog @ref="_notice" Title="Not saved" />
 
 @* ── Inline error feedback ────────────────────────────────────────────────────── *@
 @if (_error is not null || _editorError is not null || _readItLaterError is not null || _reloadError is not null || Loader.OutOfDate is not null)
@@ -211,6 +215,9 @@ else
     // ── Coordination state ────────────────────────────────────────────────────────
     private bool _composing;
     private int? _editingId;
+    // Counts what SetBox has opened and closed: a composer or an edit's box opened anew is another one, without the text
+    // that was typed in the first.
+    private int _boxes;
     private bool _showDeleteConfirm;
     private int _pendingDeleteId;
     // The editors' and the revision panel's buttons wait while it is set. A second press that came before they did is
@@ -231,6 +238,7 @@ else
     private string? _reloadError; // the story's marks could not be read again after a Read It Later: true until they are
     private bool _reloadErrorIsSessionExpired;
     private ReportDialog _reportDialog = default!;
+    private NoticeDialog _notice = null!; // a refused save's, once its editor or panel has gone
 
     // WU-RecLifecycle author-action state
     private int? _revisionRequestId;
@@ -287,30 +295,42 @@ else
         return () => (Recs, _alreadyRecommended) = (recs, recs.Any(r => r.IsOwnRecommendation));
     }
 
-    // ── Submit new ────────────────────────────────────────────────────────────────
-    private async Task HandleSubmitAsync(string html)
+    // The composer or one card's edit is open, or neither. Asked for as it stands, it stays, with what is typed in it.
+    private void SetBox(bool composing, int? editing)
     {
-        if (_busy || !_composing) return; // cancelled before the browser had given the text
+        if ((_composing, _editingId) == (composing, editing)) return;
+        (_composing, _editingId) = (composing, editing);
+        _boxes++;
+    }
+
+    // A reload after another action may have taken the card away, and the box or panel below it.
+    private bool IsListed(int id) => Recs?.Exists(r => r.RecommendationId == id) is true;
+
+    // ── Submit new ────────────────────────────────────────────────────────────────
+    // `box` is that of the composer whose Submit was pressed: on a circuit its text comes a round trip later.
+    private async Task HandleSubmitAsync(int box, string html)
+    {
+        if (_busy || box != _boxes) return; // cancelled before the browser had given the text
         _busy = true;
         ClearErrors();
         try
         {
             await Recommendations.SubmitAsync(new RecommendationSubmitDto(StoryId, html));
-            _composing = false;
+            SetBox(composing: false, editing: null);
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
-            ShowSaveRefusal("Your recommendation was not submitted.", ExceptionPresenter.GetUserMessage(ex),
-                isSessionExpired: false, editorOpen: _composing);
             await ReloadAfterRefusalAsync();
-            if (_alreadyRecommended) _composing = false;
+            if (_alreadyRecommended) SetBox(composing: false, editing: null); // the refusal after it, which gives back what that takes away
+            ShowSaveRefusal("Your recommendation was not submitted.", ExceptionPresenter.GetUserMessage(ex),
+                isSessionExpired: false, html, editorOpen: box == _boxes);
         }
         catch (Exception ex)
         {
             ShowSaveRefusal("Your recommendation was not submitted.",
                 Logger.UserMessageFor(ex, "Submitting a recommendation for story {StoryId} failed unexpectedly", StoryId),
-                ex is SessionExpiredException, editorOpen: _composing);
+                ex is SessionExpiredException, html, editorOpen: box == _boxes && !_alreadyRecommended);
         }
         finally
         {
@@ -318,15 +338,11 @@ else
         }
     }
 
-    private void HandleComposeClick()
-    {
-        _composing = true;
-        (_error, _errorIsSessionExpired) = (null, false); // the last one's may have been refused after its Cancel
-    }
+    private void HandleComposeClick() => SetBox(composing: true, editing: null);
 
     private void HandleComposeCancel()
     {
-        _composing = false;
+        SetBox(composing: false, editing: null);
         ClearEditorError();
     }
 
@@ -379,39 +395,39 @@ else
     // ── Edit ──────────────────────────────────────────────────────────────────────
     private void HandleEditClick(int id)
     {
-        _editingId = id;
-        _composing = false;
+        SetBox(composing: false, editing: id);
         ClearErrors();
     }
 
     private void HandleEditCancel()
     {
-        _editingId = null;
+        SetBox(composing: false, editing: null);
         ClearEditorError();
     }
 
-    private async Task HandleEditSaveAsync(string html)
+    // `editId` and `box` are those of the box whose Save was pressed, as in HandleSubmitAsync.
+    private async Task HandleEditSaveAsync(int editId, int box, string html)
     {
-        if (_busy || _editingId is not int editId) return;
+        if (_busy || box != _boxes) return;
         _busy = true;
         ClearErrors();
         try
         {
             await Recommendations.EditAsync(new UpdateRecommendationDto(editId, html));
-            _editingId = null;
+            if (box == _boxes) SetBox(composing: false, editing: null); // opened anew meanwhile, it stays
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
-            _editingId = null;
-            ShowSaveRefusal("Your edit was not saved.", ExceptionPresenter.GetUserMessage(ex), isSessionExpired: false, editorOpen: false);
+            SetBox(composing: false, editing: null);
+            ShowSaveRefusal("Your edit was not saved.", ExceptionPresenter.GetUserMessage(ex), isSessionExpired: false, html, editorOpen: false);
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
         {
             ShowSaveRefusal("Your edit was not saved.",
                 Logger.UserMessageFor(ex, "Editing recommendation {RecommendationId} failed unexpectedly", editId),
-                ex is SessionExpiredException, editorOpen: _editingId == editId);
+                ex is SessionExpiredException, html, editorOpen: box == _boxes && IsListed(editId));
         }
         finally
         {
@@ -521,7 +537,7 @@ else
         _revisionPanels++;
         _revisionRequestId = id;
         _revisionNote = string.Empty;
-        _editingId = null;
+        SetBox(_composing, editing: null);
         ClearErrors();
     }
 
@@ -550,15 +566,20 @@ else
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
-            if (_revisionRequestId == recId) HandleRequestRevisionCancel();
-            ShowSaveRefusal("Your revision request was not sent.", ExceptionPresenter.GetUserMessage(ex), isSessionExpired: false, editorOpen: false);
+            if (_revisionRequestId == recId)
+            {
+                // What has been typed there since goes with it.
+                note = panel == _revisionPanels ? _revisionNote : $"{note}\n\n{_revisionNote}".TrimEnd();
+                HandleRequestRevisionCancel();
+            }
+            ShowSaveRefusal("Your revision request was not sent.", ExceptionPresenter.GetUserMessage(ex), isSessionExpired: false, null, editorOpen: false, note);
             await ReloadAfterRefusalAsync();
         }
         catch (Exception ex)
         {
             ShowSaveRefusal("Your revision request was not sent.",
                 Logger.UserMessageFor(ex, "Requesting a revision on recommendation {RecommendationId} failed unexpectedly", recId),
-                ex is SessionExpiredException, editorOpen: _revisionRequestId is not null && panel == _revisionPanels);
+                ex is SessionExpiredException, null, editorOpen: _revisionRequestId == recId && panel == _revisionPanels && IsListed(recId), note);
         }
         finally
         {
@@ -648,12 +669,12 @@ else
 
     private void ClearEditorError() => (_editorError, _editorErrorIsSessionExpired) = (null, false);
 
-    // The open editor's own, or the last action's once that editor is closed or another is open, which then says what
-    // was not saved.
-    private void ShowSaveRefusal(string notSaved, string message, bool isSessionExpired, bool editorOpen)
+    // The open editor's own, or, once that editor or panel has gone, a notice that says what was not saved and gives back
+    // the recommendation's html or the revision request's note.
+    private void ShowSaveRefusal(string notSaved, string message, bool isSessionExpired, string? html, bool editorOpen, string? note = null)
     {
         if (editorOpen) (_editorError, _editorErrorIsSessionExpired) = (message, isSessionExpired);
-        else (_error, _errorIsSessionExpired) = ($"{notSaved} {message}", isSessionExpired);
+        else _notice.Show($"{notSaved} {message}", isSessionExpired, html, note);
     }
 
     // Keep the refusal's message and reload, so the section stops offering the refused action

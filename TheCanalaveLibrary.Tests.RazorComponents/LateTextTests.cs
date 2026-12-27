@@ -39,7 +39,7 @@ public class LateTextTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task AReplysRefusal_OnceAnotherConversationIsOpen_SaysWhichItIsAbout_AndChangesNothingThere(bool beforeTheText)
+    public async Task AReplysRefusal_OnceAnotherConversationIsOpen_SaysWhichItIsAbout_GivesItsTextBack_AndChangesNothingThere(bool beforeTheText)
     {
         foreach (Exception refusal in new Exception[] { new SessionExpiredException(), new KeyNotFoundException(), new InvalidOperationException("A fault.") })
         {
@@ -50,6 +50,7 @@ public class LateTextTests
             notice.Find("[role=alert]").TextContent.Trim().Should()
                 .StartWith($"Your reply to {left.OtherParticipant!.Username} in \"{left.Subject}\" was not sent. {ExceptionPresenter.GetUserMessage(refusal)}");
             notice.SignInLinks().Should().Be(refusal is SessionExpiredException ? 1 : 0);
+            notice.FindComponent<RichTextView>().Instance.HtmlContent.Should().Be("<p>A reply</p>");
             if (refusal is InvalidOperationException)
                 desk.Log.Entries.Should().Contain(e => ReferenceEquals(e.Exception, refusal), "the notice says nothing of a fault but that there was one");
 
@@ -161,25 +162,179 @@ public class LateTextTests
         await desk.ReleaseAsync();
         desk.Arguments.OfType<UpdateCommentDto>().Should().BeEmpty();
         cut.Find("[role=alert]").TextContent.Should().Contain(notSaved, "the other save's answer says nothing of it");
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Typed</p>");
     }
 
+    /// <summary>What a comment's box is left for while its save is on its way.</summary>
+    public enum Leaving { AnotherBox, TheSameBoxAnew, AnotherPage }
+
     [Theory]
-    [InlineData("Save")]
-    [InlineData("Reply")]
-    [InlineData("Submit Recommendation")]
-    public async Task ACancelPressedBeforeTheTextHasCome_SendsNothing(string button)
+    [InlineData(true, Leaving.AnotherBox)]
+    [InlineData(true, Leaving.TheSameBoxAnew)]
+    [InlineData(true, Leaving.AnotherPage)]
+    [InlineData(false, Leaving.AnotherBox)]
+    [InlineData(false, Leaving.TheSameBoxAnew)]
+    [InlineData(false, Leaving.AnotherPage)]
+    public async Task ACommentsRefusal_OnceItsBoxHasGone_SaysWhichItIsAbout_AndGivesItsTextBack(bool edit, Leaving leaving)
     {
         await using AnswerDesk desk = new();
-        IRenderedComponent<DynamicComponent> cut = button == "Submit Recommendation"
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        CommentDto first = cut.FindComponents<CommentItem>()[0].Instance.Comment;
+        (edit ? Edit(0) : Reply(0))(cut);
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        desk.HoldNext(edit ? "EditCommentAsync" : "PostChapterCommentAsync", new SessionExpiredException());
+        cut.Find(edit ? "[aria-label='Save']" : "[aria-label='Reply']").Click();
+        desk.Held.Should().NotBeNull();
+        Action<IRenderedComponent<DynamicComponent>> turn(int page) => Raise<PaginationControls>(p => p.OnPageChanged.InvokeAsync(page));
+        if (leaving == Leaving.AnotherPage) turn(2)(cut);
+        else (edit ? Edit(1) : Reply(1))(cut);
+        if (leaving == Leaving.TheSameBoxAnew) (edit ? Edit(0) : Reply(0))(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        string notSaved = edit ? $"Your edit of \"{first.CommentText}\" was not saved." : $"Your reply to {first.AuthorUsername} was not posted.";
+        cut.FindAll("[role=alert]").Should().ContainSingle("it is not the open box's")
+            .Which.TextContent.Should().Contain($"{notSaved} {new SessionExpiredException().Message}");
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Typed</p>");
+        if (leaving == Leaving.AnotherPage)
+        {
+            turn(1)(cut);
+            await desk.SettleAsync();
+        }
+        cut.FindComponents<CommentEditor>().Should().HaveCount(leaving == Leaving.AnotherPage ? 1 : 2, "the page came back without the box, whose text is gone");
+    }
+
+    [Fact]
+    public async Task AReplyAccepted_LeavesTheBoxOpenedAnewForItsComment()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        Reply(0)(cut);
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        desk.HoldNext("PostChapterCommentAsync");
+        cut.Find("[aria-label='Reply']").Click();
+        Reply(1)(cut);
+        Reply(0)(cut);
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponents<CommentEditor>().Should().HaveCount(2, "what is typed in it is not yet sent");
+    }
+
+    private static async Task<(IRenderedComponent<DynamicComponent> Cut, Action<IRenderedComponent<DynamicComponent>> Open)> OpenABoxAsync(AnswerDesk desk, string button)
+    {
+        bool recommends = button is "Submit Recommendation" or "Save Changes";
+        IRenderedComponent<DynamicComponent> cut = recommends
             ? desk.Open(typeof(RecommendationSection), new Route { ["StoryId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer })
             : desk.Open(typeof(CommentSection), Chapter);
         await desk.SettleAsync();
-        (button switch { "Save" => Edit(0), "Reply" => Reply(0), _ => Press("Recommend this story") })(cut);
+        if (button == "Save Changes") AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved, own: true)(cut);
+        Action<IRenderedComponent<DynamicComponent>> open = button switch
+        {
+            "Save" => Edit(0),
+            "Reply" => Reply(0),
+            "Save Changes" => Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId)),
+            _ => Press("Recommend this story")
+        };
+        open(cut);
+        return (cut, open);
+    }
+
+    // The box opened anew is another one, without the text that was typed in the first.
+    [Theory]
+    [InlineData("Submit Recommendation", "Your recommendation was not submitted.")]
+    [InlineData("Save Changes", "Your edit was not saved.")]
+    public async Task ARecommendationsRefusal_OnceItsBoxWasCancelledAndOpenedAnew_GivesItsTextBack(string button, string notSaved)
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, Action<IRenderedComponent<DynamicComponent>> open) = await OpenABoxAsync(desk, button);
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        desk.HoldNext(button == "Save Changes" ? "EditAsync" : "SubmitAsync", new SessionExpiredException());
+        AsStillEnabled(cut);
+        IElement cancel = cut.Find("[aria-label='Cancel']");
+        cut.Find($"[aria-label='{button}']").Click();
+        desk.Held.Should().NotBeNull();
+        cancel.Click();
+        open(cut);
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role=alert]").Should().ContainSingle("it is not the open box's")
+            .Which.TextContent.Should().Contain($"{notSaved} {new SessionExpiredException().Message}");
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Typed</p>");
+        cut.FindComponents<RecommendationEditor>().Should().ContainSingle();
+    }
+
+    // Another action's reload finds the recommendation deleted elsewhere while the save is on its way.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARecommendationsRefusal_OnceAReloadHasTakenItsCardAway_GivesTheTextBack(bool edit)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs);
+        await desk.SettleAsync();
+        AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved, own: edit)(cut);
+        desk.HoldNext(edit ? "EditAsync" : "RequestRevisionAsync", new SessionExpiredException());
+        if (edit)
+        {
+            Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId))(cut);
+            Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"))(cut);
+        }
+        else
+        {
+            Raise<RecommendationCard>(c => c.OnRequestRevision.InvokeAsync(c.Rec.RecommendationId))(cut);
+            cut.Find("textarea").Input("Typed");
+            Press("Send revision request")(cut);
+        }
+        desk.Held.Should().NotBeNull();
+        desk.Answers["GetForStoryAsync"] = new List<RecommendationDto>();
+        AcceptedActionReloadTests.Highlight(0)(cut);
+        await desk.SettleAsync();
+        cut.FindComponents<RecommendationCard>().Should().BeEmpty();
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role=dialog] p").Should().Contain(p => p.TextContent == "Typed");
+    }
+
+    [Fact]
+    public async Task ARecommendationsEditAccepted_LeavesTheBoxOpenedAnew()
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, Action<IRenderedComponent<DynamicComponent>> open) = await OpenABoxAsync(desk, "Save Changes");
+        desk.HoldNext("EditAsync");
+        Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"))(cut);
+        Raise<RecommendationEditor>(e => e.OnCancel.InvokeAsync())(cut);
+        open(cut);
+
+        await desk.ReleaseAsync();
+
+        cut.FindComponents<RecommendationEditor>().Should().ContainSingle("what is typed in it is not yet sent");
+    }
+
+    [Theory]
+    [InlineData("Save", false)]
+    [InlineData("Reply", false)]
+    [InlineData("Submit Recommendation", false)]
+    [InlineData("Save Changes", false)]
+    [InlineData("Save", true)]
+    [InlineData("Reply", true)]
+    [InlineData("Submit Recommendation", true)]
+    [InlineData("Save Changes", true)]
+    public async Task ACancelPressedBeforeTheTextHasCome_SendsNothing(string button, bool openedAnew)
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, Action<IRenderedComponent<DynamicComponent>> open) = await OpenABoxAsync(desk, button);
         JSRuntimeInvocationHandler<string> text = TextOnItsWay(desk);
         AsStillEnabled(cut); // a recommendation is too short to be sent until its text has been read
         IElement cancel = cut.Find("[aria-label='Cancel']"); // as the browser still has it after the press, not disabled
         cut.Find($"[aria-label='{button}']").Click();
         cancel.Click();
+        if (openedAnew) open(cut);
 
         text.SetResult("<p>Typed</p>");
         await cut.InvokeAsync(() => { }); // the answer is taken in by then
