@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0527
+next id: TA-0530
 
 ## Entries
 
@@ -1451,14 +1451,14 @@ next id: TA-0527
 - added: 2026-12-27
 
 ### TA-0521 · bug · A deleted account's likes stay in the counts of what it liked until the next daily recount
-- do: deleting an account takes each like it gave off the count shown on the comment, the blog post or the recommendation, right after the delete is committed
-- why: the like rows go with the account by the foreign key while `UserDeletionService` moves no like count, though each like and unlike does and the daily recompute counts the rows, so what the account liked shows a like more than it has until that pass; found on 2026-12-27 by TA-0061's finisher, by reading, not driven, older than that item, which corrected the counts on members' profiles
+- do: deleting an account takes each like it gave off the count shown on the comment, the blog post or the recommendation, and each word that a recommendation helped it off that recommendation's count, right after the delete is committed
+- why: the like rows go with the account by the foreign key while `UserDeletionService` moves no like count, though each like and unlike does and the daily recompute counts the rows, so what the account liked shows a like more than it has until that pass; found on 2026-12-27 by TA-0061's finisher, by reading, not driven, older than that item, which corrected the counts on members' profiles; the count of whom a recommendation helped by its second look the same day, by reading
 - code: TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Server/Profiles/ContentCounterRecalculator.cs
 - added: 2026-12-27
 
 ### TA-0522 · bug · What was last typed in a long form is lost on Log out, a reload or a step back past the page's document
-- do: what is typed and not saved in a story's, a chapter's, a blog post's or an announcement's form is on the device, or the browser asks before it goes, also when the page goes by a way Blazor does not hear of: Log out, a reload, another address typed, a closed tab, a step back to a page from before the document was loaded; a form that is untouched or whose save was accepted is left without a question
-- why: `DraftAutosave` backs the form up every ten seconds and as Blazor's own navigation leaves the page, so on these ways out up to ten seconds of typing go without a word, all of it where the page was opened less than ten seconds before; seen on 2026-12-27 by TA-0446's correctness reviewer in WebAssembly, where neither a step back to the previous document nor Log out left a draft on the device, the other ways by reading; the editor of a version just added is such a document of its own; older than that item
+- do: what is typed and not saved in a story's, a chapter's, a blog post's or an announcement's form is on the device, or the browser asks before it goes, also when the page goes by a way Blazor does not hear of: Log out, a reload, another address typed, a closed tab, a step back to a page from before the document was loaded; a form that is untouched or whose save was accepted is left without a question; and where the page is left though the browser could not hand over the editor's text, the log has a line of it, as DF-0077 says
+- why: `DraftAutosave` backs the form up every ten seconds and as Blazor's own navigation leaves the page, so on these ways out up to ten seconds of typing go without a word, all of it where the page was opened less than ten seconds before; seen on 2026-12-27 by TA-0446's correctness reviewer in WebAssembly, where neither a step back to the previous document nor Log out left a draft on the device, the other ways by reading; the editor of a version just added is such a document of its own; older than that item; the missing line, where the editor's script has not started, by its second look the same day, by reading
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/device-store.js, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor
 - added: 2026-12-27
 
@@ -1484,4 +1484,23 @@ next id: TA-0527
 - do: on the tree search pages, a card whose menu is open stays, with what is typed there, until the menu closes, whatever is asked for meanwhile, a search or a filter applied, a connection type, a node, Reset or a list's Show more, as it does on Discover and every other page of stories
 - why: the Automatic tab empties its results at the press itself, and so do Explore, whose Show more also drops the section of a member hidden meanwhile, and Deep Dive, neither of which draws its cards in a deck; a press with the mouse first closes the menu, so it is met by the keyboard, by who goes on from the open menu with Tab; the Automatic tab seen in WebAssembly by TA-0372's correctness reviewer on 2026-12-27, Apply Filters pressed by a script, the two other tabs by reading; older than TA-0372
 - code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor
+- added: 2026-12-27
+
+### TA-0527 · bug · The answer to a recommendation being sent closes a box opened since, with what is typed in it
+- do: on a story's recommendations, the answer to a submission or to an edit, accepted or refused, closes the box it was made in alone: a box opened since, for a new recommendation, for the member's own one that a reload has brought, or anew for the same one, stays with what is typed there, or gives that back where its card is gone
+- why: `HandleSubmitAsync` closes every box when its answer comes, where before TA-0376 it left an edit's alone, so that item brought this in, and its mend corrected only the other way round; seen by that item's last look on 2026-12-27 in WebAssembly on /story/3, with the answer to a submission held back: a Like refused meanwhile had the list read again, Edit was pressed on the member's own recommendation, and what was typed there went without a word; a composer or an edit cancelled and opened anew while its first save is on its way goes likewise, seen for the edit that day where the recommendation had been deleted elsewhere, by reading for the composer, both older than that item; the probes of its mender and its last look are not kept in the repo
+- code: TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
+- added: 2026-12-27
+
+### TA-0528 · bug · Report in the menu of a story's card opens nothing once the group or the profile behind it is gone
+- do: Report, pressed in the menu of a card that stays on the page because its menu is open though its group or profile is gone, opens the report dialog for that story, or is not offered there
+- why: the card closes its menu before it calls back, the page then gives way to `Group not found.`, and its report dialog goes with it, so the press does nothing without a word; seen by TA-0372's second look in WebAssembly on 2026-12-27 on /group/2, the profile by reading; that item keeps such a card on the page
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- added: 2026-12-27
+
+### TA-0529 · polish · The report dialog can show that its reasons did not load over a list of reasons that did
+- do: the report dialog says that its reasons could not be loaded only while it has none to show
+- why: a dialog closed and opened again while its first read is on its way makes a second one, and where the first brings the reasons and the second fails, the message stands under a form that works; found by TA-0379's second look on 2026-12-27, by reading, which that item's last correction allowed again
+- code: TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor
+- blocked: small, for the batch outside the run, 2026-12-27
 - added: 2026-12-27
