@@ -27,6 +27,7 @@ public class SaveBroadcastTests : BunitContext
     // What the next write, or read of a count, waits for before it is answered.
     private readonly Queue<Task> _writes = new(), _counts = new();
     private Exception? _listReadFailure;
+    private bool _listDeleted;
 
     public SaveBroadcastTests()
     {
@@ -250,7 +251,7 @@ public class SaveBroadcastTests : BunitContext
     {
         Script<ICustomListWriteService>()
             .On(nameof(ICustomListReadService.GetListDetailAsync), _ => _listReadFailure is null
-                ? Task.FromResult<CustomListDetailDto?>(new(ListId, "Shelf", false, DateTime.UtcNow, Viewer, "owner", _onList.Count))
+                ? Task.FromResult<CustomListDetailDto?>(_listDeleted ? null : new(ListId, "Shelf", false, DateTime.UtcNow, Viewer, "owner", _onList.Count))
                 : Task.FromException<CustomListDetailDto?>(_listReadFailure))
             .On(nameof(ICustomListReadService.GetListHiddenMatureAsync), _ => Task.FromResult<IReadOnlyList<GatedMetadataDto>>([]))
             .On(nameof(ICustomListReadService.GetListStoryIdsAsync), _ => Task.FromResult<IReadOnlyList<int>>([.. _onList]))
@@ -286,7 +287,7 @@ public class SaveBroadcastTests : BunitContext
 
     private static void CloseMenu(IRenderedComponent<CustomListPage> page) => page.Find("[data-flyout-catcher]").Click();
 
-    /// <summary>Not before: the card takes its menu with it, and what is typed or refused there since the tick.</summary>
+    /// <summary>Not before: a story taken off and put back would move on the page with its menu open, and lose the focus.</summary>
     [Fact]
     public async Task AStoryTakenOffThroughItsCard_LeavesTheListAndItsCount_OnceTheMenuIsClosed()
     {
@@ -320,6 +321,41 @@ public class SaveBroadcastTests : BunitContext
         await page.InvokeAsync(write.SetResult);
 
         Cards(page).Should().Be("1 3 of 2");
+    }
+
+    /// <summary>By another card's Remove, answered only once the menu is open: what is typed there is about the story, not
+    /// about the list, which may have been deleted.</summary>
+    [Theory]
+    [InlineData(false, "2 3 of 1", "3 of 1")]
+    [InlineData(true, "1 2 3 of 3", " of ")] // the page itself goes, so it stays whole until then
+    public async Task ACardWithAnOpenMenu_OutlastsAReloadWithoutItsStory_UntilTheMenuIsClosed(bool listDeleted, string open, string closed)
+    {
+        IRenderedComponent<CustomListPage> page = await RenderListWithMenuOfStory2Async();
+        CloseMenu(page);
+        TaskCompletionSource write = new();
+        _writes.Enqueue(write.Task);
+        page.Find("[aria-label='Remove Story 1 from list']").Click();
+        await OpenMenuOf2Async(page);
+        page.Find("[aria-label='New list']").Click();
+        page.Find("[aria-label='New list name']").Input("Half typed");
+        _onList.Remove(2); // in another tab
+        _listDeleted = listDeleted;
+
+        await page.InvokeAsync(() =>
+        {
+            if (listDeleted) write.SetException(new KeyNotFoundException());
+            else write.SetResult();
+        });
+
+        Cards(page).Should().Be(open);
+        page.Find("[aria-label='New list name']").GetAttribute("value").Should().Be("Half typed");
+        page.FindAll("[aria-label='Remove Story 2 from list']").Should().HaveCount(listDeleted ? 1 : 0, "it is off a list that is still there");
+        page.FindAll("[role=alert]").Should().HaveCount(listDeleted ? 1 : 0);
+        CloseMenu(page);
+
+        Cards(page).Should().Be(closed);
+        page.FindAll("[role=alert]").Should().HaveCount(listDeleted ? 1 : 0);
+        page.Markup.Contains("This list doesn't exist").Should().Be(listDeleted);
     }
 
     [Fact]
@@ -396,7 +432,6 @@ public class SaveBroadcastTests : BunitContext
         IRenderedComponent<AddToCustomListMenu> menu = page.FindComponent<AddToCustomListMenu>();
         TaskCompletionSource write = new();
         _writes.Enqueue(write.Task);
-        _listReadFailure = new TimeoutException(); // or the card would go, and its menu with it
 
         Tick(page);
         if (!late)

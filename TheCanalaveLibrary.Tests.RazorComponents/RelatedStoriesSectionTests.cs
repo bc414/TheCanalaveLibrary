@@ -207,4 +207,27 @@ public class RelatedStoriesSectionTests : BunitContext
         cut.FindAll("input[type='checkbox']").Should().NotBeEmpty();
         cut.Markup.Should().NotContain("Also Favorited").And.NotContain("Also Recommended");
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FilterChangeThatEmptiesAStrip_LeavesACardWhoseMenuIsOpen(bool favorited)
+    {
+        List<RelatedStoryScoreDto> related = [new RelatedStoryScoreDto { RelatedStoryId = 10, Score = 1 }];
+        if (favorited) _coOccurrence.FavoritedResult = related;
+        else _coOccurrence.RecommendedResult = related;
+        _stories.StoriesById = new Dictionary<int, StoryListingDto> { [10] = MakeStory(10, "Story") };
+        IRenderedComponent<RelatedStoriesSection> cut = Render<RelatedStoriesSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 42));
+        await cut.Find("button[aria-label='Story options']").ClickAsync(new());
+
+        _coOccurrence.FavoritedResult = _coOccurrence.RecommendedResult = [];
+        await cut.FindAll("input[type='checkbox']")[0].TriggerEventAsync("onchange", new ChangeEventArgs { Value = true });
+        cut.FindComponents<StoryCard>().Should().ContainSingle();
+        await cut.Find("[data-flyout-catcher]").ClickAsync(new());
+
+        cut.FindComponents<StoryCard>().Should().BeEmpty();
+        cut.Markup.Should().NotContain("Also Favorited").And.NotContain("Also Recommended");
+    }
 }

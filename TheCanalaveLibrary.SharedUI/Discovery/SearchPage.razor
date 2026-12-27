@@ -112,38 +112,31 @@ else if (_selectionUnavailable)
         {
             <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="@(() => LoadUnaskedAsync(_unaskedLoad))" />
         }
-        else if (IsRandomMode)
+        @* One deck for both modes, kept beside a failure while a card's menu is open: the filter kept on the device
+           comes back by itself, with a sort of its own, and what is typed in that menu would go with the card. *@
+        @if (_loadError is null || _deck is { HasOpenMenu: true })
         {
-            @* Random mode: no pagination; deck TotalCount == Items.Count forces TotalPages=1
-               so PaginationControls self-hides. "Give me more" button appears below the deck. *@
-            <StoryDeck Stories="@(Items ?? [])"
+            @* Random mode: no pagination; a page size equal to TotalCount forces TotalPages=1
+               so PaginationControls self-hides. *@
+            <StoryDeck @ref="_deck" OnMenusClosed="StateHasChanged"
+                       Stories="@(Items ?? [])"
                        UserStoryInteractionStates="@_states"
                        CurrentUserId="@_currentUserId"
                        EmptyMessage="No stories found for these filters. Try broadening your search."
-                       CurrentPage="1"
-                       PageSize="@(Items?.Length ?? 0)"
-                       TotalCount="@(Items?.Length ?? 0)"
+                       CurrentPage="@_filter.Page"
+                       PageSize="@(IsRandomMode ? TotalCount : _filter.PageSize)"
+                       TotalCount="@TotalCount"
+                       OnPageChanged="@HandlePageChangedAsync"
                        OnReport="@StoryReportCallback" />
-
+        }
+        @if (_loadError is null && IsRandomMode)
+        {
             <button type="button"
                     class="self-center rounded-md bg-(--color-mission) px-5 py-2 text-sm font-medium text-white hover:bg-(--color-mission-hover) active:bg-(--color-mission-hover) transition-colors disabled:opacity-50"
                     disabled="@_isLoadingMore"
                     @onclick="HandleLoadMoreAsync">
                 @(_isLoadingMore ? "Loading…" : "Give me more")
             </button>
-        }
-        else
-        {
-            @* Sorted mode: real pagination; no give-me-more button. *@
-            <StoryDeck Stories="@(Items ?? [])"
-                       UserStoryInteractionStates="@_states"
-                       CurrentUserId="@_currentUserId"
-                       EmptyMessage="No stories found for these filters. Try broadening your search."
-                       CurrentPage="@_filter.Page"
-                       PageSize="@_filter.PageSize"
-                       TotalCount="@TotalCount"
-                       OnPageChanged="@HandlePageChangedAsync"
-                       OnReport="@StoryReportCallback" />
         }
 
         <ReportDialog @ref="_reportDialog" />
@@ -222,6 +215,7 @@ else if (_selectionUnavailable)
 
     // ── Presentation state (from the former SearchDesktop composite) ──────────────
     private ReportDialog _reportDialog = default!;
+    private StoryDeck? _deck;
 
     // The cards' Report, for signed-in viewers only (layer2-services.md "Report entry points": the
     // report endpoint requires auth). Wired for everyone, an anonymous click crashed the page on WASM

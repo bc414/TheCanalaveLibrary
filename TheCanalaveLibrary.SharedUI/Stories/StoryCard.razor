@@ -1,4 +1,5 @@
 @namespace TheCanalaveLibrary.SharedUI
+@implements IDisposable
 
 @* Leaf, spec §5.30.6. Universal story-summary atom (Stories/ cluster — consumed by StoryDeck,
    Bookshelves, Profiles, Discovery, Groups, Also-Favorited). Pure leaf: takes StoryListingDto +
@@ -143,6 +144,9 @@
     // Optional caret-menu action — the Report button renders only when a host wires it (HasDelegate gating).
     [Parameter] public EventCallback OnReport { get; set; }
 
+    /// <summary>The caret menu has opened (true) or closed: <see cref="StoryDeck"/> takes no card away in between.</summary>
+    [Parameter] public EventCallback<bool> OnMenuToggled { get; set; }
+
     private bool _menuOpen;
     private bool _downloadOpen;
     private bool _coverArtFailed;
@@ -160,26 +164,31 @@
 
     // ── Caret menu helpers ───────────────────────────────────────────────────────
 
-    private void ToggleMenu()
+    private Task ToggleMenu()
     {
-        _menuOpen = !_menuOpen;
-        if (!_menuOpen)
-        {
-            _downloadOpen = false;
-        }
+        if (_menuOpen) return CloseMenu();
+        _menuOpen = true;
+        return OnMenuToggled.InvokeAsync(true);
     }
 
     private void ToggleDownload() => _downloadOpen = !_downloadOpen;
 
-    private void CloseMenu()
+    private Task CloseMenu()
     {
         _menuOpen = false;
         _downloadOpen = false;
+        return OnMenuToggled.InvokeAsync(false);
+    }
+
+    // A card that fails, as where its views cannot be read, gives way to a message with its menu still open.
+    public void Dispose()
+    {
+        if (_menuOpen) _ = CloseMenu();
     }
 
     private async Task InvokeAndClose(EventCallback callback)
     {
-        _menuOpen = false;
+        await CloseMenu();
         await callback.InvokeAsync();
     }
 

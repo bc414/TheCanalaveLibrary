@@ -132,7 +132,8 @@ else
 
         <MatureDisclosureLine Items="@_gatedItems" />
 
-        <StoryDeck Stories="@Items"
+        <StoryDeck @ref="_deck" OnMenusClosed="LeaveGoneList"
+                   Stories="@Items"
                    UserStoryInteractionStates="@_states"
                    CurrentUserId="@_currentUserId"
                    EmptyMessage="@(IsOwner ? "Nothing here yet — add stories above, or from any story card's ▾ menu." : "This list is empty.")"
@@ -188,6 +189,16 @@ else
     private bool _loadErrorIsSessionExpired;
     private bool _loadErrorIsPagers; // shown at the pager, a full page of cards below the sort menu
 
+    // A read after an action has found the list gone while a story card's menu was open. The page stays as it was until the
+    // menu closes: what is typed there is about the story.
+    private bool _goneBehindMenu;
+    private StoryDeck? _deck;
+
+    private void LeaveGoneList()
+    {
+        if (_goneBehindMenu) (Detail, _goneBehindMenu) = (null, false);
+    }
+
     private bool _renaming;
     private string _renameValue = "";
     private bool _confirmingDelete;
@@ -242,6 +253,8 @@ else
         // shown is said to be gone in place, beside the refusal that found it so, if one did.
         if (detail is null) return () =>
         {
+            _goneBehindMenu = !another && _deck is { HasOpenMenu: true };
+            if (_goneBehindMenu) return;
             (Detail, _shown) = (null, (listId, sort, 1));
             if (another) Nav.NotFound();
         };
@@ -265,7 +278,7 @@ else
         {
             Detail = detail with { ListName = _savedName ?? detail.ListName, IsPublic = _savedVisibility ?? detail.IsPublic };
             (_gatedItems, _storyIds, Items, _states) = (gatedItems, storyIds, items, states);
-            (_shown, _page, _changed) = ((listId, sort, page), page, false);
+            (_shown, _page, _changed, _goneBehindMenu) = ((listId, sort, page), page, false, false);
             (_loadError, _loadErrorIsSessionExpired) = (null, false);
         };
     }

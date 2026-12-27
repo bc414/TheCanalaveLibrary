@@ -789,12 +789,6 @@ next id: TA-0525
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Profiles/SettingsPage.razor
 - added: 2026-12-24
 
-### TA-0372 · bug · A list's page read again after another action takes away a card whose Add to list is open, with what is typed there
-- do: while the Add to list menu of a card on a list's page is open, no reload of the list takes that card away, though its story is off the list by then; it goes once the menu has closed
-- why: the menu itself tells the page of its saves only once it has closed, but a reload after another action, such as another card's Remove answered slowly, drops the card of a story just unticked, or taken off in another tab, and the name typed for a new list goes with it, as DF-0039 says it must not; seen in a throwaway component test by TA-0260's finisher on 2026-12-24, not driven in the browser, older than that item
-- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor
-- added: 2026-12-24
-
 ### TA-0375 · bug · A reply still on its way when its conversation is left and opened again is not shown there
 - do: on /messages, a reply that is stored after its conversation was left and opened again is shown in that conversation once, as one stored while it stays open is, without taking away what is typed in its box meanwhile
 - why: the conversation opened again is read before the reply is stored, and the reply's answer goes by which opening it was sent in, so only the list beside it shows the new message and the member may send it a second time; found by the reading of TA-0373's builder on 2026-12-24, not driven, older than that item

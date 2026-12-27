@@ -196,7 +196,8 @@ else
                     }
 
                     <MatureDisclosureLine Items="@_gatedItems" />
-                    <StoryDeck Stories="@(Stories ?? [])"
+                    <StoryDeck @ref="_storyDeck" OnMenusClosed="LeaveGoneGroup"
+                               Stories="@(Stories ?? [])"
                                UserStoryInteractionStates="_interactionStates"
                                CurrentUserId="_currentUserId"
                                EmptyMessage="No stories in this group yet."
@@ -349,6 +350,16 @@ else
     // full-document navigation.
     private GatedMetadataDto? _gate;
 
+    // The read after an action has found the group gone, or no longer the viewer's to see, while a story card's menu was
+    // open. The page stays as it was until the menu closes: what is typed there is about the story.
+    private bool _goneBehindMenu;
+    private StoryDeck? _storyDeck;
+
+    private void LeaveGoneGroup()
+    {
+        if (_goneBehindMenu) (Group, _goneBehindMenu) = (null, false);
+    }
+
     // Mature count-line disclosure items for the member-story section (WU-AccessGate) —
     // per-viewer deterministic, not persisted.
     private IReadOnlyList<GatedMetadataDto> _gatedItems = [];
@@ -461,7 +472,10 @@ else
             GatedMetadataDto? gate = await GroupService.GetGroupGateAsync(groupId);
             return () =>
             {
-                (_shownGroupId, Group, _gate) = (groupId, null, gate);
+                _goneBehindMenu = groupId == _shownGroupId && _storyDeck is { HasOpenMenu: true };
+                (_shownGroupId, _gate) = (groupId, gate);
+                if (_goneBehindMenu) return;
+                Group = null;
                 if (gate is null)
                     Nav.NotFound();
             };
@@ -498,6 +512,7 @@ else
         {
             _shownGroupId      = groupId;
             _acceptedAt        = null;
+            _goneBehindMenu    = false;
             Group              = group;
             _currentUserRole   = role;
             Stories            = stories;

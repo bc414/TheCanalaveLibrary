@@ -1,4 +1,5 @@
 @namespace TheCanalaveLibrary.SharedUI
+@implements IDisposable
 
 @* Pass-through layout composite, spec §5.30 / layer3.5-structure.md "StoryDeck and StoryCard".
    Owns the three-state: null Stories = loading, empty = empty state, populated = grid.
@@ -15,7 +16,7 @@
         <span>Loading…</span>
     </div>
 }
-else if (Stories.Count == 0)
+else if (_cards.Count == 0)
 {
     <div class="flex items-center justify-center py-12 text-(--color-text-muted)">
         <span>@EmptyMessage</span>
@@ -25,18 +26,19 @@ else
 {
     <div class="flex flex-col gap-6">
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            @foreach (var story in Stories)
+            @foreach (var (story, state, held) in _cards)
             {
                 @* Card island — one broken card degrades to a compact tile; the rest of the
                    deck renders (error-handling.md §"Layered error boundaries" placement). *@
                 <CanalaveErrorBoundary @key="story.StoryId" Label="story-card" Compact="true">
                     <div class="relative">
                         <StoryCard Story="story"
-                                   UserStoryInteractionState="@StateFor(story.StoryId)"
+                                   UserStoryInteractionState="@state"
                                    IsOwnStory="@IsOwn(story)"
                                    OnUserStoryInteractionStateSaved="OnUserStoryInteractionStateSaved"
-                                   OnReport="@ReportCallbackFor(story)" />
-                        @if (CardOverlay is not null)
+                                   OnReport="@ReportCallbackFor(story)"
+                                   OnMenuToggled="open => HandleMenuToggled(story.StoryId, open)" />
+                        @if (CardOverlay is not null && !held)
                         {
                             <div class="pointer-events-none absolute top-2 right-2 z-(--z-dropdown)">
                                 @CardOverlay(story)
@@ -108,6 +110,51 @@ else
     /// null preserves every existing consumer's rendering exactly; additive only.
     /// </summary>
     [Parameter] public RenderFragment<StoryListingDto>? CardOverlay { get; set; }
+
+    // ── A card whose menu is open ─────────────────────────────────────────────────────────────
+    // It stays until the menu closes, though its story is no longer among Stories: what is typed or refused in its Add to
+    // list would go with it. Held so, it keeps the marks it had and has no overlay, which speaks of the host's stories.
+
+    private List<(StoryListingDto Story, UserStoryInteractionStateDto? State, bool Held)> _cards = [];
+    private readonly HashSet<int> _openMenus = [];
+
+    /// <summary>A host that would take the deck away keeps it while this holds, and until <see cref="OnMenusClosed"/>.</summary>
+    public bool HasOpenMenu => _openMenus.Count > 0;
+
+    /// <summary>The last open menu has closed.</summary>
+    [Parameter] public EventCallback OnMenusClosed { get; set; }
+
+    public void Dispose() => _openMenus.Clear(); // the host may still hold the deck of a page or a tab it has left
+
+    protected override void OnParametersSet()
+    {
+        if (Stories is null) _openMenus.Clear(); // the cards go with it
+        ArrangeCards();
+    }
+
+    private Task HandleMenuToggled(int storyId, bool open)
+    {
+        if (open) _openMenus.Add(storyId);
+        else if (!_openMenus.Remove(storyId)) return Task.CompletedTask; // the deck is going, and its cards after it
+        ArrangeCards();
+        return HasOpenMenu ? Task.CompletedTask : OnMenusClosed.InvokeAsync();
+    }
+
+    private void ArrangeCards()
+    {
+        List<(StoryListingDto Story, UserStoryInteractionStateDto? State, bool Held)> cards =
+            [.. (Stories ?? []).Select(story => (story, StateFor(story.StoryId), false))];
+        int PlaceOf(int storyId) => cards.FindIndex(card => card.Story.StoryId == storyId);
+        for (int i = 0; i < _cards.Count; i++)
+        {
+            int storyId = _cards[i].Story.StoryId;
+            if (!_openMenus.Contains(storyId) || PlaceOf(storyId) >= 0) continue;
+            // Right after the card it stood behind: moved in the page, its menu would lose the focus.
+            int before = _cards.Take(i).Select(card => PlaceOf(card.Story.StoryId)).LastOrDefault(place => place >= 0, -1);
+            cards.Insert(before + 1, _cards[i] with { Held = true });
+        }
+        _cards = cards;
+    }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────
 

@@ -244,6 +244,16 @@ avatars), with a fallback on `@onerror`. Its caret items are optional `EventCall
 deck is a curated ordered set of cards — avoids confusion with `StoryListingDto`. How it forwards an
 unwired `OnReport`: `.claude/rules/layers/components.md`.
 
+The deck holds a card whose menu is open until the menu closes, whatever takes its story off the list, for
+what is typed in its Add to list. A host that reads its stories again keeps its side of that:
+
+- it draws the one deck whatever the read brings: null `Stories`, or a deck in each branch of the markup,
+  takes the card away;
+- where it takes an emptied deck away, or puts a failure in its place, it keeps the deck while that says
+  `HasOpenMenu`, and draws itself again at `OnMenusClosed` (`RelatedStoriesSection`, `SearchPage`);
+- where the read finds what the page is about gone, as a deleted list, the page stays as it was until
+  `OnMenusClosed` (`CustomListPage`, `GroupPage`, `ProfilePage`).
+
 ## `@key` on `@foreach` Over Stateful Children
 
 A `@foreach` over components that hold per-item private state carries `@key` on a stable domain id:

@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0078
+next id: DF-0079
 
 ## Entries
 
@@ -353,10 +353,10 @@ next id: DF-0078
 - taken: 2026-12-24
 
 ### DF-0060 · convention · How a control tells another part of the screen, which reads for itself, what it has saved
-- default: where one component holds what both show and hands it down, as a story's page holds the interaction state, the save goes to it by a callback; where each part reads for itself, as the header and a page do, or a card's Add to list and the list's page around it, the control announces the save through `SaveBroadcast` once the write is accepted, saying what is stored now, and the other part takes it up; a control that the other part would take off the screen for it, as that menu, announces it only once it has closed, so that nothing typed, on its way or refused in it is lost
+- default: where one component holds what both show and hands it down, as a story's page holds the interaction state, the save goes to it by a callback; where each part reads for itself, as the header and a page do, or a card's Add to list and the list's page around it, the control announces the save through `SaveBroadcast` once the write is accepted, saying what is stored now, and the other part takes it up; a control that the other part would move or take off the screen for it, as that menu, announces it only once it has closed, so that the focus stays where it is and nothing typed, on its way or refused in it is lost
 - why: each such part went on showing what it had read, so the header's bell counted what the notifications page had marked read, the messages badge the conversation being read, and a list's page kept a story that its own card had taken off; `SaveBroadcastTests` of the component tests holds these pairs, and nothing fails when a new control marks a notification or a conversation read, or changes a list, without announcing it
 - code: TheCanalaveLibrary.SharedUI/Layout/SaveBroadcast.cs, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesNavLink.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.Tests.RazorComponents/SaveBroadcastTests.cs, .claude/skills/canalave-conventions/render-and-layout.md
-- taken: 2026-12-24
+- taken: 2026-12-27
 
 ### DF-0061 · convention · When a save that a second press would store as a new thing, have refused or do to something else takes a press again
 - default: once it has been refused, never once it was accepted: a create that opens what it made stays busy until the page has gone, and one that closes its form or panel, or shows that it is done, asks for that itself; the button of a save whose refusal has the page read again what it was for, so that a second press would be accepted for something else than the first, has the mark `data-single-click`; a move in a list names the two rows its button was drawn between, never their place, where another pair stands once it is saved; a save that a second press only stores again as it is may take one
@@ -458,4 +458,10 @@ next id: DF-0078
 - default: by a link or a step back it is, with a line in the log and no word to the member; a press that stores something and leads away without saving the form stores nothing and stays, and says why
 - why: a device that refuses one backup refuses the next, so a page that waited for one would hold its author there at every link, while such a press can be made again once the form is saved; the cost is that on such a device, or on a circuit whose browser does not answer in time, what was typed and not saved goes with the page and nobody is told
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, .claude/skills/canalave-conventions/error-handling.md
+- taken: 2026-12-27
+
+### DF-0078 · convention · What becomes of a card whose menu is open when a read of its page would take it away
+- default: the card stays until its menu closes, with what is typed there, whatever the read was made for, an action, a filter, a sort or a page turn: `StoryDeck` holds a card whose story is no longer listed, a page draws the one deck whatever a read brings, an emptied list, another sort or a failure in the stories' place, and a page that a read finds gone, as a deleted list's, stays as it was until the menu has closed; a move to another page or tab takes the card with the rest
+- why: what is typed in a card's Add to list is about the story, not about the list it was found on, and an answer that comes late, or a read the page makes by itself, takes the card from under a member who pressed nothing for it; `OpenCardMenuTests` of the component tests and those it names hold the pages there are, and nothing fails when a new page draws its deck in two branches, takes an emptied one away or gives way itself
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.Tests.RazorComponents/OpenCardMenuTests.cs, .claude/skills/canalave-conventions/layer3.5-structure.md
 - taken: 2026-12-27

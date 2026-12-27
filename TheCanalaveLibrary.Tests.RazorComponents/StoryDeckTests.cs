@@ -266,6 +266,73 @@ public class StoryDeckTests : BunitContext
         // ── Assert ───────────────────────────────────────────────────────────────
         cut.FindAll("span[aria-label='Favorite']").Should().BeEmpty("story B has IsFavorite=false");
     }
+
+    // ── A card whose menu is open when its story leaves the list ────────────────
+
+    /// <summary>Behind the card it stood behind, so that the browser does not move it, which would take the focus from
+    /// its menu.</summary>
+    [Theory]
+    [InlineData("4 1 3", "4 1 2 3")]
+    [InlineData("3 4", "2 3 4")]
+    [InlineData("", "2")]
+    public void ACardWithAnOpenMenu_StaysInItsPlace_WithItsMarksAndWithoutItsOverlay_UntilTheMenuCloses(string listed, string open)
+    {
+        int[] ids = [.. listed.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)];
+        IRenderedComponent<StoryDeck> cut = Render<StoryDeck>(p => p
+            .Add(c => c.Stories, [MakeStory(1), MakeStory(2), MakeStory(3)])
+            .Add(c => c.UserStoryInteractionStates, MakeStates(UserStoryInteractionStateDto.AllFalse(2) with { IsFavorite = true }))
+            .Add(c => c.CardOverlay, story => $"overlay of {story.StoryId}"));
+        string cards() => string.Join(' ', cut.FindComponents<StoryCard>().Select(c => c.Instance.Story.StoryId));
+        cut.FindAll("button[aria-label='Story options']")[1].Click();
+        StoryCard card = cut.FindComponents<StoryCard>()[1].Instance;
+
+        cut.Render(p => p.Add(c => c.Stories, [.. ids.Select(id => MakeStory(id))]).Add(c => c.UserStoryInteractionStates, MakeStates()));
+
+        cards().Should().Be(open);
+        cut.FindComponents<StoryCard>().Should().Contain(c => c.Instance == card, "its menu keeps what is typed in it");
+        cut.FindAll("span[aria-label='Favorite']").Should().ContainSingle();
+        cut.Markup.Should().NotContain("overlay of 2");
+        cut.Find("[data-flyout-catcher]").Click();
+
+        cards().Should().Be(listed);
+    }
+
+    /// <summary>The host shows something else by then, as after a step back to another page of the same kind.</summary>
+    [Fact]
+    public void ACardWithAnOpenMenu_GoesWithADeckThatIsLoadingAnew()
+    {
+        IRenderedComponent<StoryDeck> cut = Render<StoryDeck>(p => p.Add(c => c.Stories, [MakeStory(1), MakeStory(2)]));
+        cut.FindAll("button[aria-label='Story options']")[1].Click();
+
+        cut.Render(p => p.Add(c => c.Stories, null));
+        cut.FindComponents<StoryCard>().Should().BeEmpty();
+        cut.Render(p => p.Add(c => c.Stories, [MakeStory(2)]));
+        cut.Render(p => p.Add(c => c.Stories, [MakeStory(3)]));
+
+        cut.FindComponents<StoryCard>().Should().ContainSingle().Which.Instance.Story.StoryId.Should().Be(3);
+    }
+
+    /// <summary>Its views cannot be read, say, and the card gives way to a message.</summary>
+    [Fact]
+    public async Task ACardThatFailsWithItsMenuOpen_IsHeldNoLonger_AndTheHostIsTold()
+    {
+        Services.AddSingleton(ScriptedProxy.Create<IStoryReadService>(out ScriptedProxy reads));
+        reads.On(nameof(IStoryReadService.GetStoryTotalViewsAsync), _ => Task.FromException<long>(new TimeoutException()));
+        int told = 0;
+        IRenderedComponent<StoryDeck> cut = Render<StoryDeck>(p => p
+            .Add(c => c.Stories, [MakeStory(1), MakeStory(2)])
+            .Add(c => c.OnMenusClosed, () => told++));
+        cut.FindAll("button[aria-label='Story options']")[1].Click();
+
+        await cut.FindButton("View stats").ClickAsync(new());
+        cut.FindAll("[data-error-boundary]").Should().ContainSingle();
+        told.Should().Be(1);
+        cut.Render(p => p.Add(c => c.Stories, [MakeStory(1)]));
+
+        cut.FindAll("[data-error-boundary]").Should().BeEmpty();
+        cut.FindComponents<StoryCard>().Should().ContainSingle();
+    }
+
     // ── Report (the caret's optional item) ──────────────────────────────────────
 
     [Fact]

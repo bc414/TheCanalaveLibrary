@@ -39,11 +39,12 @@ else
             </details>
         }
 
-        @if (FavoritedStories is null || FavoritedStories.Count > 0)
+        @if (FavoritedStories is not { Count: 0 } || _favoritedDeck is { HasOpenMenu: true })
         {
             <section>
                 <h2 class="text-base font-semibold text-(--color-text) mb-3">Also Favorited</h2>
-                <StoryDeck Stories="FavoritedStories"
+                <StoryDeck @ref="_favoritedDeck" OnMenusClosed="StateHasChanged"
+                           Stories="FavoritedStories"
                            UserStoryInteractionStates="@_states"
                            OnUserStoryInteractionStateSaved="HandleStoryStateSaved"
                            CurrentUserId="CurrentUserId"
@@ -51,11 +52,12 @@ else
             </section>
         }
 
-        @if (RecommendedStories is null || RecommendedStories.Count > 0)
+        @if (RecommendedStories is not { Count: 0 } || _recommendedDeck is { HasOpenMenu: true })
         {
             <section>
                 <h2 class="text-base font-semibold text-(--color-text) mb-3">Also Recommended</h2>
-                <StoryDeck Stories="RecommendedStories"
+                <StoryDeck @ref="_recommendedDeck" OnMenusClosed="StateHasChanged"
+                           Stories="RecommendedStories"
                            UserStoryInteractionStates="@_states"
                            OnUserStoryInteractionStateSaved="HandleStoryStateSaved"
                            CurrentUserId="CurrentUserId"
@@ -78,6 +80,9 @@ else
     // persisted (ephemeral, cheap batch query — same treatment as StoryPage's _usiState).
     [PersistentState] public List<StoryListingDto>? FavoritedStories { get; set; }
     [PersistentState] public List<StoryListingDto>? RecommendedStories { get; set; }
+
+    // Asked when a filter empties a strip: a card whose menu is open is still in it.
+    private StoryDeck? _favoritedDeck, _recommendedDeck;
 
     // One copy for both decks, since a story can stand in both.
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _states =

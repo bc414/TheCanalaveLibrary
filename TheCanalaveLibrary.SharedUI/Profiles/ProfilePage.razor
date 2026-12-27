@@ -361,7 +361,8 @@ else
                 <div class="flex flex-col gap-6 md:flex-row md:items-start">
                     <div class="min-w-0 flex-1 flex flex-col gap-3">
                         <MatureDisclosureLine Items="@_gatedItems" />
-                        <StoryDeck Stories="@(StoryItems ?? [])"
+                        <StoryDeck @ref="_storyDeck" OnMenusClosed="LeaveGoneProfile"
+                                   Stories="@(StoryItems ?? [])"
                                    UserStoryInteractionStates="@_interactionStates"
                                    CurrentUserId="@_currentUserId"
                                    EmptyMessage="@StoryEmptyMessage"
@@ -476,6 +477,17 @@ else
     // Why the header is null (honest hidden states, WU-AccessGate Phase 1) — loaded only on the
     // null path; deterministic per viewer, so not persisted.
     private ProfileAccessState _accessState = ProfileAccessState.Visible;
+
+    // The read after a press has found the profile gone while a story card's menu was open. The page stays as it was until
+    // the menu closes: what is typed there is about the story.
+    private bool _goneBehindMenu;
+    private StoryDeck? _storyDeck;
+
+    private void LeaveGoneProfile()
+    {
+        if (_goneBehindMenu) (_header, _goneBehindMenu) = (null, false);
+    }
+
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto>? _interactionStates;
 
     // Candidate IDs — not rendered, so never persisted (browser-exposure rule: don't persist a
@@ -596,6 +608,7 @@ else
         // reloads the payload only. Header stays until the plain fetch replaces it: a PageTitle render queued
         // earlier in this batch still reads Header.Username after this method yields.
         if (UserId != _loadedUserId) (_loadedUserId, _pressOutcome) = (int.MinValue, null); // a move back before this banner is here reads the other one again
+        if (_goneBehindMenu) _loadedUserId = int.MinValue; // the menu went with its tab: read again, the profile is said to be gone
         while (UserId != _loadedUserId) // twice only where the read after a removal overtook this one and failed
         {
             await BannerLoader.ShowAsync(() => ReadBannerAsync(restore));
@@ -640,7 +653,12 @@ else
             ? await ProfileReadService.GetProfileAccessStateAsync(userId)
             : ProfileAccessState.Visible;
 
-        return () => (_header, _relationship, _accessState, _loadedUserId) = (header, relationship, accessState, userId);
+        return () =>
+        {
+            _accessState = accessState;
+            _goneBehindMenu = header is null && userId == _loadedUserId && _storyDeck is { HasOpenMenu: true };
+            if (!_goneBehindMenu) (_header, _relationship, _loadedUserId) = (header, relationship, userId);
+        };
     }
 
     // Clears every persisted tab payload — called before any non-initial reload so the loaders'

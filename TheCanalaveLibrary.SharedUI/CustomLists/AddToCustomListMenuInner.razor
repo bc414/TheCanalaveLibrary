@@ -82,8 +82,8 @@
 
     [CascadingParameter] private SaveBroadcast? Saves { get; set; }
 
-    // The ticks saved here, by list, and announced only once the menu has closed: the page of a list the story is taken
-    // off then takes its card away, and an open menu, with what is typed, on its way or refused in it, would go with it.
+    // The ticks saved here, by list, and announced only once the menu has closed: the page of a list then reads it again,
+    // and the card of a story taken off and put back would move there with its menu open, and lose the focus.
     private readonly Dictionary<int, bool> _unannounced = [];
     private bool _closed;
 
