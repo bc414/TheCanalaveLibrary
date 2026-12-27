@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0517
+next id: TA-0518
 
 ## Entries
 
@@ -1478,4 +1478,10 @@ next id: TA-0517
 - do: each label of a profile's row of stats is in the singular where its number is 1
 - why: the labels are always the plural, and a new member's profile, which shows its stats from the first day, meets a 1 in nearly each of them; seen by TA-0356's builder on 2026-12-26 in the browser on a member with one follower
 - code: TheCanalaveLibrary.SharedUI/Profiles/UserStatsBlock.razor
+- added: 2026-12-26
+
+### TA-0517 · bug · A recovery code sent twice is spent and signs nobody in
+- do: a recovery code whose form is sent again before the first answer came signs the member in, as an authenticator app's code sent twice does, and only the one code is spent
+- why: on a slow connection the browser drops the first answer, and the session with it, and the second press finds the code used: the member reads `Invalid recovery code entered.`, is not signed in and has one code fewer, and one who sent their last code and no longer has the app cannot sign in any more; seen on 2026-12-26 by TA-0273's correctness reviewer with a script on the running app, and by its finisher in a throwaway test that sent a member's only code twice and kept the second answer alone, where the app's code sent the same way signed the member in; older than TA-0273
+- code: TheCanalaveLibrary.Server/Identity/Pages/LoginWithRecoveryCode.razor, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
 - added: 2026-12-26
