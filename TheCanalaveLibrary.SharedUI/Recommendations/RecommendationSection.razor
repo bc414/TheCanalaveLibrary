@@ -419,7 +419,7 @@ else
         }
         catch (Exception ex) when (IsRemovedUnderTheSection(ex))
         {
-            SetBox(composing: false, editing: null);
+            if (box == _boxes) SetBox(composing: false, editing: null); // as above: it may be a new recommendation's by now
             ShowSaveRefusal("Your edit was not saved.", ExceptionPresenter.GetUserMessage(ex), isSessionExpired: false, html, editorOpen: false);
             await ReloadAfterRefusalAsync();
         }

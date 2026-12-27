@@ -316,6 +316,38 @@ public class LateTextTests
         cut.FindComponents<RecommendationEditor>().Should().ContainSingle("what is typed in it is not yet sent");
     }
 
+    // The member deleted it while its edit was on its way and writes a new one, or the story's author removed it.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARecommendationsEditRefused_OnceItIsGone_LeavesTheBoxOpenedSince(bool deleted)
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, Action<IRenderedComponent<DynamicComponent>> open) = await OpenABoxAsync(desk, "Save Changes");
+        desk.HoldNext("EditAsync", deleted ? new KeyNotFoundException() : new UnauthorizedAccessException());
+        Raise<RecommendationEditor>(e => e.OnSave.InvokeAsync("<p>Typed</p>"))(cut);
+        List<RecommendationDto> listed = cut.FindComponent<RecommendationSection>().Instance.Recs!;
+        desk.Answers["GetForStoryAsync"] = deleted ? [] : listed.ConvertAll(r => r with { Status = RecommendationStatusEnum.Rejected });
+        if (deleted)
+        {
+            Raise<RecommendationCard>(c => c.OnDelete.InvokeAsync(c.Rec.RecommendationId))(cut);
+            cut.FindComponents<ConfirmDialog>().Single(d => d.Instance.IsOpen).FindButton("Delete").Click();
+            await desk.SettleAsync();
+            Press("Recommend this story")(cut);
+        }
+        else
+        {
+            Raise<RecommendationEditor>(e => e.OnCancel.InvokeAsync())(cut);
+            open(cut);
+        }
+
+        await desk.ReleaseAsync();
+
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Typed</p>");
+        cut.FindComponents<RecommendationEditor>().Should().ContainSingle("what is typed in it is not yet sent")
+            .Which.Instance.SaveLabel.Should().Be(deleted ? "Submit Recommendation" : "Save Changes");
+    }
+
     [Theory]
     [InlineData("Save", false)]
     [InlineData("Reply", false)]
