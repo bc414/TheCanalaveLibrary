@@ -23,26 +23,28 @@
         <div class="flex flex-col gap-3">
             <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
 
-            <div class="flex flex-col gap-1">
-                <label for="stsd-nickname" class="text-sm font-medium text-text">Nickname</label>
-                <input id="stsd-nickname" type="text" maxlength="@SavedTagSelectionValidations.MaxNicknameLength"
-                       class="rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                       @bind="_nickname" @bind:event="oninput" />
-            </div>
+            <SaveHold Held="@_saving">
+                <div class="flex flex-col gap-1">
+                    <label for="stsd-nickname" class="text-sm font-medium text-text">Nickname</label>
+                    <input id="stsd-nickname" type="text" maxlength="@SavedTagSelectionValidations.MaxNicknameLength"
+                           class="rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                           @bind="_nickname" @bind:event="oninput" />
+                </div>
 
-            <div class="flex flex-col gap-1">
-                <label for="stsd-description" class="text-sm font-medium text-text">Note (optional)</label>
-                <textarea id="stsd-description" rows="2" maxlength="@SavedTagSelectionValidations.MaxDescriptionLength"
-                          class="rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                          @bind="_description" @bind:event="oninput"></textarea>
-            </div>
+                <div class="flex flex-col gap-1">
+                    <label for="stsd-description" class="text-sm font-medium text-text">Note (optional)</label>
+                    <textarea id="stsd-description" rows="2" maxlength="@SavedTagSelectionValidations.MaxDescriptionLength"
+                              class="rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                              @bind="_description" @bind:event="oninput"></textarea>
+                </div>
 
-            <label class="flex cursor-pointer items-center gap-2 text-sm text-text">
-                <input type="checkbox" class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
-                       checked="@_isPublic"
-                       @onchange="e => _isPublic = (bool)(e.Value ?? false)" />
-                Make public (appears on your profile's Tag Selections tab)
-            </label>
+                <label class="flex cursor-pointer items-center gap-2 text-sm text-text">
+                    <input type="checkbox" class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
+                           checked="@_isPublic"
+                           @onchange="e => _isPublic = (bool)(e.Value ?? false)" />
+                    Make public (appears on your profile's Tag Selections tab)
+                </label>
+            </SaveHold>
         </div>
     </ChildContent>
     <Footer>
@@ -50,7 +52,7 @@
                 @onclick="Close">
             Cancel
         </button>
-        <button type="button"
+        <button type="button" data-saves
                 class="rounded-md bg-(--color-mission) px-3 py-1 text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50"
                 disabled="@(_saving || !CanSave)"
                 @onclick="SaveAsync">

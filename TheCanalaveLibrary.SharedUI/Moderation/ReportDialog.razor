@@ -31,27 +31,30 @@
         }
         else
         {
-            <div class="mb-4">
-                <label class="mb-1 block text-sm font-medium text-text" for="report-reason">Reason</label>
-                <select id="report-reason"
-                        class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                        @bind="_selectedReasonId">
-                    <option value="0">— Select a reason —</option>
-                    @foreach (var r in _reasons)
-                    {
-                        <option value="@r.ReasonId">@r.ReasonName</option>
-                    }
-                </select>
-            </div>
+            @* A report that went out stays in view, and takes no more either: nothing would send it. *@
+            <SaveHold Held="@(_submitting || _submitted)">
+                <div class="mb-4">
+                    <label class="mb-1 block text-sm font-medium text-text" for="report-reason">Reason</label>
+                    <select id="report-reason"
+                            class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                            @bind="_selectedReasonId">
+                        <option value="0">— Select a reason —</option>
+                        @foreach (var r in _reasons)
+                        {
+                            <option value="@r.ReasonId">@r.ReasonName</option>
+                        }
+                    </select>
+                </div>
 
-            <div class="mb-4">
-                <label class="mb-1 block text-sm font-medium text-text" for="report-notes">Additional notes (optional)</label>
-                <textarea id="report-notes" rows="3"
-                          class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                          @bind="_notes"
-                          placeholder="Provide any context that may help a moderator.">
-                </textarea>
-            </div>
+                <div class="mb-4">
+                    <label class="mb-1 block text-sm font-medium text-text" for="report-notes">Additional notes (optional)</label>
+                    <textarea id="report-notes" rows="3"
+                              class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                              @bind="_notes"
+                              placeholder="Provide any context that may help a moderator.">
+                    </textarea>
+                </div>
+            </SaveHold>
 
             @if (_errorMessage is not null)
             {
@@ -82,7 +85,7 @@
             </button>
             @if (!_submitted)
             {
-                <button type="button"
+                <button type="button" data-saves
                         class="rounded-md bg-(--color-action) px-3 py-1 text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
                         disabled="@(_submitting || _selectedReasonId == 0)"
                         @onclick="SubmitAsync">
@@ -115,7 +118,7 @@
     /// <summary>Opens the dialog for the given target and loads reason options.</summary>
     public async Task OpenAsync(ReportedEntityType entityType, long entityId)
     {
-        _opens++;
+        int open = ++_opens;
         _entityType = entityType;
         _entityId = entityId;
         _selectedReasonId = 0;
@@ -134,6 +137,10 @@
             try
             {
                 _reasons = await ReportSubmission.GetReportReasonsAsync();
+            }
+            catch (Exception ex) when (open != _opens)
+            {
+                Logger.LogUnshown(ex, "Loading report reasons failed after the dialog was closed");
             }
             catch (Exception ex)
             {

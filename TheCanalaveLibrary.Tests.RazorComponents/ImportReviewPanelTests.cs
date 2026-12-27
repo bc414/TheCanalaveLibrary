@@ -13,6 +13,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class ImportReviewPanelTests : BunitContext
 {
+    public ImportReviewPanelTests() => JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
+
     private static ImportedChapterDraft Draft(string? title, string html = "<p>body</p>",
         int words = 10, params ImportWarning[] warnings) =>
         new(title, html, words, warnings);
@@ -113,12 +115,13 @@ public class ImportReviewPanelTests : BunitContext
     {
         IRenderedComponent<ImportReviewPanel> cut = Render<ImportReviewPanel>(p => p
             .Add(c => c.Drafts, ThreeDrafts()));
-        bool[] taken() => [.. cut.FindAll("li input, li button").Select(e => e.Closest("fieldset")!.HasAttribute("disabled"))];
-        taken().Should().NotBeEmpty().And.OnlyContain(disabled => !disabled);
+        cut.FindAll("[data-saves]").Should().ContainSingle("the browser knows by it which press saves");
+        bool[] held() => [.. cut.FindAll("li input, li button").Select(e => e.Closest("[inert]") is not null)];
+        held().Should().NotBeEmpty().And.OnlyContain(inert => !inert);
 
         cut.Render(p => p.Add(c => c.IsCommitting, true));
 
-        taken().Should().NotBeEmpty().And.OnlyContain(disabled => disabled);
+        held().Should().NotBeEmpty().And.OnlyContain(inert => inert);
     }
 
     [Fact]

@@ -392,7 +392,12 @@ private async Task LoadDataAsync()
   (`MyListsPage`'s new name), and where Cancel or another row's button stays open to a click meanwhile, count the
   box's openings too, for the refusal as well (`ModUsersPage`'s auto-approve form). What was typed or picked since
   is the next save's. A box that would offer again what is already saved takes no input until the answer
-  (`ImportReviewPanel`).
+  (`ImportReviewPanel`), and neither does a rich text that the answer closes or clears, whose text the browser alone
+  knows, nor an editor whose accepted save leaves its page; a form of several fields does the same or is compared. Such
+  fields stand in a `SaveHold` (`SharedUI/Controls/`), whose `Held` is true from the press's first line until the
+  answer, or until the page has gone, with `data-saves` on the button that saves unless it submits a form.
+  `SaveHoldTests` of the unit tests finds a form, or a text of several lines, that stands in no `SaveHold`; nothing
+  finds a button without its `data-saves`.
 - **A re-read never takes a save off the page**: a component that shows its accepted saves without a read counts
   them, and a read during which one was accepted reads again (`NotificationBellInner.ReadAsync`).
 - Extract the load body into a named method (`LoadDataAsync`, `LoadChapterAsync`, `LoadTabPayloadAsync`,

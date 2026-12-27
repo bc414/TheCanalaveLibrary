@@ -39,21 +39,23 @@
                     @(BlogPostId.HasValue ? "Edit Announcement" : "New Announcement")
                 </h1>
 
-                @* ── Draft safety (error-handling.md §"Editor draft safety") ── *@
-                <div class="mb-4">
-                    <DraftAutosave @ref="_autosave" @key="@DraftKey"
-                                   DraftKey="@DraftKey"
-                                   Fields="DraftFields"
-                                   Texts="DraftTextsAsync"
-                                   OnRestore="RestoreDraftAsync" />
-                </div>
+                <SaveHold Held="@_viewModel.IsLoading">
+                    @* ── Draft safety (error-handling.md §"Editor draft safety") ── *@
+                    <div class="mb-4">
+                        <DraftAutosave @ref="_autosave" @key="@DraftKey"
+                                       DraftKey="@DraftKey"
+                                       Fields="DraftFields"
+                                       Texts="DraftTextsAsync"
+                                       OnRestore="RestoreDraftAsync" />
+                    </div>
 
-                <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
-                    <SiteAnnouncementPropertiesForm @ref="_form"
-                                                     ViewModel="_viewModel"
-                                                     SubmitLabel="@(BlogPostId.HasValue ? "Save Changes" : "Create Announcement")"
-                                                     OnValidSubmit="HandleValidSubmit" />
-                </div>
+                    <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
+                        <SiteAnnouncementPropertiesForm @ref="_form"
+                                                         ViewModel="_viewModel"
+                                                         SubmitLabel="@(BlogPostId.HasValue ? "Save Changes" : "Create Announcement")"
+                                                         OnValidSubmit="HandleValidSubmit" />
+                    </div>
+                </SaveHold>
             </div>
         }
     </Authorized>

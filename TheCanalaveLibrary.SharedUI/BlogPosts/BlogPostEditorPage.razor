@@ -37,73 +37,76 @@
                     @(BlogPostId.HasValue ? "Edit Post" : "New Post")
                 </h1>
 
-                @* ── Draft safety (error-handling.md §"Editor draft safety") ── *@
-                <div class="mb-4">
-                    <DraftAutosave @ref="_autosave" @key="@DraftKey"
-                                   DraftKey="@DraftKey"
-                                   Fields="DraftFields"
-                                   Texts="DraftTextsAsync"
-                                   OnRestore="RestoreDraftAsync" />
-                </div>
+                @* The drafts and the polls too: a saved post leaves this page, and an unsaved poll with it. *@
+                <SaveHold Held="@_viewModel.IsLoading">
+                    @* ── Draft safety (error-handling.md §"Editor draft safety") ── *@
+                    <div class="mb-4">
+                        <DraftAutosave @ref="_autosave" @key="@DraftKey"
+                                       DraftKey="@DraftKey"
+                                       Fields="DraftFields"
+                                       Texts="DraftTextsAsync"
+                                       OnRestore="RestoreDraftAsync" />
+                    </div>
 
-                <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
-                    <BlogPostPropertiesForm @ref="_form"
-                                            ViewModel="_viewModel"
-                                            AuthorStories="_authorStories"
-                                            PublishNote="@(BlogPostId.HasValue ? null : "This post is saved as a draft only you can see. To publish it, choose Edit on its page once it is created.")"
-                                            SubmitLabel="@(BlogPostId.HasValue ? "Save Changes" : "Create Post")"
-                                            OnValidSubmit="HandleValidSubmit" />
-                </div>
+                    <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
+                        <BlogPostPropertiesForm @ref="_form"
+                                                ViewModel="_viewModel"
+                                                AuthorStories="_authorStories"
+                                                PublishNote="@(BlogPostId.HasValue ? null : "This post is saved as a draft only you can see. To publish it, choose Edit on its page once it is created.")"
+                                                SubmitLabel="@(BlogPostId.HasValue ? "Save Changes" : "Create Post")"
+                                                OnValidSubmit="HandleValidSubmit" />
+                    </div>
 
-                @* ── Polls — author manages the post's polls here; the view page
-                     renders them vote-only. New posts must be saved first (polls need the id). *@
-                <div class="mt-6 flex flex-col gap-4">
-                    <h2 class="text-sm font-semibold text-(--color-text)">Polls</h2>
-                    @if (!BlogPostId.HasValue)
-                    {
-                        <p class="text-sm text-(--color-text-muted)">Save the post first to add polls.</p>
-                    }
-                    else
-                    {
-                        @foreach (PollDto poll in _polls)
+                    @* ── Polls — author manages the post's polls here; the view page
+                         renders them vote-only. New posts must be saved first (polls need the id). *@
+                    <div class="mt-6 flex flex-col gap-4">
+                        <h2 class="text-sm font-semibold text-(--color-text)">Polls</h2>
+                        @if (!BlogPostId.HasValue)
                         {
-                            <PollView @key="poll.PollId"
-                                      Poll="poll"
-                                      CurrentUserId="@ResolvedUserId"
-                                      CanManage="true"
-                                      OnPollChanged="ShowPollChangeAsync"
-                                      OnEditRequested="StartPollEdit" />
-                        }
-
-                        <ErrorAlert Messages="@PollsLoader.OutOfDate" ShowSignIn="@PollsLoader.OutOfDateIsSessionExpired" />
-
-                        @if (_pollEditing is not null)
-                        {
-                            <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-4">
-                                <h3 class="mb-3 text-sm font-semibold text-(--color-text)">
-                                    @(_pollEditingId is null ? "New poll" : "Edit poll")
-                                </h3>
-                                @* Keyed, so that the question a save asks about one poll's votes is never answered for another's. *@
-                                <PollEditorForm @key="_pollEditing" Model="_pollEditing"
-                                                Stored="@_polls.FirstOrDefault(p => p.PollId == _pollEditingId)"
-                                                ConfigLocked="@_pollEditingConfigLocked"
-                                                SubmitLabel="@(_pollEditingId is null ? "Create Poll" : "Save Changes")"
-                                                IsBusy="@_pollSaving"
-                                                Errors="@_pollErrors"
-                                                ErrorsIsSessionExpired="@_pollErrorsIsSessionExpired"
-                                                OnSubmit="SavePollAsync"
-                                                OnCancel="CancelPollEditor" />
-                            </div>
+                            <p class="text-sm text-(--color-text-muted)">Save the post first to add polls.</p>
                         }
                         else
                         {
-                            <button type="button" @onclick="StartPollCreate"
-                                    class="self-start rounded-md bg-(--color-mission) px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover)">
-                                Add Poll
-                            </button>
+                            @foreach (PollDto poll in _polls)
+                            {
+                                <PollView @key="poll.PollId"
+                                          Poll="poll"
+                                          CurrentUserId="@ResolvedUserId"
+                                          CanManage="true"
+                                          OnPollChanged="ShowPollChangeAsync"
+                                          OnEditRequested="StartPollEdit" />
+                            }
+
+                            <ErrorAlert Messages="@PollsLoader.OutOfDate" ShowSignIn="@PollsLoader.OutOfDateIsSessionExpired" />
+
+                            @if (_pollEditing is not null)
+                            {
+                                <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-4">
+                                    <h3 class="mb-3 text-sm font-semibold text-(--color-text)">
+                                        @(_pollEditingId is null ? "New poll" : "Edit poll")
+                                    </h3>
+                                    @* Keyed, so that the question a save asks about one poll's votes is never answered for another's. *@
+                                    <PollEditorForm @key="_pollEditing" Model="_pollEditing"
+                                                    Stored="@_polls.FirstOrDefault(p => p.PollId == _pollEditingId)"
+                                                    ConfigLocked="@_pollEditingConfigLocked"
+                                                    SubmitLabel="@(_pollEditingId is null ? "Create Poll" : "Save Changes")"
+                                                    IsBusy="@_pollSaving"
+                                                    Errors="@_pollErrors"
+                                                    ErrorsIsSessionExpired="@_pollErrorsIsSessionExpired"
+                                                    OnSubmit="SavePollAsync"
+                                                    OnCancel="CancelPollEditor" />
+                                </div>
+                            }
+                            else
+                            {
+                                <button type="button" @onclick="StartPollCreate"
+                                        class="self-start rounded-md bg-(--color-mission) px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover)">
+                                    Add Poll
+                                </button>
+                            }
                         }
-                    }
-                </div>
+                    </div>
+                </SaveHold>
             </div>
         }
     </Authorized>

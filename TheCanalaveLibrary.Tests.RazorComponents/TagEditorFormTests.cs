@@ -22,6 +22,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class TagEditorFormTests : BunitContext
 {
+    public TagEditorFormTests() => JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
+
     // A minimal directory with two Genre parents and one Character parent.
     private static List<TagDirectoryGroupDto> MakeDirectory(
         int char1Id = 10, int genre1Id = 20, int genre2Id = 21) =>

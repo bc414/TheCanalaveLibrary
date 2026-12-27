@@ -7,12 +7,14 @@
    free tests (testing.md "EditorView wrapping" rule). *@
 
 <div class="flex flex-col gap-3">
-    <ContentSurface Variant="ContentSurfaceVariant.Input">
-        <EditorView @ref="_editor" Placeholder="Write your message…" />
-    </ContentSurface>
+    <SaveHold Held="@_held">
+        <ContentSurface Variant="ContentSurfaceVariant.Input">
+            <EditorView @ref="_editor" Placeholder="Write your message…" />
+        </ContentSurface>
+    </SaveHold>
 
     <div class="flex items-center gap-2">
-        <button type="button"
+        <button type="button" data-saves
                 class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
                 disabled="@(Busy || IsSending)"
                 aria-label="@SendLabel"
@@ -54,12 +56,13 @@
     public bool IsSending { get; private set; }
 
     private EditorView? _editor;
+    private bool _held; // from the press until the box is emptied, though the owner may still be reading its list again
     private bool _emptied; // by ClearAsync, and no text sent since
 
     private async Task HandleSendAsync()
     {
         if (IsSending) return;
-        IsSending = true;
+        IsSending = _held = true;
         try
         {
             if (_editor is null || await _editor.TryGetHtmlAsync() is not { } html) return;
@@ -69,7 +72,7 @@
         }
         finally
         {
-            IsSending = false;
+            IsSending = _held = false;
         }
     }
 
@@ -85,5 +88,7 @@
         if (_editor is null) return;
         await _editor.SetHtmlAsync(string.Empty);
         _emptied = true;
+        _held = false;
+        StateHasChanged();
     }
 }

@@ -81,39 +81,42 @@
                                 {
                                     <div class="flex flex-col gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) p-3">
                                         <p class="text-sm font-medium text-(--color-text)">Link “@group.Name” to a tag</p>
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            @* Method group, not a lambda — the codebase convention
-                                               (TagSelector.OnPicked) and the shape that actually
-                                               round-trips the pick into component state. *@
-                                            <CanalaveTypeahead TItem="TagChipDto"
-                                                               SearchMethod="SearchTargetTags"
-                                                               OnSelected="OnTargetPicked"
-                                                               Placeholder="Pick an existing tag…"
-                                                               AriaLabel="@($"Link {group.Name} to a tag")"
-                                                               NotFoundText="No tags found">
-                                                <ResultTemplate Context="tag">
-                                                    <span>@tag.TagName</span>
-                                                </ResultTemplate>
-                                            </CanalaveTypeahead>
-                                            @if (_pickedTarget is not null)
-                                            {
-                                                <TagChip Tag="_pickedTarget" OnRemove="@(() => _pickedTarget = null)" />
-                                            }
-                                        </div>
-                                        @* The create path stays DISARMED until the moderator types a name
-                                           deliberately (the field is never pre-filled) — otherwise typing in the
-                                           typeahead without selecting a result silently mints a duplicate tag
-                                           named after the group. Browser-caught 2026-07-26. *@
-                                        <div class="flex items-center gap-2 text-xs text-(--color-text-muted)">
-                                            <span>— or create it now:</span>
-                                            <input type="text" @bind="_newTagName" placeholder="New tag name" maxlength="100"
-                                                   disabled="@(_pickedTarget is not null)"
-                                                   class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-xs text-(--color-text) disabled:opacity-50" />
-                                            <span>(fanon, child of @group.BaseTag.TagName, no custom names)</span>
-                                        </div>
+                                        @* Held in a panel opened anew too, which the link on its way closes once it is stored. *@
+                                        <SaveHold Held="@_inFlight.Contains(groupKey)">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                @* Method group, not a lambda — the codebase convention
+                                                   (TagSelector.OnPicked) and the shape that actually
+                                                   round-trips the pick into component state. *@
+                                                <CanalaveTypeahead TItem="TagChipDto"
+                                                                   SearchMethod="SearchTargetTags"
+                                                                   OnSelected="OnTargetPicked"
+                                                                   Placeholder="Pick an existing tag…"
+                                                                   AriaLabel="@($"Link {group.Name} to a tag")"
+                                                                   NotFoundText="No tags found">
+                                                    <ResultTemplate Context="tag">
+                                                        <span>@tag.TagName</span>
+                                                    </ResultTemplate>
+                                                </CanalaveTypeahead>
+                                                @if (_pickedTarget is not null)
+                                                {
+                                                    <TagChip Tag="_pickedTarget" OnRemove="@(() => _pickedTarget = null)" />
+                                                }
+                                            </div>
+                                            @* The create path stays DISARMED until the moderator types a name
+                                               deliberately (the field is never pre-filled) — otherwise typing in the
+                                               typeahead without selecting a result silently mints a duplicate tag
+                                               named after the group. Browser-caught 2026-07-26. *@
+                                            <div class="flex items-center gap-2 text-xs text-(--color-text-muted)">
+                                                <span>— or create it now:</span>
+                                                <input type="text" @bind="_newTagName" placeholder="New tag name" maxlength="100"
+                                                       disabled="@(_pickedTarget is not null)"
+                                                       class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-xs text-(--color-text) disabled:opacity-50" />
+                                                <span>(fanon, child of @group.BaseTag.TagName, no custom names)</span>
+                                            </div>
+                                        </SaveHold>
                                         <ErrorAlert Message="@_linkError" ShowSignIn="@_linkErrorIsSessionExpired" />
                                         <div class="flex items-center gap-2">
-                                            <button type="button" data-single-click @onclick="() => ConfirmLinkAsync(group)"
+                                            <button type="button" data-single-click data-saves @onclick="() => ConfirmLinkAsync(group)"
                                                     disabled="@(_inFlight.Contains(groupKey) || (_pickedTarget is null && string.IsNullOrWhiteSpace(_newTagName)))"
                                                     class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
                                                 @(_pickedTarget is not null

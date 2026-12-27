@@ -70,103 +70,106 @@ else
         }
         else
         {
-            @* ── Draft safety (error-handling.md §"Editor draft safety") ─────────── *@
-            <div class="mb-4">
-                <DraftAutosave @ref="_autosave" @key="@DraftKey"
-                               DraftKey="@DraftKey"
-                               Fields="DraftFields"
-                               Texts="DraftTextsAsync"
-                               OnRestore="RestoreDraftAsync" />
-            </div>
-
-            @* ── Publication lifecycle (WU-StoryLifecycle, owner ruling) — edit mode only (a new story is
-               always a Draft and has no id to transition yet). The status updates IN PLACE: never
-               NavigateTo this same route here — a same-route navigation on this Quill-hosting page is
-               the WASM removeChild crash the save path's forceLoad works around. ─────────────── *@
-            if (StoryId.HasValue)
-            {
-                <div class="mb-6 flex flex-col gap-2">
-                    <InlineAlert Message="@_lifecycleNotice" Variant="InlineAlertVariant.Success" />
-                    <ErrorAlert Messages="@([.. _lifecycleErrors, .. StatusLoader.OutOfDateAs("the status shown here is")])"
-                                ShowSignIn="@(_lifecycleErrorIsSessionExpired || StatusLoader.OutOfDateIsSessionExpired)" />
-                    @if (!_statusFrozen)
-                    {
-                        <StoryLifecyclePanel CurrentStatus="_currentStatus"
-                                             SavedPostApprovalStatus="_savedPostApprovalStatus"
-                                             RejectionReason="@_rejectionReason"
-                                             IsBusy="@(_transitioning || _coverUploadBusy || _viewModel.IsLoading || _deleting)"
-                                             OnTransition="HandleTransitionAsync" />
-                    }
-                </div>
-            }
-
-            @* Just over the form's own messages, which each action replaces. *@
-            if (LinksLoader.OutOfDate is not null)
-            {
-                <div class="mb-6">
-                    <ErrorAlert Messages="@(LinksLoader.OutOfDateAs("the links shown here are"))" ShowSignIn="@LinksLoader.OutOfDateIsSessionExpired" />
-                </div>
-            }
-
-            <StoryPropertiesForm @ref="_form"
-                                 ViewModel="_viewModel"
-                                 ShowPostApprovalStatus="@(!StoryLifecycle.IsPublished(_currentStatus))"
-                                 InitialTagsByType="_initialTagsByType"
-                                 InitialCharacters="_initialCharacters"
-                                 InitialCharacterChips="_initialCharacterChips"
-                                 InitialFlatTags="_initialFlatTags"
-                                 InitialPairings="_initialPairings"
-                                 OfficialNameLookup="@(name => FanonReadService.FindOfficialTagByNameAsync(TagTypeEnum.Character, name))"
-                                 ExternalPlatforms="@(ExternalPlatforms ?? [])"
-                                 VerifiedPlatformIds="@((IReadOnlySet<short>)(VerifiedPlatformIds ?? []))"
-                                 OnRequestLinkVerification="HandleRequestLinkVerification"
-                                 OnCoverSelected="HandleCoverSelectedAsync"
-                                 CoverUploadBusy="_coverUploadBusy"
-                                 OtherWriteInFlight="@(_transitioning || _deleting)"
-                                 OnRemoveCover="HandleRemoveCoverAsync"
-                                 SubmitLabel="@(StoryId.HasValue ? "Save Changes" : "Create Story")"
-                                 OnValidSubmit="HandleValidSubmit" />
-
-            @* ── Bulk chapter import (WU38d) — edit mode only (needs a story id) ── *@
-            if (StoryId.HasValue)
-            {
-                @* Chapter reorder/delete + arc management (WU45) — edit-mode-only panels; the write
-                   services author-gate every mutation (server authority, WU24 principle). Each reads for
-                   itself beside a form that is open by then, so a failed read stays in its own panel. *@
-                <div class="mt-8">
-                    <CanalaveErrorBoundary Label="chapters" Compact="true">
-                        <ChapterManagerPanel @ref="_chapterManager" StoryId="@StoryId.Value"
-                                             OnChaptersChanged="HandleChaptersMovedOrDeletedAsync" />
-                    </CanalaveErrorBoundary>
-                </div>
-                <div class="mt-8">
-                    <CanalaveErrorBoundary Label="arcs" Compact="true">
-                        <StoryArcManagerPanel @ref="_arcManager" StoryId="@StoryId.Value" />
-                    </CanalaveErrorBoundary>
+            @* The drafts, the arcs and an import too: a saved story leaves this page, and what they hold unsaved with it. *@
+            <SaveHold Held="@_viewModel.IsLoading">
+                @* ── Draft safety (error-handling.md §"Editor draft safety") ─────────── *@
+                <div class="mb-4">
+                    <DraftAutosave @ref="_autosave" @key="@DraftKey"
+                                   DraftKey="@DraftKey"
+                                   Fields="DraftFields"
+                                   Texts="DraftTextsAsync"
+                                   OnRestore="RestoreDraftAsync" />
                 </div>
 
-                <div class="mt-8">
-                    <StoryChapterImport StoryId="@StoryId.Value"
-                                        OnChaptersImporting="() => _chapterManager?.ClearRefusal()"
-                                        OnChaptersImported="HandleChaptersImportedAsync" />
-                </div>
+                @* ── Publication lifecycle (WU-StoryLifecycle, owner ruling) — edit mode only (a new story is
+                   always a Draft and has no id to transition yet). The status updates IN PLACE: never
+                   NavigateTo this same route here — a same-route navigation on this Quill-hosting page is
+                   the WASM removeChild crash the save path's forceLoad works around. ─────────────── *@
+                @if (StoryId.HasValue)
+                {
+                    <div class="mb-6 flex flex-col gap-2">
+                        <InlineAlert Message="@_lifecycleNotice" Variant="InlineAlertVariant.Success" />
+                        <ErrorAlert Messages="@([.. _lifecycleErrors, .. StatusLoader.OutOfDateAs("the status shown here is")])"
+                                    ShowSignIn="@(_lifecycleErrorIsSessionExpired || StatusLoader.OutOfDateIsSessionExpired)" />
+                        @if (!_statusFrozen)
+                        {
+                            <StoryLifecyclePanel CurrentStatus="_currentStatus"
+                                                 SavedPostApprovalStatus="_savedPostApprovalStatus"
+                                                 RejectionReason="@_rejectionReason"
+                                                 IsBusy="@(_transitioning || _coverUploadBusy || _viewModel.IsLoading || _deleting)"
+                                                 OnTransition="HandleTransitionAsync" />
+                        }
+                    </div>
+                }
 
-                @* Story Lineage management lives on its own owner-wide page (WU42 settled
-                   decision) — this is just a discoverable redirect from the editing context. *@
-                <div class="mt-4">
-                    <a href="/story-lineages" class="text-sm text-(--color-action-ink) hover:underline">
-                        Manage story lineage →
-                    </a>
-                </div>
+                @* Just over the form's own messages, which each action replaces. *@
+                @if (LinksLoader.OutOfDate is not null)
+                {
+                    <div class="mb-6">
+                        <ErrorAlert Messages="@(LinksLoader.OutOfDateAs("the links shown here are"))" ShowSignIn="@LinksLoader.OutOfDateIsSessionExpired" />
+                    </div>
+                }
 
-                @* Same pattern for Story Acknowledgments (WU-StatBadgeProducers) — its own owner-wide
-                   page, mirroring the lineage redirect above. *@
-                <div class="mt-2">
-                    <a href="/acknowledgments" class="text-sm text-(--color-action-ink) hover:underline">
-                        Manage acknowledgments →
-                    </a>
-                </div>
-            }
+                <StoryPropertiesForm @ref="_form"
+                                     ViewModel="_viewModel"
+                                     ShowPostApprovalStatus="@(!StoryLifecycle.IsPublished(_currentStatus))"
+                                     InitialTagsByType="_initialTagsByType"
+                                     InitialCharacters="_initialCharacters"
+                                     InitialCharacterChips="_initialCharacterChips"
+                                     InitialFlatTags="_initialFlatTags"
+                                     InitialPairings="_initialPairings"
+                                     OfficialNameLookup="@(name => FanonReadService.FindOfficialTagByNameAsync(TagTypeEnum.Character, name))"
+                                     ExternalPlatforms="@(ExternalPlatforms ?? [])"
+                                     VerifiedPlatformIds="@((IReadOnlySet<short>)(VerifiedPlatformIds ?? []))"
+                                     OnRequestLinkVerification="HandleRequestLinkVerification"
+                                     OnCoverSelected="HandleCoverSelectedAsync"
+                                     CoverUploadBusy="_coverUploadBusy"
+                                     OtherWriteInFlight="@(_transitioning || _deleting)"
+                                     OnRemoveCover="HandleRemoveCoverAsync"
+                                     SubmitLabel="@(StoryId.HasValue ? "Save Changes" : "Create Story")"
+                                     OnValidSubmit="HandleValidSubmit" />
+
+                @* ── Bulk chapter import (WU38d) — edit mode only (needs a story id) ── *@
+                @if (StoryId.HasValue)
+                {
+                    @* Chapter reorder/delete + arc management (WU45) — edit-mode-only panels; the write
+                       services author-gate every mutation (server authority, WU24 principle). Each reads for
+                       itself beside a form that is open by then, so a failed read stays in its own panel. *@
+                    <div class="mt-8">
+                        <CanalaveErrorBoundary Label="chapters" Compact="true">
+                            <ChapterManagerPanel @ref="_chapterManager" StoryId="@StoryId.Value"
+                                                 OnChaptersChanged="HandleChaptersMovedOrDeletedAsync" />
+                        </CanalaveErrorBoundary>
+                    </div>
+                    <div class="mt-8">
+                        <CanalaveErrorBoundary Label="arcs" Compact="true">
+                            <StoryArcManagerPanel @ref="_arcManager" StoryId="@StoryId.Value" />
+                        </CanalaveErrorBoundary>
+                    </div>
+
+                    <div class="mt-8">
+                        <StoryChapterImport StoryId="@StoryId.Value"
+                                            OnChaptersImporting="() => _chapterManager?.ClearRefusal()"
+                                            OnChaptersImported="HandleChaptersImportedAsync" />
+                    </div>
+
+                    @* Story Lineage management lives on its own owner-wide page (WU42 settled
+                       decision) — this is just a discoverable redirect from the editing context. *@
+                    <div class="mt-4">
+                        <a href="/story-lineages" class="text-sm text-(--color-action-ink) hover:underline">
+                            Manage story lineage →
+                        </a>
+                    </div>
+
+                    @* Same pattern for Story Acknowledgments (WU-StatBadgeProducers) — its own owner-wide
+                       page, mirroring the lineage redirect above. *@
+                    <div class="mt-2">
+                        <a href="/acknowledgments" class="text-sm text-(--color-action-ink) hover:underline">
+                            Manage acknowledgments →
+                        </a>
+                    </div>
+                }
+            </SaveHold>
         }
 
         @if (StoryId.HasValue)

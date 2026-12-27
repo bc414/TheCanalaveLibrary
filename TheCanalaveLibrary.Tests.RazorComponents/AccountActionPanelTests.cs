@@ -22,6 +22,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class AccountActionPanelTests : BunitContext
 {
+    public AccountActionPanelTests() => JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
+
     [Fact]
     public async Task Suspend_SubmitsUtcKindDateTime()
     {

@@ -135,12 +135,14 @@
                 Act on: @_activeReport.TargetLabel
             </h2>
 
-            <div class="mb-3">
-                <label class="mb-1 block text-sm font-medium text-text" for="action-notes">Notes / reason</label>
-                <textarea id="action-notes" rows="3"
-                          class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                          @bind="_actionNotes"></textarea>
-            </div>
+            <SaveHold Held="@_acting">
+                <div class="mb-3">
+                    <label class="mb-1 block text-sm font-medium text-text" for="action-notes">Notes / reason</label>
+                    <textarea id="action-notes" rows="3"
+                              class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                              @bind="_actionNotes"></textarea>
+                </div>
+            </SaveHold>
 
             @if (_actionError is not null)
             {
@@ -148,7 +150,7 @@
             }
 
             <div class="flex flex-wrap gap-2">
-                <button type="button"
+                <button type="button" data-saves
                         class="rounded bg-(--color-action) px-3 py-1 text-sm text-(--color-text) hover:bg-(--color-action-hover)"
                         disabled="@_acting"
                         @onclick="ResolveNoActionAsync">
@@ -159,7 +161,7 @@
                    removal must be unreachable for a target it cannot act on), so the control is hidden. *@
                 @if (_activeReport.EntityType != ReportedEntityType.User)
                 {
-                    <button type="button"
+                    <button type="button" data-saves
                             class="rounded-md bg-(--color-warning)/15 px-3 py-1 text-sm text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
                             disabled="@_acting"
                             @onclick="SoftRemoveAsync">
@@ -322,7 +324,7 @@
     }
 
     // What an answered action closes: Cancel and another report's Act stay open to a click while it is sent, and
-    // the panel then open keeps what was typed in it.
+    // the panel then open stays.
     private void CloseActionPanelOf(long reportId)
     {
         if (_activeReport?.ReportId == reportId) CloseActionPanel();

@@ -300,8 +300,9 @@
             await Spotlights.RedeemSlotAsync(new RedeemSpotlightSlotDto(
                 Slots[0].SlotId, storyId, _pickedRecommendationId, blockStart));
 
-            ClearStoryPick();
-            _pickedBlockStart = null;
+            // Another story or week may have been picked meanwhile, for the next slot.
+            if (_pickedStoryId == storyId) ClearStoryPick();
+            if (_pickedBlockStart == blockStart) _pickedBlockStart = null;
             await Loader.ReloadAsync(ReadPageAsync);
             // A failed reload's message confirms the booking, so the toast comes only without it.
             if (Loader.OutOfDate is null) Toasts.Show("Spotlight booked!", ToastLevel.Success);

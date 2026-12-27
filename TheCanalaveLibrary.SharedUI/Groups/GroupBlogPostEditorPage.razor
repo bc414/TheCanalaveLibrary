@@ -46,22 +46,24 @@
                     </p>
                 </div>
 
-                @* ── Draft safety (error-handling.md §"Editor draft safety") ── *@
-                <div class="mb-4">
-                    <DraftAutosave @ref="_autosave"
-                                   DraftKey="@($"draft:groupblogpost:new:{GroupId}")"
-                                   Fields="DraftFields"
-                                   Texts="DraftTextsAsync"
-                                   OnRestore="RestoreDraftAsync" />
-                </div>
+                <SaveHold Held="@_viewModel.IsLoading">
+                    @* ── Draft safety (error-handling.md §"Editor draft safety") ── *@
+                    <div class="mb-4">
+                        <DraftAutosave @ref="_autosave"
+                                       DraftKey="@($"draft:groupblogpost:new:{GroupId}")"
+                                       Fields="DraftFields"
+                                       Texts="DraftTextsAsync"
+                                       OnRestore="RestoreDraftAsync" />
+                    </div>
 
-                <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
-                    <BlogPostPropertiesForm @ref="_form"
-                                            ViewModel="_viewModel"
-                                            PublishNote="A group post has no draft: it is published as soon as it is created."
-                                            SubmitLabel="Publish Post"
-                                            OnValidSubmit="HandleValidSubmit" />
-                </div>
+                    <div class="rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
+                        <BlogPostPropertiesForm @ref="_form"
+                                                ViewModel="_viewModel"
+                                                PublishNote="A group post has no draft: it is published as soon as it is created."
+                                                SubmitLabel="Publish Post"
+                                                OnValidSubmit="HandleValidSubmit" />
+                    </div>
+                </SaveHold>
             </div>
         }
     </Authorized>

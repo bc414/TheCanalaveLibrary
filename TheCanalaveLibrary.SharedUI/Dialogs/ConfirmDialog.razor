@@ -27,7 +27,7 @@
                 disabled="@(_sent is not null)" @onclick="Cancel">
             @CancelText
         </button>
-        <button type="button" class="@(IsDestructive ? "bg-danger text-white hover:bg-(--color-danger-strong)" : "bg-(--color-action) text-(--color-text) hover:bg-(--color-action-hover)") rounded-md px-3 py-1 transition-colors disabled:opacity-50"
+        <button type="button" data-saves class="@(IsDestructive ? "bg-danger text-white hover:bg-(--color-danger-strong)" : "bg-(--color-action) text-(--color-text) hover:bg-(--color-action-hover)") rounded-md px-3 py-1 transition-colors disabled:opacity-50"
                 disabled="@(_sent is not null)" @onclick="Confirm">
             @(_sent is null ? ConfirmText : "Working…")
         </button>

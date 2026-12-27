@@ -15,6 +15,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class PollEditorFormTests : BunitContext
 {
+    public PollEditorFormTests() => JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
+
     private static PollEditDto NewModel() => new()
     {
         Options = [new PollOptionEditDto(null, "Yes"), new PollOptionEditDto(null, "No")],

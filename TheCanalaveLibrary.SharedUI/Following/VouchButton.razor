@@ -57,9 +57,11 @@
         You have @VouchesLeft vouch @(VouchesLeft == 1 ? "slot" : "slots") remaining.
     </p>
     <p class="mb-2 text-sm text-(--color-text-muted)">Add an optional note (rich text supported):</p>
-    <ContentSurface Variant="ContentSurfaceVariant.Input">
-        <EditorView @ref="_editorRef" Placeholder="Why are you vouching for this user? (optional)" />
-    </ContentSurface>
+    <SaveHold Held="@_busy">
+        <ContentSurface Variant="ContentSurfaceVariant.Input">
+            <EditorView @ref="_editorRef" Placeholder="Why are you vouching for this user? (optional)" />
+        </ContentSurface>
+    </SaveHold>
     @if (_error is not null)
     {
         <div class="mt-2"><ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" /></div>
@@ -124,13 +126,12 @@
 
     private async Task HandleSubmitVouch()
     {
-        if (_editorRef is not { } editor) return;
-        string? note = await editor.TryGetHtmlAsync(); // null when unread, which the editor says under itself
-        if (note is null || _busy) return;
+        if (_editorRef is not { } editor || _busy) return;
         _busy = true;
-        ClearError();
         try
         {
+            if (await editor.TryGetHtmlAsync() is not { } note) return; // unread, which the editor says under itself
+            ClearError();
             // VouchAsync stores a blank note as no note.
             bool noteSaved = await FollowingService.VouchAsync(TargetUserId, note);
             _isVouched = true;

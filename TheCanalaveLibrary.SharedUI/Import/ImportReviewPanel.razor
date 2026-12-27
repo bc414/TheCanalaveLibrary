@@ -15,8 +15,8 @@
     else
     {
         @* Takes nothing while the drafts are created: what was changed then would be neither in them nor left here. *@
-        <fieldset disabled="@IsCommitting" aria-label="Chapters to import" class="min-w-0 disabled:opacity-50">
-        <ol class="flex flex-col gap-2">
+        <SaveHold Held="@IsCommitting">
+        <ol aria-label="Chapters to import" class="flex flex-col gap-2">
             @for (int i = 0; i < _rows.Count; i++)
             {
                 DraftRow row = _rows[i];
@@ -76,9 +76,9 @@
                 </li>
             }
         </ol>
-        </fieldset>
+        </SaveHold>
 
-        <button type="button"
+        <button type="button" data-saves
                 disabled="@IsCommitting"
                 @onclick="CommitAsync"
                 class="self-start rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">

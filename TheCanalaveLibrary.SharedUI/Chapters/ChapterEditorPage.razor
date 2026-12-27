@@ -118,44 +118,46 @@ else
             </div>
         }
 
-        @* ── Draft safety (error-handling.md §"Editor draft safety") ─────────── *@
-        <div class="mb-4">
-            <DraftAutosave @ref="_autosave" @key="@DraftKey"
-                           DraftKey="@DraftKey"
-                           Fields="DraftFields"
-                           Texts="DraftTextsAsync"
-                           OnRestore="RestoreDraftAsync" />
-        </div>
+        <SaveHold Held="@_leaving">
+            @* ── Draft safety (error-handling.md §"Editor draft safety") ─────────── *@
+            <div class="mb-4">
+                <DraftAutosave @ref="_autosave" @key="@DraftKey"
+                               DraftKey="@DraftKey"
+                               Fields="DraftFields"
+                               Texts="DraftTextsAsync"
+                               OnRestore="RestoreDraftAsync" />
+            </div>
 
-        @* ── Import from file (WU38d — modes 1/2). New chapter: the parsed draft
-             loads straight into the editor. Existing chapter: the author chooses replace-editor
-             vs add-as-new-version (AddAlternateVersionAsync). Parse never commits anything. *@
-        <div class="mb-4">
-            <ChapterFileImport OnImported="HandleImportedDraft" />
-            @if (_importedDraft is not null && !_isNew)
-            {
-                <div class="mt-2 flex flex-wrap items-center gap-3 text-sm">
-                    <span class="text-(--color-text-muted)">Imported @_importedDraft.WordCount words —</span>
-                    <button type="button" class="text-(--color-action-ink) hover:underline"
-                            @onclick="ApplyImportToEditorAsync">Replace editor content</button>
-                    <button type="button" class="text-(--color-action-ink) hover:underline"
-                            @onclick="AddImportAsVersionAsync">Add as new version</button>
-                    <button type="button" class="text-(--color-text-muted) hover:underline"
-                            @onclick="CancelImport">Cancel</button>
-                </div>
-            }
-        </div>
+            @* ── Import from file (WU38d — modes 1/2). New chapter: the parsed draft
+                 loads straight into the editor. Existing chapter: the author chooses replace-editor
+                 vs add-as-new-version (AddAlternateVersionAsync). Parse never commits anything. *@
+            <div class="mb-4">
+                <ChapterFileImport OnImported="HandleImportedDraft" />
+                @if (_importedDraft is not null && !_isNew)
+                {
+                    <div class="mt-2 flex flex-wrap items-center gap-3 text-sm">
+                        <span class="text-(--color-text-muted)">Imported @_importedDraft.WordCount words —</span>
+                        <button type="button" class="text-(--color-action-ink) hover:underline"
+                                @onclick="ApplyImportToEditorAsync">Replace editor content</button>
+                        <button type="button" class="text-(--color-action-ink) hover:underline"
+                                @onclick="AddImportAsVersionAsync">Add as new version</button>
+                        <button type="button" class="text-(--color-text-muted) hover:underline"
+                                @onclick="CancelImport">Cancel</button>
+                    </div>
+                }
+            </div>
 
-        @* ── Main form ───────────────────────────────────────────────────────── *@
-        <ChapterPropertiesForm @ref="_form"
-                               ViewModel="_viewModel"
-                               StoryRating="@(EditSource?.StoryRating ?? StoryRating ?? Rating.E)"
-                               IsPrimary="@(_currentVersion?.IsPrimary ?? true)"
-                               VersionCount="@_versionCount"
-                               OutOfDate="@(VersionsLoader.OutOfDateAs("the chapter number and versions shown on this page are"))"
-                               OutOfDateIsSessionExpired="@VersionsLoader.OutOfDateIsSessionExpired"
-                               SubmitLabel="@(_isNew ? "Create Chapter" : "Save Changes")"
-                               OnValidSubmit="HandleValidSubmit" />
+            @* ── Main form ───────────────────────────────────────────────────────── *@
+            <ChapterPropertiesForm @ref="_form"
+                                   ViewModel="_viewModel"
+                                   StoryRating="@(EditSource?.StoryRating ?? StoryRating ?? Rating.E)"
+                                   IsPrimary="@(_currentVersion?.IsPrimary ?? true)"
+                                   VersionCount="@_versionCount"
+                                   OutOfDate="@(VersionsLoader.OutOfDateAs("the chapter number and versions shown on this page are"))"
+                                   OutOfDateIsSessionExpired="@VersionsLoader.OutOfDateIsSessionExpired"
+                                   SubmitLabel="@(_isNew ? "Create Chapter" : "Save Changes")"
+                                   OnValidSubmit="HandleValidSubmit" />
+        </SaveHold>
 
         @* ── "Add alternate version" — progressive; hidden for new chapters ─── *@
         @if (!_isNew && _chapterId.HasValue)
@@ -359,9 +361,9 @@ else
     private async Task HandleValidSubmit()
     {
         if (_viewModel.IsLoading) return;
-        _viewModel.IsLoading = true;
+        _viewModel.IsLoading = _leaving = true;
         _viewModel.ClearServerErrors();
-        bool created = false;
+        bool left = false;
         int storyId = StoryId; // on a circuit the text comes a round trip later, when the address may name another story
         try
         {
@@ -378,7 +380,7 @@ else
                     Rating            = _viewModel.Rating,
                     VersionName       = _viewModel.VersionName
                 });
-                created = true;
+                left = true;
                 await OpenCreatedChapterAsync(storyId, chapterId);
             }
             else if (_contentId.HasValue)
@@ -388,7 +390,8 @@ else
                 bool read = await ReloadVersionsAfterActionAsync();
                 if (StaysForARefusal("The chapter was saved.")) return;
                 // A draft leaves though the read failed: the story's editor always opens.
-                if (read || (!IsPublished && !_reloading)) NavigationManager.NavigateTo(ReturnUrl);
+                left = read || (!IsPublished && !_reloading);
+                if (left) NavigationManager.NavigateTo(ReturnUrl);
             }
         }
         catch (Exception ex) when (_reloading)
@@ -407,9 +410,14 @@ else
         }
         finally
         {
-            _viewModel.IsLoading = created; // the page is on its way out: a press before it has gone would create another
+            // The page is on its way out: a press before it has gone would create another, and what is typed would be lost.
+            _viewModel.IsLoading = _leaving = left;
         }
     }
+
+    // From the press of the form's own save until it is refused. A publish and a new default leave the page, and what is
+    // typed meanwhile, as they are.
+    private bool _leaving;
 
     // What the form held when the page loaded it or last saved it. The texts are null until a save: only the editors know
     // what they made of those they were given.

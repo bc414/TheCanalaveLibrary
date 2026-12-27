@@ -296,6 +296,8 @@ public class LaterClickTests
             Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(id, name, null, null, [])));
         Action<IRenderedComponent<DynamicComponent>> pickStory(int id, string title) =>
             Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(id, title, "author")));
+        static string? besideChange(IRenderedComponent<DynamicComponent> cut) =>
+            cut.FindAll("button").FirstOrDefault(b => b.TextContent.Trim() == "Change")?.PreviousElementSibling?.TextContent;
         Action<IRenderedComponent<DynamicComponent>> openRename(int nth) => InTurn(
             cut => cut.FindAll("button[aria-label='More actions']")[nth].Click(), Press("Rename / edit note"));
 
@@ -345,6 +347,13 @@ public class LaterClickTests
                 InTurn(Press("Rename"), Type(folderName, "First"), Press("Save")), Type(folderName, "Second"), Value(folderName)),
             new("story picked", typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "AddStoryAsync",
                 InTurn(Choose("#series-add-story", 1), Press("Add")), Choose("#series-add-story", 2), Value("#series-add-story")),
+            // Change is still there to be pressed until a circuit's browser has the button disabled.
+            new("recipient picked", typeof(ModSpotlightPage), [], "GrantSlotAsync", InTurn(pickUser(41, "First"), Press("Grant slot")),
+                InTurn(SecondPressTests.AsStillEnabled, Press("Change"), pickUser(42, "Second")), besideChange),
+            new("Mature ticked", typeof(ModSpotlightPage), [], "GrantSlotAsync", InTurn(pickUser(41, "First"), Press("Grant slot")), Tick, Ticked),
+            new("story picked", typeof(SpotlightRedemptionPage), [], "RedeemSlotAsync",
+                InTurn(pickStory(41, "First"), cut => cut.Find("input[name='spotlight-block']").Change(true), Press("Book the spotlight")),
+                InTurn(SecondPressTests.AsStillEnabled, Press("Change"), pickStory(42, "Second")), besideChange),
             applied,
             applied with { Name = "opened anew", Since = InTurn(Press("Close"), Press("Load saved")), Kept = cut => cut.FindAll("input[type=search]").FirstOrDefault()?.GetAttribute("placeholder") },
         ];
@@ -395,6 +404,28 @@ public class LaterClickTests
         desk.Calls.Should().Contain("CreateListAsync(First, True)");
         cut.Find("[aria-label='New list name']").GetAttribute("value").Should().Be("Second");
         Ticked(cut).Should().BeNull("a new list is private unless it is asked to be public");
+    }
+
+    [Fact]
+    public async Task AWeekPickedWhileASpotlightIsBooked_IsTheNextSlots()
+    {
+        static SpotlightBlockDto weekOf(DateTime start) => new(start, start.AddDays(7), 0, 3);
+        const string week = "input[name='spotlight-block']";
+        await using AnswerDesk desk = new();
+        desk.Answers["GetBlockAvailabilityAsync"] = new[] { weekOf(new(2026, 7, 6)), weekOf(new(2026, 7, 13)) };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SpotlightRedemptionPage), new Route());
+        await desk.SettleAsync();
+        void pickAStory() => Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(41, "A story", "author")))(cut);
+        pickAStory();
+        cut.FindAll(week)[0].Change(true);
+        desk.HoldNext(nameof(ISpotlightWriteService.RedeemSlotAsync));
+        Press("Book the spotlight")(cut);
+        cut.FindAll(week)[1].Change(true);
+
+        await desk.ReleaseAsync();
+        pickAStory();
+
+        cut.FindAll(week).Select(w => w.HasAttribute("checked")).Should().Equal(false, true);
     }
 
     [Theory]
@@ -542,7 +573,7 @@ public class LaterClickTests
         cut.FindAll("input[name='import-mode']")[nth].Change(true);
 
     // Not bUnit's UploadFiles, which waits for the answer.
-    private static void Upload(IRenderedComponent<DynamicComponent> cut, string name) =>
+    internal static void Upload(IRenderedComponent<DynamicComponent> cut, string name) =>
         Raise<InputFile>(f => f.OnChange.InvokeAsync(new InputFileChangeEventArgs([new PickedFile(name)])))(cut);
 
     private sealed record PickedFile(string Name) : IBrowserFile

@@ -8,11 +8,13 @@
    binding. No service injection; the owning RecommendationSection sanitizes and persists. *@
 
 <div class="flex flex-col gap-3">
-    <ContentSurface Variant="ContentSurfaceVariant.Input">
-        <EditorView @ref="_editor"
-                    Html="@Html"
-                    Placeholder="@($"Share your thoughts on this story (minimum {RecommendationConstants.MinLength} characters)…")" />
-    </ContentSurface>
+    <SaveHold Held="@_saving">
+        <ContentSurface Variant="ContentSurfaceVariant.Input">
+            <EditorView @ref="_editor"
+                        Html="@Html"
+                        Placeholder="@($"Share your thoughts on this story (minimum {RecommendationConstants.MinLength} characters)…")" />
+        </ContentSurface>
+    </SaveHold>
 
     @* ── Character meter ─────────────────────────────────────────────────────── *@
     <div class="flex items-center gap-2 text-sm" aria-live="polite">
@@ -38,7 +40,7 @@
 
     @* ── Action row ──────────────────────────────────────────────────────────── *@
     <div class="flex items-center gap-2">
-        <button type="button"
+        <button type="button" data-saves
                 class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
                 disabled="@(Busy || _saving || _currentLength < RecommendationConstants.MinLength)"
                 aria-label="@SaveLabel"

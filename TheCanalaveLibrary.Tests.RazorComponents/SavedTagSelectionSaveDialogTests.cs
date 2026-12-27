@@ -25,6 +25,7 @@ public class SavedTagSelectionSaveDialogTests : BunitContext
     {
         Services.AddScoped<ISavedTagSelectionWriteService>(_ => _writeService);
         _auth = this.AddAuthorization(); // anonymous/not-authorized by default
+        JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
     }
 
     [Fact]

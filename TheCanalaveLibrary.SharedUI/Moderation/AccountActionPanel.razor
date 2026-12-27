@@ -18,26 +18,28 @@
         @ActionVerb on @TargetLabel
     </h2>
 
-    @if (Action == ModeratorActionType.SuspendUser)
-    {
-        <div class="mb-2">
-            <label class="mb-1 block text-sm font-medium text-text" for="@($"suspend-until-{_uid}")">
-                Suspended until (UTC)
-            </label>
-            <input type="datetime-local" id="@($"suspend-until-{_uid}")"
-                   class="rounded border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text"
-                   @bind="_suspendUntil" />
-        </div>
-    }
+    <SaveHold Held="@Busy">
+        @if (Action == ModeratorActionType.SuspendUser)
+        {
+            <div class="mb-2">
+                <label class="mb-1 block text-sm font-medium text-text" for="@($"suspend-until-{_uid}")">
+                    Suspended until (UTC)
+                </label>
+                <input type="datetime-local" id="@($"suspend-until-{_uid}")"
+                       class="rounded border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text"
+                       @bind="_suspendUntil" />
+            </div>
+        }
 
-    <div class="mb-3">
-        <label class="mb-1 block text-sm font-medium text-text" for="@($"action-reason-{_uid}")">
-            Reason (required)
-        </label>
-        <textarea id="@($"action-reason-{_uid}")" rows="2"
-                  class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                  @bind="_reason"></textarea>
-    </div>
+        <div class="mb-3">
+            <label class="mb-1 block text-sm font-medium text-text" for="@($"action-reason-{_uid}")">
+                Reason (required)
+            </label>
+            <textarea id="@($"action-reason-{_uid}")" rows="2"
+                      class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                      @bind="_reason"></textarea>
+        </div>
+    </SaveHold>
 
     @if (DisplayedError is not null)
     {
@@ -45,7 +47,7 @@
     }
 
     <div class="flex gap-2">
-        <button type="button"
+        <button type="button" data-saves
                 class="@ConfirmClass"
                 disabled="@Busy"
                 @onclick="ConfirmAsync">
@@ -77,7 +79,7 @@
 
     [Parameter] public bool ErrorIsSessionExpired { get; set; }
 
-    /// <summary>True while the host's call is in flight — disables Confirm.</summary>
+    /// <summary>True while the host's call is in flight — disables Confirm, and holds the fields.</summary>
     [Parameter] public bool Busy { get; set; }
 
     // for=/id= pairs are emitted in the same render, so both sides agree across the

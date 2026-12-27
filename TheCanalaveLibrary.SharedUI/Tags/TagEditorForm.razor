@@ -10,83 +10,85 @@
     <DataAnnotationsValidator />
 
     <div class="flex flex-col gap-3">
-        <div>
-            <label class="block text-sm font-medium text-text" for="tag-name">Tag Name</label>
-            <input id="tag-name"
-                   type="text"
-                   class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                   @bind="_model.TagName"
-                   maxlength="100" />
-        </div>
+        <SaveHold Held="@Busy">
+            <div>
+                <label class="block text-sm font-medium text-text" for="tag-name">Tag Name</label>
+                <input id="tag-name"
+                       type="text"
+                       class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                       @bind="_model.TagName"
+                       maxlength="100" />
+            </div>
 
-        <div>
-            <label class="block text-sm font-medium text-text" for="tag-type">Tag Type</label>
-            @* The select below lists only this type's parents: one of the old type, kept, would be sent unseen. *@
-            <select id="tag-type"
-                    class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text"
-                    @bind="_model.TagTypeId" @bind:after="() => _model.ParentTagId = null">
-                @* value must be the enum NAME: @bind on a TagTypeEnum property serializes the
-                   current value as its name ("Genre"), so numeric option values never match and
-                   the select rendered BLANK when editing an existing tag (browser pass 2026-07-01). *@
-                @foreach (TagTypeEnum type in Enum.GetValues<TagTypeEnum>())
-                {
-                    <option value="@type">@type</option>
-                }
-            </select>
-        </div>
+            <div>
+                <label class="block text-sm font-medium text-text" for="tag-type">Tag Type</label>
+                @* The select below lists only this type's parents: one of the old type, kept, would be sent unseen. *@
+                <select id="tag-type"
+                        class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text"
+                        @bind="_model.TagTypeId" @bind:after="() => _model.ParentTagId = null">
+                    @* value must be the enum NAME: @bind on a TagTypeEnum property serializes the
+                       current value as its name ("Genre"), so numeric option values never match and
+                       the select rendered BLANK when editing an existing tag (browser pass 2026-07-01). *@
+                    @foreach (TagTypeEnum type in Enum.GetValues<TagTypeEnum>())
+                    {
+                        <option value="@type">@type</option>
+                    }
+                </select>
+            </div>
 
-        <div>
-            <label class="block text-sm font-medium text-text" for="tag-parent">Parent Tag</label>
-            <select id="tag-parent"
-                    class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text"
-                    @bind="_model.ParentTagId">
-                <option value="">— none (top-level) —</option>
-                @foreach (var node in EligibleParents)
-                {
-                    <option value="@node.Tag.TagId">@node.Tag.TagName</option>
-                }
-            </select>
-            <p class="mt-1 text-xs text-(--color-text-muted)">
-                Same-type top-level tags only. Hierarchy is one level deep.
-            </p>
-        </div>
+            <div>
+                <label class="block text-sm font-medium text-text" for="tag-parent">Parent Tag</label>
+                <select id="tag-parent"
+                        class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text"
+                        @bind="_model.ParentTagId">
+                    <option value="">— none (top-level) —</option>
+                    @foreach (var node in EligibleParents)
+                    {
+                        <option value="@node.Tag.TagId">@node.Tag.TagName</option>
+                    }
+                </select>
+                <p class="mt-1 text-xs text-(--color-text-muted)">
+                    Same-type top-level tags only. Hierarchy is one level deep.
+                </p>
+            </div>
 
-        <div>
-            <label class="block text-sm font-medium text-text" for="tag-description">Description</label>
-            <textarea id="tag-description"
-                      class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                      rows="3"
-                      maxlength="500"
-                      @bind="_model.Description">
-            </textarea>
-        </div>
+            <div>
+                <label class="block text-sm font-medium text-text" for="tag-description">Description</label>
+                <textarea id="tag-description"
+                          class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                          rows="3"
+                          maxlength="500"
+                          @bind="_model.Description">
+                </textarea>
+            </div>
 
-        <div>
-            <label class="block text-sm font-medium text-text" for="tag-sprite">Sprite Identifier</label>
-            <input id="tag-sprite"
-                   type="text"
-                   class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                   @bind="_model.SpriteIdentifier"
-                   maxlength="100" />
-            <p class="mt-1 text-xs text-(--color-text-muted)">e.g. bulbasaur.png — path key, not a URL.</p>
-        </div>
+            <div>
+                <label class="block text-sm font-medium text-text" for="tag-sprite">Sprite Identifier</label>
+                <input id="tag-sprite"
+                       type="text"
+                       class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                       @bind="_model.SpriteIdentifier"
+                       maxlength="100" />
+                <p class="mt-1 text-xs text-(--color-text-muted)">e.g. bulbasaur.png — path key, not a URL.</p>
+            </div>
 
-        <div class="flex items-center gap-2">
-            <input id="tag-is-fanon"
-                   type="checkbox"
-                   class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
-                   @bind="_model.IsFanon" />
-            <label class="text-sm text-text" for="tag-is-fanon">Fanon tag</label>
-        </div>
+            <div class="flex items-center gap-2">
+                <input id="tag-is-fanon"
+                       type="checkbox"
+                       class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
+                       @bind="_model.IsFanon" />
+                <label class="text-sm text-text" for="tag-is-fanon">Fanon tag</label>
+            </div>
 
-        <div class="flex items-center gap-2">
-            <input id="tag-allow-custom-name"
-                   type="checkbox"
-                   class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
-                   @bind="_model.AllowCustomName" />
-            <label class="text-sm text-text" for="tag-allow-custom-name">Allow custom names</label>
-            <span class="text-xs text-(--color-text-muted)">(generic archetypes an author may name a specific instance of — OC bases, original settings; never specific entities)</span>
-        </div>
+            <div class="flex items-center gap-2">
+                <input id="tag-allow-custom-name"
+                       type="checkbox"
+                       class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
+                       @bind="_model.AllowCustomName" />
+                <label class="text-sm text-text" for="tag-allow-custom-name">Allow custom names</label>
+                <span class="text-xs text-(--color-text-muted)">(generic archetypes an author may name a specific instance of — OC bases, original settings; never specific entities)</span>
+            </div>
+        </SaveHold>
 
         <ErrorAlert Message="@_serverError" ShowSignIn="@ServerErrorIsSessionExpired" />
 

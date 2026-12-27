@@ -1,5 +1,6 @@
 using Bunit;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
@@ -19,7 +20,11 @@ public class ReportDialogTests : BunitContext
         Reasons = [new ReportReasonDto(1, "Spam", null)],
     };
 
-    public ReportDialogTests() => Services.AddScoped<IReportSubmissionService>(_ => _reports);
+    public ReportDialogTests()
+    {
+        Services.AddScoped<IReportSubmissionService>(_ => _reports);
+        JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
+    }
 
     private async Task<IRenderedComponent<ReportDialog>> OpenAndSubmitAsync()
     {
@@ -83,5 +88,30 @@ public class ReportDialogTests : BunitContext
 
         cut.FindAll("[role='alert']").Should().BeEmpty();
         cut.Find("#report-reason").QuerySelectorAll("option").Should().HaveCount(2, "the placeholder and Spam");
+    }
+
+    // The first opening's read fails once the dialog is closed, or open again for something else, whose own read may have
+    // brought the reasons by then.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AReasonsLoadThatFails_IsSaidOnlyInTheOpeningThatAskedForIt(bool openedAnew, bool readByThen)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ReportDialog), new Dictionary<string, object?>());
+        void open(long id) => LateAnswerTests.Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, id))(cut);
+        const string read = nameof(IReportSubmissionService.GetReportReasonsAsync);
+        desk.HoldNext(read, new SessionExpiredException());
+        open(1);
+        LateAnswerTests.Raise<Modal>(m => m.IsOpenChanged.InvokeAsync(false))(cut);
+        if (openedAnew) open(2);
+        if (readByThen) await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("[role='alert']").Should().BeEmpty("it is not about what is open now");
+        desk.Log.Entries.Should().ContainSingle(e => e.Exception is SessionExpiredException, "no one is shown it");
+        cut.FindAll("#report-reason").Should().HaveCount(openedAnew ? 1 : 0);
     }
 }

@@ -24,6 +24,7 @@ public class PollsPageTests : BunitContext
     public PollsPageTests()
     {
         Services.AddScoped<IPollWriteService>(_ => _polls);
+        JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
         this.AddAuthorization()
             .SetAuthorized("mod")
             .SetRoles("Moderator")

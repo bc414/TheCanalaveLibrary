@@ -49,9 +49,12 @@ public class SingleClickTests
     };
 
     [Fact]
-    public async Task TheScriptDropsWhatNobodyMeant()
+    public Task TheScriptDropsWhatNobodyMeant() => ScriptTestPasses("single-click.test.mjs");
+
+    /// <summary>Runs the test of a browser script, a file of this project, in node.</summary>
+    internal static async Task ScriptTestPasses(string file)
     {
-        string test = Path.Combine(BareTransactionTests.RepoRoot(), "TheCanalaveLibrary.Tests.Unit", "single-click.test.mjs");
+        string test = Path.Combine(BareTransactionTests.RepoRoot(), "TheCanalaveLibrary.Tests.Unit", file);
         using Process node = Process.Start(new ProcessStartInfo("node", [test]) { RedirectStandardOutput = true })!;
         string report = await node.StandardOutput.ReadToEndAsync().WaitAsync(TimeSpan.FromMinutes(1));
         await node.WaitForExitAsync();

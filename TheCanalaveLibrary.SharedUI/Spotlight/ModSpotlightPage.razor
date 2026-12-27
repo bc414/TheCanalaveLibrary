@@ -185,17 +185,18 @@
 
     private async Task GrantAsync()
     {
-        if (_grantRecipient is null || _busy) return;
+        if (_grantRecipient is not { } recipient || _busy) return;
 
+        bool mature = _grantMature;
         _busy = true;
         (_grantError, _grantErrorIsSessionExpired) = (null, false);
         try
         {
-            await Allocator.GrantSlotAsync(_grantRecipient.UserId, SpotlightSlotSource.ModAward,
-                _grantMature ? Rating.M : Rating.E);
-            string granted = $"{(_grantMature ? "Mature slot" : "Slot")} granted to {_grantRecipient.Username}.";
-            _grantRecipient = null;
-            _grantMature = false;
+            await Allocator.GrantSlotAsync(recipient.UserId, SpotlightSlotSource.ModAward, mature ? Rating.M : Rating.E);
+            string granted = $"{(mature ? "Mature slot" : "Slot")} granted to {recipient.Username}.";
+            // Whom the next slot is for may have been picked meanwhile, and the tick put for it.
+            if (_grantRecipient == recipient) _grantRecipient = null;
+            if (_grantMature == mature) _grantMature = false;
             await Loader.ReloadAsync(ReadGrantsAsync);
             // A failed reload's message confirms the grant, so the toast comes only without it.
             if (Loader.OutOfDate is null) Toasts.Show(granted, ToastLevel.Success);

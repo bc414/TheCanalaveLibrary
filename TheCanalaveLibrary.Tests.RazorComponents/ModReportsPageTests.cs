@@ -17,6 +17,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class ModReportsPageTests : BunitContext
 {
+    public ModReportsPageTests() => JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
+
     private static ReportQueueItemDto Claimed(long reportId, ReportedEntityType type, string label) => new(
         ReportId: reportId,
         EntityType: type,
