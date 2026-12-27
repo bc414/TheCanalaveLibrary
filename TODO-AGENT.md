@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0525
+next id: TA-0526
 
 ## Entries
 
@@ -1472,4 +1472,10 @@ next id: TA-0525
 - do: the editor of a blog post whose linked story a moderator has taken down shows which story the post links, by its title, and that readers do not see it, with `— none —` to take the link off; a save that leaves the box alone keeps the link, as it does now
 - why: the box offers the author's stories without those taken down, so nothing in it is selected and the author cannot tell this post from one that links no story, while each save sends the stored link again; seen in the browser by TA-0324's builder on 2026-12-27
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor
+- added: 2026-12-27
+
+### TA-0525 · bug · A press of Send or Save that comes once something else was opened does nothing, without a word
+- do: on a circuit, a press of a reply's Send, a comment's Reply or an edit's Save that reaches the site after another conversation, another comment's box or another page of comments was opened is taken for what was open when it was made, or the member is told that it was not sent, with the text; a second press after an accepted one still does nothing
+- why: the browser shows the old box, and takes the press, until the answer to the click before it has come, while on the site's side the editor has left the page and answers that press with nothing, so the member goes on as if the text had been sent; found by the reading of TA-0376's builder on 2026-12-27, not driven, older than that item
+- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor
 - added: 2026-12-27
