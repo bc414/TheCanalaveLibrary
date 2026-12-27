@@ -13,7 +13,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// - Create mode: empty form, all type options present.
 /// - Edit mode: form pre-populated from the chip's fields, and again when the tag changes.
 /// - AllowCustomName checkbox visible for every type (WU-TagFanon; mod judgment).
-/// - Parent dropdown filtered to same-type top-level tags, excludes self; a change of type drops the parent.
+/// - Parent dropdown filtered to same-type top-level tags, excludes self; a change of type drops the parent, and so does a
+///   directory read again without it.
 /// - Empty name blocks submit (browser validation).
 /// - OnSave emits a TagEditorFormResult with correct values.
 /// - OnCancel fires when Cancel is clicked.
@@ -160,6 +161,25 @@ public class TagEditorFormTests : BunitContext
 
         captured!.TagTypeId.Should().Be(TagTypeEnum.Character);
         captured.ParentTagId.Should().BeNull("the parent select no longer offers it, so nobody would see it sent");
+    }
+
+    [Theory]
+    [InlineData(20, 20)]
+    [InlineData(30, null)]
+    public async Task ADirectoryReadAgain_DropsTheParentOnlyWhereItIsGone(int listed, int? sent)
+    {
+        TagEditorFormResult? captured = null;
+        IRenderedComponent<TagEditorForm> cut = Render<TagEditorForm>(p => p
+            .Add(c => c.Directory, MakeDirectory(genre1Id: 20))
+            .Add(c => c.EditingTag, MakeChip(99, "Child", TagTypeEnum.Genre))
+            .Add(c => c.OnSave, EventCallback.Factory.Create<TagEditorFormResult>(this, r => captured = r)));
+        cut.Find("select#tag-parent").Change("20");
+
+        cut.Render(p => p.Add(c => c.Directory, MakeDirectory(genre1Id: listed)));
+        await cut.Find("form").SubmitAsync();
+
+        cut.Find("select#tag-parent").GetAttribute("value").Should().Be(sent?.ToString());
+        captured!.ParentTagId.Should().Be(sent, "what is sent is what the select shows");
     }
 
     // ── Submit emits correct DTO ──────────────────────────────────────────────

@@ -79,7 +79,7 @@
                         @bind="_selectedPublishedStatus">
                     @foreach (StoryStatusEnum s in PublishedStatuses)
                     {
-                        <option value="@s">@StoryDisplayFormat.StatusLabel(s)</option>
+                        <option @key="s" value="@s">@StoryDisplayFormat.StatusLabel(s)</option>
                     }
                 </select>
             </div>

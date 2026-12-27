@@ -164,7 +164,7 @@
                         @bind="_reasonId">
                     @foreach (var reason in _reasons)
                     {
-                        <option value="@reason.ReasonId">@reason.ReasonName</option>
+                        <option @key="reason.ReasonId" value="@reason.ReasonId">@reason.ReasonName</option>
                     }
                 </select>
             </div>

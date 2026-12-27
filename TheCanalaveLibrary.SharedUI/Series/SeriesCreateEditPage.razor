@@ -124,7 +124,7 @@
                                         <option value="">-- Choose one of your stories --</option>
                                         @foreach (StoryListingDto candidate in addableStories)
                                         {
-                                            <option value="@candidate.StoryId">@candidate.Title</option>
+                                            <option @key="candidate.StoryId" value="@candidate.StoryId">@candidate.Title</option>
                                         }
                                     </select>
                                 </div>
@@ -336,7 +336,12 @@
     {
         SeriesDetailDto series = await SeriesService.GetSeriesByIdAsync(SeriesId!.Value) ?? throw new KeyNotFoundException();
         (List<StoryListingDto> members, List<StoryListingDto> addable) = await ReadMembersAsync(series.OrderedStoryIds);
-        return () => (Members, AddableStories) = (members, addable);
+        return () =>
+        {
+            (Members, AddableStories) = (members, addable);
+            // Another tab has added the story picked, or deleted it.
+            if (addable.All(s => s.StoryId != _addStoryId)) _addStoryId = null;
+        };
     }
 
     // ── Name/Description save ───────────────────────────────────────────────────
@@ -496,7 +501,6 @@
         // Another tab changed the series' stories, or deleted the picked one: reload both lists, so neither
         // offers the refused action again.
         await Loader.ReloadAsync(ReadStoriesAsync, refused: true);
-        if (load == _loads && AddableStories?.Any(s => s.StoryId == _addStoryId) != true) _addStoryId = null;
     }
 
     // ── Delete ───────────────────────────────────────────────────────────────────

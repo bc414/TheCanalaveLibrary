@@ -127,7 +127,7 @@
                                 <option value="">-- Choose one of your stories --</option>
                                 @foreach (StoryListingDto story in OwnStories)
                                 {
-                                    <option value="@story.StoryId">@story.Title</option>
+                                    <option @key="story.StoryId" value="@story.StoryId">@story.Title</option>
                                 }
                             </select>
                         </div>
@@ -139,7 +139,7 @@
                                 <option value="">-- Choose a role --</option>
                                 @foreach (AcknowledgmentRoleDto role in Roles)
                                 {
-                                    <option value="@role.RoleId">@role.RoleName</option>
+                                    <option @key="role.RoleId" value="@role.RoleId">@role.RoleName</option>
                                 }
                             </select>
                         </div>
@@ -228,7 +228,11 @@
         IReadOnlyList<int> ownIds = _currentUserId is int userId ? await StoryService.GetStoryIdsByAuthorAsync(userId) : [];
         // Personal plane: the author's own stories, whatever their mature setting.
         List<StoryListingDto> ownStories = ownIds.Count > 0 ? [.. await StoryService.GetListingsByIdsAsync(ownIds, personalScope: true)] : [];
-        return () => (ManageData, Roles, OwnStories, _acceptedAt) = (manageData, roles, ownStories, null);
+        return () =>
+        {
+            (ManageData, Roles, OwnStories, _acceptedAt) = (manageData, roles, ownStories, null);
+            if (ownStories.All(s => s.StoryId != _storyId)) _storyId = null; // the story picked is gone
+        };
     }
 
     private Task ReloadAsync(Place actedAt, bool refused = false)

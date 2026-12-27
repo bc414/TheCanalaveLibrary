@@ -79,7 +79,7 @@
                         @onchange="e => _defaultSort = (DefaultSortOrder)(int.TryParse((string?)e.Value, out int v) ? v : (int)_defaultSort)">
                     @foreach (DefaultSortOrder s in Enum.GetValues<DefaultSortOrder>())
                     {
-                        <option value="@((int)s)">@s</option>
+                        <option @key="s" value="@((int)s)">@s</option>
                     }
                 </select>
             </div>

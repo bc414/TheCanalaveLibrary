@@ -21,7 +21,7 @@
                     @onchange="e => _themeId = int.Parse((string)(e.Value ?? _themeId.ToString()))">
                 @foreach (var theme in Themes)
                 {
-                    <option value="@theme.ThemeId">@theme.Name</option>
+                    <option @key="theme.ThemeId" value="@theme.ThemeId">@theme.Name</option>
                 }
             </select>
         </div>

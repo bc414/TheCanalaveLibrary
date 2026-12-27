@@ -270,10 +270,14 @@ new ids. The instance↔data identity is preserved.
 The key goes on the row's outermost element, spelled in the loop itself: a component keyed inside an
 unkeyed wrapper, or inside a fragment that a method draws (`@RenderRow(row)`), is made anew, and loses
 what it held, when its row moves up. `UnkeyedRowTests` of the unit tests finds a component with state of
-its own, a `<details>` and a button marked `data-single-click` that a loop draws without such a key. A key
+its own, a `<details>`, an `<option>` and a button marked `data-single-click` that a loop draws without such a key. A key
 two rows share fails the render, so a list that grows by "Show more" is keyed only on what it holds once,
 and rows that may share their id are keyed as `StoryCharacterRow` is. Where a page keeps what it holds
 about a row: `DEFAULTS.md`.
+
+An `<option>` that a loop draws is keyed by its value, whether or not its list can change (`UnkeyedRowTests` says why). A
+choice that has left the list: `DEFAULTS.md`; one whose option comes back, as Relevance does with the search text, is held
+behind what takes its place meanwhile (`ResultsFilterPanel`).
 
 Re-adopting a *changed* parameter, as `UserStoryInteractionPanel` does (the rule:
 `layer3-logic.md` §"Optimistic Updates & Debounce"; why it is not an `@key` remount: `layer3-logic.md`

@@ -38,7 +38,7 @@
                 <option value="">Choose a member…</option>
                 @foreach (GroupMemberDto member in _members)
                 {
-                    <option value="@member.UserId">@(member.DisplayName ?? $"User #{member.UserId}")</option>
+                    <option @key="member.UserId" value="@member.UserId">@(member.DisplayName ?? $"User #{member.UserId}")</option>
                 }
             </select>
             @if (_totalMembers > _members.Length)

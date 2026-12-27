@@ -48,7 +48,7 @@
                          class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)">
                 @foreach (Rating r in Enum.GetValues<Rating>())
                 {
-                    <option value="@r">@r.ToString()</option>
+                    <option @key="r" value="@r">@r.ToString()</option>
                 }
             </InputSelect>
         </div>
@@ -62,7 +62,7 @@
                     <option value="@StoryStatusEnum.Draft">Choose…</option>
                     @foreach (StoryStatusEnum s in PostApprovalOptions)
                     {
-                        <option value="@s">@StoryDisplayFormat.StatusLabel(s)</option>
+                        <option @key="s" value="@s">@StoryDisplayFormat.StatusLabel(s)</option>
                     }
                 </InputSelect>
             </div>
@@ -228,7 +228,7 @@
                             class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1.5 text-sm text-(--color-text)">
                         @foreach (ExternalPlatformDto platform in ExternalPlatforms)
                         {
-                            <option value="@platform.ExternalPlatformId">@platform.Name</option>
+                            <option @key="platform.ExternalPlatformId" value="@platform.ExternalPlatformId">@platform.Name</option>
                         }
                     </select>
                     <button type="button" data-single-click @onclick="() => ViewModel.ExternalLinks.Remove(link)" aria-label="Remove link"

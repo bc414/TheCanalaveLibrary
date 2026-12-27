@@ -21,7 +21,7 @@
                     @onchange="e => { if (int.TryParse(e.Value?.ToString(), out int rv)) _defaultRating = (Rating)rv; }">
                 @foreach (Rating r in Enum.GetValues<Rating>())
                 {
-                    <option value="@((int)r)">@r</option>
+                    <option @key="r" value="@((int)r)">@r</option>
                 }
             </select>
         </div>
@@ -44,7 +44,7 @@
                     <option value="">None</option>
                     @foreach (var story in PinnableStories)
                     {
-                        <option value="@story.StoryId">@story.Title</option>
+                        <option @key="story.StoryId" value="@story.StoryId">@story.Title</option>
                     }
                 </select>
             </div>

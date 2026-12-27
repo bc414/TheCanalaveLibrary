@@ -11,6 +11,10 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// genre its open details, on the one after it (2026-12-22). A key counts on the row's outermost element alone: below an
 /// unkeyed one, or inside a fragment that a method draws, what it is on is made anew when the row moves, and an open edit
 /// of a reply lost its text (2026-12-23).
+/// <para>So is every <c>option</c> that a loop draws, whether or not its list can change, which its markup does not say: the
+/// browser keeps which one is selected, and unkeyed that is a place in the list, so once another story had left the list a
+/// series' picker named one story and Add stored the one picked (2026-12-26). The scan does not see a page that goes on
+/// holding a choice which has left the list.</para>
 /// <para>So is a row with a button marked <c>data-single-click</c>, whose press takes its row away or moves it: the browser
 /// keeps the keyboard's focus on the button, and unkeyed that is the next row's by then, so Enter pressed twice adopted a
 /// tag for a second story and approved a second request (2026-12-26). And no press names its row by its place, since on a
@@ -47,6 +51,8 @@ public class UnkeyedRowTests
     [InlineData("@* @key is missing *@ @if (item.IsOpen) { <Row Item=\"item\" /> }", true)]
     [InlineData("<details open><summary>a</summary></details>", true)]
     [InlineData("<details @key=\"item.Id\"><summary>a</summary></details>", false)]
+    [InlineData("<option value=\"@item.Id\">a</option>", true)]
+    [InlineData("<option @key=\"item.Id\" value=\"@item.Id\">a</option>", false)]
     [InlineData("<Leaf Item=\"item\" />", false)]
     [InlineData("<li><Row @key=\"item.Id\" Item=\"item\" /></li>", true)]
     [InlineData("@Drawn(item)", true)]
@@ -118,13 +124,13 @@ public class UnkeyedRowTests
             List<(int Start, int End)> elements = [.. Regex.Matches(body, @"<\w+(?=[\s/>])").Select(tag => Element(body, tag.Index))];
             List<(int Start, int End)> keyed = [.. elements.Where(e => withKey.Contains(e.Start)
                 && !elements.Any(outer => outer.Start < e.Start && e.Start < outer.End && !withKey.Contains(outer.Start)))];
-            foreach (Match row in Regex.Matches(body, @"<([A-Z]\w+|details|button)(?=[\s/>])"))
+            foreach (Match row in Regex.Matches(body, @"<([A-Z]\w+|details|option|button)(?=[\s/>])"))
                 if (isMoreThanItsPlace(row) && !keyed.Any(k => k.Start <= row.Index && row.Index < k.End))
                     yield return row.Value;
 
             bool isMoreThanItsPlace(Match row) => row.Groups[1].Value switch
             {
-                "details" => true,
+                "details" or "option" => true,
                 "button" => body[row.Index..Element(body, row.Index).End].Contains("data-single-click"),
                 "TagChip" => body[row.Index..body.IndexOf("/>", row.Index)].Contains("OnRemove="),
                 string component => keeping.Contains(component),

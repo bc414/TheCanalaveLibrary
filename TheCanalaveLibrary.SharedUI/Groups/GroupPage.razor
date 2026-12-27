@@ -749,7 +749,7 @@ else
                         <option value="">(unfiled)</option>
                         @foreach ((int id, string label) in _folderOptions)
                         {
-                            <option value="@id">@label</option>
+                            <option @key="id" value="@id">@label</option>
                         }
                     </select>
                 }

@@ -85,7 +85,7 @@
                             class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-sm text-(--color-text)">
                         @foreach (SplitStrategy strategy in _parsed.AvailableStrategies)
                         {
-                            <option value="@strategy">@StrategyLabel(strategy)</option>
+                            <option @key="strategy" value="@strategy">@StrategyLabel(strategy)</option>
                         }
                     </select>
                 </div>

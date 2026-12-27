@@ -135,6 +135,28 @@ public class ResultsFilterPanelTests : BunitContext
                 "Relevance sort must appear in the dropdown once text is entered");
     }
 
+    [Fact]
+    public async Task ARelevancePicked_GivesWayToDatePublishedWhileThereIsNoText_InWhatIsShownAndWhatIsApplied()
+    {
+        StoryFilterDto? emitted = null;
+        IRenderedComponent<ResultsFilterPanel> cut = Render<ResultsFilterPanel>(p => p
+            .Add(c => c.ShowTagFilter, false)
+            .Add(c => c.ShowInteractionFilters, false)
+            .Add(c => c.AvailableSorts, [DefaultSortOrder.Random, DefaultSortOrder.DatePublished, DefaultSortOrder.Relevance])
+            .Add(c => c.OnSearch, (StoryFilterDto dto) => emitted = dto));
+        cut.Find("input[type='search']").Input("torterra");
+        cut.Find("#rfp-sort").Change(((short)DefaultSortOrder.Relevance).ToString());
+
+        foreach ((string text, DefaultSortOrder sort) in new[] { ("", DefaultSortOrder.DatePublished), ("grotle", DefaultSortOrder.Relevance) })
+        {
+            cut.Find("input[type='search']").Input(text);
+            await cut.Find("#rfp-apply").ClickAsync(new());
+
+            cut.Find("#rfp-sort").GetAttribute("value").Should().Be(((short)sort).ToString());
+            emitted!.Sort.Should().Be(sort, "what is applied is what the select shows");
+        }
+    }
+
     // ── InitialFilter seeds the panel ────────────────────────────────────────────────
 
     [Fact]

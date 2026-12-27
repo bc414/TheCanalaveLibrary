@@ -31,7 +31,7 @@
                        the select rendered BLANK when editing an existing tag (browser pass 2026-07-01). *@
                     @foreach (TagTypeEnum type in Enum.GetValues<TagTypeEnum>())
                     {
-                        <option value="@type">@type</option>
+                        <option @key="type" value="@type">@type</option>
                     }
                 </select>
             </div>
@@ -44,7 +44,7 @@
                     <option value="">— none (top-level) —</option>
                     @foreach (var node in EligibleParents)
                     {
-                        <option value="@node.Tag.TagId">@node.Tag.TagName</option>
+                        <option @key="node.Tag.TagId" value="@node.Tag.TagId">@node.Tag.TagName</option>
                     }
                 </select>
                 <p class="mt-1 text-xs text-(--color-text-muted)">
@@ -144,8 +144,13 @@
     {
         _serverError = ServerError;
 
-        // Every render of the page passes the parameters again, the one that shows a refusal included.
-        if (EditingTag?.TagId == _filledTagId) return;
+        // Every render of the page passes the parameters again, the one that shows a refusal included. The directory may have
+        // been read again before it, without the parent picked.
+        if (EditingTag?.TagId == _filledTagId)
+        {
+            if (EligibleParents.All(n => n.Tag.TagId != _model.ParentTagId)) _model.ParentTagId = null;
+            return;
+        }
         _filledTagId = EditingTag?.TagId;
 
         if (EditingTag is not null)

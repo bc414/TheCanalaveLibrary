@@ -72,7 +72,7 @@
                                     class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)">
                                 @foreach (Rating rating in AllowedRatings)
                                 {
-                                    <option value="@rating">@rating</option>
+                                    <option @key="rating" value="@rating">@rating</option>
                                 }
                             </select>
                         </div>
@@ -85,7 +85,7 @@
                                     <option value="">(root)</option>
                                     @foreach ((int id, string label) in _parentOptions)
                                     {
-                                        <option value="@id">@label</option>
+                                        <option @key="id" value="@id">@label</option>
                                     }
                                 </select>
                             </div>

@@ -41,7 +41,7 @@
                         <option value="0">— Select a reason —</option>
                         @foreach (var r in _reasons)
                         {
-                            <option value="@r.ReasonId">@r.ReasonName</option>
+                            <option @key="r.ReasonId" value="@r.ReasonId">@r.ReasonName</option>
                         }
                     </select>
                 </div>

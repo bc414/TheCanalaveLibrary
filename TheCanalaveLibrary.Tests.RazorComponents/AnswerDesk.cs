@@ -220,7 +220,8 @@ internal sealed class AnswerDesk : BunitContext
                 bool none = depth > 3 || (element.IsInterface && !element.IsGenericType); // no one type to make up
                 Array items = Array.CreateInstance(element, none ? 0 : 2);
                 string item = element.IsPrimitive ? "Id" : name; // a list of numbers is one of ids
-                for (int i = 0; i < items.Length; i++) items.SetValue(Of(element, item, (id * 10) + i + 1, depth + 1), i);
+                for (int i = 0; i < items.Length; i++) // a list of choices names none twice
+                    items.SetValue(element.IsEnum ? Enum.GetValues(element).GetValue(i) : Of(element, item, (id * 10) + i + 1, depth + 1), i);
                 return concrete.IsArray ? items : Activator.CreateInstance(concrete, items);
             }
 
