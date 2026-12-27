@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0521
+next id: TA-0522
 
 ## Entries
 
@@ -1478,4 +1478,10 @@ next id: TA-0521
 - do: on a circuit whose connection drops with a field's change on its way and comes back, what the field shows is what the next save of its form stores: the change reaches the server once the connection is back, or the save is not sent without it
 - why: a plain field tells the server of what was typed once, as it is left, and Blazor does not send a lost event again, while the page goes on showing the text; the press lost with it is made again and stores the form as the server knows it, without that field's last change, or is refused for a field that reads as filled in, and an accepted save then leaves the page or closes the form over what was typed; found on 2026-12-27 by TA-0379's finisher in blazor.web.js and the forms, by reading, not driven; older than that item, which gives a form back after a lost press
 - code: TheCanalaveLibrary.SharedUI/Controls/SaveHold.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/save-hold.js, TheCanalaveLibrary.Server/Components/ReconnectModal.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor
+- added: 2026-12-27
+
+### TA-0521 · bug · A deleted account's likes stay in the counts of what it liked until the next daily recount
+- do: deleting an account takes each like it gave off the count shown on the comment, the blog post or the recommendation, right after the delete is committed
+- why: the like rows go with the account by the foreign key while `UserDeletionService` moves no like count, though each like and unlike does and the daily recompute counts the rows, so what the account liked shows a like more than it has until that pass; found on 2026-12-27 by TA-0061's finisher, by reading, not driven, older than that item, which corrected the counts on members' profiles
+- code: TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Server/Profiles/ContentCounterRecalculator.cs
 - added: 2026-12-27
