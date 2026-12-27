@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0531
+next id: TA-0536
 
 ## Entries
 
@@ -1473,4 +1473,34 @@ next id: TA-0531
 - do: a reading again of the comments, after any action, accepted or refused, leaves the open reply or edit of a comment that has only moved, to the next page or, as a reply whose comment was deleted, to stand alone, open with what is typed in it, and shows it with its comment
 - why: each box is drawn with its comment, where the last read lists that one: a comment posted at the foot of the page while a reply to the page's last one is open pushes that one to the next page, and a comment deleted elsewhere leaves its replies standing alone, so the box closes and its text is given back in a dialog, to copy, while DF-0039 has an unsaved edit go only where what it names is gone; found by the reading of TA-0527's builder and finisher on 2026-12-27, not driven, older than that item, before which the text went without a word; left out of it since the read of one page does not say whether a comment it leaves out has moved or is gone; a reply to a comment that is gone is TA-0323's
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
+- added: 2026-12-27
+
+### TA-0531 · bug · Logging in or out in one tab makes the other tab's Log in or Log out answer an error with nothing on it
+- do: a login, a registration or a log-out sent from a page that was drawn before the browser signed in or out in another tab ends where it would have led: who is signed in already goes on as signed in, and who is signed out already goes home
+- why: the page's antiforgery token was made for the visitor who was there when it was drawn, and does not fit the one the browser holds by then, so the form is refused with a bare 400: seen on 2026-12-27 by TA-0502's builder with a script on the running app, for Log in with the plain text `A valid antiforgery token was not provided with the request`, and for Log out with an empty page; a registration by reading; the same form sent twice from one page is answered since TA-0502, and TA-0329 is the same refusal by another way, the cookie that a visit from another site replaces
+- code: TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Server/Program.cs
+- added: 2026-12-27
+
+### TA-0532 · bug · A link that changes the account, opened again before its answer came, says that it failed
+- do: the emailed link that confirms a new address, and the return from another service whose sign-in is added to the account, opened or reloaded a second time by the same browser before the first answer came, say that it is done, and the session stays signed in, as a form sent twice does
+- why: the first has made the change, so the second finds the link used up or the sign-in taken: seen on 2026-12-27 by TA-0502's builder in a throwaway test that opened each twice with the same cookies: `Error changing email.` though the address was changed, with the account pages asking to sign in from then on, and `Error: The external login was not added. External logins can only be associated with one account.` though it had just been added to that one; `SentAgainMiddleware` knows a form by its antiforgery token, which an opened address has not
+- code: TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
+- added: 2026-12-27
+
+### TA-0533 · bug · A member who sets a first password is told nothing
+- do: once a first password is stored, the page that comes says that it has been set
+- why: the page sends the member back to itself with the message, and with a password stored it sends them on to the page that changes one, having taken the message without showing it; seen on 2026-12-27 by TA-0502's builder with a script on the running app, with one press of the button; older than that item
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor
+- added: 2026-12-27
+
+### TA-0534 · bug · A new password corrected before the second press is refused, and signs the member out
+- do: a new password whose form was sent, corrected and sent again before the first answer came is the one typed last, and the session it was made in stays signed in, as a phone number corrected so already does; so on the page that changes it, on the one that sets a first one and on the one the emailed link opens, and so with a registration whose username or password was corrected
+- why: the first press has stored what was typed first, so the second finds the old password, the emailed link, or the address no longer good: the member reads `Incorrect password.`, is asked to sign in on the account pages, and what they typed last signs nobody in; seen on 2026-12-27 by TA-0502's correctness reviewer with a script on the running app for the page that changes a password, the others by reading: a first password sends them on to that page without a word, the emailed link answers `Invalid token.` and a registration `Email is already taken.`; TA-0502 answers a form sent again as it was, and one corrected is a new one to it; older than that item; an address corrected on the register page is TA-0328
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/ChangePassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/ResetPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
+- added: 2026-12-27
+
+### TA-0535 · bug · New recovery codes can be shown that are no longer the stored ones, when two presses arrive in the wrong order
+- do: the recovery codes the browser shows after Generate was pressed twice are the stored ones, whichever of the two presses reached the server first
+- why: each press stores codes in place of the last, and the browser keeps the answer to the press it sent last; where that one is worked first and the other, given up by then, is worked all the same, the member keeps codes that sign nobody in; seen on 2026-12-27 by TA-0502's correctness reviewer with a script on the running app that sent the kept press 3 milliseconds before the other and gave that one up 10 later, in 12 of 12 pairs, and in none of 36 in three other orders, the one a browser sends them in among them; before TA-0502 two presses that overlapped had the second refused, and two that did not ended the same way, by reading
+- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/GenerateRecoveryCodes.razor, TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs
 - added: 2026-12-27
