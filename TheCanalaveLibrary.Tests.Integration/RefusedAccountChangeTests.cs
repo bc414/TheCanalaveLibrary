@@ -25,6 +25,7 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
 {
     private const string TwoFactorPage = "https://localhost/Account/Manage/TwoFactorAuthentication";
     private const string SetupPage = "/Account/Manage/EnableAuthenticator";
+    private const string CodesNotSeen = "if you have not seen and saved them, make new ones";
 
     private HttpClient _client = null!;
 
@@ -92,7 +93,19 @@ public sealed class RefusedAccountChangeTests(PostgresFixture postgres) : Integr
         using HttpResponseMessage response = await SendAsync(userId, refused: true, () => VerifyAsync(userId),
             otherChange: "two_factor_enabled = true");
 
-        (await FollowAsync(response, TwoFactorPage)).Should().Contain("Your authenticator app has been verified").And.NotContain("not stored");
+        (await FollowAsync(response, TwoFactorPage)).Should().Contain("Your authenticator app has been verified").And.NotContain("not stored")
+            .And.Contain(CodesNotSeen);
+    }
+
+    [Fact]
+    public async Task APressOfVerifyAfterTheOneThatMadeTheCodes_TellsOfThem()
+    {
+        int userId = await SeedMemberAsync();
+        (await VerifyAsync(userId)).Dispose();
+
+        using HttpResponseMessage response = await VerifyAsync(userId);
+
+        (await FollowAsync(response, TwoFactorPage)).Should().Contain("Your authenticator app has been verified").And.Contain(CodesNotSeen);
     }
 
     [Fact]

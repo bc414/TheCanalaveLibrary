@@ -67,6 +67,12 @@ else
 
 @code {
     private const string AuthenticatorUriFormat = "otpauth://totp/{0}:{1}?secret={2}&issuer={0}&digits=6";
+    private const string Verified = "Your authenticator app has been verified.";
+
+    // When Verify is pressed again before its answer comes, the browser drops that answer, the only view of the codes.
+    private const string VerifiedCodesNotShown = Verified
+        + " Your recovery codes, which let you sign in without it, are shown only when they are made:"
+        + " if you have not seen and saved them, make new ones with \"Reset recovery codes\" below.";
 
     private string? message;
     private User? user;
@@ -128,7 +134,7 @@ else
             RedirectManager.RedirectToWithStatus(
                 "Account/Manage/TwoFactorAuthentication",
                 isOn
-                    ? "Your authenticator app has been verified."
+                    ? VerifiedCodesNotShown
                     : "Error: Turning on two-factor authentication was not stored, because your account was changed at the same moment. Please try again.",
                 HttpContext);
             return;
@@ -138,9 +144,9 @@ else
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
 
-        message = "Your authenticator app has been verified.";
+        message = Verified;
 
-        if (hasCodes) RedirectManager.RedirectToWithStatus("Account/Manage/TwoFactorAuthentication", message, HttpContext);
+        if (hasCodes) RedirectManager.RedirectToWithStatus("Account/Manage/TwoFactorAuthentication", VerifiedCodesNotShown, HttpContext);
     }
 
     private async ValueTask LoadSharedKeyAndQrCodeUriAsync(User user)
