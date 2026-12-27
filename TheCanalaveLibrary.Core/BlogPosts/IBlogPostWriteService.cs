@@ -18,7 +18,8 @@ public interface IBlogPostWriteService : IBlogPostReadService
     /// <c>UserStats.BlogPostsWritten</c> via <c>ExecuteUpdateAsync</c>.
     /// </summary>
     /// <returns>The new <c>BlogPostId</c>.</returns>
-    /// <exception cref="BlogPostValidationException">Title or content validation fails.</exception>
+    /// <exception cref="BlogPostValidationException">Title or content validation fails, or the linked story is gone or
+    /// another author's (<see cref="BlogPostValidations.LinkedStoryRefusal"/>).</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
     Task<int> CreateProfileBlogPostAsync(CreateProfileBlogPostDto dto);
 
@@ -29,7 +30,7 @@ public interface IBlogPostWriteService : IBlogPostReadService
     /// authorless post (author's account deleted — owned by nobody). Re-sanitizes <c>dto.Content</c>
     /// before persisting.
     /// </summary>
-    /// <exception cref="BlogPostValidationException">Title or content validation fails.</exception>
+    /// <exception cref="BlogPostValidationException">As for <see cref="CreateProfileBlogPostAsync"/>.</exception>
     /// <exception cref="KeyNotFoundException">Profile blog post not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the post's author.</exception>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>

@@ -93,8 +93,9 @@ public class ServerBlogPostWriteService(
             .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten + 1)));
 
     /// <summary>
-    /// Throws <see cref="UnauthorizedAccessException"/> when <paramref name="storyId"/> names a
-    /// story the caller doesn't own (or that no longer has an owner — deleted authors SET NULL).
+    /// Throws <see cref="BlogPostValidationException"/> when <paramref name="storyId"/> names a
+    /// story that is gone or that the caller doesn't own (or that no longer has an owner — deleted authors SET NULL),
+    /// never <see cref="UnauthorizedAccessException"/>, which says that the post is not the caller's.
     /// No-op when <paramref name="storyId"/> is null. WU-B2 story-link integrity gate.
     /// </summary>
     private async Task EnsureLinkedStoryOwnedAsync(int? storyId, int authorId)
@@ -111,7 +112,7 @@ public class ServerBlogPostWriteService(
     /// answered as that check answers a missing story.</summary>
     private const string LinkedStoryForeignKey = "fk_profile_blog_posts_stories_story_id";
 
-    private static UnauthorizedAccessException LinkedStoryNotOwned() => new("You can only link your own stories.");
+    private static BlogPostValidationException LinkedStoryNotOwned() => new([BlogPostValidations.LinkedStoryRefusal]);
 
     public async Task UpdateBlogPostAsync(UpdateBlogPostDto dto)
     {

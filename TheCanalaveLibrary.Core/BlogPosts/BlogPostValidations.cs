@@ -10,6 +10,10 @@ public static class BlogPostValidations
 {
     private const int TitleMaxLength = 256;
 
+    /// <summary>The write service's one refusal of a linked story, deleted or another author's. The editor page knows it by
+    /// this text, the only thing of it that crosses HTTP.</summary>
+    public const string LinkedStoryRefusal = "You can only link your own stories.";
+
     /// <summary>
     /// Returns a list of validation error messages, or an empty list when the DTO is valid.
     /// The caller (write service) throws <see cref="BlogPostValidationException"/> if the list

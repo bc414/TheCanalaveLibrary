@@ -101,15 +101,15 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         },
         ["blog_post_likes.blog_post_id · ToggleLike"] = t => t.RefusesAsync<ServerBlogPostWriteService, KeyNotFoundException>(
             "INSERT INTO blog_post_likes", t.DeletePost, s => s.ToggleLikeAsync(t._postId), $"Blog post {t._postId} not found."),
-        ["profile_blog_posts.story_id · CreateProfileBlogPost"] = t => t.RefusesAsync<ServerBlogPostWriteService, UnauthorizedAccessException>(
+        ["profile_blog_posts.story_id · CreateProfileBlogPost"] = t => t.RefusesAsync<ServerBlogPostWriteService, BlogPostValidationException>(
             "INSERT INTO base_blog_posts", t.DeleteOwnStory,
             s => s.CreateProfileBlogPostAsync(new() { Title = "Post", Content = "<p>text</p>", StoryId = t._ownStoryId }),
-            "You can only link your own stories."),
+            BlogPostValidations.LinkedStoryRefusal),
         ["profile_blog_posts.story_id · UpdateBlogPost"] = async t =>
         {
-            await t.RefusesAsync<ServerBlogPostWriteService, UnauthorizedAccessException>("UPDATE base_blog_posts", t.DeleteOwnStory,
+            await t.RefusesAsync<ServerBlogPostWriteService, BlogPostValidationException>("UPDATE base_blog_posts", t.DeleteOwnStory,
                 s => s.UpdateBlogPostAsync(new() { BlogPostId = t._ownPostId, Title = "Edited", Content = "<p>text</p>", StoryId = t._ownStoryId }),
-                "You can only link your own stories.");
+                BlogPostValidations.LinkedStoryRefusal);
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM base_blog_posts WHERE title = 'Edited'")).Should().Be(0);
         },
 

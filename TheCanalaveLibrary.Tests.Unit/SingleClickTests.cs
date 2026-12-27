@@ -80,6 +80,7 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "MoveDown(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "Hide(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "Show(")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "BlogPostPropertiesForm.razor", "type=\"submit\"")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterList.razor", "ToggleReadAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterList.razor", "MarkAllAsync(true)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterPropertiesForm.razor", "type=\"submit\"")]

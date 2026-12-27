@@ -1099,8 +1099,8 @@ Rules that bind the comment and profile-blog seams:
   `IsFavorite && (includePrivate || !IsHiddenFavorite)` is a public-plane display filter, not the
   definition of favoriting.
 - **Blog `StoryId` is ownership-validated at write time:** `CreateProfileBlogPostAsync` /
-  `UpdateBlogPostAsync` reject a `StoryId` whose `Story.AuthorId` isn't the blog author
-  (`UnauthorizedAccessException`) — the editor's own-stories dropdown is affordance, the service gate
+  `UpdateBlogPostAsync` reject a `StoryId` whose `Story.AuthorId` isn't the blog author, a deleted
+  story's too (`BlogPostValidationException`) — the editor's own-stories dropdown is affordance, the service gate
   is the control. This is what keeps the story fan-out unspoofable. Group blog posts have no
   `StoryId` at all (`.claude/rules/features/blog-posts.md`).
 

@@ -462,19 +462,21 @@ public class CommentAndBlogNotificationTests(PostgresFixture postgres) : Integra
 
         Func<Task> act = () => CreateProfilePostAsync(_authorId, foreignStoryId);
 
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<BlogPostValidationException>().WithMessage(BlogPostValidations.LinkedStoryRefusal);
     }
 
-    [Fact]
-    public async Task UpdateProfilePost_LinkingSomeoneElsesStory_Throws()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // deleted since the editor was opened: the same answer, which the editor tells from a post that is not the caller's
+    public async Task UpdateProfilePost_LinkingSomeoneElsesOrADeletedStory_Throws(bool deleted)
     {
         int foreignStoryId = await SeedStoryAsync(authorId: _commenterId);
         SetActiveUser(FakeActiveUserContext.AuthenticatedUser(_authorId, showMatureContent: false));
         int postId = await CreateProfilePostAsync(_authorId);
 
-        Func<Task> act = () => UpdateProfilePostAsync(postId, isPublished: false, storyId: foreignStoryId);
+        Func<Task> act = () => UpdateProfilePostAsync(postId, isPublished: false, storyId: deleted ? int.MaxValue : foreignStoryId);
 
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<BlogPostValidationException>().WithMessage(BlogPostValidations.LinkedStoryRefusal);
     }
 
     // ── Enrichment targets ───────────────────────────────────────────────────────

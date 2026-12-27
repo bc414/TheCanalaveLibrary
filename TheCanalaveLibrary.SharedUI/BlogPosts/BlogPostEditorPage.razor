@@ -52,6 +52,8 @@
                         <BlogPostPropertiesForm @ref="_form"
                                                 ViewModel="_viewModel"
                                                 AuthorStories="_authorStories"
+                                                OutOfDate="@(StoriesLoader.OutOfDateAs("the list of stories to link is"))"
+                                                OutOfDateIsSessionExpired="@StoriesLoader.OutOfDateIsSessionExpired"
                                                 PublishNote="@(BlogPostId.HasValue ? null : "This post is saved as a draft only you can see. To publish it, choose Edit on its page once it is created.")"
                                                 SubmitLabel="@(BlogPostId.HasValue ? "Save Changes" : "Create Post")"
                                                 OnValidSubmit="HandleValidSubmit" />
@@ -179,7 +181,7 @@
         }
 
         // Populate the story picker in parallel with loading the edit data.
-        Task<IReadOnlyList<(int Id, string Title)>> storiesTask = LoadAuthorStoriesAsync(currentUserId.Value);
+        Task storiesTask = StoriesLoader.ShowAsync(ReadAuthorStoriesAsync);
 
         if (BlogPostId.HasValue)
         {
@@ -226,7 +228,7 @@
             await PollsLoader.ShowAsync(ReadPollsAsync);
         }
 
-        _authorStories = await storiesTask;
+        await storiesTask;
         _isLoading = false;
     }
 
@@ -323,14 +325,29 @@
         if (readSince) await ReloadPollsAsync(refused: true);
     }
 
-    private async Task<IReadOnlyList<(int Id, string Title)>> LoadAuthorStoriesAsync(int authorId)
-    {
-        IReadOnlyList<int> storyIds = await StoryService.GetStoryIdsByAuthorAsync(authorId);
-        if (storyIds.Count == 0) return [];
+    private PageLoader StoriesLoader => field ??= new(Logger, "the stories of author {AuthorId}", () => [ResolvedUserId]);
 
+    private async Task<Action> ReadAuthorStoriesAsync()
+    {
+        IReadOnlyList<int> storyIds = await StoryService.GetStoryIdsByAuthorAsync(ResolvedUserId!.Value);
         // Personal plane: the author's own stories, whatever their mature setting.
         StoryListingDto[] listings = await StoryService.GetListingsByIdsAsync(storyIds, personalScope: true);
-        return listings.Select(l => (l.StoryId, l.Title)).ToArray();
+        return () => _authorStories = listings.Select(l => (l.StoryId, l.Title)).ToArray();
+    }
+
+    // Deleted since the page read the author's stories: left picked, it would have every save refused.
+    private async Task LetLinkedStoryGoAsync(Exception refusal)
+    {
+        string? title = _authorStories?.FirstOrDefault(s => s.Id == _viewModel.StoryId).Title;
+        if (_viewModel.StoryId == EditSource?.StoryId) // no change of the author's
+        {
+            _autosave?.Rebase("StoryId", null);
+            _autosave?.Rebase("StoryTitle", null);
+        }
+        _viewModel.StoryId = null;
+        _viewModel.ShowServerError(refusal, $"The post was not saved: its linked story{(title is null ? "" : $", {title},")} is no longer one of yours. "
+            + "Save again to keep the post without the link, or pick another story first.");
+        await StoriesLoader.ReloadAsync(ReadAuthorStoriesAsync, refused: true);
     }
 
     private void PopulateViewModelFromEdit(BlogPostEditDto dto)
@@ -394,8 +411,8 @@
         {
             Logger.LogUnshown(ex, "Saving blog post {BlogPostId} failed after its page was left", blogPostId);
         }
-        // A new post is refused for its linked story, and told so in its form: a message in place of the form would stay
-        // when "New Blog Post" is followed, since the address is the same.
+        // Never in place of a new post's form: the message would stay when "New Blog Post" is followed, since the address
+        // is the same.
         catch (UnauthorizedAccessException) when (blogPostId.HasValue)
         {
             _forbidden = true;
@@ -404,6 +421,7 @@
         {
             Logger.LogUnexpected(ex, "Saving blog post {BlogPostId} failed unexpectedly", blogPostId);
             _viewModel.ShowServerError(ex);
+            if (ex is BlogPostValidationException { Errors: [BlogPostValidations.LinkedStoryRefusal] }) await LetLinkedStoryGoAsync(ex);
             _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
         }
     }

@@ -557,6 +557,72 @@ public class StaleRowReloadTests : BunitContext
         if (!reloadFails) cut.FindButton("Add").HasAttribute("disabled").Should().BeTrue("no story is picked any more");
     }
 
+    // An edit was answered as a post that is not the author's, whose message took the place of the form.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task AStoryDeletedWhileAPostThatLinksItWasWritten(bool isNew, bool reloadFails)
+    {
+        List<int> mine = [1, 2];
+        List<(string Title, int? StoryId)> sent = [];
+        Task<int> Save(string title, int? storyId)
+        {
+            sent.Add((title, storyId));
+            return sent.Count == 1 ? Task.FromException<int>(LinkedStoryRefused) : Task.FromResult(9);
+        }
+        IRenderedComponent<BlogPostEditorPage> cut = OpenAPost(isNew ? null : 9, () => mine, Save);
+        if (isNew) await cut.Find("#blogpost-linked-story").ChangeAsync(new() { Value = "2" });
+        await cut.Find("#blogpost-title").ChangeAsync(new() { Value = "Typed" });
+        mine = [1];
+        FailReloads(reloadFails);
+
+        await cut.Find("form").SubmitAsync();
+
+        AssertShown(cut, "its linked story, Story 2, is no longer one of yours", reloadFails);
+        if (reloadFails) cut.Find("form [role='alert']").TextContent.Should().MatchRegex("(?s)no longer one of yours.*The list of stories to link is out of date");
+        cut.FindAll("#blogpost-linked-story option[value='2']").Should().HaveCount(reloadFails ? 1 : 0);
+        await cut.Find("form").SubmitAsync();
+        sent.Should().Equal([("Typed", 2), ("Typed", null)], "the form keeps all but the link");
+    }
+
+    // Backed up, this tab's text would be offered as an unsaved draft once another tab has stored a newer one. A link
+    // picked in place of the stored one is a change of the author's.
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(1, true)]
+    public async Task ALinkedStoryThePageLetGo_IsBackedUp_OnlyWhereTheAuthorHadPickedIt(int linked, bool backedUp)
+    {
+        IRenderedComponent<BlogPostEditorPage> cut = OpenAPost(9, () => [1, 2], (_, _) => Task.FromException<int>(LinkedStoryRefused));
+        await cut.Find("#blogpost-linked-story").ChangeAsync(new() { Value = $"{linked}" });
+        await cut.Find("form").SubmitAsync();
+        cut.Markup.Should().Contain($"Story {linked}, is no longer one of yours");
+
+        await cut.BackUpDraftAsync();
+
+        JSInterop.Invocations["canalaveDeviceStore.save"].Should().HaveCount(backedUp ? 1 : 0);
+    }
+
+    private static BlogPostValidationException LinkedStoryRefused => new([BlogPostValidations.LinkedStoryRefusal]);
+
+    /// <summary>Opens a new post, or the stored post 9, which links story 2.</summary>
+    private IRenderedComponent<BlogPostEditorPage> OpenAPost(int? blogPostId, Func<IReadOnlyList<int>> mine, Func<string, int?, Task<int>> save)
+    {
+        Script<IStoryReadService>()
+            .On(nameof(IStoryReadService.GetStoryIdsByAuthorAsync), Read(mine))
+            .On(nameof(IStoryReadService.GetListingsByIdsAsync), args => Task.FromResult(
+                ((IReadOnlyList<int>)args[0]!).Select(id => StoryListingTestSupport.MakeStory(id, $"Story {id}")).ToArray()));
+        Script<IPollWriteService>().On(nameof(IPollReadService.GetPollsForBlogPostAsync), _ => Task.FromResult<PollDto[]>([]));
+        Script<IBlogPostWriteService>()
+            .On(nameof(IBlogPostWriteService.GetForEditAsync), _ => Task.FromResult<BlogPostEditDto?>(
+                new BlogPostEditDto(9, 3, "A post", "<p>Body.</p>", Rating.E, HasSpoilers: false, StoryId: 2, IsPublished: true)))
+            .On(nameof(IBlogPostWriteService.UpdateBlogPostAsync), args => args[0] is UpdateBlogPostDto dto ? save(dto.Title, dto.StoryId) : null)
+            .On(nameof(IBlogPostWriteService.CreateProfileBlogPostAsync), args => args[0] is CreateProfileBlogPostDto dto ? save(dto.Title, dto.StoryId) : null);
+        Services.AddScoped<DeviceStore>();
+        return Render<BlogPostEditorPage>(p => p.Add(c => c.BlogPostId, blogPostId));
+    }
+
     private static CommentDto Comment(long id) =>
         new(id, null, 3, "viewer", null, $"<p>Comment {id}</p>", DateTime.UtcNow, 0, false, false, null);
 

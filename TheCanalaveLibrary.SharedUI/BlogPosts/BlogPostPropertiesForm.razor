@@ -13,7 +13,7 @@
           class="flex flex-col gap-6">
     <DataAnnotationsValidator />
 
-    <ErrorAlert Messages="@ViewModel.ServerValidationErrors" ShowSignIn="@ViewModel.ServerErrorIsSessionExpired" />
+    <ErrorAlert Messages="@([.. ViewModel.ServerValidationErrors, .. OutOfDate])" ShowSignIn="@(ViewModel.ServerErrorIsSessionExpired || OutOfDateIsSessionExpired)" />
 
     @* ── Title ───────────────────────────────────────────────────────────────── *@
     <div class="flex flex-col gap-1">
@@ -85,7 +85,7 @@
     }
 
     @* ── Submit ──────────────────────────────────────────────────────────────── *@
-    <button type="submit"
+    <button type="submit" data-single-click
             disabled="@ViewModel.IsLoading"
             aria-label="@SubmitLabel"
             class="self-start rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
@@ -102,6 +102,11 @@
     /// Pass an empty list to show the picker with only the "— none —" option (author has no stories).
     /// </summary>
     [Parameter] public IReadOnlyList<(int Id, string Title)>? AuthorStories { get; set; }
+
+    /// <summary>What the page has to say of stories it could not read again, shown after the view model's messages,
+    /// which each save replaces.</summary>
+    [Parameter] public IReadOnlyList<string> OutOfDate { get; set; } = [];
+    [Parameter] public bool OutOfDateIsSessionExpired { get; set; }
 
     /// <summary>What a save that takes no publish choice does with the post, said in the choice's place. Null = offer the
     /// choice.</summary>

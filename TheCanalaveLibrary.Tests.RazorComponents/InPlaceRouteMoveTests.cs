@@ -56,7 +56,7 @@ public class InPlaceRouteMoveTests : BunitContext
                 new BlogPostEditDto(9, UserId, "A post", "<p>Body.</p>", Rating.E, HasSpoilers: false,
                     StoryId: null, IsPublished: true)))
             .On(nameof(IBlogPostWriteService.CreateProfileBlogPostAsync), _ =>
-                Task.FromException<int>(new UnauthorizedAccessException("You can only link your own stories.")))
+                Task.FromException<int>(new UnauthorizedAccessException()))
             .On(nameof(IBlogPostWriteService.GetSiteAnnouncementForEditAsync), _ => Task.FromResult<SiteAnnouncementEditDto?>(
                 new SiteAnnouncementEditDto(9, UserId, "An announcement", "<p>Body.</p>", IsPublished: true, NotifyAllUsers: false)));
         Services.AddSingleton(posts);
@@ -128,7 +128,7 @@ public class InPlaceRouteMoveTests : BunitContext
 
     // No move: the address of "New Blog Post" is the page's own, so a message in place of the form stayed when it was followed.
     [Fact]
-    public async Task BlogPostEditor_ANewPostWhoseLinkedStoryIsRefused_IsToldInItsForm_WithWhatIsTyped()
+    public async Task BlogPostEditor_ANewPostRefusedForPermission_IsToldInItsForm_WithWhatIsTyped()
     {
         IRenderedComponent<BlogPostEditorPage> cut = Render<BlogPostEditorPage>();
         await cut.Find("#blogpost-title").ChangeAsync(new() { Value = "A new post" });
@@ -137,7 +137,7 @@ public class InPlaceRouteMoveTests : BunitContext
 
         cut.Find("form [role='alert']").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
         cut.Find("#blogpost-title").GetAttribute("value").Should().Be("A new post");
-        cut.Find("form button[type='submit']").HasAttribute("disabled").Should().BeFalse("it can be sent again without the story");
+        cut.Find("form button[type='submit']").HasAttribute("disabled").Should().BeFalse("it can be sent again");
     }
 
     [Theory]
