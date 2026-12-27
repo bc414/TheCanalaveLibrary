@@ -11,8 +11,8 @@ namespace TheCanalaveLibrary.Server;
 /// The settings that a sign-in carries a copy of (<see cref="ApplicationUserClaimsPrincipalFactory"/>), for each member who
 /// has saved one of them since the site started. A save cannot renew the sign-in itself: on a circuit there is no response
 /// to put the cookie in. So the write has them read here, <see cref="RenewedSignIns.UseRenewedSignIns"/> renews each of the
-/// member's sessions, in whatever browser, at its next request, and a circuit, which reads its sign-in once, asks here
-/// (<see cref="ServerActiveUserContext"/>). Nothing kept here runs out: a tab can lie idle for any time before it asks.
+/// member's sessions, in whatever browser, at its next request, and a circuit, which is given no new sign-in by a save,
+/// asks here (<see cref="ServerActiveUserContext"/>). Nothing kept here runs out: a tab can lie idle for any time before it asks.
 /// </summary>
 public sealed class SavedClaims
 {

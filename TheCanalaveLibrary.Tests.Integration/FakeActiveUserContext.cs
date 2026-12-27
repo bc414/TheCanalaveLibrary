@@ -10,8 +10,11 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// </summary>
 public class FakeActiveUserContext : IActiveUserContext
 {
-    public int? UserId { get; set; }
+    public int? UserId { get; set => (field, SessionEnded) = (value, false); }
     public bool IsAuthenticated { get; set; }
+
+    /// <summary>Set it on the registered fake, after its viewer: every <c>SetActiveUser</c> clears it.</summary>
+    public bool SessionEnded { get; set; }
     public bool ShowMatureContent { get; set; }
     public string Theme { get; set; } = "pokemon";
     public bool PrefersAnimatedSprites { get; set; } = true;

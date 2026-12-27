@@ -25,16 +25,17 @@ namespace TheCanalaveLibrary.Server;
 /// </list>
 ///
 /// Scoped like every CircuitHandler — one instance per circuit, same scope as the
-/// <see cref="IActiveUserContext"/> it reads. The user id is resolved lazily at first dispatch
-/// (auth state is established by then) and cached: a circuit never changes identity mid-life
-/// (revalidation kicks a signed-out user to a fresh circuit).
+/// <see cref="IActiveUserContext"/> it reads. The user id is read at each dispatch (a cheap claims parse, no I/O):
+/// the circuit outlives its session, which the stamp check ends (<see cref="IdentityRevalidatingAuthenticationStateProvider"/>).
+///
+/// CORRECTION (2026-12-27): this said that a circuit never changes identity, since the stamp check kicked a signed-out user to
+/// a fresh circuit, and the id was kept for the circuit's life by that. The check only sets a signed-out user on the same one.
 /// </summary>
 public class TelemetryCircuitHandler(
     IActiveUserContext activeUser,
     ILogger<TelemetryCircuitHandler> logger) : CircuitHandler
 {
     private string? _circuitId;
-    private int? _userId;
 
     public override Task OnCircuitOpenedAsync(Circuit circuit, CancellationToken cancellationToken)
     {
@@ -47,11 +48,9 @@ public class TelemetryCircuitHandler(
     {
         return async context =>
         {
-            // Anonymous circuits re-check each dispatch (cheap claims parse, no I/O); once a
-            // user id is seen it's cached for the circuit's lifetime.
-            _userId ??= activeUser.UserId;
+            int? signedIn = activeUser.UserId;
 
-            if (_userId is int userId)
+            if (signedIn is int userId)
             {
                 Activity.Current?.SetTag("canalave.user.id", userId);
             }
@@ -59,7 +58,7 @@ public class TelemetryCircuitHandler(
             using (logger.BeginScope(new Dictionary<string, object?>
                    {
                        ["CircuitId"] = _circuitId ?? context.Circuit.Id,
-                       ["UserId"] = _userId,
+                       ["UserId"] = signedIn,
                    }))
             {
                 await next(context);

@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.AspNetCore.Components.Server;
 using Microsoft.AspNetCore.Http;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -47,7 +48,7 @@ public class AnonPrefsTests
         AnonPrefs.Read(RequestWithCookie(null)).Mature = true;
 
         DefaultHttpContext later = new();
-        ServerActiveUserContext viewer = new(new HttpContextAccessor { HttpContext = later }, null!, null!);
+        ServerActiveUserContext viewer = new(new HttpContextAccessor { HttpContext = later }, new ServerAuthenticationStateProvider(), null!);
 
         viewer.IsAuthenticated.Should().BeFalse();
         viewer.ShowMatureContent.Should().BeFalse();

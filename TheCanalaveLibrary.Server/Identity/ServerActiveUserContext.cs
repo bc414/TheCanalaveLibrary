@@ -23,8 +23,9 @@ namespace TheCanalaveLibrary.Server;
 /// completing. <see cref="IHttpContextAccessor"/> is therefore the PRIMARY source (synchronous, always
 /// safe, already populated by the auth middleware for any real HTTP request — minimal-API calls and a
 /// Blazor circuit's own initial/prerender request both have one); <c>AuthenticationStateProvider</c> is
-/// only consulted as a fallback for genuine SignalR-only postbacks after the initiating HTTP request has
-/// completed, where no <c>HttpContext</c> exists but the circuit's auth state is already established.
+/// asked only as a fallback for genuine SignalR-only postbacks after the initiating HTTP request has
+/// completed, where no <c>HttpContext</c> exists but the circuit's auth state is already established. What it
+/// announces does replace the principal, wherever that was read from: only a circuit's sign-in changes.
 ///
 /// <b>Resolution is lazy, not eager in the constructor (found verifying WU12).</b> ASP.NET Core Identity's own <c>SecurityStampValidator</c> runs as part of the
 /// authentication middleware itself and resolves a scoped <c>ApplicationDbContext</c> (hence
@@ -35,15 +36,33 @@ namespace TheCanalaveLibrary.Server;
 /// this: nothing in this app's services touches a query filter (or any other property here) until well
 /// after the full middleware pipeline has completed.
 /// </summary>
-public class ServerActiveUserContext(
-    IHttpContextAccessor httpContextAccessor,
-    AuthenticationStateProvider authenticationStateProvider,
-    SavedClaims savedClaims) : IActiveUserContext
+public class ServerActiveUserContext : IActiveUserContext
 {
+    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly AuthenticationStateProvider _authenticationStateProvider;
+    private readonly SavedClaims _savedClaims;
     private ClaimsPrincipal? _principal;
     private AnonPrefs? _anonPrefs;
 
-    private ClaimsPrincipal Principal => _principal ??= ResolvePrincipal(httpContextAccessor, authenticationStateProvider);
+    public ServerActiveUserContext(
+        IHttpContextAccessor httpContextAccessor,
+        AuthenticationStateProvider authenticationStateProvider,
+        SavedClaims savedClaims)
+    {
+        _httpContextAccessor = httpContextAccessor;
+        _authenticationStateProvider = authenticationStateProvider;
+        _savedClaims = savedClaims;
+        // A circuit's sign-in changes while it is open: it ends with the session, and a browser that connects again brings
+        // the one it has by then. Left on the first, the services would go on saving for a member the page has signed out.
+        authenticationStateProvider.AuthenticationStateChanged += state =>
+        {
+            bool wasSignedIn = IsAuthenticated || SessionEnded;
+            _principal = state.GetAwaiter().GetResult().User;
+            SessionEnded = wasSignedIn && !IsAuthenticated;
+        };
+    }
+
+    private ClaimsPrincipal Principal => _principal ??= ResolvePrincipal(_httpContextAccessor, _authenticationStateProvider);
 
     // Anonymous prefs cookie (WU-AccessGate) — same lazy-once discipline as Principal: never read
     // in the constructor (the SecurityStampValidator early-capture hazard in the type doc comment
@@ -51,9 +70,11 @@ public class ServerActiveUserContext(
     // the scope. Circuit dispatches with no HttpContext keep the value captured at circuit start;
     // consent actions force a full-document navigation anyway (frozen-circuit rule).
     private AnonPrefs AnonPrefsValue => _anonPrefs ??=
-        httpContextAccessor.HttpContext is { } ctx ? AnonPrefs.Read(ctx.Request) : new AnonPrefs();
+        _httpContextAccessor.HttpContext is { } ctx ? AnonPrefs.Read(ctx.Request) : new AnonPrefs();
 
     public bool IsAuthenticated => Principal.Identity?.IsAuthenticated ?? false;
+
+    public bool SessionEnded { get; private set; }
 
     public int? UserId =>
         IsAuthenticated && int.TryParse(Principal.FindFirstValue(ClaimTypes.NameIdentifier), out int id)
@@ -68,7 +89,7 @@ public class ServerActiveUserContext(
             : AnonPrefsValue.Mature;
 
     private string? SavedMature =>
-        UserId is int id ? savedClaims.Find(id, ActiveUserClaimTypes.ShowMatureContent) : null;
+        UserId is int id ? _savedClaims.Find(id, ActiveUserClaimTypes.ShowMatureContent) : null;
 
     // The Discovery-plane ceiling — the single ShowMatureContent-derived value (never
     // reveal-raised; see IActiveUserContext doc).
@@ -83,7 +104,7 @@ public class ServerActiveUserContext(
     // signal verifies; absent middleware or config → false. Crawlers only ever hit the
     // SSR/prerender pass, which always has an HttpContext.
     public bool IsVerifiedBot =>
-        httpContextAccessor.HttpContext?.Items.TryGetValue(VerifiedBotMiddleware.ItemKey, out object? v) == true
+        _httpContextAccessor.HttpContext?.Items.TryGetValue(VerifiedBotMiddleware.ItemKey, out object? v) == true
         && v is true;
 
     // Returns the URL-safe slug (e.g. "pokemon") — not the display name. Default matches the

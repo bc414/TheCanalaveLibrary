@@ -60,8 +60,7 @@ public class ServerContentRevealService(
 
     public async Task RemoveAsync(RevealedEntityType entityType, int entityId)
     {
-        if (activeUser.UserId is not int userId)
-            throw new InvalidOperationException("Managing reveals requires an authenticated user.");
+        int userId = activeUser.RequireUserId();
 
         // Idempotent and set-based: a concurrent double removal's loser deletes 0 rows instead of a 500.
         await writeDb.UserContentReveals

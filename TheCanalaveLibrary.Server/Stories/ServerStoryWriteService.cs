@@ -18,8 +18,7 @@ public class ServerStoryWriteService(
     public async Task<int> CreateStoryAsync(CreateStoryDTO newStoryDTO)
     {
         // AuthorId is always server-stamped; CreateStoryDTO intentionally has no AuthorId property.
-        if (ActiveUser.UserId is not int authorId)
-            throw new InvalidOperationException("Creating a story requires an authenticated user.");
+        int authorId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
 
         CleanTyped(newStoryDTO, newStoryDTO.ExternalLinks);
@@ -125,7 +124,7 @@ public class ServerStoryWriteService(
 
         // Author-only gate (identity-and-authorization.md "Security vs affordance"). Moderation actions (WU34) use
         // a separate admin service path — they do NOT OR into this ownership check.
-        if (storyToUpdate.AuthorId != ActiveUser.UserId)
+        if (storyToUpdate.AuthorId != ActiveUser.RequireUserId())
             throw new UnauthorizedAccessException("You can only edit your own stories.");
 
         await ValidateStructuredTagGatesAsync(dto, writeDb);
@@ -415,9 +414,7 @@ public class ServerStoryWriteService(
         if (story is null)
             throw new KeyNotFoundException($"Story with ID {storyId} not found.");
 
-        // Explicit-auth check rather than nullable comparison: an anonymous caller (UserId null) against
-        // an authorless story (AuthorId null) must not pass on null == null.
-        if (ActiveUser.UserId is not int callerId || story.AuthorId != callerId)
+        if (story.AuthorId != ActiveUser.RequireUserId())
             throw new UnauthorizedAccessException(notAuthorMessage);
 
         return story;

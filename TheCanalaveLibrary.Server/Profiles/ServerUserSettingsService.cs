@@ -28,12 +28,7 @@ public class ServerUserSettingsService(
     ILogger<ServerUserSettingsService> logger) : IUserSettingsService
 {
     // Resolves and validates the current user id — throws when anonymous.
-    private int RequireCurrentUserId()
-    {
-        if (activeUser.UserId is not int id)
-            throw new InvalidOperationException("This operation requires an authenticated user.");
-        return id;
-    }
+    private int RequireCurrentUserId() => activeUser.RequireUserId();
 
     // ── Read ────────────────────────────────────────────────────────────────────
 

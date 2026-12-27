@@ -13,6 +13,9 @@ public interface IActiveUserContext
     int? UserId { get; }
     bool IsAuthenticated { get; }
 
+    /// <summary>True on a circuit whose page was opened signed in and is no longer, since the member's session has ended.</summary>
+    bool SessionEnded { get; }
+
     /// <summary>Feeds the content-rating query filter on <see cref="Story"/> (content-safety.md §"Content
     /// Rating Filtering").</summary>
     bool ShowMatureContent { get; }

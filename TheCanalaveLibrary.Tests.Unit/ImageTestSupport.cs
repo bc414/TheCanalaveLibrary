@@ -77,6 +77,7 @@ public sealed class StubActiveUserContext : IActiveUserContext
 {
     public int? UserId { get; set; }
     public bool IsAuthenticated { get; set; }
+    public bool SessionEnded => false;
     public bool ShowMatureContent { get; set; }
     public string Theme { get; set; } = "pokemon";
     public bool PrefersAnimatedSprites { get; set; }

@@ -65,8 +65,7 @@ public class ServerPollWriteService(
 
     public async Task<int> CreateBlogPostPollAsync(int blogPostId, PollEditDto dto)
     {
-        if (ActiveUser.UserId is not int userId)
-            throw new InvalidOperationException("Creating a poll requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         // Write context is unfiltered; anonymous-type projection distinguishes "post missing"
@@ -286,8 +285,7 @@ public class ServerPollWriteService(
 
     public async Task<PollDto?> VoteAsync(int pollId, int[] optionIds, bool voteAnonymously, PollAnonymityMode anonymityShown)
     {
-        if (ActiveUser.UserId is not int userId)
-            throw new InvalidOperationException("Voting requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
         // Owner ruling: every call spends one token — a vote, a change and a retraction are this
         // one method. Before any DB work, so a vote on a missing or hidden poll spends one too.
         rateLimit.EnsureAllowed(WriteActionKind.Vote, userId);
@@ -458,9 +456,9 @@ public class ServerPollWriteService(
         }
         else
         {
-            // Pattern, never `UserId != OwnerId`: null != null is false in C#, so an anonymous caller
-            // would pass this gate on an ownerless poll (owner ruling — NULL owner = nobody).
-            if (poll.OwnerId is not int ownerId || ActiveUser.UserId != ownerId)
+            // Never `UserId != OwnerId`: null != null is false in C#, so an anonymous caller would pass this
+            // gate on an ownerless poll (owner ruling — NULL owner = nobody). The guard's id is never null.
+            if (poll.OwnerId != ActiveUser.RequireUserId())
                 throw new UnauthorizedAccessException("You can only manage your own polls.");
         }
 

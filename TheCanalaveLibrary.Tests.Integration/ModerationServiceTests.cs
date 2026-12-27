@@ -97,6 +97,20 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
+    public async Task SubmitReportAsync_FromAPageWhoseSessionHasEnded_SaysSo_AndStoresNoReportWithoutItsReporter()
+    {
+        int storyId = await SeedStoryAsync(await SeedUserAsync("Author"));
+        short reasonId = await GetFirstReasonIdAsync();
+        Factory.Services.GetRequiredService<FakeActiveUserContext>().SessionEnded = true;
+
+        Func<Task> act = () => GetSubmission().SubmitReportAsync(new SubmitReportRequest(
+            ReportedEntityType.Story, storyId, reasonId, null));
+
+        await act.Should().ThrowAsync<SessionExpiredException>();
+        (await CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM reports")).Should().Be(0);
+    }
+
+    [Fact]
     public async Task SubmitReportAsync_InvalidTargetType_Throws()
     {
         SetActiveUser(_reporterId);

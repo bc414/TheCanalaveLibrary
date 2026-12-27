@@ -36,8 +36,7 @@ public class ServerGroupWriteService(
 
     public async Task<int> CreateGroupAsync(CreateGroupDto dto)
     {
-        if (ActiveUser.UserId is not int creatorId)
-            throw new InvalidOperationException("Creating a group requires an authenticated user.");
+        int creatorId = ActiveUser.RequireUserId();
 
         // Group creation makes content every user sees on /groups — the exact "abuse-prone
         // create" shape security.md's throttle rule covers.

@@ -304,7 +304,7 @@ public class ServerBlogPostReadService(
             .FirstOrDefaultAsync();
 
         if (row is null) return null;
-        if (ActiveUser.UserId is not int viewerId || row.AuthorId != viewerId)
+        if (row.AuthorId != ActiveUser.RequireUserId())
             throw new UnauthorizedAccessException("You can only edit your own blog posts.");
 
         return new BlogPostEditDto(

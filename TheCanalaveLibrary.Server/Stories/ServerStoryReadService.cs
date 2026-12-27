@@ -168,7 +168,9 @@ public class ServerStoryReadService(
         // Author gate (endpoint-authz sweep 2026-07-18): this feeds the author-only StoryEditorPage,
         // so ownership is enforced here — the page's own AuthorId comparison is affordance, not a
         // control (identity-and-authorization.md §"Security vs affordance"). Mirrors
-        // GetChapterForEditAsync: project the owner alongside the DTO, then compare after load.
+        // GetChapterForEditAsync: project the owner alongside the DTO, then compare after load. The guard
+        // comes before it, so an anonymous caller is not told by its answer that a hidden id exists.
+        int viewerId = ActiveUser.RequireUserId();
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
         var row = await readDb.Stories // Using a direct projection for optimal query generation
             // elevated read: an author edits their own story regardless of their personal rating
@@ -243,9 +245,7 @@ public class ServerStoryReadService(
             .FirstOrDefaultAsync();
 
         if (row is null) return null;
-        // Explicit-auth check rather than nullable comparison: an anonymous viewer (UserId null)
-        // against an authorless story (AuthorId null) must not pass on null == null.
-        bool isAuthor = ActiveUser.UserId is int viewerId && row.AuthorId == viewerId;
+        bool isAuthor = row.AuthorId == viewerId;
         // The takedown is lifted for the author only. Anyone else gets the absent answer for a taken-down
         // story, as the filter gave them before (non-disclosure: a 403 would confirm the hidden id exists).
         if (row.Dto.IsTakenDown && !isAuthor) return null;

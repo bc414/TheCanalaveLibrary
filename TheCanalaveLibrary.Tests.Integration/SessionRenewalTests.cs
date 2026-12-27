@@ -245,7 +245,8 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         /// <summary>What the session cookie held now says of its member.</summary>
         public string? Claim(string type) => Session().FindFirstValue(type);
 
-        private ClaimsPrincipal Session()
+        /// <summary>The sign-in in the session cookie held now, as a page's circuit is given it.</summary>
+        public ClaimsPrincipal Session()
         {
             CookieAuthenticationOptions cookie = Factory.Services
                 .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);

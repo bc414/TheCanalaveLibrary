@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0081
+next id: DF-0082
 
 ## Entries
 
@@ -29,10 +29,10 @@ next id: DF-0081
 - taken: 2026-12-01
 
 ### DF-0004 · convention · Whether the server and WASM active-user contexts may resolve the viewer differently
-- default: `ServerActiveUserContext` and `WasmActiveUserContext` read every claim the same way with matching anonymous defaults, and a change to one lands on both; the only differences are the values nothing in WASM consumes, the anonymous prefs cookie, the verified-crawler flag and a mature-content choice saved since the sign-in was read, which stay constant there
+- default: `ServerActiveUserContext` and `WasmActiveUserContext` read every claim the same way with matching anonymous defaults, and a change to one lands on both; the only differences are the values nothing in WASM consumes, the anonymous prefs cookie, the verified-crawler flag, a mature-content choice saved since the sign-in was read and whether the session has ended since, which stay constant there
 - why: any other difference makes the prerendered and the hydrated render of the same page diverge, and nothing ties the two together but a comment on the WASM side
 - code: TheCanalaveLibrary.Server/Identity/ServerActiveUserContext.cs, TheCanalaveLibrary.Client/Identity/WasmActiveUserContext.cs
-- taken: 2026-12-26
+- taken: 2026-12-27
 
 ### DF-0005 · convention · Which writes take the Spotlight booking lock
 - default: every transaction that books a spotlight placement against block capacity or the per-story cooldown, releases a placement's slot ahead of the story delete that cascades the placement, or revokes a slot takes the one shared `SpotlightLocks.BookingLockSql` advisory lock first
@@ -476,4 +476,10 @@ next id: DF-0081
 - default: through `UserManager`, itself or in a service it calls, and once the change is stored it answers with a redirect; a page that has to answer in place, since it shows what it made or mails something, says at a second press what is so by then
 - why: `SentAgainMiddleware` gives again only a redirect of a request in which `CanalaveUserStore` stored an account or a sign-in was made or ended, and runs any other form again on what the first press has changed, which refused new passwords and registrations that were stored; `AnsweredInPlaceTests` of the unit tests finds a page that makes the change itself and answers in place, not one whose change a service makes, nor a change stored past `UserManager`, nor one followed by the redirect of its refusal alone
 - code: TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs, TheCanalaveLibrary.Server/Identity/CanalaveUserStore.cs, TheCanalaveLibrary.Tests.Unit/AnsweredInPlaceTests.cs, .claude/skills/canalave-conventions/security.md
+- taken: 2026-12-27
+
+### DF-0081 · unseen · Which open pages stay signed in once the account has a new password
+- default: at its next stamp check, a page that runs on the server stays only where its browser shows that the session cookie it holds by then has the account's new stamp, as the one the change was made in does; every other page ends, one opened with a copy of the old cookie among them, and so does one whose browser gives no answer for some minutes; nothing kept on the server ever stands in for that answer
+- why: a new password is what a member has against someone who took their session, and that one's open pages belong to the same session as the member's own, so anything the server remembers of the session would keep both; the cost is a request by the browser, once every half hour, from each page that was open at the change
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-27

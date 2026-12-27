@@ -59,8 +59,7 @@ public class ServerUserStoryInteractionWriteService(
 
     public async Task SetUserStoryInteractionStateAsync(int storyId, UserStoryInteractionStateUpdate update)
     {
-        if (CurrentUserId is not int userId)
-            throw new InvalidOperationException("This operation requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
 
         // Empty extension point — spec §4's zero-coupling model forbids no combination today.
         ValidateCombination(update);
@@ -342,8 +341,7 @@ public class ServerUserStoryInteractionWriteService(
 
     public async Task SetReadItLaterFromRecommendationAsync(int recommendationId)
     {
-        if (CurrentUserId is not int userId)
-            throw new InvalidOperationException("This operation requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
 
         // The rec must be one a reader can see on a card: exists, Approved, not taken down. A missing
         // and a hidden rec are indistinguishable (non-disclosure).

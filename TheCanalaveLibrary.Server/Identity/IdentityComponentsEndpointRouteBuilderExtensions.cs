@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using TheCanalaveLibrary.Server;
 using TheCanalaveLibrary.Core;
@@ -50,6 +51,13 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
             await signInManager.SignOutAsync();
             return TypedResults.LocalRedirect(ContentGateEndpoints.Sanitize($"~/{returnUrl}"));
         });
+
+        // A page's circuit asks this through its browser, since the session's cookie never reaches it. The stamp is no news to
+        // the browser: every page it is given signed in holds the sign-in's claims (SerializeAllClaims).
+        endpoints.MapGet(IdentityRevalidatingAuthenticationStateProvider.SessionStampPath, (
+            ClaimsPrincipal user,
+            [FromServices] IOptions<IdentityOptions> options) =>
+            user.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType) ?? "");
 
         accountGroup.MapPost("/PasskeyCreationOptions", async (
             HttpContext context,

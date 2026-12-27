@@ -61,5 +61,6 @@ public class WasmActiveUserContext(AuthenticationStateProvider authenticationSta
     // consumes either value (SharedUI never injects this interface). Explicit rather than a
     // hidden interface default so the non-participation is visible here.
     public bool IsVerifiedBot => false;
+    public bool SessionEnded => false; // every request carries the cookie, and its 401 tells
     public bool HasAnonRevealed(RevealedEntityType entityType, int entityId) => false;
 }

@@ -224,7 +224,9 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   (`ServerModerationWriteService`) calls `UserManager.UpdateSecurityStampAsync` after setting
   `Suspended`/`Banned`. Two checks compare the stamp every 30 minutes: Identity's own
   `SecurityStampValidator` refuses the cookie, and `IdentityRevalidatingAuthenticationStateProvider`,
-  which never sees the cookie, signs a live circuit out. The next sign-in then meets the now-blocking
+  which never sees the cookie, signs a live circuit out, at the time that the cookie the page was opened with
+  is due its own check, which the sign-in's `MadeAt` claim tells. A page that needs no sign-in stays on screen, and
+  the services answer it as signed out from then on. The next sign-in then meets the now-blocking
   `CanSignInAsync`. No renewal in between keeps the session, since a renewed cookie would hold the new
   stamp. A `Warned` user is not logged out — the warning surfaces as a banner, not an ejection. The
   30-minute ejection window, for which the account pages alone do not wait (two bullets below), is
@@ -235,7 +237,10 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   own changes to an account (its password, address, phone number, authenticator key, two-factor sign-in, a
   removed outside sign-in) give it a new stamp, so a page that makes one calls `RefreshSignInAsync` after it,
   or the session it was made in ends too (`UnrenewedSessionTests`). Called in a session that a change
-  elsewhere has ended, it does nothing and does not say so (`CanalaveSignInManager`).
+  elsewhere has ended, it does nothing and does not say so (`CanalaveSignInManager`). A page that the same browser has
+  open on a circuit was opened with the old stamp, so its check asks the browser which stamp the cookie it holds now has
+  (`/Account/SessionStamp`), and the page stays as it is where that is the new one. Only the browser can tell: a copy of
+  the old cookie, a thief's say, has pages open in the same session, and those are to end.
 - **An account form sent again is answered as it was the first time,** also when both presses come at once
   (`SentAgainMiddleware`), until the account changes or its member signs out, so its page never looks for its own
   second press. That holds for a page that makes its change through `UserManager` and answers it with a redirect;

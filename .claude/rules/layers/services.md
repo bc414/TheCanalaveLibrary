@@ -66,7 +66,7 @@ What the server services' guards, counters and check-then-act sites rest on, and
 
 ## The two shared guards
 
-- **The two shared guards** live in `Core/Identity/ActiveUserContextExtensions.cs`, one copy each (owner ruling D9): `activeUser.RequireUserId()` — anonymous → `InvalidOperationException` (→ 401); returns the id. `activeUser.RequireModerator()` — anonymous → `InvalidOperationException` (→ 401); signed in without the Moderator or Admin role → `UnauthorizedAccessException` (→ 403); returns the id. One pair of exception semantics for every role gate, read or write: before the extraction, three copies answered an anonymous caller 403 and the rest 401. Every moderator role gate, read or write, calls `RequireModerator()`. (incident 2026-09-30: three private copies of the role guard answered an anonymous caller 403 and the rest 401)
+- **The two shared guards** live in `Core/Identity/ActiveUserContextExtensions.cs`, one copy each (owner ruling D9): `activeUser.RequireUserId()` — anonymous → `InvalidOperationException` (→ 401); returns the id. `activeUser.RequireModerator()` — anonymous → as `RequireUserId()`; signed in without the Moderator or Admin role → `UnauthorizedAccessException` (→ 403); returns the id. On a circuit whose session has ended, where no 401 can say so, both throw `SessionExpiredException`, which the page shows with a link to sign in. One pair of exception semantics for every role gate, read or write: before the extraction, three copies answered an anonymous caller 403 and the rest 401. Every moderator role gate, read or write, calls `RequireModerator()`. (incident 2026-09-30: three private copies of the role guard answered an anonymous caller 403 and the rest 401)
 
 ## Counter recompute principle
 

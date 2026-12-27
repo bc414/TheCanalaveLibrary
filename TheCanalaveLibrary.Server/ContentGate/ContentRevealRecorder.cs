@@ -45,8 +45,7 @@ public sealed class ContentRevealRecorder(
     /// bucket is empty.</exception>
     public async Task RecordAsync(RevealedEntityType entityType, int entityId)
     {
-        if (activeUser.UserId is not int userId)
-            throw new InvalidOperationException("Recording a reveal requires an authenticated user.");
+        int userId = activeUser.RequireUserId();
 
         if (!Enum.IsDefined(entityType))
             return;

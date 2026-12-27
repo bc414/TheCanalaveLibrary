@@ -443,8 +443,9 @@ never-rendered tab never loads lazy images — that's browser behavior, not a bu
     menu, which renders the logout form with its antiforgery token, then `fetch('/Account/Logout',
     {method: 'POST', body: new URLSearchParams(new FormData(form)), redirect: 'manual'})`. The WASM app
     keeps its cached identity, so its next gated call answers 401. `fetch('/dev/wu12/login-as/{user}')`
-    signs back in without a reload. On the circuit the identity is fixed for the circuit's life, so
-    this state exists only on WASM.
+    signs back in without a reload. A circuit comes to this state only at its own stamp check, 30 minutes after
+    its cookie's last: set `SecurityStampValidatorOptions.ValidationInterval` to a minute or two in
+    `Program.cs` for the test, and change the account's `security_stamp` through `psql`.
   - **Seeing page size with a small seed.** The Full seed lists about ten stories, and the reader
     settings form offers only 10, 20 and 50. Set `reader_settings`' `DefaultPaginationSize` to 3 through
     `psql` (it is read from the database on every load), then restore it through the form.

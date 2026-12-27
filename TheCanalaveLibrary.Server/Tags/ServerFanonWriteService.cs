@@ -111,22 +111,19 @@ public class ServerFanonWriteService(
 
     public async Task<AdoptResultDto> AdoptAsync(int targetTagId, int storyId)
     {
-        if (ActiveUser.UserId is not int authorId)
-            throw new InvalidOperationException("Adopting a tag requires an authenticated user.");
+        int authorId = ActiveUser.RequireUserId();
         return await WriteTransaction.RunAsync(writeDb, () => AdoptCoreAsync(targetTagId, authorId, storyId));
     }
 
     public async Task<AdoptResultDto> AdoptAllAsync(int targetTagId)
     {
-        if (ActiveUser.UserId is not int authorId)
-            throw new InvalidOperationException("Adopting a tag requires an authenticated user.");
+        int authorId = ActiveUser.RequireUserId();
         return await WriteTransaction.RunAsync(writeDb, () => AdoptCoreAsync(targetTagId, authorId, storyId: null));
     }
 
     public async Task SetDismissedAsync(int targetTagId, bool dismissed)
     {
-        if (ActiveUser.UserId is not int authorId)
-            throw new InvalidOperationException("Dismissing a tag adoption requires an authenticated user.");
+        int authorId = ActiveUser.RequireUserId();
 
         try
         {

@@ -39,8 +39,7 @@ public class ServerBlogPostWriteService(
 {
     public async Task<int> CreateProfileBlogPostAsync(CreateProfileBlogPostDto dto)
     {
-        if (ActiveUser.UserId is not int authorId)
-            throw new InvalidOperationException("Creating a blog post requires an authenticated user.");
+        int authorId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
 
         List<string> errors = dto.CanSave();
@@ -116,8 +115,7 @@ public class ServerBlogPostWriteService(
 
     public async Task UpdateBlogPostAsync(UpdateBlogPostDto dto)
     {
-        if (ActiveUser.UserId is not int userId)
-            throw new InvalidOperationException("Updating a blog post requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
 
         dto.Title = PlainText.Stored(dto.Title, "Title"); // stored set-based below, which the context's cleaning does not see
         List<string> errors = dto.CanSave();
@@ -201,8 +199,7 @@ public class ServerBlogPostWriteService(
 
     public async Task DeleteBlogPostAsync(int blogPostId)
     {
-        if (ActiveUser.UserId is not int userId)
-            throw new InvalidOperationException("Deleting a blog post requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
 
         // Probe the PROFILE child set (an owner ruling's per-subtype lifecycle; layer2-services.md
         // §"Scalar projections on nullable FK columns"): a group or site id is not found here — it used
@@ -242,8 +239,7 @@ public class ServerBlogPostWriteService(
 
     public async Task<LikeResultDto> SetLikeAsync(int blogPostId, bool isLiked)
     {
-        if (ActiveUser.UserId is not int userId)
-            throw new InvalidOperationException("Liking a blog post requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
 
         // Kind (g), raise only: without it a non-author could inflate LikeCount on someone's
         // unpublished draft. A hidden post answers as a missing one (non-disclosure). An unlike is a
@@ -304,8 +300,7 @@ public class ServerBlogPostWriteService(
 
     public async Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto)
     {
-        if (ActiveUser.UserId is not int authorId)
-            throw new InvalidOperationException("Creating a group blog post requires an authenticated user.");
+        int authorId = ActiveUser.RequireUserId();
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
 
         List<string> errors = dto.CanSave();
@@ -365,8 +360,7 @@ public class ServerBlogPostWriteService(
 
     public async Task DeleteGroupBlogPostAsync(int blogPostId)
     {
-        if (ActiveUser.UserId is not int userId)
-            throw new InvalidOperationException("Deleting a group blog post requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
 
         var existing = await writeDb.GroupBlogPosts
             .Where(p => p.BlogPostId == blogPostId)

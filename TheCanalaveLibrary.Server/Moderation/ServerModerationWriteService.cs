@@ -108,6 +108,9 @@ public class ServerModerationWriteService(
 
     public async Task SubmitReportAsync(SubmitReportRequest request)
     {
+        // It would be stored without its reporter, who is still on the page and can sign in again.
+        if (ActiveUser.SessionEnded) throw new SessionExpiredException();
+
         if (!AllowedReportTargets.Contains(request.EntityType))
             throw new ModerationValidationException([$"Entity type '{request.EntityType}' cannot be reported."]);
         EnsureFits(request.Notes, ModerationConstants.MaxReportNotesLength, "Notes");

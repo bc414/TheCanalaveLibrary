@@ -21,9 +21,16 @@ calls `IgnoreQueryFilters`.
 
 **The two shared guards**, `RequireUserId()` and `RequireModerator()`, live in
 `Core/Identity/ActiveUserContextExtensions.cs` (`.claude/rules/layers/services.md` §"The two shared
-guards"). Inline authentication checks of the same meaning (`if (ActiveUser.UserId is not int id) throw
-new InvalidOperationException(…)`) behave exactly like `RequireUserId()`. New code calls the extension.
-The two fanon adoption reads, both self-scoped "My" reads, answer an anonymous caller 403.
+guards"). Code calls the extension and never checks inline: on a circuit whose session has ended it throws
+`SessionExpiredException`, which the page shows with a link to sign in, as the same page in WebAssembly does at a
+401, where an inline check's `InvalidOperationException` reads "Something went wrong on our end".
+The two fanon adoption reads, both self-scoped "My" reads, answer an anonymous caller 403. An ownership check
+compares the owner with the guard's id, never with `UserId`: an anonymous caller would pass it where the owner is gone.
+
+**A circuit's viewer can change while its page is open:** the page's stamp check ends the sign-in, and a browser
+that connects again brings the one it holds by then (`security.md` "Account-Status Enforcement").
+`ServerActiveUserContext` follows both, and its `SessionEnded` tells such a viewer from one who never signed in. So a
+service that lives as long as the circuit asks it at each call and keeps no viewer's id in a field.
 
 **What stays out, deliberately:** display name/avatar URL (presentation — comes via `UserCardDto` per
 view); `ReaderDisplaySettings` (already a separate cascading slim bag, a UI-layer concern — see
@@ -90,7 +97,7 @@ anything:
 - at the next request of each of the member's sessions, in whatever browser, `UseRenewedSignIns` calls
   `SignInManager.RefreshSignInAsync`, so that request already goes by the new claims;
 - `ServerActiveUserContext.ShowMatureContent` puts what is kept there before the claim, so an open circuit, whose
-  sign-in is read once, follows it too, in every tab, however long the tab lies idle first;
+  sign-in a save does not change, follows it too, in every tab, however long the tab lies idle first;
 - the runtime on screen takes up the theme and the sprites from the settings page itself
   (`render-and-layout.md` §"ThemeContext Cascading Provider").
 

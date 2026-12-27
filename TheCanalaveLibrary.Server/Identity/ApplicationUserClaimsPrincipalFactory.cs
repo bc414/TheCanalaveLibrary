@@ -27,6 +27,12 @@ public class ApplicationUserClaimsPrincipalFactory(
     ApplicationDbContext writeDb)
     : UserClaimsPrincipalFactory<User, ApplicationRole>(userManager, roleManager, options)
 {
+    /// <summary>
+    /// When the claims were made, in Unix milliseconds. Every stamp check that a session's cookie passes makes them anew, so
+    /// this says how long ago the last one was, to a circuit, which sees the claims and not the cookie.
+    /// </summary>
+    public const string MadeAt = "canalave:made_at";
+
     protected override async Task<ClaimsIdentity> GenerateClaimsAsync(User user)
     {
         ClaimsIdentity identity = await base.GenerateClaimsAsync(user);
@@ -34,6 +40,7 @@ public class ApplicationUserClaimsPrincipalFactory(
         // Not from user, which this request may have read before the save that it renews the session for.
         foreach ((string type, string value) in await SavedClaims.ReadAsync(writeDb, user.Id))
             identity.AddClaim(new Claim(type, value));
+        identity.AddClaim(new Claim(MadeAt, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()));
 
         return identity;
     }

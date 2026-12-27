@@ -956,19 +956,23 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         int pollId = await CreateBlogPollAsync(await SeedProfileBlogPostAsync(_authorId));
         await ClearOwnerAsync(pollId);
 
-        foreach (FakeActiveUserContext caller in new[]
-                 { FakeActiveUserContext.AuthenticatedUser(_voterId, false), FakeActiveUserContext.Anonymous() })
+        foreach ((FakeActiveUserContext caller, Type refusal) in new[]
+                 {
+                     (FakeActiveUserContext.AuthenticatedUser(_voterId, false), typeof(UnauthorizedAccessException)),
+                     (FakeActiveUserContext.Anonymous(), typeof(InvalidOperationException)),
+                 })
         {
             SetActiveUser(caller);
             using IServiceScope scope = NewScope();
             IPollWriteService service = scope.ServiceProvider.GetRequiredService<IPollWriteService>();
 
-            await ((Func<Task>)(() => service.UpdatePollAsync(pollId, NewDto("Renamed"))))
-                .Should().ThrowAsync<UnauthorizedAccessException>();
-            await ((Func<Task>)(() => service.ClosePollAsync(pollId)))
-                .Should().ThrowAsync<UnauthorizedAccessException>();
-            await ((Func<Task>)(() => service.DeletePollAsync(pollId)))
-                .Should().ThrowAsync<UnauthorizedAccessException>();
+            foreach (Func<Task> manage in new Func<Task>[]
+                     {
+                         () => service.UpdatePollAsync(pollId, NewDto("Renamed")),
+                         () => service.ClosePollAsync(pollId),
+                         () => service.DeletePollAsync(pollId),
+                     })
+                (await manage.Should().ThrowAsync<Exception>()).Which.Should().BeOfType(refusal);
         }
 
         PollDto poll = await GetPollAsync(pollId, _voterId);

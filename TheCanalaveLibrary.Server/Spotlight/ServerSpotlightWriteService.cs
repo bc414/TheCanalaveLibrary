@@ -30,8 +30,7 @@ public class ServerSpotlightWriteService(
 {
     public async Task RedeemSlotAsync(RedeemSpotlightSlotDto dto)
     {
-        if (ActiveUser.UserId is not int userId)
-            throw new InvalidOperationException("This operation requires an authenticated user.");
+        int userId = ActiveUser.RequireUserId();
 
         // Knob reads sit outside the transaction — they're tuning values, not transactional state.
         int durationDays = await SiteSettings.GetIntAsync(

@@ -393,11 +393,10 @@ public class ServerChapterReadService(
             .FirstOrDefaultAsync();
 
         if (row is null) return null;
-        // Require authentication explicitly rather than comparing nullables: an anonymous viewer
-        // (UserId null) against an authorless story (AuthorId null) would otherwise pass on
-        // null == null. RequireAuthorization() on the route blocks that today, but the service is
-        // the enforcement point and must not depend on it.
-        if (ActiveUser.UserId is not int viewerId || row.AuthorId != viewerId)
+        // Through the guard rather than comparing nullables: an anonymous viewer (UserId null) against
+        // an authorless story (AuthorId null) would otherwise pass on null == null. RequireAuthorization()
+        // on the route blocks that today, but the service is the enforcement point and must not depend on it.
+        if (row.AuthorId != ActiveUser.RequireUserId())
             throw new UnauthorizedAccessException("You must be the author of this story.");
 
         return row.Dto;
