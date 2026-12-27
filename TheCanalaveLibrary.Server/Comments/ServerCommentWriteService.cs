@@ -600,10 +600,10 @@ public class ServerCommentWriteService(
         // delta" was a pre-update read, wrong whenever another like landed in between — the same
         // fix the blog-post sibling already had. Unclamped: only drift can make it negative,
         // and the reconciler heals that (a floor would hide it — an owner ruling's reasoning).
-        int landed = await writeDb.BaseComments
+        int? landed = await PostCommitCounter.ReadAsync(logger, nameof(BaseComment.LikeCount), commentId, () => writeDb.BaseComments
             .Where(c => c.CommentId == commentId)
             .Select(c => c.LikeCount)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync());
         return new LikeResultDto(landed, isLiked);
     }
 }

@@ -60,6 +60,8 @@ public static class NotificationEmailEndpoints
 
             await using ReadOnlyApplicationDbContext readDb =
                 await readDbFactory.CreateDbContextAsync(cancellationToken);
+            // For the answer's page, before the write: failing after it, this read would deny what is stored.
+            string typeName = await DisplayNameAsync(readDb, notifType, cancellationToken);
 
             NotificationSettingUpsert.UnsubscribeResult result = await NotificationSettingUpsert.UnsubscribeAsync(
                 writeDb, readDb, userId, notifType, cancellationToken);
@@ -86,7 +88,6 @@ public static class NotificationEmailEndpoints
                     StatusCodes.Status400BadRequest);
             }
 
-            string typeName = await DisplayNameAsync(readDb, notifType, cancellationToken);
             logger.LogInformation(
                 "Unsubscribed user {UserId} from {NotificationType} emails via one-click link.",
                 userId, notifType);

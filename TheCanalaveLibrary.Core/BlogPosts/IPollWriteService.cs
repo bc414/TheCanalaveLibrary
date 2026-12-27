@@ -59,8 +59,8 @@ public interface IPollWriteService : IPollReadService
     /// to withdraw: a hidden poll answers like a missing one. The Open window binds withdrawals too.
     /// </para>
     /// </summary>
-    /// <returns>The refreshed poll, or <c>null</c> after a withdrawal from a poll the caller can no
-    /// longer see.</returns>
+    /// <returns>The refreshed poll, or <c>null</c> where the change is stored and the poll is not in the answer: the caller
+    /// can no longer see it, or it could not be read. Reading it tells which.</returns>
     /// <exception cref="KeyNotFoundException">Poll not found, or (anything but a withdrawal) its parent post is not visible to the caller.</exception>
     /// <exception cref="PollValidationException">Poll not open; anonymity mode not the one shown; option not on this
     /// poll; several options on a single-choice poll.</exception>

@@ -361,7 +361,7 @@ else
         {
             LikeResultDto result = await BlogPostService.SetLikeAsync(BlogPostId, newLiked);
             if (load != _loads) return;
-            _likeCount = result.LikeCount;
+            _likeCount = result.LikeCount ?? _likeCount;
             _isLiked   = result.IsLiked;
         }
         catch (Exception ex) when (load != _loads)

@@ -216,6 +216,9 @@ raw `ExecuteSqlAsync`, and an `ExecuteUpdateAsync`, `ExecuteDeleteAsync` or retu
 follows, a refusal, a counter or a notification (`LoneStatementTests` holds this). A lone `SaveChangesAsync`
 needs no wrapping: the write context runs it the same way.
 
+What a write answers with, and every other step after its commit: `DEFAULTS.md`, how a write answers when a step after
+its commit fails. `PostCommitReadTests` finds a bare read after a `WriteTransaction`.
+
 A form is saved by a call that commits once, never by a page's loop of calls, so that a refusal has stored none of
 it. Where it sets several fields of a loaded row, the save locks that row before it loads it
 (`SELECT 1 … FOR NO KEY UPDATE`, inside `WriteTransaction.RunAsync`): a tracked save writes only what differs from
@@ -2229,7 +2232,8 @@ callers reading the same stale value both produce the same written result: one i
 serializes correctly under any isolation level.
 
 - **Return the landed value by re-reading it.** A method that reports the new count (the three
-  like calls) reads it back after the `ExecuteUpdateAsync`. It never returns "the value it loaded
+  like calls) reads it back after the `ExecuteUpdateAsync`, in `PostCommitCounter.ReadAsync`: null where that
+  fails, and the page keeps the count it shows. It never returns "the value it loaded
   plus delta", because that is a pre-update read and it is wrong under concurrency.
 - **An absolute recompute-on-write is not a ±delta and is permitted.** `RefreshStoryWordCountAsync`
   sets `Story.WordCount` to a freshly summed total rather than adding to it, so there is no lost update

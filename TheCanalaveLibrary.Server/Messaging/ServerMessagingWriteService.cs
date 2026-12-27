@@ -122,6 +122,12 @@ public class ServerMessagingWriteService(
         // Sanitize-once-on-save.
         string sanitizedMessage = sanitizer.Sanitize(messageHtml);
 
+        // Shown beside the sent message. Before the write: failing after it, this read would have the sender send it twice.
+        var sender = await writeDb.Users
+            .Where(u => u.Id == senderId)
+            .Select(u => new { u.UserName, u.ProfilePictureRelativeUrl })
+            .SingleOrDefaultAsync();
+
         PrivateMessage message = await WriteTransaction.RunAsync(writeDb, async () =>
         {
             // A conversation's messages are stored one after the other, each given its id and its time under the lock: a read
@@ -152,17 +158,12 @@ public class ServerMessagingWriteService(
         });
         EnqueueNewMessageEmail(message.MessageId);
 
-        // Resolve sender display info for the returned DTO (write-side read, read after commit).
-        User? senderUser = await writeDb.Users.FindAsync(senderId);
-        string senderUsername = senderUser?.UserName ?? ServerMessagingReadService.DeletedUserLabel;
-        string senderAvatarUrl = senderUser?.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl;
-
         return new MessageDto(
             message.MessageId,
             conversationId,
             senderId,
-            senderUsername,
-            senderAvatarUrl,
+            sender?.UserName ?? ServerMessagingReadService.DeletedUserLabel,
+            sender?.ProfilePictureRelativeUrl ?? ImageDefaults.AvatarUrl,
             sanitizedMessage,
             message.DateSent,
             IsOwnMessage: true);

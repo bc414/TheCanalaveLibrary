@@ -341,10 +341,10 @@ next id: DF-0087
 - taken: 2026-12-24
 
 ### DF-0058 · convention · How a write answers when a step after its commit fails
-- default: as accepted: a step that follows the commit and that the answer does not wait for, a counter, a notification, a badge or a cleanup, has its failure caught and logged as a warning, and a read that only such a step needs is made under the same catch or before the write
-- why: answered as a refusal, it has the caller make a stored write a second time; `PostCommitCounterTests` of the unit tests finds a counter moved by an amount outside `PostCommitCounter.MoveAsync`, but not one set to a new total, a read made after the write, or any other step
-- code: TheCanalaveLibrary.Server/Data/PostCommitCounter.cs, TheCanalaveLibrary.Tests.Unit/PostCommitCounterTests.cs, .claude/skills/canalave-conventions/layer2-services.md
-- taken: 2026-12-24
+- default: as accepted: a step that follows the commit, a counter, a notification, a badge or a cleanup, has its failure caught and logged as a warning, and a read that only such a step needs is made under the same catch or before the write; what the answer itself is made of is read before the write or comes from the write's own statement or transaction, and where only a read after the commit can give it, as a like's count or the poll after a vote, that read is caught and logged too, and the answer says that the change went through and leaves out what was not read
+- why: answered as a refusal, it has the caller make a stored write a second time; `PostCommitCounterTests` of the unit tests finds a counter moved by an amount outside `PostCommitCounter.MoveAsync`, and `PostCommitReadTests` a read after a `WriteTransaction` that nothing catches, but neither finds a counter set to a new total, a read after a write that commits by a save or a statement of its own, one in a helper that is not named as a read, one an endpoint makes after its service, or any other step
+- code: TheCanalaveLibrary.Server/Data/PostCommitCounter.cs, TheCanalaveLibrary.Tests.Unit/PostCommitCounterTests.cs, TheCanalaveLibrary.Tests.Unit/PostCommitReadTests.cs, .claude/skills/canalave-conventions/layer2-services.md
+- taken: 2026-12-27
 
 ### DF-0059 · convention · What keeps a place that a link scrolls to clear of the sticky top bar
 - default: a scroll margin on the place itself, sized to the bar at its tallest, as on the main content and the sections of /tags; never a scroll padding on the page

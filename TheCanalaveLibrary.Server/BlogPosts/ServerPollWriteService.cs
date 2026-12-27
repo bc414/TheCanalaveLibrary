@@ -38,7 +38,8 @@ public class ServerPollWriteService(
     IDbContextFactory<ReadOnlyApplicationDbContext> readDbFactory,
     ApplicationDbContext writeDb,
     IActiveUserContext activeUser,
-    IWriteRateLimitService rateLimit)
+    IWriteRateLimitService rateLimit,
+    ILogger<ServerPollWriteService> logger)
     : ServerPollReadService(readDbFactory, activeUser), IPollWriteService
 {
     /// <summary>The config-lock error for a vote-mode change.</summary>
@@ -290,23 +291,26 @@ public class ServerPollWriteService(
         // one method. Before any DB work, so a vote on a missing or hidden poll spends one too.
         rateLimit.EnsureAllowed(WriteActionKind.Vote, userId);
 
-        bool isWithdrawal = await WriteTransaction.RunAsync(writeDb, () =>
+        await WriteTransaction.RunAsync(writeDb, () =>
             StoreVoteAsync(pollId, userId, [.. optionIds.Distinct()], voteAnonymously, anonymityShown));
 
-        // The response is a read and applies the same kind-(g) guard. After a withdrawal from a poll
-        // the caller can no longer see it is null: the clear landed, and the hidden poll's content
-        // and tallies are not disclosed. After a raise it can only come back null if the parent post
-        // was hidden between the check and here (author unpublished it, or a mod took it down
-        // mid-vote) — report that as the poll being gone rather than returning null.
-        PollDto? refreshed = await GetPollAsync(pollId);
-        if (refreshed is null && !isWithdrawal)
-            throw new KeyNotFoundException($"Poll {pollId} not found.");
-        return refreshed;
+        // The response is a read and applies the same kind-(g) guard. On a poll the caller can no longer see, after a
+        // withdrawal or where its post was hidden mid-vote, it is null: the change landed, and the hidden poll's
+        // content and tallies are not disclosed. A read that fails is no refusal either: null has the page read the
+        // poll again.
+        try
+        {
+            return await GetPollAsync(pollId);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Poll {PollId} could not be read after user {UserId}'s vote on it was stored", pollId, userId);
+            return null;
+        }
     }
 
-    /// <summary><see cref="VoteAsync"/>'s work, inside its transaction. Returns whether it only took back votes
-    /// of the caller's own.</summary>
-    private async Task<bool> StoreVoteAsync(
+    /// <summary><see cref="VoteAsync"/>'s work, inside its transaction.</summary>
+    private async Task StoreVoteAsync(
         int pollId, int userId, int[] picked, bool voteAnonymously, PollAnonymityMode anonymityShown)
     {
         // Both locked until the commit, before anything is read. The voter's account, since one who has not voted here
@@ -392,7 +396,6 @@ public class ServerPollWriteService(
             }));
 
         await writeDb.SaveChangesAsync();
-        return isWithdrawal;
     }
 
     // ── Private helpers ──────────────────────────────────────────────────────────

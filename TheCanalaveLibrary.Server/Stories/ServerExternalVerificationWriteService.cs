@@ -42,20 +42,16 @@ public class ServerExternalVerificationWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        IQueryable<User> account = writeDb.Users.Where(u => u.Id == userId);
-        if (await account.Select(u => u.VerificationCode).SingleAsync() is { } code)
+        if (await writeDb.Users.Where(u => u.Id == userId).Select(u => u.VerificationCode).SingleAsync() is { } code)
             return code;
 
         // Collision space is ~1 billion (32^6). A code another account has is refused by the filtered unique index on
-        // User.VerificationCode, and the write starts over with a new one.
-        await WriteTransaction.RunAsync(writeDb, async () =>
-        {
-            string candidate = PublicVerificationCode.New();
-            // Only while there is still none: another tab may have stored one since, and shown it.
-            await account.Where(u => u.VerificationCode == null)
-                .ExecuteUpdateAsync(set => set.SetProperty(u => u.VerificationCode, candidate));
-        });
-        return (await account.Select(u => u.VerificationCode).SingleAsync())!;
+        // User.VerificationCode, and the write starts over with a new one. One that another tab has stored since, and
+        // shown, stays. The statement answers with what is stored, so no read after it can fail.
+        return await WriteTransaction.RunAsync(writeDb, async () => (await writeDb.Database.SqlQuery<string>($"""
+            UPDATE "AspNetUsers" SET verification_code = COALESCE(verification_code, {PublicVerificationCode.New()})
+            WHERE id = {userId} RETURNING verification_code AS "Value"
+            """).ToListAsync()).Single());
     }
 
     public async Task SubmitAccountForVerificationAsync(AddExternalAccountRequest request)

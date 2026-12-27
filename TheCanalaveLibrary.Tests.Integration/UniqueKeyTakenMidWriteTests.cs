@@ -155,7 +155,7 @@ public class UniqueKeyTakenMidWriteTests(PostgresFixture postgres) : Integration
         ["AspNetUsers.verification_code · EnsureMyVerificationCode"] = async t =>
         {
             InterleavingCommandInterceptor interceptor = new(t.ConnectionString, "UPDATE \"AspNetUsers\"",
-                failWith: new PostgresException("The code is taken.", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation));
+                failWith: new PostgresException("The code is taken.", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation), interceptReaders: true);
             string code = "";
             await t.RunAsync<ServerExternalVerificationWriteService>(interceptor, async s => code = await s.EnsureMyVerificationCodeAsync());
             await t.NameOfAsync($"SELECT verification_code AS \"Value\" FROM \"AspNetUsers\" WHERE id = {t._actorId}", code);

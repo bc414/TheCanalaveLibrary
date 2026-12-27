@@ -25,4 +25,19 @@ internal static class PostCommitCounter
                 counter, subjectId);
         }
     }
+
+    /// <summary>The counter as it stands once the write is stored, for that write's answer, or null where it could not
+    /// be read: logged and no refusal, as with <see cref="MoveAsync"/>.</summary>
+    internal static async Task<int?> ReadAsync(ILogger logger, string counter, long subjectId, Func<Task<int>> read)
+    {
+        try
+        {
+            return await read();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "{Counter} could not be read for {SubjectId} after its write was stored", counter, subjectId);
+            return null;
+        }
+    }
 }

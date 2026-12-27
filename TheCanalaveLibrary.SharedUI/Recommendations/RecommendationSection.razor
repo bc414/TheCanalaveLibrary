@@ -401,7 +401,7 @@ else
             idx = Recs.FindIndex(r => r.RecommendationId == id);
             if (idx >= 0)
             {
-                Recs[idx] = Recs[idx] with { LikeCount = result.LikeCount, IsLikedByCurrentUser = result.IsLiked };
+                Recs[idx] = Recs[idx] with { LikeCount = result.LikeCount ?? Recs[idx].LikeCount, IsLikedByCurrentUser = result.IsLiked };
                 StateHasChanged();
             }
         }

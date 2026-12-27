@@ -339,10 +339,10 @@ public class ServerRecommendationWriteService(
         // delta" was a pre-update read, wrong whenever another like landed in between — the same
         // fix the blog-post sibling already had. Unclamped: only drift can make it negative,
         // and the reconciler heals that (a floor would hide it — an owner ruling's reasoning).
-        int landed = await writeDb.Recommendations
+        int? landed = await PostCommitCounter.ReadAsync(logger, nameof(Recommendation.LikeCount), recommendationId, () => writeDb.Recommendations
             .Where(r => r.RecommendationId == recommendationId)
             .Select(r => r.LikeCount)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync());
         return new LikeResultDto(landed, isLiked);
     }
 

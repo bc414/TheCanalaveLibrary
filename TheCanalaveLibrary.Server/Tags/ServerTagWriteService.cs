@@ -14,6 +14,8 @@ public class ServerTagWriteService(
     public async Task<TagSaveResult> CreateTagAsync(CreateTagDto dto)
     {
         activeUser.RequireModerator();
+        // Before the write, so a probe that fails refuses a tag that is not stored.
+        string? warning = await BuildSpriteWarningAsync(dto.SpriteIdentifier?.Trim());
 
         Tag tag = await WriteTransaction.RunAsync(writeDb, async () =>
         {
@@ -28,7 +30,6 @@ public class ServerTagWriteService(
         // invalidation lets a concurrent reader re-cache the old rows.
         tagHierarchyCache.Invalidate();
 
-        string? warning = await BuildSpriteWarningAsync(dto.SpriteIdentifier?.Trim());
         return new TagSaveResult(tag.TagId, warning);
     }
 
@@ -42,6 +43,7 @@ public class ServerTagWriteService(
             Description = PlainText.Stored(dto.Description, "Description"),
             SpriteIdentifier = PlainText.Stored(dto.SpriteIdentifier, "Sprite identifier"),
         };
+        string? warning = await BuildSpriteWarningAsync(dto.SpriteIdentifier?.Trim()); // before the write, as in CreateTagAsync
 
         await WriteTransaction.RunAsync(writeDb, async () =>
         {
@@ -83,7 +85,7 @@ public class ServerTagWriteService(
         });
         tagHierarchyCache.Invalidate();
 
-        return await BuildSpriteWarningAsync(dto.SpriteIdentifier?.Trim());
+        return warning;
     }
 
     public async Task DeleteTagAsync(int tagId)

@@ -285,6 +285,54 @@ public class PollViewTests : BunitContext
         cut.Markup.Should().Contain("2 voters");
     }
 
+    /// <summary>The server stored the vote and could not read the poll for its answer: no refusal, which would have it sent again.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AVoteAnsweredWithoutThePoll_WentThrough_AndThePollIsReadAgain(bool inVain)
+    {
+        PollDto shown = VotedPoll(70) with { ViewerVotedOptionIds = [] }, stored = VotedPoll(71);
+        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IPollWriteService.VoteAsync), _ => Task.FromResult<PollDto?>(null))
+            .On(nameof(IPollReadService.GetPollAsync), _ => inVain
+                ? Task.FromException<PollDto?>(new InvalidOperationException("A fault."))
+                : Task.FromResult<PollDto?>(stored));
+        Services.AddSingleton(polls);
+        List<PollView.Change> raised = [];
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p
+            .Add(c => c.Poll, shown).Add(c => c.CurrentUserId, 5).Add(c => c.OnPollChanged, (PollView.Change change) => raised.Add(change)));
+        cut.FindAll("input[name='poll-7']")[1].Change(true);
+
+        await cut.FindButton("Vote").ClickAsync(new());
+
+        raised.Should().Equal(new PollView.Change(shown, inVain ? shown : stored));
+        cut.FindAll("input[name='poll-7']")[1].HasAttribute("checked").Should().BeTrue();
+        cut.FindAll("[role=alert]").Should().HaveCount(inVain ? 1 : 0);
+        cut.Markup.Contains("Your action went through, but the poll shown here is out of date").Should().Be(inVain);
+    }
+
+    /// <summary>What was ticked as the vote was taken back is not taken for a pick made since, whoever read the poll after it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AVoteTakenBack_LeavesNothingTicked(bool answeredWithoutThePoll)
+    {
+        PollDto stored = VotedPoll(70) with { ViewerVotedOptionIds = [] };
+        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IPollWriteService.VoteAsync), _ => Task.FromResult(answeredWithoutThePoll ? null : stored))
+            .On(nameof(IPollReadService.GetPollAsync), _ => Task.FromResult<PollDto?>(stored));
+        Services.AddSingleton(polls);
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p.Add(c => c.Poll, VotedPoll(70)).Add(c => c.CurrentUserId, 5));
+        cut.FindAll("input[name='poll-7']")[1].Change(true);
+
+        await cut.FindButton("Retract vote").ClickAsync(new());
+
+        cut.FindAll("input[name='poll-7']").Should().NotContain(i => i.HasAttribute("checked"));
+        cut.FindButton("Vote").HasAttribute("disabled").Should().BeTrue();
+    }
+
     /// <summary>Records the last vote and returns a scripted result; every other member is unused.</summary>
     private sealed class FakePollWriteService : IPollWriteService
     {
@@ -305,6 +353,6 @@ public class PollViewTests : BunitContext
         public Task DeletePollAsync(int pollId) => throw new NotSupportedException();
         public Task<PollDto[]> GetSitePollsAsync(bool includeArchived) => throw new NotSupportedException();
         public Task<PollDto[]> GetPollsForBlogPostAsync(int blogPostId) => throw new NotSupportedException();
-        public Task<PollDto?> GetPollAsync(int pollId) => throw new NotSupportedException();
+        public Task<PollDto?> GetPollAsync(int pollId) => Task.FromResult<PollDto?>(null); // hidden from the viewer
     }
 }

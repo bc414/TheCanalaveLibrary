@@ -62,7 +62,7 @@
             @if (ShownPoll is not null)
             {
                 <PollView Poll="ShownPoll" CurrentUserId="_currentUserId" CanManage="false"
-                          OnPollChanged="HandlePollChanged" />
+                          OnPollChanged="change => SitePolls = PollView.ApplyChange(SitePolls, change)" />
             }
             else
             {
@@ -155,9 +155,4 @@
     }
 
     private void HandleSpotlightsLoaded(bool hasLiveSpotlights) => _blurbExpanded = !hasLiveSpotlights;
-
-    private void HandlePollChanged(PollView.Change change)
-    {
-        if (change.To is not null) SitePolls = PollView.ApplyChange(SitePolls, change);
-    }
 }

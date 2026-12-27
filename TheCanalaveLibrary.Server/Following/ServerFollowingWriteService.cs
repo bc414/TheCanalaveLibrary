@@ -216,9 +216,13 @@ public class ServerFollowingWriteService(
         IQueryable<Vouch> vouch = writeDb.Vouches
             .Where(v => v.VouchingUserId == actorId && v.VouchedUserId == targetUserId);
 
-        // Idempotent and set-based: a concurrent double removal's loser deletes 0 rows instead of a 500.
-        await vouch.Where(v => withNote || v.VouchText == null).ExecuteDeleteAsync();
-        return !await vouch.AnyAsync();
+        // Idempotent and set-based: a concurrent double removal's loser deletes 0 rows instead of a 500. In one
+        // transaction with the look that answers, so one that fails leaves the vouch there.
+        return await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            await vouch.Where(v => withNote || v.VouchText == null).ExecuteDeleteAsync();
+            return !await vouch.AnyAsync();
+        });
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────

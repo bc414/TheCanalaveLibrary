@@ -8,8 +8,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// why: on its own, its failure reached the caller as the failure of a write that was stored, so a comment was posted
 /// twice and a deleted chapter was said not to be. The notifications after a write had each been given a catch of
 /// their own long before, while the counters beside them still held it. What a move that fails leaves behind is
-/// <c>CounterFailureTests</c>' (Integration). Not seen: a counter set to a new total, and a read made after a write.
-/// Tier: Unit.
+/// <c>CounterFailureTests</c>' (Integration). Not seen: a counter set to a new total. A read made after a write is
+/// <see cref="PostCommitReadTests"/>'. Tier: Unit.
 /// </summary>
 public class PostCommitCounterTests
 {

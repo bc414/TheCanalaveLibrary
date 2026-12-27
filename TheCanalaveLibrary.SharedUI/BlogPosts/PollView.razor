@@ -237,16 +237,16 @@
     [Parameter] public bool ShowArchiveToggle { get; set; }
 
     /// <summary>Raised after an accepted vote or delete, and after a close, an archiving or a refusal once this block has read
-    /// the poll again or could not. Not raised where that read finds the poll gone or, after a refusal, moved to or from the
-    /// archive, nor after a refusal that has nothing read again. The read is this block's own, so a host that reads its polls
+    /// the poll again or could not. Not raised where a refusal's read finds the poll gone or moved to or from the archive, nor
+    /// after a refusal that has nothing read again. The read is this block's own, so a host that reads its polls
     /// again has to see for itself which of the two answers is the newer: one that is still reading, or whose list no longer
     /// holds <see cref="Change.From"/>, reads once more.</summary>
     [Parameter] public EventCallback<Change> OnPollChanged { get; set; }
 
     /// <summary>What became of a poll.</summary>
     /// <param name="From">The poll as it was shown when the action was pressed.</param>
-    /// <param name="To">The poll now: null after a delete, or a vote withdrawn from a poll the viewer can no longer see, and
-    /// <paramref name="From"/> itself where it could not be read again.</param>
+    /// <param name="To">The poll now: null after a delete, or where an accepted action's read finds it gone or no longer the
+    /// viewer's to see, and <paramref name="From"/> itself where it could not be read again.</param>
     public sealed record Change(PollDto From, PollDto? To);
 
     /// <summary>A host's list after <paramref name="change"/>. A poll that could not be read again leaves the list as it is,
@@ -362,22 +362,16 @@
     private Task RetractVoteAsync() => VoteAsync([], Poll.AnonymityMode);
 
     /// <summary>
-    /// A null vote result means the withdrawal landed on a poll this viewer can no longer see (its
-    /// post was hidden after the page loaded — owner ruling). The parent drops it, exactly as
-    /// after a delete.
+    /// A null vote result means that the change is stored and the poll is not in the answer: this viewer can no longer
+    /// see it (its post was hidden after the page loaded — owner ruling), or the server could not read it. So it is read
+    /// again, and the parent drops one that is gone, exactly as after a delete.
     /// </summary>
     private Task VoteAsync(int[] optionIds, PollAnonymityMode shown) => RunAsync(async () =>
     {
-        (int[] picked, bool anonymously) = ([.. Picked.Options], Picked.Anonymously);
-        PollDto? updated = await PollService.VoteAsync(Poll.PollId, optionIds, anonymously, shown);
-        if (updated is not null)
-        {
-            Poll = updated;
-            // The picks as they were pressed go by the vote now stored; those changed meanwhile are not yet sent.
-            Picked.Poll = updated with { ViewerVotedOptionIds = picked, ViewerVotedAnonymously = anonymously };
-            KeepUnsentPicks();
-        }
-        await RaiseAsync(updated);
+        PollDto pressed = Poll with { ViewerVotedOptionIds = [.. Picked.Options], ViewerVotedAnonymously = Picked.Anonymously };
+        PollDto? updated = await PollService.VoteAsync(Poll.PollId, optionIds, pressed.ViewerVotedAnonymously, shown);
+        if (updated is null) await ReloadAsync(pressed: pressed);
+        else await ApplyUpdatedAsync(updated, pressed);
     });
 
     private Task RaiseAsync(PollDto? to) => OnPollChanged.InvokeAsync(new(_from!, to));
@@ -409,9 +403,12 @@
         await RaiseAsync(null);
     });
 
-    private async Task ApplyUpdatedAsync(PollDto updated)
+    /// <param name="pressed">After a vote, the poll with the picks as they were pressed: those go by the vote now stored,
+    /// and ones changed meanwhile are not yet sent.</param>
+    private async Task ApplyUpdatedAsync(PollDto updated, PollDto? pressed = null)
     {
         Poll = updated;
+        if (pressed is not null) Picked.Poll = pressed;
         KeepUnsentPicks();
         await RaiseAsync(updated);
     }
@@ -442,13 +439,14 @@
     // Shows the poll as an action left it. A refused one means that it was closed, edited or deleted since it was read,
     // so it stops offering what was refused. The host is not told of a poll gone or archived meanwhile, since dropping it
     // or moving it to its archived list would drop the refusal too, as the host's next read of its polls still does.
-    private async Task ReloadAsync(bool refused = false)
+    private async Task ReloadAsync(bool refused = false, PollDto? pressed = null)
     {
         try
         {
             PollDto? current = await PollService.GetPollAsync(Poll.PollId);
             if (refused && current?.IsArchived != Poll.IsArchived) _gone = true;
-            else if (current is not null) await ApplyUpdatedAsync(current);
+            else if (current is not null) await ApplyUpdatedAsync(current, pressed);
+            else await RaiseAsync(null);
         }
         catch (Exception ex)
         {

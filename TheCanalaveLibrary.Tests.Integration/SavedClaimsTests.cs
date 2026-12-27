@@ -82,7 +82,7 @@ public sealed class SavedClaimsTests(PostgresFixture postgres, SavedClaimsTests.
     public async Task ACircuitThatIsOpen_GoesByTheChoiceSavedSince(bool mature)
     {
         int userId = await SeedUserAsync("choosing", showMature: !mature);
-        ServerActiveUserContext asked = CircuitOf(userId), idle = CircuitOf(userId), anothers = CircuitOf(userId + 1);
+        ServerActiveUserContext asked = CircuitOf(userId, !mature), idle = CircuitOf(userId, !mature), anothers = CircuitOf(userId + 1, !mature);
         asked.ShowMatureContent.Should().Be(!mature);
 
         SetActiveUser(userId);
@@ -94,10 +94,6 @@ public sealed class SavedClaimsTests(PostgresFixture postgres, SavedClaimsTests.
         asked.MaxRating.Should().Be(mature ? Rating.M : Rating.T);
         idle.ShowMatureContent.Should().Be(mature, "a tab may ask nothing between its sign-in and the save");
         anothers.ShowMatureContent.Should().Be(!mature);
-
-        ServerActiveUserContext CircuitOf(int id) => new(
-            new HttpContextAccessor(), new Circuit(id, !mature), Factory.Services.GetRequiredService<SavedClaims>(),
-            Factory.Services.GetRequiredService<IMemoryCache>());
     }
 
     [Fact]
@@ -115,6 +111,46 @@ public sealed class SavedClaimsTests(PostgresFixture postgres, SavedClaimsTests.
 
         another.HasRun.Should().BeTrue();
         Factory.Services.GetRequiredService<SavedClaims>().Find(userId, Mature).Should().Be(bool.FalseString);
+    }
+
+    [Fact]
+    public async Task ASaveAfterWhichTheAccountCannotBeRead_IsAccepted_AndShownFromTheNextRequestOn()
+    {
+        int userId = await SeedUserAsync("choosing");
+        int storyId = await SeedStoryAsync(await SeedUserAsync("author"), Rating.M);
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        SetActiveUser(userId);
+        InterleavingCommandInterceptor fails = new(ConnectionString, "slug", failWith: new InvalidDataException(), interceptReaders: true);
+        using IServiceScope site = host.Factory.Services.CreateScope();
+        (ServerUserSettingsService settings, ApplicationDbContext writeDb) = InterleavingCommandInterceptor.CreateService<ServerUserSettingsService>(
+            site, ConnectionString, fails, Factory.Services.GetRequiredService<FakeActiveUserContext>());
+
+        await using (writeDb)
+            await settings.UpdatePrivacySettingsAsync(Privacy with { ShowMatureContent = true });
+
+        fails.Fired.Should().BeTrue();
+        (await IsGatedAsync(browser.Client, storyId)).Should().BeFalse();
+        browser.Claim(Mature).Should().Be(bool.TrueString);
+    }
+
+    /// <summary>The failed read says nothing of the choice an earlier save made, which the circuit's sign-in does not have.</summary>
+    [Fact]
+    public async Task ASaveAfterWhichTheAccountCannotBeRead_LeavesAnOpenCircuitOnTheChoiceSavedBefore()
+    {
+        int userId = await SeedUserAsync("choosing", showMature: true);
+        ServerActiveUserContext circuit = CircuitOf(userId, mature: true);
+        SetActiveUser(userId);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IUserSettingsService>().UpdatePrivacySettingsAsync(Privacy);
+        InterleavingCommandInterceptor fails = new(ConnectionString, "slug", failWith: new InvalidDataException(), interceptReaders: true);
+        (ServerUserSettingsService settings, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<ServerUserSettingsService>(scope, ConnectionString, fails);
+
+        await using (writeDb)
+            await settings.UpdateAppearanceAsync(1, prefersAnimated: false);
+
+        fails.Fired.Should().BeTrue();
+        circuit.ShowMatureContent.Should().BeFalse();
     }
 
     [Fact]
@@ -171,6 +207,10 @@ public sealed class SavedClaimsTests(PostgresFixture postgres, SavedClaimsTests.
         if (says is null) page.Should().NotContain("This account is suspended");
         else page.Should().Contain(says);
     }
+
+    private ServerActiveUserContext CircuitOf(int userId, bool mature) => new(
+        new HttpContextAccessor(), new Circuit(userId, mature), Factory.Services.GetRequiredService<SavedClaims>(),
+        Factory.Services.GetRequiredService<IMemoryCache>());
 
     private static async Task<bool> IsGatedAsync(HttpClient client, int storyId)
     {

@@ -149,6 +149,20 @@ public class CommentSectionTests : BunitContext
             "the like count must be reconciled to the value returned by SetLikeAsync");
     }
 
+    [Fact]
+    public async Task CommentSection_ALikeStoredWithoutItsCount_KeepsTheCountShown()
+    {
+        _fakeService.SetGetResult(new CommentPageDto([MakeComment(10, likeCount: 3)], 1));
+        _fakeService.SetLikeResult(new LikeResultDto(LikeCount: null, IsLiked: true));
+        IRenderedComponent<CommentSection> cut = Render<CommentSection>(p => p
+            .Add(c => c.ChapterId, 1)
+            .Add(c => c.CurrentUserId, 42));
+
+        await cut.Find("button[aria-label='Like comment']").ClickAsync(new());
+
+        cut.Find("button[aria-label='Unlike comment']").TextContent.Should().Contain("♥ 4");
+    }
+
     /// <summary>A second click took the first one's unconfirmed like as the state its refusal went back to,
     /// and the row it put back dropped what a reload had brought meanwhile, an edit or others' likes.</summary>
     [Theory]

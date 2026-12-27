@@ -452,7 +452,7 @@ else
             idx = _comments.FindIndex(c => c.CommentId == id);
             if (idx >= 0)
             {
-                _comments[idx] = _comments[idx] with { LikeCount = result.LikeCount, IsLikedByCurrentUser = result.IsLiked };
+                _comments[idx] = _comments[idx] with { LikeCount = result.LikeCount ?? _comments[idx].LikeCount, IsLikedByCurrentUser = result.IsLiked };
                 StateHasChanged();
             }
         }

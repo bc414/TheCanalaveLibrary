@@ -14,8 +14,12 @@ namespace TheCanalaveLibrary.Server;
 /// member's sessions, in whatever browser, at its next request, and a circuit, which is given no new sign-in by a save,
 /// asks here (<see cref="ServerActiveUserContext"/>). Nothing kept here runs out: a tab can lie idle for any time before it asks.
 /// </summary>
-public sealed class SavedClaims
+public sealed class SavedClaims(ILogger<SavedClaims> logger)
 {
+    /// <summary>Kept beside what an earlier save left where the account could not be read: a claim that no sign-in has, so
+    /// each of the member's sessions asks again at its next request.</summary>
+    private const string Unread = "unread";
+
     private readonly ConcurrentDictionary<int, Dictionary<string, string>> _kept = new();
 
     /// <summary>Those settings as the account has them now, each under its claim's name; none where the account is gone.</summary>
@@ -35,19 +39,28 @@ public sealed class SavedClaims
 
     /// <summary>
     /// Called once a write to one of them is committed. The account is read, and read again where another save was kept
-    /// meanwhile, so of two saves at once the one that the account has is kept, whichever comes here last.
+    /// meanwhile, so of two saves at once the one that the account has is kept, whichever comes here last. A read that fails
+    /// is logged and goes no further, since the write is stored and must not be answered as refused.
     /// </summary>
     public async Task KeepAsync(ApplicationDbContext writeDb, int userId)
     {
-        Dictionary<string, string>? before;
-        Dictionary<string, string> now;
-        do
+        try
         {
-            before = _kept.GetValueOrDefault(userId);
-            now = await ReadAsync(writeDb, userId);
+            Dictionary<string, string>? before;
+            Dictionary<string, string> now;
+            do
+            {
+                before = _kept.GetValueOrDefault(userId);
+                now = await ReadAsync(writeDb, userId);
+            }
+            // Compared by instance, so a save kept meanwhile counts though it says the same as the one before.
+            while (before is null ? !_kept.TryAdd(userId, now) : !_kept.TryUpdate(userId, now, before));
         }
-        // Compared by instance, so a save kept meanwhile counts though it says the same as the one before.
-        while (before is null ? !_kept.TryAdd(userId, now) : !_kept.TryUpdate(userId, now, before));
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "The settings that user {UserId}'s sign-ins carry could not be read after a save of them", userId);
+            _kept.AddOrUpdate(userId, _ => new() { [Unread] = "" }, (_, kept) => new(kept) { [Unread] = "" });
+        }
     }
 
     public string? Find(int userId, string claimType) => _kept.GetValueOrDefault(userId)?.GetValueOrDefault(claimType);

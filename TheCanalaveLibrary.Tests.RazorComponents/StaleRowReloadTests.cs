@@ -730,13 +730,32 @@ public class StaleRowReloadTests : BunitContext
     [Fact]
     public async Task ALateVoteOnTheHomePage_KeepsTheClosedPollWithItsRefusal()
     {
-        PollDto stored = Poll(PollStatus.Open);
+        IRenderedComponent<HomePage> cut = await VoteOnTheHomePageAsync(
+            Task.FromException<PollDto?>(new PollValidationException(Refused)), after: Poll(PollStatus.Closed));
+
+        AssertShown(cut, Refused, reloadFails: false);
+        cut.Markup.Should().Contain("Favorite region").And.NotContain("The next poll");
+        cut.FindAll("button").Should().BeEmpty("a closed poll takes no vote");
+    }
+
+    [Fact]
+    public async Task APollDeletedRightAfterAVoteOnTheHomePage_IsNotLeftThere()
+    {
+        IRenderedComponent<HomePage> cut = await VoteOnTheHomePageAsync(Task.FromResult<PollDto?>(null), after: null);
+
+        cut.Markup.Should().NotContain("Favorite region").And.NotContain("The next poll");
+        cut.FindAll("[role=alert]").Should().BeEmpty("the vote was stored");
+    }
+
+    private async Task<IRenderedComponent<HomePage>> VoteOnTheHomePageAsync(Task<PollDto?> answer, PollDto? after)
+    {
+        PollDto? stored = Poll(PollStatus.Open);
         IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
         script
             .On(nameof(IPollReadService.GetSitePollsAsync),
-                _ => Task.FromResult<PollDto[]>([stored, Poll(PollStatus.Open) with { PollId = 8, PollName = "The next poll" }]))
-            .On(nameof(IPollReadService.GetPollAsync), _ => Task.FromResult<PollDto?>(stored))
-            .On(nameof(IPollWriteService.VoteAsync), _ => Task.FromException<PollDto?>(new PollValidationException(Refused)));
+                _ => Task.FromResult<PollDto[]>([stored!, Poll(PollStatus.Open) with { PollId = 8, PollName = "The next poll" }]))
+            .On(nameof(IPollReadService.GetPollAsync), _ => Task.FromResult(stored))
+            .On(nameof(IPollWriteService.VoteAsync), _ => answer);
         Services.AddSingleton(polls);
         Services.AddSingleton<IPollReadService>(polls);
         Services.AddSingleton<IPublicUrlProvider>(new PublicUrlProvider("https://test.local"));
@@ -744,13 +763,10 @@ public class StaleRowReloadTests : BunitContext
         ComponentFactories.AddStub<CommunitySpotlightDisplay>();
         IRenderedComponent<HomePage> cut = Render<HomePage>();
         await cut.FindAll("input[type=radio]")[0].ChangeAsync(new());
-        stored = Poll(PollStatus.Closed);
+        stored = after;
 
         await ClickAsync(cut, "Vote");
-
-        AssertShown(cut, Refused, reloadFails: false);
-        cut.Markup.Should().Contain("Favorite region").And.NotContain("The next poll");
-        cut.FindAll("button").Should().BeEmpty("a closed poll takes no vote");
+        return cut;
     }
 
     [Theory]

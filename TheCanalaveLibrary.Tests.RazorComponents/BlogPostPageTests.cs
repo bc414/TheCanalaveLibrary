@@ -117,6 +117,18 @@ public class BlogPostPageTests : BunitContext
         _blogService.SetLikeCalls.Should().Equal((1, isLiked));
     }
 
+    [Fact]
+    public async Task ALikeStoredWithoutItsCount_KeepsTheCountShown()
+    {
+        _auth.SignInAs(ViewerId);
+        _blogService.LikeCount = null;
+        var cut = RenderPage(MakePost() with { LikeCount = 3 });
+
+        await cut.FindAll("button").Single(b => b.TextContent.Contains('♡')).ClickAsync(new());
+
+        cut.FindAll("button").Should().ContainSingle(b => b.TextContent.Contains("♥ 4"));
+    }
+
     // ── Edit link (WU-TptHardDelete) ──────────────────────────────────────────────
 
     private static IElement? EditLink(IRenderedComponent<BlogPostPage> cut) =>
@@ -299,10 +311,12 @@ public class BlogPostPageTests : BunitContext
 
         public List<(int Id, bool IsLiked)> SetLikeCalls { get; } = [];
 
+        public int? LikeCount { get; set; } = 1;
+
         public Task<LikeResultDto> SetLikeAsync(int blogPostId, bool isLiked)
         {
             SetLikeCalls.Add((blogPostId, isLiked));
-            return Task.FromResult(new LikeResultDto(1, isLiked));
+            return Task.FromResult(new LikeResultDto(LikeCount, isLiked));
         }
 
         public Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto) =>

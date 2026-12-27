@@ -289,10 +289,10 @@ public class ServerBlogPostWriteService(
             return new LikeResultDto(0, false);
 
         // Re-read the landed value so the returned count is accurate under concurrency.
-        int newCount = await writeDb.BlogPosts
+        int? newCount = await PostCommitCounter.ReadAsync(logger, nameof(BaseBlogPost.LikeCount), blogPostId, () => writeDb.BlogPosts
             .Where(b => b.BlogPostId == blogPostId)
             .Select(b => b.LikeCount)
-            .FirstOrDefaultAsync(); // none once the post is deleted
+            .FirstOrDefaultAsync()); // none once the post is deleted
 
         // No notification generated — anti-addictive design (BlogPostLike entity comment).
         return new LikeResultDto(newCount, isLiked);

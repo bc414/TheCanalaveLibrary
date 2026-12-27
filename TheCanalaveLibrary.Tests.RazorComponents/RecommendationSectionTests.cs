@@ -202,6 +202,20 @@ public class RecommendationSectionTests : BunitContext
     }
 
     [Fact]
+    public async Task RecommendationSection_ALikeStoredWithoutItsCount_KeepsTheCountShown()
+    {
+        _fakeService.SetGetForStoryResult([MakeRec(3) with { LikeCount = 3 }]);
+        _fakeService.SetLikeResult(new LikeResultDto(LikeCount: null, IsLiked: true));
+        IRenderedComponent<RecommendationSection> cut = Render<RecommendationSection>(p => p
+            .Add(c => c.StoryId, 1)
+            .Add(c => c.CurrentUserId, 77));
+
+        await cut.Find("[aria-label='Like recommendation']").ClickAsync(new());
+
+        cut.Find("[aria-label='Unlike recommendation']").TextContent.Trim().Should().Be("4");
+    }
+
+    [Fact]
     public async Task RecommendationSection_AnAcceptedLike_LeavesNoEarlierRefusal()
     {
         _fakeService.SetGetForStoryResult([MakeRec(3)]);
