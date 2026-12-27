@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0544
+next id: TA-0545
 
 ## Entries
 
@@ -1496,4 +1496,10 @@ next id: TA-0544
 - do: a moderator's Reinstate or Suspend on an account's page holds only for the standing the page showed, the status and a suspension's end; where another moderator has changed it since, nothing is stored, the moderator is told so and sees the account as it stands now, with the reason they typed kept, so that the next press acts on that
 - why: both name the member by id alone: Reinstate refuses only an account that is Active and lifts whatever else it finds, and Suspend refuses only a banned one and puts its own end in place of any other, so a colleague's newer and harder decision is undone by somebody who has not seen it; found on 2026-12-27 by TA-0539's correctness reviewer and finisher by reading, not run; older than that item
 - code: TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- added: 2026-12-27
+
+### TA-0544 · bug · An open page that nobody uses keeps its session going as its connection drops and comes back
+- do: a page that runs on the server and that nobody uses does not make its session last longer when its connection comes back by itself, whether it connects again or loads itself anew; a page that somebody opens, loads or comes back to still does, and a connection with an old stamp is still refused
+- why: Blazor connects again by itself with a request that carries the session's cookie, and where the server has dropped the circuit by then the page reloads itself; either renews the session, so on a computer left on, a page that nobody touches keeps the member signed in there for as long as its connection drops now and then; the connection seen on 2026-12-27 by TA-0541's correctness reviewer on the running app and by its finisher in a test, the reload by reading; older than that item, which has the page's own half-hourly question not make the session last longer
+- code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Components/ReconnectModal.razor.js
 - added: 2026-12-27
