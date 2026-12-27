@@ -682,6 +682,7 @@ public class StoryEditorPageTests : BunitContext
         _writes.Calls.Should().Equal([$"Upload:{StoryId}:image/png:{CoverBytes.Length}"],
             "the upload persists the cover itself; the page must not follow it with UpdateStoryAsync");
         cut.FindAll("button").Should().Contain(b => b.TextContent.Trim() == "Remove cover");
+        cut.Find("#story-cover-art").HasAttribute("data-stores-at-once").Should().BeTrue("a lost pick is not uploaded by itself later");
     }
 
     [Fact]
@@ -820,6 +821,7 @@ public class StoryEditorPageTests : BunitContext
 
         PickCover(cut);
         _writes.Calls.Should().BeEmpty("a new story has no id to attach a cover to yet");
+        cut.Find("#story-cover-art").HasAttribute("data-stores-at-once").Should().BeFalse("it is the form's, and a lost pick is sent again");
 
         await cut.Find("#story-title").ChangeAsync(new() { Value = "A brand new story" });
         await cut.Find("#story-short-description").ChangeAsync(new() { Value = "A short description" });

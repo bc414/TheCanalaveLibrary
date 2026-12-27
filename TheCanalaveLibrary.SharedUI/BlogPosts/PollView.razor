@@ -79,7 +79,7 @@
                             <input type="@(Poll.AllowMultiple ? "checkbox" : "radio")"
                                    name="poll-@Poll.PollId"
                                    checked="@Picked.Options.Contains(option.PollOptionId)"
-                                   @onchange="() => ToggleOption(option.PollOptionId)" />
+                                   @onchange="e => PickOption(option.PollOptionId, e.Value is not false)" />
                             <span class="min-w-0 truncate">@option.Text</span>
                         </label>
                     }
@@ -351,17 +351,12 @@
         SetLastShown();
     }
 
-    private void ToggleOption(int optionId)
+    // A radio button's change says "on", a tick box's whether it is ticked.
+    private void PickOption(int optionId, bool picked)
     {
-        if (Poll.AllowMultiple)
-        {
-            if (!Picked.Options.Remove(optionId)) Picked.Options.Add(optionId);
-        }
-        else
-        {
-            Picked.Options.Clear();
-            Picked.Options.Add(optionId);
-        }
+        if (!Poll.AllowMultiple) Picked.Options.Clear();
+        if (picked) Picked.Options.Add(optionId);
+        else Picked.Options.Remove(optionId);
     }
 
     private Task RetractVoteAsync() => VoteAsync([], Poll.AnonymityMode);

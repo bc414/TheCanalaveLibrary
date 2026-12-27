@@ -279,15 +279,17 @@ public class LostBrowserCallTests : BunitContext
 
     // ── What a page starts in the browser ─────────────────────────────────────────
 
-    [Fact]
-    public void AnEditorWhoseStartIsLost_IsStartedAgain()
+    [Theory]
+    [InlineData(typeof(EditorView), "canalaveEditor.start")]
+    [InlineData(typeof(LostChanges), "canalaveLostChanges.start")]
+    public void AScriptWhoseStartIsLost_IsStartedAgain(Type component, string start)
     {
         Services.AddSingleton<IJSRuntime>(_browser);
-        _browser.Lose("canalaveEditor.start");
+        _browser.Lose(start);
 
-        Render<EditorView>();
+        Render<DynamicComponent>(p => p.Add(c => c.Type, component));
 
-        SpinWait.SpinUntil(() => _browser.Calls("canalaveEditor.start") >= 3, BunitContext.DefaultWaitTimeout).Should().BeTrue();
+        SpinWait.SpinUntil(() => _browser.Calls(start) >= 3, BunitContext.DefaultWaitTimeout).Should().BeTrue();
     }
 
     [Fact]

@@ -88,6 +88,17 @@ What a page starts in the browser, and what `DeviceStore` reads and keeps, is ma
 again until it is answered, `InvokeUntilAnsweredAsync`, so its script has to stand being called twice, and
 the page shows what it has before it awaits one.
 
+## A field's change the circuit never hears
+
+An event is lost with the connection too, and Blazor does not send it again, while the field goes on showing
+what was typed or picked. So a field's last change is sent again once the connection is back, wherever the
+field is (`LostChanges`, `SharedUI/Layout/`). It can reach its handler twice that way, and stands for the
+changes before it: a field's `@onchange` or `@oninput` goes by what the event says the field shows, and never
+turns over what the page holds. `OnOffButtonTests` of the unit tests finds a tick box whose handler is not
+given the event. A control whose change is itself the save, as a notification setting's tick box or the profile
+picture's picker, carries `data-stores-at-once` and is not sent again, since a user's operation is made again by
+hand alone (`.claude/rules/layers/error-handling.md`); nothing finds a new one without it.
+
 ## The API error envelope
 
 Every `/api/*` failure — read or write, expected or not — is a bodied `ProblemDetails`, and every

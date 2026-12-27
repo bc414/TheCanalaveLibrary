@@ -26,7 +26,7 @@
                     @foreach (DiscoveryFilterRowDto row in mode.Rows)
                     {
                         <label class="flex items-center gap-2 cursor-pointer select-none">
-                            <input type="checkbox"
+                            <input type="checkbox" data-stores-at-once
                                    checked="@row.EffectiveValue"
                                    disabled="@Busy"
                                    class="rounded accent-(--color-mission)"

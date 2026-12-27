@@ -147,13 +147,28 @@ public class PollViewTests : BunitContext
         Services.AddSingleton(polls);
         IRenderedComponent<PollView> cut = Render<PollView>(p => p
             .Add(c => c.Poll, poll).Add(c => c.CurrentUserId, 5).Add(c => c.CanManage, true).Add(c => c.ShowArchiveToggle, true));
-        foreach (int id in clicked) cut.FindAll("input[name='poll-7']")[id - 70].Change(true);
+        foreach (int id in clicked) cut.FindAll("input[name='poll-7']")[id - 70].Change(id != 70); // Sinnoh's click unticks it
         if (hideClicked) HideMyName(cut).Change(true);
 
         await cut.FindButton(button).ClickAsync(new());
 
         cut.FindAll("input[name='poll-7']").Select(i => i.HasAttribute("checked")).Should().Equal(options.Select(ticked.Contains));
         HideMyName(cut).HasAttribute("checked").Should().BeTrue("it was picked, or not touched and stored so since");
+    }
+
+    // A circuit's browser sends a change again that it does not know to have arrived (lost-changes.js).
+    [Fact]
+    public void ATickThatArrivesTwice_StaysAsItIsShown()
+    {
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p
+            .Add(c => c.Poll, VotedPoll(70) with { AllowMultiple = true }).Add(c => c.CurrentUserId, 5));
+
+        foreach (bool ticked in new[] { true, false })
+        {
+            for (int i = 0; i < 2; i++) cut.FindAll("input[name='poll-7']")[1].Change(ticked);
+
+            cut.FindAll("input[name='poll-7']").Select(i => i.HasAttribute("checked")).Should().Equal(true, ticked);
+        }
     }
 
     [Fact]

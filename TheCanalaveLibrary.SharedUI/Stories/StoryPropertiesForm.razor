@@ -95,7 +95,7 @@
             </button>
         }
         <InputFile id="story-cover-art" OnChange="HandleCoverSelectedAsync" accept="image/jpeg,image/png,image/webp"
-                   disabled="@CoverControlsDisabled"
+                   disabled="@CoverControlsDisabled" data-stores-at-once="@CoverStoredAtOnce"
                    class="text-sm text-(--color-text-muted) file:mr-3 file:rounded-md file:border-0 file:bg-(--color-action) file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-(--color-text) file:transition-colors hover:file:bg-(--color-action-hover) disabled:cursor-not-allowed disabled:opacity-50" />
         @if (CoverUploadBusy)
         {
@@ -371,6 +371,9 @@
     /// holds it until the story is created (create mode) — the form never sees the result except
     /// through <c>ViewModel.CoverArtRelativeUrl</c>.</summary>
     [Parameter] public EventCallback<IBrowserFile> OnCoverSelected { get; set; }
+
+    /// <summary>True in edit mode: a pick lost with a circuit's connection is then not sent again (lost-changes.js).</summary>
+    [Parameter] public bool CoverStoredAtOnce { get; set; }
 
     /// <summary>True while the page uploads or removes a cover: the file picker, "Remove cover" and the
     /// submit are disabled and "Uploading…" shows. A cover call commits on its own, so a save must not

@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0086
+next id: DF-0087
 
 ## Entries
 
@@ -500,4 +500,10 @@ next id: DF-0086
 - default: an action pressed for what it does, as Archive or the Send of a new message, is carried out, and where the box still holds a text that is not sent the page stays, with the text in its box, and says what went through and why it stays; the box takes no typing from the press until it has been asked, one the browser does not hand over counts as holding a text, and an empty one, or one whose text is being sent, which a refusal gives back (DF-0032), keeps nobody; a press that is itself the wish to go elsewhere, as on a link or a notification, leaves the page whatever is typed there, also where it stores something first
 - why: a question before the action would have a member who has just written a new message give up one of the two texts, and would miss a reply that is refused while the action is on its way, while a page that stayed at a link would not do what was asked of it; nothing fails when a new action leaves a page with such a box on it
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, .claude/skills/canalave-conventions/error-handling.md
+- taken: 2026-12-27
+
+### DF-0086 · convention · What becomes of a field's change that a circuit's connection lost on its way
+- default: it is sent again once the connection is back, so a change can reach its handler twice, and the last stands for those before it: a handler goes by what the event says the field shows and never turns over what the page holds; a control whose change is itself the save is marked `data-stores-at-once` and left out
+- why: Blazor sends no lost event again while the field goes on showing what was typed, so the next save stored the form without it; a poll's ticks were turned over at each change, so one that came twice would have voted for what the page did not show; `OnOffButtonTests` of the unit tests finds a tick box whose handler is not given the event, and `LostChangesTests` holds the mark on the controls it lists, while nothing fails when a new handler is given the event and turns over all the same, or when a new control that saves at its change has no mark
+- code: TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/DiscoverySettingsForm.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.Tests.Unit/OnOffButtonTests.cs, TheCanalaveLibrary.Tests.Unit/LostChangesTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-27

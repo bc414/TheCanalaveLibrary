@@ -741,7 +741,7 @@ else
                     @* Bound, not an @onchange beside selected options: a refused move renders the same options as
                        before, so nothing would take the browser's own choice back. *@
                     int? currentFolder = currentFolders.Count == 0 ? null : currentFolders[0];
-                    <select aria-label="@($"Move {story.Title} to folder")"
+                    <select aria-label="@($"Move {story.Title} to folder")" data-stores-at-once
                             class="rounded border border-(--color-border) bg-(--color-surface) px-1 py-0.5 text-xs text-(--color-text) disabled:opacity-50"
                             disabled="@IsFiling(groupStoryId)"
                             @bind:get="currentFolder"

@@ -12,7 +12,9 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// asks that the press names something the markup named while it drew the button. It does not see what the handler then goes
 /// by, as with an arc's header in a chapter list, whose press names the arc and still turns over what the page holds, nor a
 /// button that says it by its color alone. <c>SecondPressTests</c> of the component tests presses each corrected one twice,
-/// and <c>UserStoryInteractionPanelTests</c> the story buttons. Tier: Unit.
+/// and <c>UserStoryInteractionPanelTests</c> the story buttons. A tick box says what it shows with the event, and a poll's
+/// turned over what the page held all the same, so a change that came twice, or that was lost, voted for what was not
+/// ticked (2026-12-27): its scan asks that the handler is given the event. Tier: Unit.
 /// </summary>
 public class OnOffButtonTests
 {
@@ -68,4 +70,25 @@ public class OnOffButtonTests
             if (press.Length > 0 && !namesOne) yield return press;
         }
     }
+
+    [Fact]
+    public void EveryTickBoxHandsOnWhatItShows() =>
+        UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
+            .SelectMany(f => TicksHandingNothingOn(f.Text).Select(handler => $"{f.Name} {handler}"))
+            .Should().BeEmpty("a tick that comes twice leaves the box as it is shown");
+
+    [Theory]
+    [InlineData("<input type=\"@(Poll.AllowMultiple ? \"checkbox\" : \"radio\")\" @onchange=\"() => ToggleOption(option.PollOptionId)\" />", true)]
+    [InlineData("<input type=\"checkbox\" @onchange=\"@(async () => await ToggleAsync())\" />", true)]
+    [InlineData("<input type=\"checkbox\" @onchange=\"Toggle\" /> @code { void Toggle() => _on = !_on; }", true)]
+    [InlineData("<input type=\"checkbox\" @onchange=\"SetOn\" /> @code { void SetOn(ChangeEventArgs e) => _on = (bool)e.Value!; }", false)]
+    [InlineData("<input type=\"checkbox\" @onchange=\"e => _on = (bool)e.Value!\" />", false)]
+    [InlineData("<input type=\"radio\" @onchange=\"() => _picked = option\" />", false)]
+    public void TheScanSeesATickBoxThatHandsNothingOn(string source, bool found) => TicksHandingNothingOn(source).Any().Should().Be(found);
+
+    // The handler of each tick box that is given nothing of the event: a lambda without it, or a method that takes nothing.
+    private static IEnumerable<string> TicksHandingNothingOn(string source) =>
+        Regex.Matches(source, @"<input\b[^<]*").Select(m => m.Value).Where(input => input.Contains("checkbox"))
+            .Select(input => Regex.Match(input, @"@onchange=""([^""]*)""").Groups[1].Value)
+            .Where(handler => handler.Contains("() =>") || handler.Length > 0 && Regex.IsMatch(source, $@"\b{Regex.Escape(handler)}\(\)"));
 }

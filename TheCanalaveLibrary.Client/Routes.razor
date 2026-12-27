@@ -26,6 +26,7 @@
             <ThemeContextProvider>
                 <ReaderDisplayProvider>
                     <UserActivityTracker />
+                    <LostChanges />
                     @* MainLayout keys the page's error boundary on this. Fixed and asked for, never a value that
                        changes: that would render the layout before AuthorizeRouteView has judged the new route,
                        the same fault as the markup auth cascade's above. *@

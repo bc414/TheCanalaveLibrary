@@ -123,6 +123,7 @@ else
                                      VerifiedPlatformIds="@((IReadOnlySet<short>)(VerifiedPlatformIds ?? []))"
                                      OnRequestLinkVerification="HandleRequestLinkVerification"
                                      OnCoverSelected="HandleCoverSelectedAsync"
+                                     CoverStoredAtOnce="@StoryId.HasValue"
                                      CoverUploadBusy="_coverUploadBusy"
                                      OtherWriteInFlight="@(_transitioning || _deleting)"
                                      OnRemoveCover="HandleRemoveCoverAsync"
