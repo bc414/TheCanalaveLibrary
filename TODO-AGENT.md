@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0530
+next id: TA-0531
 
 ## Entries
 
@@ -1491,4 +1491,10 @@ next id: TA-0530
 - why: a dialog closed and opened again while its first read is on its way makes a second one, and where the first brings the reasons and the second fails, the message stands under a form that works; found by TA-0379's second look on 2026-12-27, by reading, which that item's last correction allowed again
 - code: TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor
 - blocked: small, for the batch outside the run, 2026-12-27
+- added: 2026-12-27
+
+### TA-0530 · bug · A reply or an edit being typed in the comments closes when its comment has only moved
+- do: a reading again of the comments, after any action, accepted or refused, leaves the open reply or edit of a comment that has only moved, to the next page or, as a reply whose comment was deleted, to stand alone, open with what is typed in it, and shows it with its comment
+- why: each box is drawn with its comment, where the last read lists that one: a comment posted at the foot of the page while a reply to the page's last one is open pushes that one to the next page, and a comment deleted elsewhere leaves its replies standing alone, so the box closes and its text is given back in a dialog, to copy, while DF-0039 has an unsaved edit go only where what it names is gone; found by the reading of TA-0527's builder and finisher on 2026-12-27, not driven, older than that item, before which the text went without a word; left out of it since the read of one page does not say whether a comment it leaves out has moved or is gone; a reply to a comment that is gone is TA-0323's
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
 - added: 2026-12-27
