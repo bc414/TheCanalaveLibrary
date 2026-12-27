@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0542
+next id: TA-0544
 
 ## Entries
 
@@ -1502,4 +1502,16 @@ next id: TA-0542
 - do: a page that runs on the server ends, at its next half-hourly check at the latest, where its browser no longer holds the session, as after its cookies were cleared or the session has run out; a page whose browser holds it is not signed out for this, and an open page that nobody uses does not keep the session from running out
 - why: the check compares the account's stamp and asks the browser only where that has changed, and nothing tells the site that a cookie was cleared, as a log-out does since TA-0538; so whoever clears the browser's data on a shared computer leaves its open tabs acting as the member for as long as they are open, where the page in WebAssembly is refused at once; by reading by that item's builder on 2026-12-27, not run; older than that item
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs
+- added: 2026-12-27
+
+### TA-0542 · bug · Asking again for a lineage link or a credit takes away a refusal that the asker has not seen
+- do: a request for a lineage link or a credit over one that has been rejected or declined is stored only where the asker's page showed that refusal; where it did not, nothing is stored or sent, the asker is told that it was refused since, and the page shows it so, so that the next press asks again
+- why: both requests turn a Rejected or Declined row back to Pending whatever the page showed, so an author whose page still says Pending wipes an answer nobody has told them of, no notification being sent for either, and asks the same person again; over a row that is still Pending the same press is refused; seen on 2026-12-27 by TA-0539's correctness reviewer on the running app, both requests sent again through the API after the refusals were stored, the two forms by reading; older than that item, whose DF-0069 holds a member's answer to a moderator's rejection to the same
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryLineageWriteService.cs, TheCanalaveLibrary.Core/Stories/CreateStoryLineageDto.cs, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.Server/Collaboration/ServerStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Core/Collaboration/CreateStoryAcknowledgmentDto.cs, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor
+- added: 2026-12-27
+
+### TA-0543 · bug · Reinstate lifts a ban, and Suspend shortens a suspension, that another moderator has set since the page was read
+- do: a moderator's Reinstate or Suspend on an account's page holds only for the standing the page showed, the status and a suspension's end; where another moderator has changed it since, nothing is stored, the moderator is told so and sees the account as it stands now, with the reason they typed kept, so that the next press acts on that
+- why: both name the member by id alone: Reinstate refuses only an account that is Active and lifts whatever else it finds, and Suspend refuses only a banned one and puts its own end in place of any other, so a colleague's newer and harder decision is undone by somebody who has not seen it; found on 2026-12-27 by TA-0539's correctness reviewer and finisher by reading, not run; older than that item
+- code: TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - added: 2026-12-27
