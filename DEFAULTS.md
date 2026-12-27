@@ -448,12 +448,6 @@ next id: DF-0084
 - code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor
 - taken: 2026-12-26
 
-### DF-0076 · convention · When a hard delete lowers the counts that what it deletes stood in
-- default: right after its commit, whoever deletes: every row that goes comes off each count it stood in, a member's or, as a deleted account's likes do, that of content which stays; only what the counter ruling lets fall without code, and a counter that nothing but the daily recompute fills, waits for that recompute
-- why: until then a profile counts what is gone, beside a list without it, and what a deleted account liked shows a like more than it has; `DeletedContentCounterTests` names every counter of what goes with an account, but for other deletes `UncountedWriteTests` finds only a method that moves no count at all for a member's row, not one that moves some, nor a row counted for content alone
-- code: TheCanalaveLibrary.Server/Profiles/DeletedContentCounters.cs, TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Tests.Unit/UncountedWriteTests.cs, TheCanalaveLibrary.Tests.Integration/DeletedContentCounterTests.cs
-- taken: 2026-12-27
-
 ### DF-0077 · unseen · Whether a page is left though what is typed in its long form could not be kept on the device
 - default: by a link or a step back it is, with a line in the log and no word to the member; a press that stores something and leads away without saving the form stores nothing and stays, and says why
 - why: a device that refuses one backup refuses the next, so a page that waited for one would hold its author there at every link, while such a press can be made again once the form is saved; the cost is that on such a device, or on a circuit whose browser does not answer in time, what was typed and not saved goes with the page and nobody is told

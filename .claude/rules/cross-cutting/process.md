@@ -40,6 +40,9 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   no bug is left, which a list that grows may never reach, and working what people meet first throughout,
   which would leave to the live site the faults that are hardest to see and to report, were put to him and
   not taken (chosen 2026-12-24).
+- **What puts itself right within a day and loses nothing is an improvement and is worked last,** however many places
+  show it: a deleted story still counted on a profile until the nightly recount was fixed among the bugs that lose what
+  people type (typed 2026-12-27: "it's an already built improvement. It just had the wrong priority.").
 - **A bug may be left unfixed for who causes it and whom it harms, never for being rare or small:** the
   three conditions are the expansion skill's (chosen 2026-12-22).
 - **What a person meets in normal use, and what they meet when something goes wrong around them, a slow

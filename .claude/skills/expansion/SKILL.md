@@ -10,7 +10,8 @@ built; this file adds how TCL runs the pass.
 
 - **The queue:** the corrective work comes first, from one running list. A triage groups the open bugs
   by root cause, orders the groups, what can lose or expose data first and then foundations first, and
-  finds the same mistake's other places. A bug found meanwhile is written down and comes after those in
+  finds the same mistake's other places. What puts itself right within a day and loses nothing, as a
+  number that a nightly pass corrects, goes last of all. A bug found meanwhile is written down and comes after those in
   order, unless it can lose or corrupt stored data or expose private content: that one is worked next.
   Once enough have come in, all are triaged anew. When no bug is left, a use pass checks the fixed site
   before the rulings, features and polish follow in the plugin's kind order, and another use pass ends
@@ -53,7 +54,13 @@ built; this file adds how TCL runs the pass.
   new code would have to change with it; where the purpose or the design differs, write the new
   code apart. A reviewer flags a change that re-creates what the code already has for the same
   reason, and never asks to merge code whose decisions differ.
-- **Nothing waits for Brian.** An entry needing what no default can answer, because it is
+- **A fix that goes against a choice of Brian's is not built,** wherever that choice is on record: a rule file, a
+  comment or a convention that names it as his, an answer of his in a commit or an old doc. The entry gets
+  `blocked: goes against Brian's choice of <what, when, where it is on record>, <date>` and the outcome's note
+  says so, for the session to put it to him; that the choice's reason seems to have fallen goes into the
+  line and is his to judge. An item that can be done without going against it is done so (incident
+  2026-12-27: a fix of the counts on profiles overturned his pick of 2026-08-08, which only its commit said).
+- **Nothing else waits for Brian.** An entry needing what no default can answer, because it is
   outward-facing, irreversible, legal or costs money, gets `blocked:` naming the `TODO-OWNER.md`
   entry that tracks what it needs, in one commit; when none tracks it, that commit adds one, of the
   kind it needs (`decide`, `check` or `task`).
