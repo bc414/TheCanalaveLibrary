@@ -48,7 +48,7 @@ public class AnonPrefsTests
         AnonPrefs.Read(RequestWithCookie(null)).Mature = true;
 
         DefaultHttpContext later = new();
-        ServerActiveUserContext viewer = new(new HttpContextAccessor { HttpContext = later }, new ServerAuthenticationStateProvider(), null!);
+        ServerActiveUserContext viewer = new(new HttpContextAccessor { HttpContext = later }, new ServerAuthenticationStateProvider(), null!, null!);
 
         viewer.IsAuthenticated.Should().BeFalse();
         viewer.ShowMatureContent.Should().BeFalse();

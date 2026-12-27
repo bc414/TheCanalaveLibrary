@@ -36,6 +36,8 @@ public class ServerUserProfileReadService(
 
     public async Task<ProfileHeaderDto?> GetProfileHeaderAsync(int userId, bool includePrivate)
     {
+        // Never on the page's word alone: one that is still open on a circuit takes its viewer for the owner after a log-out.
+        includePrivate &= activeUser.UserId == userId;
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
 
         var row = await readDb.Users

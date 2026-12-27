@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.SharedUI;
 
 namespace TheCanalaveLibrary.Server;
 
@@ -28,8 +29,8 @@ namespace TheCanalaveLibrary.Server;
 /// past, sign-in is allowed again — this method does not write back to <c>AccountStatus</c> (no lazy
 /// restore at the choke point); the row keeps reading <c>Suspended</c> until a moderator changes it.</para>
 ///
-/// <para><b>Active sessions are only kept from renewal here</b> (<c>RefreshSignInAsync</c>). Ending an
-/// already-open session when a user is Suspended/Banned is a separate mechanism: a security-stamp bump in
+/// <para><b>A Suspended/Banned user's open sessions are only kept from renewal here</b>
+/// (<c>RefreshSignInAsync</c>). What ends them is a separate mechanism: a security-stamp bump in
 /// <c>ServerModerationWriteService.ApplyAccountActionAsync</c>, which two checks compare every 30 minutes, the
 /// cookie's by Identity's own <c>SecurityStampValidator</c> and a circuit's by
 /// <c>IdentityRevalidatingAuthenticationStateProvider</c>; the account pages compare it at every request. See
@@ -45,7 +46,7 @@ public class CanalaveSignInManager(
     IUserConfirmation<User> confirmation,
     IUserStore<User> store,
     IOptions<AntiforgeryOptions> antiforgery,
-    IMemoryCache renewedForms)
+    IMemoryCache memory)
     : SignInManager<User>(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
 {
     public override async Task<bool> CanSignInAsync(User user) =>
@@ -94,7 +95,7 @@ public class CanalaveSignInManager(
 
         string? live = StampBeforeChanges(user);
         return principal.FindFirstValue(Options.ClaimsIdentity.SecurityStampClaimType) == live
-            || (await FormTokenAsync() is { } form && renewedForms.Get<string>(form) == live)
+            || (await FormTokenAsync() is { } form && memory.Get<string>(form) == live)
                 ? user
                 : null;
     }
@@ -110,7 +111,7 @@ public class CanalaveSignInManager(
 
         // For as long as the old cookie can pass for signed in: until its next stamp check.
         if (user.SecurityStamp != StampBeforeChanges(user) && await FormTokenAsync() is { } form)
-            renewedForms.Set(form, user.SecurityStamp, TimeSpan.FromMinutes(30));
+            memory.Set(form, user.SecurityStamp, TimeSpan.FromMinutes(30));
         await base.RefreshSignInAsync(user);
     }
 
@@ -125,24 +126,31 @@ public class CanalaveSignInManager(
     /// <summary>
     /// Every sign-in and every <c>RefreshSignInAsync</c> writes its session cookie here, and that one and
     /// <c>SignInAsync</c> do not ask before whether the account may sign in. A suspended or banned member gets none,
-    /// and one they hold is left as it is.
+    /// and one they hold is left as it is. The browser's session goes on where it is the member's own, and any other
+    /// member's ends.
     /// </summary>
     public override async Task SignInWithClaimsAsync(
         User user, AuthenticationProperties? authenticationProperties, IEnumerable<Claim> additionalClaims)
     {
         if (!await CanSignInAsync(user)) return;
 
-        await base.SignInWithClaimsAsync(user, authenticationProperties, additionalClaims);
+        ClaimsPrincipal held = Context.User; // the sign-in puts its own there
+        bool goesOn = held.GetUserId() == user.Id;
+        await base.SignInWithClaimsAsync(user, authenticationProperties,
+            [.. additionalClaims, EndedSessions.IdOf(goesOn ? held : null)]);
+        if (!goesOn) memory.End(held);
         Store.Leave(user);
     }
 
     /// <summary>
     /// Stores the account as it is, with a new concurrency stamp: a form answered before, sent again after this, would
-    /// otherwise be given its answer with the session in it (<see cref="SentAgainMiddleware"/>).
+    /// otherwise be given its answer with the session in it (<see cref="SentAgainMiddleware"/>). The session ends for the
+    /// pages that the browser has open, too.
     /// </summary>
     public override async Task SignOutAsync()
     {
         if (await UserManager.GetUserAsync(Context.User) is { } user) await Store.UpdateAsync(user);
         await base.SignOutAsync();
+        memory.End(Context.User);
     }
 }

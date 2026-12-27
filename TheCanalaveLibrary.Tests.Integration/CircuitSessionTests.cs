@@ -1,11 +1,17 @@
+using System.Net;
 using System.Security.Claims;
 using FluentAssertions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -15,7 +21,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// A page that runs on the server ends with the session's cookie, though its circuit never sees that: within the half hour
 /// of the change that ends the session, however late in it the page was opened, and not where the session has changed the
-/// password itself. The circuit is stood in for by what it has of the sign-in. Tier: Integration.
+/// password itself; and at once where its browser has logged out. The circuit is stood in for by what it has of the sign-in.
+/// Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
 public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTests.CookieHost host)
@@ -75,6 +82,55 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         ownPage.Answers.Should().Be(1);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // without a log-out before
+    public async Task ALogOut_HasTheOpenPagesOfItsBrowserRefuseAtOnce_AndSignsThemOutAsTheyAreLeft_AndNoOtherBrowsers(bool bySomeoneElsesLogin)
+    {
+        int userId = await SeedUserAsync("leaving");
+        int nextId = await SeedUserAsync("next");
+        using SessionRenewalTests.Browser own = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        using SessionRenewalTests.Browser other = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        // It is one session, however often its claims are made anew.
+        using Page first = Open(own.Session(), own, secondsUntilDue: 600);
+        string? claimsMadeAt = own.Claim(ApplicationUserClaimsPrincipalFactory.MadeAt);
+        (await RefusedAccountChangeTests.SubmitAsync(own.Client, "/Account/Manage", "profile", new() { ["Input.PhoneNumber"] = "" })).Dispose();
+        own.Claim(ApplicationUserClaimsPrincipalFactory.MadeAt).Should().NotBe(claimsMadeAt);
+        using Page renewed = Open(own.Session(), own, secondsUntilDue: 600);
+        await PassTheStampCheckAsync(own);
+        using Page rechecked = Open(own.Session(), own, secondsUntilDue: 600);
+        await SessionRenewalTests.LogInAsync(own, userId);
+        using Page again = Open(own.Session(), own, secondsUntilDue: 600), others = Open(other.Session(), other, secondsUntilDue: 600);
+        using SessionRenewalTests.Browser givenUp = SessionRenewalTests.Open(host.Factory);
+        givenUp.Cookies.Container.Add(own.Client.BaseAddress!, own.Cookies.Container.GetCookies(own.Client.BaseAddress!));
+        Page[] pages = [first, renewed, rechecked, again];
+        pages.Should().AllSatisfy(page => page.Member.RequireUserId().Should().Be(userId));
+
+        if (bySomeoneElsesLogin) await SessionRenewalTests.LogInAsync(own, nextId);
+        else (await RefusedAccountChangeTests.SubmitAsync(own.Client, "/Account/Manage", null, new() { ["returnUrl"] = "" }, sendTo: "/Account/Logout")).Dispose();
+
+        foreach (Page page in pages)
+        {
+            FluentActions.Invoking(() => page.Member.RequireUserId()).Should().Throw<SessionExpiredException>();
+            page.IsSignedOut.Should().BeFalse("what is typed in it would go with it");
+            page.GoOn();
+            page.IsSignedOut.Should().BeTrue();
+            page.Member.SessionEnded.Should().BeTrue();
+        }
+        others.GoOn();
+        others.IsSignedOut.Should().BeFalse();
+        others.Member.RequireUserId().Should().Be(userId);
+
+        // One that was still connecting, and that nobody touches.
+        using Page late = Open(givenUp.Session(), own);
+        late.Member.SessionEnded.Should().BeTrue();
+        await late.EndedAsync();
+        late.Answers.Should().Be(0);
+
+        (await givenUp.Client.GetStringAsync("/Account/SessionStamp")).Should().BeEmpty("the cookie is still sent where the answer was dropped");
+        (await other.Client.GetStringAsync("/Account/SessionStamp")).Should().NotBeEmpty();
+    }
+
     [Fact]
     public async Task WhatOnlyAnAuthorMayOpenOrChange_SaysThatTheSessionHasEnded_NotThatItIsNotTheirs()
     {
@@ -101,6 +157,7 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         foreach (Func<Task> act in new Func<Task>[]
                  {
                      () => stories.GetStoryForEditAsync(storyId),
+                     () => stories.GetListingsByIdsAsync([storyId], personalScope: true),
                      () => services.GetRequiredService<IChapterReadService>().GetChapterForEditAsync(contentId),
                      () => services.GetRequiredService<IBlogPostReadService>().GetForEditAsync(postId),
                      () => storyWrites.UpdateStoryAsync(edit),
@@ -108,6 +165,67 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
                      () => polls.ClosePollAsync(pollId),
                  })
             await act.Should().ThrowAsync<SessionExpiredException>();
+    }
+
+    [Fact]
+    public async Task WhatAMemberHas_IsNotSaidToBeNoneOrGone_OnAPageStillOpen_AndAStrangerIsToldAsBefore()
+    {
+        SetActiveUser(await SeedUserAsync("owner"));
+        using IServiceScope scope = Factory.Services.CreateScope();
+        IServiceProvider services = scope.ServiceProvider;
+        ICustomListWriteService lists = services.GetRequiredService<ICustomListWriteService>();
+        int listId = await lists.CreateListAsync("Mine", isPublic: false);
+        int publicListId = await lists.CreateListAsync("For all", isPublic: true);
+        INotificationReadService notifications = services.GetRequiredService<INotificationReadService>();
+        ISavedTagSelectionReadService selections = services.GetRequiredService<ISavedTagSelectionReadService>();
+        IExternalVerificationReadService accounts = services.GetRequiredService<IExternalVerificationReadService>();
+        Func<Task>[] reads =
+        [
+            () => notifications.GetFeedAsync(1, 10, NotificationFeedOrder.OldestUnreadFirst),
+            () => lists.GetMyListMembershipsAsync(1),
+            () => lists.GetListDetailAsync(listId),
+            () => lists.GetListStoryIdsAsync(listId, CustomListSortEnum.TitleAsc),
+            () => selections.GetMySelectionsAsync(SavedTagSelectionSortEnum.NicknameAsc),
+            () => selections.GetSelectionDetailAsync(1),
+            () => accounts.GetMyExternalAccountsAsync(),
+        ];
+
+        SetActiveUser(FakeActiveUserContext.Anonymous());
+        foreach (Func<Task> read in reads) await read.Should().NotThrowAsync();
+
+        Factory.Services.GetRequiredService<FakeActiveUserContext>().SessionEnded = true;
+        foreach (Func<Task> read in reads) await read.Should().ThrowAsync<SessionExpiredException>();
+        (await lists.GetListDetailAsync(publicListId)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task APrivateProfile_IsNotReadForAPageThatStillTakesItsViewerForTheOwner()
+    {
+        int userId = await SeedUserAsync("private");
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext writeDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await writeDb.Users.FindAsync(userId))!.PrivacySettings.ProfileVisibility = ProfileVisibility.Private;
+        await writeDb.SaveChangesAsync();
+        IUserProfileReadService profiles = scope.ServiceProvider.GetRequiredService<IUserProfileReadService>();
+
+        SetActiveUser(userId);
+        (await profiles.GetProfileHeaderAsync(userId, includePrivate: true)).Should().NotBeNull();
+        SetActiveUser(FakeActiveUserContext.Anonymous());
+        (await profiles.GetProfileHeaderAsync(userId, includePrivate: true)).Should().BeNull();
+    }
+
+    /// <summary>Has the site check the browser's cookie, as it does half an hour after the last time.</summary>
+    private static async Task PassTheStampCheckAsync(SessionRenewalTests.Browser browser)
+    {
+        CookieAuthenticationOptions options = browser.Factory.Services
+            .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ApplicationScheme);
+        Cookie held = browser.Cookies.Container.GetCookies(browser.Client.BaseAddress!)[options.Cookie.Name!]!;
+        AuthenticationTicket ticket = options.TicketDataFormat.Unprotect(held.Value)!;
+        ticket.Properties.IssuedUtc = DateTimeOffset.UtcNow.AddMinutes(-31);
+        held.Value = options.TicketDataFormat.Protect(ticket);
+        string? before = browser.Claim(ApplicationUserClaimsPrincipalFactory.MadeAt);
+        (await browser.Client.GetAsync("/")).Dispose();
+        browser.Claim(ApplicationUserClaimsPrincipalFactory.MadeAt).Should().NotBe(before);
     }
 
     /// <summary>A page in <paramref name="browser"/> whose circuit was given <paramref name="session"/> as it opened, some
@@ -131,6 +249,7 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         private readonly AuthenticationStateProvider _signIn;
         private readonly BrowserCalls _browser;
         private readonly TaskCompletionSource _ended = new();
+        private readonly Address _address = new();
 
         public Page(IServiceScope circuit, ClaimsPrincipal session, BrowserCalls browser)
         {
@@ -141,18 +260,26 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
                 services, services.GetRequiredService<AuthenticationStateProvider>().GetType(), browser);
             // The request a circuit is connected by stays with it for as long as the connection does.
             HttpContextAccessor connection = new() { HttpContext = new DefaultHttpContext { User = session } };
-            Member = new ServerActiveUserContext(connection, _signIn, services.GetRequiredService<SavedClaims>());
+            Member = new ServerActiveUserContext(
+                connection, _signIn, services.GetRequiredService<SavedClaims>(), services.GetRequiredService<IMemoryCache>());
             ((IHostEnvironmentAuthenticationStateProvider)_signIn).SetAuthenticationState(Task.FromResult(new AuthenticationState(session)));
             _signIn.AuthenticationStateChanged += state =>
             {
                 if (state.Result.User.Identity?.IsAuthenticated is not true) _ended.SetResult();
             };
+            Type following = services.GetServices<CircuitHandler>().OfType<EndedSessionCircuitHandler>().Single().GetType();
+            ((CircuitHandler)ActivatorUtilities.CreateInstance(services, following, _signIn, _address)).OnCircuitOpenedAsync(null!, default);
         }
 
         /// <summary>Whom the page's services save for.</summary>
         public IActiveUserContext Member { get; }
 
         public Task EndedAsync() => _ended.Task.WaitAsync(Limit);
+
+        public bool IsSignedOut => _ended.Task.IsCompleted;
+
+        /// <summary>Follows a link on the page.</summary>
+        public void GoOn() => _address.NavigateTo("/groups");
 
         public Task AnsweredAsync() => _browser.Answered.Task.WaitAsync(Limit);
 
@@ -163,6 +290,17 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         {
             ((IDisposable)_signIn).Dispose();
             _circuit.Dispose();
+        }
+    }
+
+    private sealed class Address : NavigationManager
+    {
+        public Address() => Initialize("https://localhost/", "https://localhost/");
+
+        protected override void NavigateToCore(string uri, NavigationOptions options)
+        {
+            Uri = ToAbsoluteUri(uri).ToString();
+            NotifyLocationChanged(isInterceptedLink: false);
         }
     }
 

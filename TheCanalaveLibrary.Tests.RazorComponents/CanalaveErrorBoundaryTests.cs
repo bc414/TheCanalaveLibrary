@@ -93,6 +93,28 @@ public class CanalaveErrorBoundaryTests : BunitContext
         _logs.Entries.Should().BeEmpty();
     }
 
+    private sealed class SessionExpiredChild : ComponentBase
+    {
+        protected override void OnParametersSet() => throw new SessionExpiredException();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASessionThatHasEnded_IsSaidWithALinkToSignIn_AndIsNoError(bool compact)
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("/bookshelves/favorites");
+
+        IRenderedComponent<CanalaveErrorBoundary> cut = Render<CanalaveErrorBoundary>(p => p
+            .Add(b => b.Compact, compact)
+            .AddChildContent<SessionExpiredChild>());
+
+        cut.Find("[role='alert']").TextContent.Should().Contain("Your session has expired");
+        cut.Find("a").GetAttribute("href").Should().Be("/Account/Login?ReturnUrl=%2Fbookshelves%2Ffavorites");
+        cut.Markup.Should().NotContain("Something went wrong").And.NotContain("This section hit an error");
+        _logs.Entries.Should().BeEmpty();
+    }
+
     [Fact]
     public void HealthyChild_RendersNormally_NoFallback()
     {

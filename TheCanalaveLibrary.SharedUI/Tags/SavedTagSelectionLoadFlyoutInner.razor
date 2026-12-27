@@ -61,7 +61,7 @@
                     else if (FilteredSelections.Count == 0)
                     {
                         <p class="text-sm text-(--color-text-muted)">
-                            @(_selections.Count == 0 ? "No saved tag selections yet." : "No matches.")
+                            @(_selections.Count > 0 ? "No matches." : _loadError is null ? "No saved tag selections yet." : null)
                         </p>
                     }
                     else

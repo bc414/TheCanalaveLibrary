@@ -293,6 +293,8 @@ public class ServerStoryReadService(
     // stories, hydrate unfiltered so their M entries stay visible and manageable).
     private async Task<StoryListingDto[]> GetListingsByIdsCoreAsync(IReadOnlyList<int> storyIds, bool personalScope)
     {
+        // A page that is still open after a log-out in another tab holds the ids of its member's shelf.
+        if (personalScope && ActiveUser.SessionEnded) throw new SessionExpiredException();
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
 
         IQueryable<Story> root = readDb.Stories.Where(s => storyIds.Contains(s.StoryId));

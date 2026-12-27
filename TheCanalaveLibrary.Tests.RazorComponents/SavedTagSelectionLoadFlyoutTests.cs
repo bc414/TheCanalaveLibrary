@@ -229,5 +229,6 @@ public class SavedTagSelectionLoadFlyoutTests : BunitContext
 
         cut.Find("[role='alert']").TextContent.Should().Contain(new SessionExpiredException().Message);
         cut.FindAll("a").Should().Contain(a => a.TextContent.Trim() == "Sign in");
+        cut.Markup.Should().NotContain("No saved tag selections yet.", "no read has said so");
     }
 }

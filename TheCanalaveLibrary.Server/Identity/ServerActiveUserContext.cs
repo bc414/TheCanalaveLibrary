@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Memory;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -41,28 +42,40 @@ public class ServerActiveUserContext : IActiveUserContext
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly AuthenticationStateProvider _authenticationStateProvider;
     private readonly SavedClaims _savedClaims;
+    private readonly IMemoryCache _sessions;
     private ClaimsPrincipal? _principal;
+    private bool _wasSignedIn;
     private AnonPrefs? _anonPrefs;
 
     public ServerActiveUserContext(
         IHttpContextAccessor httpContextAccessor,
         AuthenticationStateProvider authenticationStateProvider,
-        SavedClaims savedClaims)
+        SavedClaims savedClaims,
+        IMemoryCache sessions)
     {
         _httpContextAccessor = httpContextAccessor;
         _authenticationStateProvider = authenticationStateProvider;
         _savedClaims = savedClaims;
+        _sessions = sessions;
         // A circuit's sign-in changes while it is open: it ends with the session, and a browser that connects again brings
         // the one it has by then. Left on the first, the services would go on saving for a member the page has signed out.
         authenticationStateProvider.AuthenticationStateChanged += state =>
         {
-            bool wasSignedIn = IsAuthenticated || SessionEnded;
+            if (IsAuthenticated) _wasSignedIn = true;
             _principal = state.GetAwaiter().GetResult().User;
-            SessionEnded = wasSignedIn && !IsAuthenticated;
         };
     }
 
-    private ClaimsPrincipal Principal => _principal ??= ResolvePrincipal(_httpContextAccessor, _authenticationStateProvider);
+    private ClaimsPrincipal Principal
+    {
+        get
+        {
+            _principal ??= ResolvePrincipal(_httpContextAccessor, _authenticationStateProvider);
+            // Asked every time: a log-out in another tab changes nothing on the circuit of this one, which announces it later.
+            if (_sessions.HasEnded(_principal)) (_principal, _wasSignedIn) = (new(new ClaimsIdentity()), true);
+            return _principal;
+        }
+    }
 
     // Anonymous prefs cookie (WU-AccessGate) — same lazy-once discipline as Principal: never read
     // in the constructor (the SecurityStampValidator early-capture hazard in the type doc comment
@@ -74,7 +87,7 @@ public class ServerActiveUserContext : IActiveUserContext
 
     public bool IsAuthenticated => Principal.Identity?.IsAuthenticated ?? false;
 
-    public bool SessionEnded { get; private set; }
+    public bool SessionEnded => !IsAuthenticated && _wasSignedIn;
 
     public int? UserId =>
         IsAuthenticated && int.TryParse(Principal.FindFirstValue(ClaimTypes.NameIdentifier), out int id)

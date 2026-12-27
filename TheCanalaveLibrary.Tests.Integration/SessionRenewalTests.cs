@@ -199,12 +199,18 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
     internal static async Task<Browser> SignInAsync(WebApplicationFactory<Program> factory, int userId)
     {
         Browser browser = Open(factory);
-        using IServiceScope scope = factory.Services.CreateScope();
+        await LogInAsync(browser, userId);
+        return browser;
+    }
+
+    /// <summary>Signs the member in on the login page, whoever the browser's session is.</summary>
+    internal static async Task LogInAsync(Browser browser, int userId)
+    {
+        using IServiceScope scope = browser.Factory.Services.CreateScope();
         string email = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.FindAsync(userId))!.Email!;
         using HttpResponseMessage signedIn = await RefusedAccountChangeTests.SubmitAsync(browser.Client, "/Account/Login", "login",
             new() { ["Input.Email"] = email, ["Input.Password"] = Password });
         signedIn.StatusCode.Should().Be(HttpStatusCode.Redirect);
-        return browser;
     }
 
     internal static Browser Open(WebApplicationFactory<Program> factory)

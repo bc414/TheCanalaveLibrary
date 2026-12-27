@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using TheCanalaveLibrary.Core;
@@ -18,7 +19,8 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     IServiceScopeFactory scopeFactory,
     IJSRuntime browser,
     IOptions<IdentityOptions> options,
-    IOptions<SecurityStampValidatorOptions> stampCheck)
+    IOptions<SecurityStampValidatorOptions> stampCheck,
+    IMemoryCache sessions)
     : RevalidatingServerAuthenticationStateProvider(loggerFactory)
 {
     // The sign-in that has had its first check. A connection made anew brings another.
@@ -45,6 +47,8 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
         AuthenticationState authenticationState, CancellationToken cancellationToken)
     {
         _checked = authenticationState.User;
+        if (sessions.HasEnded(authenticationState.User)) return false;
+
         string stamp;
         // Get the user manager from a new scope to ensure it fetches fresh data
         await using (AsyncServiceScope scope = scopeFactory.CreateAsyncScope())

@@ -31,6 +31,8 @@ public class ServerExternalVerificationReadService(
 
     public async Task<IReadOnlyList<ExternalAccountDto>> GetMyExternalAccountsAsync()
     {
+        // The settings are still open after a log-out in another tab, and would show the member's accounts as none.
+        if (ActiveUser.SessionEnded) throw new SessionExpiredException();
         if (ActiveUser.UserId is not int userId) return [];
 
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();

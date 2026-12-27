@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using TheCanalaveLibrary.Server;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
@@ -102,6 +103,7 @@ builder.Services.AddScoped<ExternalLoginRegistrationService>();
 // Scoped "who is the current viewer" companion to User — settled WU12. Must be registered before the
 // DbContexts below resolve it as a constructor dependency for the content-rating query filter.
 builder.Services.AddScoped<IActiveUserContext, ServerActiveUserContext>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, EndedSessionCircuitHandler>();
 
 // Telemetry correlation at the circuit dispatch boundary (WU-Observability): logger scope
 // (CircuitId/UserId) + canalave.user.id trace tag around every inbound circuit activity.
@@ -182,9 +184,16 @@ builder.Services.ConfigureApplicationCookie(options =>
     // to sign in again.
     options.Events.OnValidatePrincipal = async context =>
     {
+        HttpContext http = context.HttpContext;
+        // Logged out, but the browser dropped the answer that takes the cookie away, or this is a copy of it.
+        if (http.RequestServices.GetRequiredService<IMemoryCache>().HasEnded(context.Principal))
+        {
+            context.RejectPrincipal();
+            return;
+        }
+
         await SecurityStampValidator.ValidatePrincipalAsync(context);
 
-        HttpContext http = context.HttpContext;
         // The page that asks to sign in is a second run of the refused request, under another path.
         PathString path = http.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath ?? http.Request.Path;
         // The passkey options too, or the member's device would keep a passkey that the page then refuses.
@@ -270,7 +279,13 @@ builder.Services.AddIdentityCore<User>(options =>
     // AccountStatus (Suspended/Banned) at the one choke point every sign-in path
     // (password/passkey/2FA/external) shares — WU38a, security.md "Account-Status Enforcement".
     .AddSignInManager<CanalaveSignInManager>();
-builder.Services.AddMemoryCache(); // CanalaveSignInManager.RefreshSignInAsync, SentAgainMiddleware
+// The stamp check makes a session's claims anew.
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.OnRefreshingPrincipal = context =>
+{
+    context.NewPrincipal!.Identities.First().AddClaim(EndedSessions.IdOf(context.CurrentPrincipal));
+    return Task.CompletedTask;
+});
+builder.Services.AddMemoryCache(); // CanalaveSignInManager.RefreshSignInAsync, SentAgainMiddleware, EndedSessions
 builder.Services.AddSingleton<SavedClaims>();
 
 // Override the default IUserClaimsPrincipalFactory<User> (registered above via AddRoles, TryAddScoped)

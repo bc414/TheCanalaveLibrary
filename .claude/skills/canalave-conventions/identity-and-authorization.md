@@ -27,10 +27,13 @@ guards"). Code calls the extension and never checks inline: on a circuit whose s
 The two fanon adoption reads, both self-scoped "My" reads, answer an anonymous caller 403. An ownership check
 compares the owner with the guard's id, never with `UserId`: an anonymous caller would pass it where the owner is gone.
 
-**A circuit's viewer can change while its page is open:** the page's stamp check ends the sign-in, and a browser
-that connects again brings the one it holds by then (`security.md` "Account-Status Enforcement").
-`ServerActiveUserContext` follows both, and its `SessionEnded` tells such a viewer from one who never signed in. So a
-service that lives as long as the circuit asks it at each call and keeps no viewer's id in a field.
+**A circuit's viewer can change while its page is open:** the page's stamp check ends the sign-in, a log-out in
+another tab ends it at once, and a browser that connects again brings the one it holds by then (`security.md`
+"Account-Status Enforcement"). `ServerActiveUserContext` follows all three, and its `SessionEnded` tells such a viewer
+from one who never signed in. So a service that lives as long as the circuit asks it at each call and keeps no viewer's
+id in a field. After a log-out the page itself still takes its viewer for the member until it is left, so a flag that a
+page passes, such as `includePrivate`, never decides alone what a service reads, and a read of the viewer's own data
+that a press on it asks for throws `SessionExpiredException` where `SessionEnded`: an empty answer says that they have none.
 
 **What stays out, deliberately:** display name/avatar URL (presentation — comes via `UserCardDto` per
 view); `ReaderDisplaySettings` (already a separate cascading slim bag, a UI-layer concern — see

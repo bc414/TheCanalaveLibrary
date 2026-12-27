@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -95,7 +96,8 @@ public sealed class SavedClaimsTests(PostgresFixture postgres, SavedClaimsTests.
         anothers.ShowMatureContent.Should().Be(!mature);
 
         ServerActiveUserContext CircuitOf(int id) => new(
-            new HttpContextAccessor(), new Circuit(id, !mature), Factory.Services.GetRequiredService<SavedClaims>());
+            new HttpContextAccessor(), new Circuit(id, !mature), Factory.Services.GetRequiredService<SavedClaims>(),
+            Factory.Services.GetRequiredService<IMemoryCache>());
     }
 
     [Fact]

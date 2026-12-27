@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Testing;
+using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
 
 namespace TheCanalaveLibrary.Tests.Unit;
@@ -84,6 +85,25 @@ public class ApiExceptionHandlerTests
         doc.RootElement.GetProperty("status").GetInt32().Should().Be(status);
         doc.RootElement.GetProperty("detail").GetString().Should().Contain("int page");
         log.Collector.Count.Should().Be(0, "the client's fault writes no Error line an alert would watch");
+    }
+
+    [Fact]
+    public async Task TryHandleAsync_ACallUnderWayAtTheLogOut_IsAnswered401_AndIsNoFault()
+    {
+        FakeLogger<ApiExceptionHandler> log = new();
+        DefaultHttpContext httpContext = NewHttpContext("/api/stories/by-ids");
+        using MemoryStream body = new();
+        httpContext.Response.Body = body;
+
+        // Through the endpoints' own translation too, which leaves it to the handler.
+        Exception passedOn = (await FluentActions.Awaiting(() => EndpointHelpers.ExecuteAsync(() => throw new SessionExpiredException()))
+            .Should().ThrowAsync<SessionExpiredException>()).Which;
+        bool handled = await NewHandler(log).TryHandleAsync(httpContext, passedOn, CancellationToken.None);
+
+        handled.Should().BeTrue();
+        httpContext.Response.StatusCode.Should().Be(StatusCodes.Status401Unauthorized);
+        body.Length.Should().BePositive();
+        log.Collector.Count.Should().Be(0);
     }
 
     [Fact]

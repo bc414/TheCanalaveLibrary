@@ -127,6 +127,8 @@ public class ServerCustomListReadService(
 
     public async Task<List<CustomListMembershipDto>> GetMyListMembershipsAsync(int storyId)
     {
+        // A card's menu can still be opened after a log-out in another tab, and would say that the member has no lists.
+        if (ActiveUser.SessionEnded) throw new SessionExpiredException();
         if (ActiveUser.UserId is not int userId) return [];
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
@@ -146,7 +148,7 @@ public class ServerCustomListReadService(
     /// <summary>
     /// The by-id visibility gate: null when the list is missing, or is another user's private list
     /// or a list on a profile hidden from the viewer (all answer alike), otherwise whether the
-    /// viewer owns it.
+    /// viewer owns it. Where the session has ended, the list may be the member's own, still open.
     /// </summary>
     private async Task<bool?> VisibleListIsOwnerAsync(ReadOnlyApplicationDbContext readDb, int listId)
     {
@@ -156,7 +158,7 @@ public class ServerCustomListReadService(
             .FirstOrDefaultAsync();
         if (gate is null
             || !await ProfileVisibilityGuard.IsProfileCollectionVisibleAsync(readDb, ActiveUser, gate.UserId, gate.IsPublic))
-            return null;
+            return ActiveUser.SessionEnded ? throw new SessionExpiredException() : null;
         return gate.UserId == ActiveUser.UserId;
     }
 

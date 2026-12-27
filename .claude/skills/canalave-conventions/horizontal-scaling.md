@@ -118,3 +118,11 @@ and a circuit on another node follows only once its page is loaded anew. Where a
 circuits go by that one until a session renewed since asks something of it, which has it read the account again.
 
 **Action, whenever N≥2 happens:** keep it in the store the signal buffers move to (§3), if that is too long.
+
+## 9. The sessions that were logged out — needs the shared store
+
+`EndedSessions` keeps in process memory which sessions have ended, for the pages the browser still has open on a
+circuit. At N≥2 a page on another node than the one that took the log-out goes on as the member for as long as it is
+open, and that node takes a copy of the cookie, as every node does after a restart.
+
+**Action, whenever N≥2 happens:** move it to the store the signal buffers move to (§3).

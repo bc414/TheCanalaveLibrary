@@ -167,6 +167,7 @@ symmetrically — endpoint maps exception→status, client impl maps status→ex
 | `KeyNotFoundException` | 404 |
 | `WriteRateLimitExceededException` | 429 |
 | `InvalidOperationException` | 401 |
+| `SessionExpiredException` (the session was logged out in another tab while the call was under way; answered by `ApiExceptionHandler`) | 401 |
 | `BadHttpRequestException` (the binder's or Kestrel's refusal of the request, answered by `ApiExceptionHandler`) | its own status (400, 413, 415) |
 | anything else (unhandled — e.g. the one domain-invariant `NotSupportedException`) | 500 |
 

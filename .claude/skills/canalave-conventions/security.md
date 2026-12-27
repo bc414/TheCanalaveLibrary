@@ -229,8 +229,8 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   the services answer it as signed out from then on. The next sign-in then meets the now-blocking
   `CanSignInAsync`. No renewal in between keeps the session, since a renewed cookie would hold the new
   stamp. A `Warned` user is not logged out — the warning surfaces as a banner, not an ejection. The
-  30-minute ejection window, for which the account pages alone do not wait (two bullets below), is
-  deliberate (`.claude/rules/features/identity.md`) — server-side
+  30-minute ejection window, for which the account pages alone do not wait ("An ended session changes nothing that
+  signs its member in" below), is deliberate (`.claude/rules/features/identity.md`) — server-side
   enforcement holds throughout it regardless (every read/write still goes through
   `RequireModerator()`/owner checks and the blocked cookie).
 - **A new stamp ends every session of the account but the one the change was made in.** Most of Identity's
@@ -241,6 +241,10 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   open on a circuit was opened with the old stamp, so its check asks the browser which stamp the cookie it holds now has
   (`/Account/SessionStamp`), and the page stays as it is where that is the new one. Only the browser can tell: a copy of
   the old cookie, a thief's say, has pages open in the same session, and those are to end.
+- **A log-out ends its own session alone, everywhere at once** (`EndedSessions`), as does another member's sign-in in the
+  same browser. The stamp stays, so what tells the session is a claim: `SignInWithClaimsAsync` gives it, and whatever
+  makes the session's claims anew passes it on. An open page on a circuit is itself signed out only later
+  (`EndedSessionCircuitHandler`).
 - **An account form sent again is answered as it was the first time,** also when both presses come at once
   (`SentAgainMiddleware`), until the account changes or its member signs out, so its page never looks for its own
   second press. That holds for a page that makes its change through `UserManager` and answers it with a redirect;

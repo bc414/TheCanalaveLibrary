@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
 
@@ -29,10 +30,17 @@ public sealed class ApiExceptionHandler(
         // The client's fault, so the exception's own status and no Error line: the binder's refusal
         // of a body it cannot read or a query value it cannot bind (thrown in every environment, as
         // Program.cs sets RouteHandlerOptions.ThrowOnBadRequest), or Kestrel's, such as a 413 for a
-        // body past its limit read outside the binder.
-        if (exception is BadHttpRequestException badRequest)
+        // body past its limit read outside the binder. A call that was under way as its session was logged out in
+        // another tab is no fault either: whichever endpoint it came to, it is answered like one after the log-out.
+        int? refusal = exception switch
         {
-            httpContext.Response.StatusCode = badRequest.StatusCode;
+            BadHttpRequestException badRequest => badRequest.StatusCode,
+            SessionExpiredException when isApi => StatusCodes.Status401Unauthorized,
+            _ => null,
+        };
+        if (refusal is int status)
+        {
+            httpContext.Response.StatusCode = status;
             // Outside /api the bare status, with no body: a client's fault is never the HTML /Error
             // page's 500.
             if (!isApi)
@@ -42,7 +50,7 @@ public sealed class ApiExceptionHandler(
             {
                 HttpContext = httpContext,
                 Exception = exception,
-                ProblemDetails = new ProblemDetails { Status = badRequest.StatusCode, Detail = badRequest.Message },
+                ProblemDetails = new ProblemDetails { Status = status, Detail = exception.Message },
             });
         }
 

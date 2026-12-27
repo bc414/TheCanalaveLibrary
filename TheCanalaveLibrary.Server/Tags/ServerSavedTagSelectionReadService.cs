@@ -19,6 +19,8 @@ public class ServerSavedTagSelectionReadService(
 
     public async Task<List<SavedTagSelectionSummaryDto>> GetMySelectionsAsync(SavedTagSelectionSortEnum sort)
     {
+        // The filter is still open after a log-out in another tab, and would say that the member has saved none.
+        if (ActiveUser.SessionEnded) throw new SessionExpiredException();
         if (ActiveUser.UserId is not int userId) return [];
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
@@ -47,6 +49,7 @@ public class ServerSavedTagSelectionReadService(
 
     public async Task<SavedTagSelectionDetailDto?> GetSelectionDetailAsync(int id)
     {
+        if (ActiveUser.SessionEnded) throw new SessionExpiredException(); // never that the member's own is gone
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
         return await HydrateDetailAsync(readDb, id);
     }

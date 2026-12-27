@@ -59,6 +59,8 @@ public class ServerNotificationReadService(
 
     public async Task<NotificationFeedDto> GetFeedAsync(int page, int pageSize, NotificationFeedOrder order)
     {
+        // The feed is still open after a log-out in another tab, and an empty one would say that the member has none.
+        if (activeUser.SessionEnded) throw new SessionExpiredException();
         int? userId = activeUser.UserId;
         if (userId is null) return new NotificationFeedDto([], 0, 0);
 
