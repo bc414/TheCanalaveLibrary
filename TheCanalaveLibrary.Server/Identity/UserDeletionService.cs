@@ -24,7 +24,8 @@ namespace TheCanalaveLibrary.Server;
 /// remains survives intact: she keeps the thread, and the user's messages lose their sender. The
 /// user's conversation rows are locked before the delete, so two participants deleting at once are
 /// serialized and the second one's emptiness check sees the first one's delete.</item>
-/// <item><b>After the commit</b>, outside the execution strategy, it deletes the user's avatar blob
+/// <item><b>After the commit</b>, outside the execution strategy, it takes the comments on the user's profile,
+/// the follows of and by them and their favorites off the other members' counts, and deletes the user's avatar blob
 /// (owner ruling): the path is captured inside the transaction, since the row that names it goes
 /// with the user, and the delete is best-effort, with the daily orphan sweep as the backstop. The covers
 /// of the user's stories stay: the stories survive anonymized.</item>
@@ -49,6 +50,10 @@ public class UserDeletionService(
         // delete can run after the strategy returns: a retried delegate must not re-delete, and a blob
         // delete cannot roll back with a failed commit.
         string? avatarPath = null;
+
+        // Whose counts the rows that go with the account stood in, as the committed attempt saw them.
+        List<int?> wallCommentWriters = [], favoritedAuthors = [];
+        List<int> followers = [], followed = [];
 
         bool deleted = await WriteTransaction.RunAsync(writeDb, async () =>
         {
@@ -81,7 +86,7 @@ public class UserDeletionService(
                 .Where(c => c.ProfileUserId == userId)
                 .Select(c => c.CommentId)
                 .ToListAsync();
-            await TptDelete.ProfileWallCommentsAsync(writeDb, userId);
+            wallCommentWriters = await TptDelete.ProfileWallCommentsAsync(writeDb, userId);
 
             // --- 1b. CLOSE THE REPORTS ON WHAT THIS DESTROYS (an owner ruling's sub-edge) ---
             // Reports have no FK to their target, so they would survive as Open rows the queue can never
@@ -107,9 +112,20 @@ public class UserDeletionService(
             // --- 3. HANDLE 'FollowedUser' CONFLICT ---
             // Rule: FollowedUser.FollowedUserId is set to 'Restrict'.
             // Action: Manually delete all 'Follow' entries where this user *is the one being followed*.
-            var followsOnUser = writeDb.FollowedUsers
-                .Where(f => f.FollowedUserId == userId);
+            var followsOnUser = await writeDb.FollowedUsers
+                .Where(f => f.FollowedUserId == userId)
+                .ToListAsync();
             writeDb.FollowedUsers.RemoveRange(followsOnUser);
+            followers = [.. followsOnUser.Select(f => f.UserId)];
+            // The user's own follows and favorites cascade; read for the counts they stood in.
+            followed = await writeDb.FollowedUsers
+                .Where(f => f.UserId == userId)
+                .Select(f => f.FollowedUserId)
+                .ToListAsync();
+            favoritedAuthors = await writeDb.UserStoryInteractions
+                .Where(i => i.UserId == userId && i.IsFavorite)
+                .Select(i => i.Story.AuthorId)
+                .ToListAsync();
 
             // --- 4. HANDLE 'Vouch' CONFLICT ---
             // Rule: Vouch.VouchedUserId is set to 'Restrict' (VouchingUserId side is Cascade).
@@ -192,7 +208,20 @@ public class UserDeletionService(
             return true;
         });
 
-        // --- 9. DELETE THE AVATAR BLOB (owner ruling) ---
+        // --- 9. MOVE THE COUNTERS OF THE MEMBERS WHO STAY ---
+        if (deleted)
+        {
+            await DeletedContentCounters.CommentsAsync(logger, writeDb, userId, wallCommentWriters);
+            await DeletedContentCounters.FavoritesAsync(logger, writeDb, userId, favoritedAuthors);
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.AuthorsFollowed), userId, () => writeDb.UserStats
+                .Where(us => followers.Contains(us.UserId))
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.AuthorsFollowed, us => us.AuthorsFollowed - 1)));
+            await PostCommitCounter.MoveAsync(logger, nameof(UserStat.FollowerCount), userId, () => writeDb.UserStats
+                .Where(us => followed.Contains(us.UserId))
+                .ExecuteUpdateAsync(s => s.SetProperty(us => us.FollowerCount, us => us.FollowerCount - 1)));
+        }
+
+        // --- 10. DELETE THE AVATAR BLOB (owner ruling) ---
         // After the commit, outside the retry. Best-effort: the account is already gone, so a failed
         // delete leaves an orphan for the daily sweep (ImageOrphanSweeper) and must not fail the
         // deletion. The user's story covers are NOT deleted: those stories survive anonymized (owner ruling),

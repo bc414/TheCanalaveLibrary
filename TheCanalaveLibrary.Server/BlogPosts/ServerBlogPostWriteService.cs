@@ -77,16 +77,20 @@ public class ServerBlogPostWriteService(
             throw LinkedStoryNotOwned();
         }
 
-        // Increment BlogPostsWritten counter (layer2-services.md §"UserStats Updates").
-        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.BlogPostsWritten), authorId, () => writeDb.UserStats
-            .Where(us => us.UserId == authorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten + 1)));
+        await CountCreatedPostAsync(authorId);
 
         // No notification on create (WU-B2): profile posts are drafts here (IsPublished = false).
         // The follower/story fan-out fires on the publish transition in UpdateBlogPostAsync.
 
         return post.BlogPostId;
     }
+
+    /// <summary>A post of every subtype counts, a site announcement and a draft too, as the recompute counts them
+    /// (layer2-services.md §"UserStats Updates"). <see cref="DeletedContentCounters.BlogPostAsync"/> takes it off.</summary>
+    private Task CountCreatedPostAsync(int authorId) =>
+        PostCommitCounter.MoveAsync(logger, nameof(UserStat.BlogPostsWritten), authorId, () => writeDb.UserStats
+            .Where(us => us.UserId == authorId)
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten + 1)));
 
     /// <summary>
     /// Throws <see cref="UnauthorizedAccessException"/> when <paramref name="storyId"/> names a
@@ -214,30 +218,26 @@ public class ServerBlogPostWriteService(
         if (existing.AuthorId is not int authorId || authorId != userId)
             throw new UnauthorizedAccessException("You can only delete your own blog posts.");
 
-        await DeleteWithDependentsAsync(blogPostId);
-
-        // Decrement BlogPostsWritten post-commit (owner ruling; layer2-services.md §"UserStats Updates").
-        await PostCommitCounter.MoveAsync(logger, nameof(UserStat.BlogPostsWritten), authorId, () => writeDb.UserStats
-            .Where(us => us.UserId == authorId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.BlogPostsWritten, us => us.BlogPostsWritten - 1)));
+        await DeleteWithDependentsAsync(blogPostId, authorId);
     }
 
     /// <summary>
     /// The one delete shape for every blog-post subtype (owner ruling): the post's comments and
     /// polls through their base rows, then the post through <c>base_blog_posts</c> — all
-    /// <see cref="TptDelete.BlogPostAsync"/>, in one <see cref="WriteTransaction"/>. Counters stay with the
-    /// caller, after this returns.
+    /// <see cref="TptDelete.BlogPostAsync"/>, in one <see cref="WriteTransaction"/> — and then its writers'
+    /// counters.
     /// <para><b>A 0-row delete is a lost race</b> (layer2-services.md §"Hard deletes of content
     /// parents"): two deletes of one post can both pass the caller's owner probe. The loser deletes
     /// nothing, so it throws <see cref="KeyNotFoundException"/> (rolling back) — the 404 a sequential
-    /// re-delete gets — and never reaches the caller's counter decrement.</para>
+    /// re-delete gets — and never reaches the counters.</para>
     /// </summary>
-    private Task DeleteWithDependentsAsync(int blogPostId) =>
-        WriteTransaction.RunAsync(writeDb, async () =>
-        {
-            if (await TptDelete.BlogPostAsync(writeDb, blogPostId) == 0)
-                throw new KeyNotFoundException($"Blog post {blogPostId} not found.");
-        });
+    private async Task DeleteWithDependentsAsync(int blogPostId, int? authorId)
+    {
+        List<int?> commentWriters = await WriteTransaction.RunAsync(writeDb, async () =>
+            await TptDelete.BlogPostAsync(writeDb, blogPostId)
+                ?? throw new KeyNotFoundException($"Blog post {blogPostId} not found."));
+        await DeletedContentCounters.BlogPostAsync(logger, writeDb, blogPostId, authorId, commentWriters);
+    }
 
     public async Task<LikeResultDto> ToggleLikeAsync(int blogPostId)
     {
@@ -352,6 +352,7 @@ public class ServerBlogPostWriteService(
 
         writeDb.GroupBlogPosts.Add(post);
         await writeDb.SaveChangesAsync();
+        await CountCreatedPostAsync(authorId);
 
         // Fan-out notification to members with NotifyForNewBlogPost = true (best-effort post-commit).
         try
@@ -372,7 +373,7 @@ public class ServerBlogPostWriteService(
     // ── Group-post delete (owner ruling, WU-TptHardDelete) ───────────────────────
     // Author-only, gated on the GROUP child set (a profile or site id is not found). No membership
     // recheck: the author owns their row and may have left the group — the EditCommentAsync /
-    // DeleteCommentAsync precedent. No BlogPostsWritten move: group create does not move it either.
+    // DeleteCommentAsync precedent.
 
     public async Task DeleteGroupBlogPostAsync(int blogPostId)
     {
@@ -391,7 +392,7 @@ public class ServerBlogPostWriteService(
         if (existing.AuthorId is not int authorId || authorId != userId)
             throw new UnauthorizedAccessException("You can only delete your own group blog posts.");
 
-        await DeleteWithDependentsAsync(blogPostId);
+        await DeleteWithDependentsAsync(blogPostId, authorId);
     }
 
     // ── Site announcements (WU-SiteNews) ──────────────────────────────────────────
@@ -399,10 +400,6 @@ public class ServerBlogPostWriteService(
     // mutation (listed explicitly — Admin does not inherit Moderator), not author-only ownership
     // — the SitePoll precedent (ServerPollWriteService.CreateSitePollAsync / the
     // LoadAuthorizedPollWithOptionsAsync site-poll branch: any moderator manages any site post).
-    // Deliberately NOT UserStats.BlogPostsWritten-tracked — that counter feeds community-content
-    // badges; site announcements are staff output, not community contribution. (Only the profile
-    // create/delete paths move it today; group posts do not, and the recompute counts every
-    // base_blog_posts row.)
 
     public async Task<int> CreateSiteBlogPostAsync(CreateSiteBlogPostDto dto)
     {
@@ -428,6 +425,7 @@ public class ServerBlogPostWriteService(
 
         writeDb.SiteBlogPosts.Add(post);
         await writeDb.SaveChangesAsync();
+        await CountCreatedPostAsync(authorId);
 
         // Fire immediately when created already-published with NotifyAllUsers set (unlike
         // Profile/GroupBlogPost, a SiteBlogPost can be created published — no forced draft-first).
@@ -492,13 +490,16 @@ public class ServerBlogPostWriteService(
     {
         ActiveUser.RequireModerator();
 
-        bool exists = await writeDb.SiteBlogPosts.AnyAsync(p => p.BlogPostId == blogPostId);
-        if (!exists)
+        var existing = await writeDb.SiteBlogPosts
+            .Where(p => p.BlogPostId == blogPostId)
+            .Select(p => new { p.AuthorId })
+            .FirstOrDefaultAsync();
+        if (existing is null)
             throw new KeyNotFoundException($"Site announcement {blogPostId} not found.");
 
         // The same shape as every blog-post delete (owner ruling): comments and polls through
-        // their base rows, then the post. No counter — site posts are not BlogPostsWritten-tracked.
-        await DeleteWithDependentsAsync(blogPostId);
+        // their base rows, then the post, off its author's count whichever moderator deletes it.
+        await DeleteWithDependentsAsync(blogPostId, existing.AuthorId);
     }
 
     private async Task FireAnnouncementFanOutAsync(int blogPostId, int authorId)

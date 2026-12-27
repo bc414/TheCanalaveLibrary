@@ -186,7 +186,7 @@ public class ServerCommentWriteService(
         await SaveNewCommentAsync("fk_chapter_comments_chapters_chapter_id", $"Chapter {dto.ChapterId} not found.",
             $"Parent comment {dto.ParentCommentId} not found on chapter {dto.ChapterId}.");
 
-        await MoveCommentsWrittenAsync(userId, delta: 1);
+        await CountPostedCommentAsync(userId);
 
         // Best-effort post-commit notifications (WU-B2): story author (NewStoryComment) + parent
         // author on replies (CommentReply, relatedId = context chapterId — current behavior; the old
@@ -268,7 +268,7 @@ public class ServerCommentWriteService(
         await SaveNewCommentAsync("fk_blog_post_comments_blog_posts_blog_post_id", $"Blog post {dto.BlogPostId} not found.",
             $"Parent comment {dto.ParentCommentId} not found on blog post {dto.BlogPostId}.");
 
-        await MoveCommentsWrittenAsync(userId, delta: 1);
+        await CountPostedCommentAsync(userId);
 
         // Best-effort post-commit notifications (WU-B2): blog post author (NewCommentOnBlog — TPT
         // root, covers profile and group posts) + parent author on replies (CommentReply,
@@ -349,7 +349,7 @@ public class ServerCommentWriteService(
         await SaveNewCommentAsync("fk_group_comments_groups_group_id", $"Group {dto.GroupId} not found.",
             $"Parent comment {dto.ParentCommentId} not found on group {dto.GroupId}.");
 
-        await MoveCommentsWrittenAsync(userId, delta: 1);
+        await CountPostedCommentAsync(userId);
 
         // Best-effort post-commit notification (WU-B2): replies only — a group wall has no single
         // comment-owner and no NotifyForNewComment membership flag, so top-level group comments
@@ -427,7 +427,7 @@ public class ServerCommentWriteService(
         await SaveNewCommentAsync("fk_user_profile_comments_users_profile_user_id", $"Profile user {dto.ProfileUserId} not found.",
             $"Parent comment {dto.ParentCommentId} not found on profile {dto.ProfileUserId}.");
 
-        await MoveCommentsWrittenAsync(userId, delta: 1);
+        await CountPostedCommentAsync(userId);
 
         // Best-effort post-commit notifications (WU-B2): profile owner (NewCommentOnYourProfile —
         // dto.ProfileUserId IS the owner, no lookup) + parent author on replies (CommentReply,
@@ -525,19 +525,18 @@ public class ServerCommentWriteService(
         // cross-cutting.md §"Delete Policy Summary"). DB FKs handle the rest:
         //  • ParentCommentId SET NULL  → replies become flat top-level comments.
         //  • CommentLike CASCADE       → likes removed.
-        int? authorId = comment.UserId;
         writeDb.BaseComments.Remove(comment);
         await writeDb.SaveChangesAsync();
 
-        if (authorId.HasValue)
-            await MoveCommentsWrittenAsync(authorId.Value, delta: -1);
+        await DeletedContentCounters.CommentsAsync(logger, writeDb, commentId, [comment.UserId]);
     }
 
-    /// <summary>Moves a comment author's CommentsWritten counter (layer2-services.md §"UserStats Updates").</summary>
-    private Task MoveCommentsWrittenAsync(int userId, int delta) =>
+    /// <summary>Counts a stored comment for its author (layer2-services.md §"UserStats Updates");
+    /// <see cref="DeletedContentCounters.CommentsAsync"/> takes it off.</summary>
+    private Task CountPostedCommentAsync(int userId) =>
         PostCommitCounter.MoveAsync(logger, nameof(UserStat.CommentsWritten), userId, () => writeDb.UserStats
             .Where(us => us.UserId == userId)
-            .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + delta)));
+            .ExecuteUpdateAsync(s => s.SetProperty(us => us.CommentsWritten, us => us.CommentsWritten + 1)));
 
     public async Task<LikeResultDto> ToggleLikeAsync(long commentId)
     {

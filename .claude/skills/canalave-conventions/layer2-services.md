@@ -250,7 +250,8 @@ inside **one** `WriteTransaction.RunAsync`:
    double-counts, double-notifies or re-deletes. The one exception is the
    moderation resolve's `ActiveReportCount` move, which runs inside its transaction because the report
    row lock needs one (§"Resolve paths — lock, guard, then transition"); `ApplyHardDeleteAsync` sits
-   inside that transaction and moves no `UserStats` counter. The captured blob is deleted best-effort in
+   inside that transaction and hands its caller the `UserStats` moves to make after the commit
+   (§"What a hard delete takes off"). The captured blob is deleted best-effort in
    its own `try` (a failed notification must not skip the erasure, nor the reverse): §"Image Storage —
    blob ownership and cleanup", rule 2.
 
@@ -268,9 +269,9 @@ partial delete.
   (`InvalidOperationException`, "the association … has been severed").
 - **Never `Include` the TPT children on a delete path** — the same refusal, from the delete's own load.
 - **A 0-row base delete is a lost race, not a success.** Two deletes of one post can both pass the
-  owner probe; `TptDelete.BlogPostAsync` returns the rows deleted, and the loser (0) throws
-  `KeyNotFoundException` inside the delegate, so it rolls back and never reaches the counter
-  decrement — the counter moves only on the actual delete.
+  owner probe; `TptDelete.BlogPostAsync` returns null to the loser, which throws
+  `KeyNotFoundException` inside the delegate, so it rolls back and never reaches the counters —
+  they move only on the actual delete.
 - **A child posted mid-delete** waits. Each `TptDelete` scope locks its parent `FOR UPDATE` before deleting
   the children (the story's chapters, the chapter, the blog post), and `UserDeletionService` locks the
   user row first, which also holds off its non-TPT RESTRICT edges. A child insert's FK check then waits
@@ -2174,15 +2175,27 @@ Named so they are not mistaken for counters:
   left out of the recompute.
 - `User.ApprovedStorySubmissions` (§"Records of a decision are not counters").
 
-**Hard deletes adjust no counter.** Chapter delete, user deletion and story deletion deliberately move
-no counter for the rows their cascades destroy. The reconciler lowers each count to the extant rows on
-its next pass.
-
 **Zero-count badges are hidden at display, not deleted** (`.claude/rules/layers/services.md`). The
 owner's curation read (`GetMyBadgesForCurationAsync`) still returns a zero-count badge. Manual grants carry
 `EarnedCount = 0` by design and always display. Every display projection applies the one shared
 expression `SiteBadges.IsDisplayed`, as `UserBadges.AsQueryable().Where(SiteBadges.IsDisplayed)`. It
 covers both `DisplayOrder > 0` and the zero-count rule, so a new display site never re-types it.
+
+### What a hard delete takes off
+
+**At once, after the commit,** every row that goes, off the count of each member it stood in, whoever deletes
+it: a story with its words, its recommendations (its author's count and their givers'), its comments and what
+readers did with it (`StoriesRead`, `StoriesInProgress` and `StoriesIgnored`, and its author's
+`FavoritesOnStories`); a blog post of any subtype with its comments; a recommendation; a comment; and, with an
+account, the comments on its profile, the follows both ways and its favorites. `DeletedContentCounters`
+(`Server/Profiles/`) does it for a member's own delete and for a moderator's alike, from what `TptDelete` read
+or removed. `UncountedWriteTests` (Unit) finds a method that adds or deletes a counted row and moves no count,
+never one that moves only some of them.
+
+**Left to the reconciler, which lowers each count to the extant rows on its next pass:**
+- what the counter ruling names as needing no code (`.claude/rules/layers/services.md` §"Counter recompute
+  principle"), the comments of a deleted chapter among them;
+- the counters that only the reconciler fills.
 
 ### Counter mutation rule — all denormalized counters
 
@@ -2236,15 +2249,11 @@ account that was not stored with one (§"UserStats Updates").
 **Direction of authority.** "Mirror the wired formula" is a rule for *writing* a recompute: it must
 not invent a different question. When the two disagree, **the recompute is the definition and the
 wired path is the defect.** Two disagreements are expected and are not defects: the transient window
-between a primary commit and its counter statement, and the hard-delete falls. Any other *permanent*
-disagreement means the wired path computes a different function than the recompute, and each pass
-oscillates instead of converging. The fix goes in the write path; a floor-at-zero clamp hides the
-symptom and leaves the oscillation, so it is rejected (`.claude/rules/features/groups.md` §"Does
-creating a group count as joining?"). The test shape is `testing.md` §"Counter convergence".
-- **One permanent disagreement is not fixed by this rule alone: `BlogPostsWritten`.**
-  The wired path counts profile posts only, and the recompute counts every post. The counter-recompute ruling
-  ratified the existing `user_stats` aggregates as compliant, so an answer that narrows the recompute
-  must say explicitly that it redefines the question.
+between a primary commit and its counter statement, and the falls left to the reconciler (§"What a hard
+delete takes off"). Any other *permanent* disagreement means the wired path computes a different function
+than the recompute, and each pass oscillates instead of converging. The fix goes in the write path; a
+floor-at-zero clamp hides the symptom and leaves the oscillation, so it is rejected
+(`.claude/rules/features/groups.md` §"Does creating a group count as joining?"). The test shape is `testing.md` §"Counter convergence".
 
 **Worker order.** `UserStatRecalculationWorker` runs `ContentCounterRecalculator` **before**
 `UserStatRecalculator`, in the same loop iteration, because `WordsWrittenAgg` sums

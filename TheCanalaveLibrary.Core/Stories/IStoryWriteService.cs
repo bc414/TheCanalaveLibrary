@@ -71,8 +71,9 @@ public interface IStoryWriteService
     /// sponsor; the cover blob is deleted after the commit. Only the <b>primary author</b>
     /// (<c>AuthorId</c>) may delete — a co-author may not, and a story whose author deleted their
     /// account is owned by nobody. <b>Unconditional under moderation:</b> it succeeds with open reports,
-    /// while <c>PendingApproval</c> and while taken down; the reports survive. Touches no counter
-    /// (<c>ApprovedStorySubmissions</c> is monotonic). See <c>layer2-services.md</c> §"Author story
+    /// while <c>PendingApproval</c> and while taken down; the reports survive. The story, its words, its
+    /// comments, its recommendations and its readers' marks go off the counts they stood in;
+    /// <c>ApprovedStorySubmissions</c> is monotonic and stays. See <c>layer2-services.md</c> §"Author story
     /// deletion".
     /// </summary>
     /// <exception cref="InvalidOperationException">The caller is not signed in.</exception>

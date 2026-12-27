@@ -232,12 +232,6 @@ next id: TA-0518
 - code: TheCanalaveLibrary.Server/Moderation/ReportLedger.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
 - added: 2026-12-01
 
-### TA-0061 · bug · The blog-posts-written counter counts what its recompute counts
-- do: a user's blog-posts-written count moves on every create and delete of a post they authored, profile, group and site posts alike, the moderation hard delete included, so the nightly recompute corrects nothing after any of them
-- why: the live path moves it for profile posts only while the recompute, ratified unchanged with the other user-stat aggregates, counts every authored post, so each nightly pass rewrites the count of every group poster and moderator; the counter rulings make the recompute the definition and put the fix in the write path (was tracker F16)
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs
-- added: 2026-12-01
-
 ### TA-0062 · ruling · A recommender can erase a recommendation the story's author removed
 - do: a recommender can delete their own recommendation that the story's author removed: its text is erased so nothing they wrote survives, while the row stays so the author's block on a new recommendation still holds; the account-deletion page offers that delete instead of saying such a recommendation is kept
 - why: the delete refuses a removed recommendation, so its text outlives an account deletion though authors must be able to delete their own content first; erasing the text and keeping the row honours that and the removed recommendation's occupied slot alike (was tracker F20)
@@ -1113,12 +1107,6 @@ next id: TA-0518
 - do: a story whose rating rises above what a group or a folder allows is shown there no longer, nor is one that a group's lowered limit shuts out, and its author is told on that save which groups it no longer fits
 - why: the limit is asked only as a story is added, so a group that says `Only E and T rated stories can be added` shows a mature one to all who have mature content on and counts it for the rest; seen by the author of the use pass of 2026-12-24 with a story raised from E to M, the group's lowered limit by reading
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
-- added: 2026-12-24
-
-### TA-0435 · bug · A deleted story still counts on its author's profile until the next daily recount
-- do: deleting a story takes it off its author's counts of stories and of words, by the author's own delete and by a moderator's hard delete, as a deleted chapter's words are taken off
-- why: the delete moves no counter, and the counter rulings have every counter answer for the rows there are; seen by the author of the use pass of 2026-12-24 on two accounts, one still showing 4 stories with 3 left; TA-0061 is the same for blog posts
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Profiles/UserStatRecalculator.cs
 - added: 2026-12-24
 
 ### TA-0436 · bug · The chapters of a story cannot be put in another order from the keyboard

@@ -31,8 +31,8 @@ namespace TheCanalaveLibrary.Server;
 /// </list>
 /// </para>
 /// <para>
-/// <b>Mechanics.</b> Parameterized raw SQL (<c>ExecuteSqlAsync</c> over a <see cref="FormattableString"/>),
-/// executed immediately, inside the <b>caller's</b> transaction. Never LINQ — <c>ExecuteDeleteAsync</c>
+/// <b>Mechanics.</b> Parameterized raw SQL (a <see cref="FormattableString"/>; <c>RETURNING</c> only the writers,
+/// where their counts move), executed immediately, inside the <b>caller's</b> transaction. Never LINQ — <c>ExecuteDeleteAsync</c>
 /// is unsupported on a TPT base-type <c>DbSet</c>. Never materialized — the owner ruling forbids loading the
 /// children only to <c>RemoveRange</c> them. Every statement is idempotent, so a retried
 /// execution-strategy delegate re-runs it safely.
@@ -82,20 +82,31 @@ public static class TptDelete
     /// That lock leaves a foreign key's check through: a Spotlight booking under way holds the lock the author
     /// path waits for next, and still has to store the story's placement.
     /// </para>
+    /// <para>Returns what <see cref="DeletedContentCounters.StoryAsync"/> takes off once the delete has committed.</para>
     /// </summary>
-    public static async Task<int> StoryCommentsAsync(ApplicationDbContext writeDb, int storyId)
+    public static async Task<DeletedStory> StoryCommentsAsync(ApplicationDbContext writeDb, int storyId)
     {
         await writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM stories WHERE story_id = {storyId} FOR NO KEY UPDATE");
         await writeDb.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM chapters WHERE story_id = {storyId} ORDER BY chapter_id FOR UPDATE");
-        return await writeDb.Database.ExecuteSqlAsync($"""
+        int wordCount = await writeDb.Stories
+            .Where(s => s.StoryId == storyId).Select(s => s.WordCount).FirstOrDefaultAsync(); // none: another delete was first
+        List<int?> recommenders = await writeDb.Recommendations
+            .Where(r => r.StoryId == storyId).Select(r => r.RecommenderId).ToListAsync();
+        List<StoryReader> readers = await writeDb.UserStoryInteractions
+            .Where(i => i.StoryId == storyId && (i.HasStarted || i.IsCompleted || i.IsIgnored || i.IsFavorite))
+            .Select(i => new StoryReader(i.UserId, i.IsCompleted, i.HasStarted && !i.IsCompleted, i.IsIgnored, i.IsFavorite))
+            .ToListAsync();
+        List<int?> commentWriters = await writeDb.Database.SqlQuery<int?>($"""
             DELETE FROM base_comments
             WHERE comment_id IN (
                 SELECT cc.comment_id
                 FROM chapter_comments cc
                 JOIN chapters c ON c.chapter_id = cc.chapter_id
                 WHERE c.story_id = {storyId})
-            """);
+            RETURNING user_id AS "Value"
+            """).ToListAsync();
+        return new DeletedStory(wordCount, recommenders, readers, commentWriters);
     }
 
     /// <summary>
@@ -103,13 +114,15 @@ public static class TptDelete
     /// deletion's half of <c>user_profile_comments.profile_user_id</c>'s RESTRICT (the in-schema
     /// precedent for the owner ruling's posture). Unlike the other scopes it takes no lock of its own:
     /// <c>UserDeletionService</c> locks the user row first, since that lock also holds off the follows,
-    /// vouches and notifications on the user's other RESTRICT edges.
+    /// vouches and notifications on the user's other RESTRICT edges. Returns each comment's writer, for
+    /// <see cref="DeletedContentCounters"/>.
     /// </summary>
-    public static Task<int> ProfileWallCommentsAsync(ApplicationDbContext writeDb, int profileUserId) =>
-        writeDb.Database.ExecuteSqlAsync($"""
+    public static async Task<List<int?>> ProfileWallCommentsAsync(ApplicationDbContext writeDb, int profileUserId) =>
+        await writeDb.Database.SqlQuery<int?>($"""
             DELETE FROM base_comments
             WHERE comment_id IN (SELECT comment_id FROM user_profile_comments WHERE profile_user_id = {profileUserId})
-            """);
+            RETURNING user_id AS "Value"
+            """).ToListAsync();
 
     /// <summary>
     /// Deletes one blog post's comments (through <c>base_comments</c>) and polls (through
@@ -120,30 +133,42 @@ public static class TptDelete
     /// transaction), as <see cref="ChapterCommentsAsync"/> locks its chapter: both RESTRICT children name
     /// that row, so a comment or poll posted mid-delete waits and then fails its own FK check instead of
     /// failing the post delete with 23001.</para>
+    /// <para>Returns each comment's writer, for <see cref="DeletedContentCounters"/>.</para>
     /// </summary>
-    public static async Task BlogPostDependentsAsync(ApplicationDbContext writeDb, int blogPostId)
+    public static async Task<List<int?>> BlogPostDependentsAsync(ApplicationDbContext writeDb, int blogPostId)
     {
         await writeDb.Database.ExecuteSqlAsync(
             $"SELECT 1 FROM base_blog_posts WHERE blog_post_id = {blogPostId} FOR UPDATE");
-        await writeDb.Database.ExecuteSqlAsync($"""
+        List<int?> commentWriters = await writeDb.Database.SqlQuery<int?>($"""
             DELETE FROM base_comments
             WHERE comment_id IN (SELECT comment_id FROM blog_post_comments WHERE blog_post_id = {blogPostId})
-            """);
+            RETURNING user_id AS "Value"
+            """).ToListAsync();
         await writeDb.Database.ExecuteSqlAsync($"""
             DELETE FROM base_polls
             WHERE poll_id IN (SELECT poll_id FROM blog_post_polls WHERE blog_post_id = {blogPostId})
             """);
+        return commentWriters;
     }
 
     /// <summary>
     /// Deletes one blog post of any subtype with its dependents: <see cref="BlogPostDependentsAsync"/>,
     /// then the <c>base_blog_posts</c> row. The base → child CASCADE removes the profile, group or site
-    /// child row, and the post's likes cascade. Returns the base rows deleted (0 or 1).
+    /// child row, and the post's likes cascade. Returns the writers of its comments, or null when no base row
+    /// was left to delete.
     /// </summary>
-    public static async Task<int> BlogPostAsync(ApplicationDbContext writeDb, int blogPostId)
+    public static async Task<List<int?>?> BlogPostAsync(ApplicationDbContext writeDb, int blogPostId)
     {
-        await BlogPostDependentsAsync(writeDb, blogPostId);
-        return await writeDb.Database.ExecuteSqlAsync(
+        List<int?> commentWriters = await BlogPostDependentsAsync(writeDb, blogPostId);
+        int deleted = await writeDb.Database.ExecuteSqlAsync(
             $"DELETE FROM base_blog_posts WHERE blog_post_id = {blogPostId}");
+        return deleted == 0 ? null : commentWriters;
     }
 }
+
+/// <summary>What a story's delete takes off members' counts, read while the story still stood: its words, who wrote each
+/// recommendation of it and each comment on its chapters (null where that account is gone), and who had marked it.</summary>
+public sealed record DeletedStory(int WordCount, List<int?> Recommenders, List<StoryReader> Readers, List<int?> CommentWriters);
+
+/// <summary>A member who had started, finished or ignored a story or made it a favorite.</summary>
+public sealed record StoryReader(int UserId, bool IsCompleted, bool IsInProgress, bool IsIgnored, bool IsFavorite);

@@ -343,7 +343,7 @@ public class ServerStoryWriteService(
 
         string? coverPath = null;
         int slotsReturned = 0;
-        await WriteTransaction.RunAsync(writeDb,
+        DeletedStory story = await WriteTransaction.RunAsync(writeDb,
             async () =>
             {
                 // Captured inside the transaction, before the row delete (owner ruling): the
@@ -358,7 +358,7 @@ public class ServerStoryWriteService(
                 // ruling, at story scope), after locking the story's chapters so no comment can land before the
                 // story delete. chapter_comments.chapter_id is RESTRICT, so the story delete below would
                 // fail while one remained.
-                await TptDelete.StoryCommentsAsync(writeDb, storyId);
+                DeletedStory removed = await TptDelete.StoryCommentsAsync(writeDb, storyId);
 
                 // Before the delete, because the cascade removes the placement rows that name the slots.
                 slotsReturned = await spotlightRelease.ReleaseUnstartedForStoryAsync(storyId, DateTime.UtcNow);
@@ -373,11 +373,14 @@ public class ServerStoryWriteService(
                     .ExecuteDeleteAsync();
                 if (deleted == 0)
                     throw new KeyNotFoundException($"Story with ID {storyId} not found.");
+                return removed;
             });
 
+        // ApprovedStorySubmissions stays: a monotonic record of a decision, not a counter (owner ruling).
+        await DeletedContentCounters.StoryAsync(logger, writeDb, storyId, userId, story);
+
         // After the strategy returns, never inside the retried delegate (owner ruling): best-effort, and the
-        // orphan sweep collects a blob this misses. No counter moves (owner rulings; ApprovedStorySubmissions
-        // is a monotonic record of a decision).
+        // orphan sweep collects a blob this misses.
         if (coverPath is not null)
         {
             try { await imageStorage.DeleteAsync(coverPath); }

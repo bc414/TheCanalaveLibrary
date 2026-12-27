@@ -47,6 +47,7 @@ public class LoneStatementTests
     [InlineData("if (await db.Rows.ExecuteUpdateAsync(s => s) == 0) throw new Refused();", 1)]
     [InlineData("return await db.Database.ExecuteSqlAsync($\"DELETE FROM rows WHERE id = {id}\");", 1)]
     [InlineData("var gone = await db.Database.SqlQuery<bool>($\"DELETE FROM rows RETURNING kept\").ToListAsync();", 1)]
+    [InlineData("List<int?> gone = await db.Database.SqlQuery<int?>($\"DELETE FROM rows RETURNING owner\").ToListAsync();", 1)]
     [InlineData("await db.Database.ExecuteSqlAsync($\"INSERT {id}\");", 1)]
     [InlineData("Task MarkAsync() => db.Database.ExecuteSqlAsync($\"INSERT {id}\");", 1)]
     [InlineData("int n = add ? await db.Database.ExecuteSqlAsync($\"INSERT {id}\") : -await db.Rows.ExecuteDeleteAsync();", 2)]
@@ -72,6 +73,6 @@ public class LoneStatementTests
         // A raw statement anywhere, or another awaited after anything that takes its value; the ';' and braces
         // bound the C# statement.
         return Regex.Matches(source,
-            @"\.ExecuteSql\w*Async\(|(?:[=?(<>&|+*,!-]|\breturn|\?[^;{}]*:)\s*await\b[^;{}]*?\.(?:Execute(?:Update|Delete)Async|SqlQuery(?:Raw)?<\w+>)\((?!\$?""+\s*SELECT)").Count;
+            @"\.ExecuteSql\w*Async\(|(?:[=?(<>&|+*,!-]|\breturn|\?[^;{}]*:)\s*await\b[^;{}]*?\.(?:Execute(?:Update|Delete)Async|SqlQuery(?:Raw)?<\w+\??>)\((?!\s*\$?""+\s*SELECT)").Count;
     }
 }

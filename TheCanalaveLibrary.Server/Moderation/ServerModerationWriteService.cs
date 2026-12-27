@@ -253,12 +253,9 @@ public class ServerModerationWriteService(
             // cover path: a soft removal is reversible, so it never touches the blob (owner ruling).
             int? contentAuthorId;
             string? coverPath = null;
+            Func<Task>? moveCounters = null;
             if (hardDelete)
-            {
-                HardDeleteOutcome removed = await ApplyHardDeleteAsync(type, entityId);
-                contentAuthorId = removed.AuthorId;
-                coverPath = removed.CoverPath;
-            }
+                (contentAuthorId, coverPath, moveCounters) = await ApplyHardDeleteAsync(type, entityId);
             else
             {
                 contentAuthorId = await ApplyRemovalAsync(type, entityId, removalReason);
@@ -316,8 +313,12 @@ public class ServerModerationWriteService(
                     .GroupBy(s => s.ReporterUserId!.Value)
                     .Select(g => (g.First().ReportId, g.Key))],
                 entityId,
-                coverPath);
+                coverPath,
+                moveCounters);
         });
+
+        if (outcome.MoveCounters is not null)
+            await outcome.MoveCounters();
 
         // The hard-deleted story's cover blob (owner ruling): after the strategy returns, never
         // inside the retried delegate, and in its own try ahead of the notifications, so an erasure
@@ -774,16 +775,20 @@ public class ServerModerationWriteService(
     /// <summary>What a removal's transaction hands to the post-commit notifications.</summary>
     /// <param name="CoverPath">A hard-deleted story's cover blob path, captured before the row delete
     /// (the cascade removes the listing that names it) and deleted after commit; null otherwise.</param>
+    /// <param name="MoveCounters">Takes hard-deleted content off its writers' counts, after commit; null where
+    /// nothing counted was deleted.</param>
     private sealed record RemovalOutcome(
         int? ReporterUserId,
         int? ContentAuthorId,
         List<(long ReportId, int ReporterUserId)> SiblingReporters,
         long EntityId,
-        string? CoverPath);
+        string? CoverPath,
+        Func<Task>? MoveCounters);
 
     /// <summary>What <see cref="ApplyHardDeleteAsync"/> learned before deleting: the author to notify,
-    /// and a Story's cover path (null for every other type, or a story without a cover).</summary>
-    private readonly record struct HardDeleteOutcome(int? AuthorId, string? CoverPath);
+    /// a Story's cover path (null for every other type, or a story without a cover), and the counters to move once
+    /// the delete is committed.</summary>
+    private readonly record struct HardDeleteOutcome(int? AuthorId, string? CoverPath, Func<Task>? MoveCounters);
 
     /// <summary>
     /// The guard: locks the report row (<c>FOR UPDATE</c>, inside the caller's transaction)
@@ -1153,21 +1158,33 @@ public class ServerModerationWriteService(
             if (entity is null) return default;
             int? authorId = entity.AuthorUserId;
             string? coverPath = null;
+            Func<Task> moveCounters;
 
-            if (entity is Story story)
+            switch (entity)
             {
-                // Captured before the delete (owner ruling): the listing row that names the cover cascades away.
-                coverPath = await writeDb.StoryListings
-                    .Where(l => l.StoryId == story.StoryId)
-                    .Select(l => l.CoverArtRelativeUrl)
-                    .FirstOrDefaultAsync();
-                await TptDelete.StoryCommentsAsync(writeDb, story.StoryId);
+                case Story story:
+                    // Captured before the delete (owner ruling): the listing row that names the cover cascades away.
+                    coverPath = await writeDb.StoryListings
+                        .Where(l => l.StoryId == story.StoryId)
+                        .Select(l => l.CoverArtRelativeUrl)
+                        .FirstOrDefaultAsync();
+                    DeletedStory deleted = await TptDelete.StoryCommentsAsync(writeDb, story.StoryId);
+                    moveCounters = () => DeletedContentCounters.StoryAsync(logger, writeDb, story.StoryId, authorId, deleted);
+                    break;
+                case BaseBlogPost post:
+                    List<int?> commentWriters = await TptDelete.BlogPostDependentsAsync(writeDb, post.BlogPostId);
+                    moveCounters = () => DeletedContentCounters.BlogPostAsync(logger, writeDb, post.BlogPostId, authorId, commentWriters);
+                    break;
+                case Recommendation recommendation:
+                    moveCounters = () => DeletedContentCounters.RecommendationAsync(logger, writeDb, recommendation);
+                    break;
+                default: // BaseComment
+                    moveCounters = () => DeletedContentCounters.CommentsAsync(logger, writeDb, id, [authorId]);
+                    break;
             }
-            else if (entity is BaseBlogPost post)
-                await TptDelete.BlogPostDependentsAsync(writeDb, post.BlogPostId);
 
             writeDb.Remove((object)entity);
-            return new HardDeleteOutcome(authorId, coverPath);
+            return new HardDeleteOutcome(authorId, coverPath, moveCounters);
         }
 
         if (type == ReportedEntityType.Message)

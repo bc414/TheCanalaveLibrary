@@ -243,24 +243,30 @@ public class ServerRecommendationWriteService(
 
     // ── Delete ───────────────────────────────────────────────────────────────────
 
-    public Task DeleteAsync(int recommendationId) => WriteTransaction.RunAsync(writeDb, async () =>
+    public async Task DeleteAsync(int recommendationId)
     {
         int userId = ActiveUser.RequireUserId();
 
-        Recommendation rec = await LockRecommendationAsync(recommendationId);
-        if (rec.RecommenderId != userId)
-            throw new UnauthorizedAccessException("You can only delete your own recommendations.");
+        Recommendation deleted = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            Recommendation rec = await LockRecommendationAsync(recommendationId);
+            if (rec.RecommenderId != userId)
+                throw new UnauthorizedAccessException("You can only delete your own recommendations.");
 
-        // Sticky removal (WU-RecLifecycle): deleting a Rejected rec would free the
-        // one-per-user-per-story slot and let the recommender resubmit — the persisted Rejected
-        // row IS the block record.
-        if (rec.StatusId == RejectedStatusId)
-            throw new UnauthorizedAccessException(
-                "This recommendation was removed by the story author and can no longer be deleted.");
+            // Sticky removal (WU-RecLifecycle): deleting a Rejected rec would free the
+            // one-per-user-per-story slot and let the recommender resubmit — the persisted Rejected
+            // row IS the block record.
+            if (rec.StatusId == RejectedStatusId)
+                throw new UnauthorizedAccessException(
+                    "This recommendation was removed by the story author and can no longer be deleted.");
 
-        writeDb.Recommendations.Remove(rec);
-        await writeDb.SaveChangesAsync();
-    });
+            writeDb.Recommendations.Remove(rec);
+            await writeDb.SaveChangesAsync();
+            return rec;
+        });
+
+        await DeletedContentCounters.RecommendationAsync(logger, writeDb, deleted);
+    }
 
     // ── Like toggle ──────────────────────────────────────────────────────────────
 

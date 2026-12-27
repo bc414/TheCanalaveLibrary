@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0076
+next id: DF-0077
 
 ## Entries
 
@@ -447,3 +447,9 @@ next id: DF-0076
 - why: a question before every removal is soon answered unread, and none before the others lost a vouch's note and a story arc at one press; nothing fails when a new button takes something away unasked
 - code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor
 - taken: 2026-12-26
+
+### DF-0076 · convention · When a hard delete lowers the counts on members' profiles
+- default: right after its commit, whoever deletes: every row that goes comes off the count of each member it stood in, as `DeletedContentCounters` does, and only what the counter ruling lets fall without code, and a counter that nothing but the daily recompute fills, waits for that recompute
+- why: until then a profile counts what is gone, beside a list without it; `UncountedWriteTests` finds a method that adds or deletes a counted row and moves no count, but not one that moves only some of them
+- code: TheCanalaveLibrary.Server/Profiles/DeletedContentCounters.cs, TheCanalaveLibrary.Server/Data/TptDelete.cs, TheCanalaveLibrary.Server/Identity/UserDeletionService.cs, TheCanalaveLibrary.Tests.Unit/UncountedWriteTests.cs
+- taken: 2026-12-27

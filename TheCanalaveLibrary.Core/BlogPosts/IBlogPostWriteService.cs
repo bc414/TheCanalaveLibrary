@@ -63,6 +63,7 @@ public interface IBlogPostWriteService : IBlogPostReadService
     /// Creates a new <see cref="GroupBlogPost"/> in the specified group. Requires an authenticated
     /// user who is a member of the group. <c>AuthorId</c> is server-stamped from
     /// <see cref="IActiveUserContext.UserId"/>. Sanitizes <c>dto.Content</c> before persisting.
+    /// Increments <c>UserStats.BlogPostsWritten</c>.
     /// Fires <c>NotifyNewGroupBlogPostAsync</c> best-effort post-commit to members with
     /// <c>NotifyForNewBlogPost = true</c>.
     /// </summary>
@@ -76,7 +77,8 @@ public interface IBlogPostWriteService : IBlogPostReadService
     /// <summary>
     /// Hard-deletes a <see cref="GroupBlogPost"/>. Author-only; an authorless post is owned by nobody.
     /// Group membership is <b>not</b> rechecked — the author owns their row and may have left the group.
-    /// Comments and polls are removed through <c>TptDelete</c> (base rows first); likes cascade.
+    /// Comments and polls are removed through <c>TptDelete</c> (base rows first); likes cascade. Decrements
+    /// <c>UserStats.BlogPostsWritten</c> after the commit.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Not found, or not a group post.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the post's author.</exception>
@@ -86,7 +88,8 @@ public interface IBlogPostWriteService : IBlogPostReadService
     /// <summary>
     /// Creates a new <see cref="SiteBlogPost"/> (WU-SiteNews). Gated <c>IsModerator || IsAdmin</c>
     /// (the <see cref="SitePoll"/> precedent — <c>ServerPollWriteService.CreateSitePollAsync</c>),
-    /// not author-only. <c>AuthorId</c> is server-stamped. Sanitizes <c>dto.Content</c>. When
+    /// not author-only. <c>AuthorId</c> is server-stamped. Sanitizes <c>dto.Content</c>. Increments
+    /// <c>UserStats.BlogPostsWritten</c>. When
     /// <c>dto.IsPublished &amp;&amp; dto.NotifyAllUsers</c>, fires the SiteAnnouncement fan-out
     /// best-effort post-commit and stamps <see cref="SiteBlogPost.NotifiedAtUtc"/>.
     /// </summary>
@@ -113,7 +116,7 @@ public interface IBlogPostWriteService : IBlogPostReadService
     /// <summary>
     /// Hard-deletes a site announcement. Gated <c>IsModerator || IsAdmin</c>, same rule as
     /// <see cref="UpdateSiteBlogPostAsync"/>. Comments and polls are removed through <c>TptDelete</c>
-    /// (base rows first); likes cascade.
+    /// (base rows first); likes cascade. Decrements its author's <c>UserStats.BlogPostsWritten</c> after the commit.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Site post not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not a moderator or admin.</exception>

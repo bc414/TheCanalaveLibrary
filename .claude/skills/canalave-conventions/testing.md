@@ -424,7 +424,8 @@ convergence: after a wired op, the reconciler corrects nothing".
 - **Seed the counters of what the test inserts directly** (`IntegrationTestBase.SeedUserStatAsync`), for
   every user whose counter the test reads and every user the op touches: a `SeedStoryAsync` story bypasses
   `CreateStoryAsync`'s `+1`, so its author's row needs `StoriesWritten` = their story count, or
-  `CountersCorrected == 0` fails on it.
+  `CountersCorrected == 0` fails on it. A test whose seed stands in many counters may run the recompute once
+  after it instead, and then asserts each count as a literal.
 - Assert `UserStatRecalcResult.RowsInserted == 0` too: it proves the convergence assertion compared
   real rows.
 
