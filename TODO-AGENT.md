@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0526
+next id: TA-0527
 
 ## Entries
 
@@ -1478,4 +1478,10 @@ next id: TA-0526
 - do: on a circuit, a press of a reply's Send, a comment's Reply or an edit's Save that reaches the site after another conversation, another comment's box or another page of comments was opened is taken for what was open when it was made, or the member is told that it was not sent, with the text; a second press after an accepted one still does nothing
 - why: the browser shows the old box, and takes the press, until the answer to the click before it has come, while on the site's side the editor has left the page and answers that press with nothing, so the member goes on as if the text had been sent; found by the reading of TA-0376's builder on 2026-12-27, not driven, older than that item
 - code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor
+- added: 2026-12-27
+
+### TA-0526 · bug · Another search in the tree search takes away a card whose Add to list is open, with what is typed there
+- do: on the tree search pages, a card whose menu is open stays, with what is typed there, until the menu closes, whatever is asked for meanwhile, a search or a filter applied, a connection type, a node, Reset or a list's Show more, as it does on Discover and every other page of stories
+- why: the Automatic tab empties its results at the press itself, and so do Explore, whose Show more also drops the section of a member hidden meanwhile, and Deep Dive, neither of which draws its cards in a deck; a press with the mouse first closes the menu, so it is met by the keyboard, by who goes on from the open menu with Tab; the Automatic tab seen in WebAssembly by TA-0372's correctness reviewer on 2026-12-27, Apply Filters pressed by a script, the two other tabs by reading; older than TA-0372
+- code: TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor
 - added: 2026-12-27
