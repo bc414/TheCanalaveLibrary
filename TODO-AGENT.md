@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0545
+next id: TA-0547
 
 ## Entries
 
@@ -1502,4 +1502,16 @@ next id: TA-0545
 - do: a page that runs on the server and that nobody uses does not make its session last longer when its connection comes back by itself, whether it connects again or loads itself anew; a page that somebody opens, loads or comes back to still does, and a connection with an old stamp is still refused
 - why: Blazor connects again by itself with a request that carries the session's cookie, and where the server has dropped the circuit by then the page reloads itself; either renews the session, so on a computer left on, a page that nobody touches keeps the member signed in there for as long as its connection drops now and then; the connection seen on 2026-12-27 by TA-0541's correctness reviewer on the running app and by its finisher in a test, the reload by reading; older than that item, which has the page's own half-hourly question not make the session last longer
 - code: TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Components/ReconnectModal.razor.js
+- added: 2026-12-27
+
+### TA-0545 · bug · `Restore it` on a draft throws away what has been typed in the form since
+- do: what the form holds unsaved as `Restore it` puts a draft in it is put on offer as a draft of its own, so that either can be had back; so is a draft restored before, as a second one on offer takes its place; where nothing is typed, the draft is restored as now
+- why: the draft's fields take the place of the form's, and the next backup takes the form's own copy off the device, so a title, a description, a rating or tags given on this visit before the offer was noticed go at one press, with no question and no way back; a rich text alone comes back by Ctrl+Z in its editor, as it does when a chapter's import is put over it; seen by TA-0514's builder on 2026-12-27 on the running app: in a story's editor a title typed with a draft on offer was on the device beside that draft, and after `Restore it` and the next backup the device held the restored one alone; that a second restore takes the first by reading; older than that item, which has the buttons that delete ask first
+- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor
+- added: 2026-12-27
+
+### TA-0546 · bug · One press ends a poll's voting for good, or takes the read marks off every chapter of a story, unasked
+- do: `Close now` on a poll asks first, naming the poll and saying that its voting ends and cannot be opened again; `Mark all unread` under a story's chapters asks first, saying that the marks of all the chapters listed go; Cancel leaves each as it was
+- why: `Close now` stands between Edit and Delete, and a closed poll can be neither edited nor opened again, so one press beside the button meant costs its owner every vote still to come; `Mark all unread` stands right beside `Mark all read` and sets each chapter's mark and how far it was read back to nothing, so a reader in the middle of a long story can mark again only what they remember, one chapter at a time; found by reading by TA-0514's correctness reviewer on 2026-12-27, who doubted that they are that item's mistake, since the first takes away nothing stored and the page gives a mark back row by row; `UnaskedRemovalTests` sees neither, both going by another name; older than that item
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
 - added: 2026-12-27
