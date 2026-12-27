@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0516
+next id: TA-0517
 
 ## Entries
 
@@ -1484,4 +1484,10 @@ next id: TA-0516
 - do: the nightly pass that corrects a counter kept on the accounts takes them by id before it changes them, as DF-0074 has every write of several accounts do, so that neither it nor a notification sent meanwhile is broken off; DF-0074's `code:` names the pass as well
 - why: `CounterReconciler.ApplyAsync` changes the accounts in whatever order the database reads them, while since TA-0475 a notification holds its recipients' accounts by id until it is stored, so the two can wait for each other and the database rolls one back; seen by TA-0475's second look on 2026-12-26 in two sessions of psql, with the accounts stored in the opposite order: the notification was rolled back; it needs two accounts whose count has drifted and one notification to both in that moment, and by reading nothing is lost, since the notification is tried again and the pass runs again the next night
 - code: TheCanalaveLibrary.Server/Profiles/CounterReconciler.cs, TheCanalaveLibrary.Server/Profiles/ContentCounterRecalculator.cs
+- added: 2026-12-26
+
+### TA-0516 · polish · A profile's stats say `1 followers` and `1 stories`
+- do: each label of a profile's row of stats is in the singular where its number is 1
+- why: the labels are always the plural, and a new member's profile, which shows its stats from the first day, meets a 1 in nearly each of them; seen by TA-0356's builder on 2026-12-26 in the browser on a member with one follower
+- code: TheCanalaveLibrary.SharedUI/Profiles/UserStatsBlock.razor
 - added: 2026-12-26
