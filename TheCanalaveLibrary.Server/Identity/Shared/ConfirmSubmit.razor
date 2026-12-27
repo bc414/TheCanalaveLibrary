@@ -1,0 +1,48 @@
+@namespace TheCanalaveLibrary.Server
+@using TheCanalaveLibrary.SharedUI
+
+@* The submit button of a form that asks first, as ConfirmDialog does, on a page that has no circuit to open one: the
+   browser itself opens and closes the popover that the open Modal stands in, and nothing is sent until it is agreed to.
+   Cancel is in focus as it opens, and Escape closes it. The popover's classes keep it hidden in a browser too old for
+   popovers, where it would lie over the whole page; the button does nothing there. *@
+
+<button type="button" popovertarget="@Id" popovertargetaction="show" @attributes="AdditionalAttributes">@Text</button>
+<div popover id="@Id" class="hidden open:block">
+    <Modal IsOpen="true" Title="@Question" PanelClass="max-w-md">
+        <ChildContent>
+            <p class="text-base text-(--color-text)">@Message</p>
+        </ChildContent>
+        <Footer>
+            <button type="button" autofocus popovertarget="@Id" popovertargetaction="hide"
+                    class="rounded-md border border-(--color-border) bg-surface px-3 py-1 text-base text-text transition-colors hover:bg-(--color-surface-hover)">
+                Cancel
+            </button>
+            <button type="submit" name="@Name" value="@Value" data-single-click
+                    class="rounded-md bg-danger px-3 py-1 text-base text-white transition-colors hover:bg-(--color-danger-strong)">
+                @Text
+            </button>
+        </Footer>
+    </Modal>
+</div>
+
+@code {
+    /// <summary>The question's id, which nothing else on the page has.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>On the button that asks and on the one that agrees.</summary>
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    /// <summary>Above the message, which says what goes.</summary>
+    [Parameter, EditorRequired] public string Question { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Message { get; set; } = "";
+
+    /// <summary>What the form is sent with, where it has more than one button.</summary>
+    [Parameter] public string? Name { get; set; }
+
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>On the button that asks.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IDictionary<string, object>? AdditionalAttributes { get; set; }
+}

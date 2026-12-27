@@ -177,7 +177,7 @@ public class SecondPressTests
             new(typeof(SeriesCreateEditPage), series, "AddStoryAsync", Press("Add"), Choose("#series-add-story")),
             new(typeof(SeriesCreateEditPage), series, "RemoveStoryAsync", Press("Remove")),
             new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", FromItsMenu("Make public"), Press("Load saved")),
-            new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", FromItsMenu("Overwrite tags with current"), Press("Load saved")),
+            new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", Confirm(FromItsMenu("Overwrite tags with current")), Press("Load saved")),
             new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", Press("Save"), Press("Load saved"), FromItsMenu("Rename / edit note")),
             new(typeof(SavedTagSelectionSaveDialog), new() { ["IncludedTagIds"] = new[] { 1 } }, "CreateAsync", PressSave("Save"),
                 Press("Save current…"), Type("#stsd-nickname", "A name")),

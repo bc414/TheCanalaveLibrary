@@ -100,7 +100,7 @@
                                             @if (_menuOpenId == row.Id)
                                             {
                                                 <div class="absolute right-0 top-full z-(--z-dropdown) mt-1 w-52 rounded-md border border-(--color-border) bg-(--color-surface-raised) py-1 shadow-prominent">
-                                                    <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50" disabled="@_inFlight.Contains((OverwriteOperation, row.Id))" @onclick="() => OverwriteTagsAsync(row)">Overwrite tags with current</button>
+                                                    <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50" disabled="@_inFlight.Contains((OverwriteOperation, row.Id))" @onclick="() => BeginOverwrite(row)">Overwrite tags with current</button>
                                                     <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover)" @onclick="() => BeginRename(row)">Rename / edit note</button>
                                                     <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-text transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50" disabled="@_inFlight.Contains((PublicOperation, row.Id))" @onclick="() => TogglePublicAsync(row)">@(row.IsPublic ? "Make private" : "Make public")</button>
                                                     <button type="button" class="block w-full px-3 py-1.5 text-left text-xs text-(--color-danger) transition-colors hover:bg-(--color-surface-hover)" @onclick="() => BeginDelete(row.Id)">Delete</button>
@@ -147,6 +147,14 @@
                IsDestructive="true"
                OnConfirm="DeleteConfirmedAsync" />
 
+<ConfirmDialog IsOpen="@(_pendingOverwrite is not null)"
+               IsOpenChanged="@(open => { if (!open) _pendingOverwrite = null; })"
+               Title="Overwrite tags?"
+               Message="@($"The tags saved in \"{_pendingOverwrite?.Nickname}\" will be replaced by those picked now, and can't be brought back.")"
+               ConfirmText="Overwrite"
+               IsDestructive="true"
+               OnConfirm="() => OverwriteTagsAsync(_pendingOverwrite!.Id)" />
+
 <NoticeDialog @ref="_notice" Title="Saved tag selection" />
 
 @code {
@@ -182,6 +190,7 @@
     private bool _renameNicknameTyped;
     private bool _renameDescriptionTyped;
     private int? _confirmDeleteId;
+    private SavedTagSelectionSummaryDto? _pendingOverwrite;
 
     private IReadOnlyList<SavedTagSelectionSummaryDto> FilteredSelections =>
         string.IsNullOrWhiteSpace(_nicknameFilter)
@@ -228,6 +237,7 @@
         _menuOpenId = null;
         _renamingId = null;
         _confirmDeleteId = null;
+        _pendingOverwrite = null;
     }
 
     private PageLoader Loader => field ??= new(Logger, "the saved tag selections", () => []);
@@ -330,8 +340,8 @@
         if (_errors.Count == 0 && uses == _uses) Close();
     }
 
-    // Counts what an Apply answered late may not close: the flyout's openings, those of a row's menu, rename box or delete
-    // dialog, and what is typed in that box.
+    // Counts what an Apply answered late may not close: the flyout's openings, those of a row's menu, rename box or
+    // dialogs, and what is typed in that box.
     private int _uses;
 
     private void BeginRename(SavedTagSelectionSummaryDto row)
@@ -383,11 +393,15 @@
         });
     }
 
-    private async Task OverwriteTagsAsync(SavedTagSelectionSummaryDto row)
+    private void BeginOverwrite(SavedTagSelectionSummaryDto row)
     {
+        _uses++;
         _menuOpenId = null;
-        await UpdateAsync(row.Id, new(IncludedTagIds: CurrentIncludedTagIds, ExcludedTagIds: CurrentExcludedTagIds), OverwriteOperation);
+        _pendingOverwrite = row;
     }
+
+    private Task OverwriteTagsAsync(int id) =>
+        UpdateAsync(id, new(IncludedTagIds: CurrentIncludedTagIds, ExcludedTagIds: CurrentExcludedTagIds), OverwriteOperation);
 
     private async Task TogglePublicAsync(SavedTagSelectionSummaryDto row)
     {

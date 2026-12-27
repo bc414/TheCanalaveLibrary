@@ -15,8 +15,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// anonymous viewers (the wrapper's bare <c>&lt;AuthorizeView&gt;</c> gate — see
 /// <c>layer3-logic.md</c> "Deferring DI Behind AuthorizeView"), list rendering + nickname text-filter
 /// + sort, Apply raising <see cref="SavedTagSelectionLoadFlyout.OnApply"/> with hydrated detail, what
-/// the row ⋯ menu's Rename, Make-public and Overwrite each send, and its Delete action (via the nested
-/// <c>ConfirmDialog</c>).
+/// the row ⋯ menu's Rename, Make-public and Overwrite each send, the last once its question is agreed to, and
+/// its Delete action (via the nested <c>ConfirmDialog</c>).
 ///
 /// <b>Not tested here:</b> what the server stores of a row action (Integration,
 /// <c>SavedTagSelectionServiceTests</c>); live visual rendering (sign-off).
@@ -177,6 +177,12 @@ public class SavedTagSelectionLoadFlyoutTests : BunitContext
         _writeService.LastUpdate.Should().Be(new SavedTagSelectionUpdate(IsPublic: true));
 
         await chooseAsync("Overwrite tags with current");
+        cut.Find("[aria-label='Overwrite tags?'] p").TextContent.Should().Contain("\"Temp\"");
+        await cut.FindButton("Cancel").ClickAsync(new MouseEventArgs());
+        _writeService.LastUpdate.Should().Be(new SavedTagSelectionUpdate(IsPublic: true), "nothing is sent before it is agreed to");
+
+        await chooseAsync("Overwrite tags with current");
+        await cut.FindButton("Overwrite").ClickAsync(new MouseEventArgs());
         _writeService.LastUpdate.Should().BeEquivalentTo(new SavedTagSelectionUpdate(IncludedTagIds: [10], ExcludedTagIds: [20]));
 
         await chooseAsync("Rename / edit note");

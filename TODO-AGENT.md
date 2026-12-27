@@ -1359,18 +1359,6 @@ next id: TA-0544
 - code: TheCanalaveLibrary.Server/BlogPosts/PollEditNotificationSweeper.cs
 - added: 2026-12-26
 
-### TA-0513 · bug · One press deletes a passkey, unasked
-- do: Delete on a passkey asks first, naming the passkey and saying that it can no longer be used to sign in here, and Cancel leaves it
-- why: Delete stands right beside Rename on the page of passkeys and takes the passkey off the account at once, while every other button named Delete asks since TA-0449; it cannot be put back, only another one registered, and until then a member who knows no password of theirs has to reset it by email to sign in; found by reading by TA-0449's builder on 2026-12-26, who left it since what goes is a way to sign in and its page is a form that is sent without a circuit, which needs a question of another shape
-- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/Passkeys.razor
-- added: 2026-12-26
-
-### TA-0514 · bug · One press throws away a draft on offer, a saved selection's tags or a story's cover, unasked
-- do: Discard on an unsaved draft asks first, saying that the text of that draft goes for good; `Overwrite tags with current` on a saved tag selection asks first, naming the selection; Remove cover in the story editor asks first, saying that the picture is deleted at once, without the form's Save; Cancel leaves each as it was
-- why: each stands beside a harmless button or in one menu with some, and what its owner typed, picked or uploaded cannot be put back from the page: the draft leaves the device, the selection's tags are replaced and the cover's file is deleted; the same menu's Delete asks; found by reading by TA-0449's reviewers on 2026-12-26, who doubted that it is that item's mistake, since each button says what it does
-- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
-- added: 2026-12-26
-
 ### TA-0515 · bug · The nightly count of reports can break off a notification being stored at that moment
 - do: the nightly pass that corrects a counter kept on the accounts takes them by id before it changes them, as DF-0074 has every write of several accounts do, so that neither it nor a notification sent meanwhile is broken off; DF-0074's `code:` names the pass as well
 - why: `CounterReconciler.ApplyAsync` changes the accounts in whatever order the database reads them, while since TA-0475 a notification holds its recipients' accounts by id until it is stored, so the two can wait for each other and the database rolls one back; seen by TA-0475's second look on 2026-12-26 in two sessions of psql, with the accounts stored in the opposite order: the notification was rolled back; it needs two accounts whose count has drifted and one notification to both in that moment, and by reading nothing is lost, since the notification is tried again and the pass runs again the next night

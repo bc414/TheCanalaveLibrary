@@ -12,7 +12,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// a loop draws and whose press writes, or is handed to the host, and asks for the mark. It does not see what the answer
 /// moves, which the list below says, nor a button that writes nothing, as a poll option's Remove or a page's number, one
 /// drawn by a component that each row has of its own, as a poll's Archive, or by a fragment, as a chapter's read mark, one
-/// that writes through a class instead of an interface, as a draft's Discard, or a form on an account page.
+/// that hands itself to the host by a function instead of a callback, as a draft's Restore it, or a form on an account page.
 /// <para>A second scan asks for the mark on a save whose refusal has the page read again and drop what can no longer be had:
 /// a second press is accepted then, for what is left, and takes the refusal with it. A poll was stored so without an option,
 /// a chapter without the rating picked for it (2026-12-26), as a vote and an approval had been before. It passes over a press
@@ -27,7 +27,6 @@ public class SingleClickTests
         ["GroupFolderManagementPage.razor HandleSwapAsync"] = "the folders are keyed, and a second move is not sent while the first is on its way",
         ["ManualTreeCanvas.razor OnNodeClicked.InvokeAsync"] = "stores nothing: it opens the node",
         ["ModSpotlightPage.razor RevokeAsync"] = "the slots are keyed, and the one pressed stays, revoked",
-        ["SavedTagSelectionLoadFlyoutInner.razor OverwriteTagsAsync"] = "its menu closes over buttons that store nothing",
         ["SavedTagSelectionLoadFlyoutInner.razor SaveRenameAsync"] = "the next selection moves up, whose buttons store nothing",
         ["SavedTagSelectionLoadFlyoutInner.razor TogglePublicAsync"] = "its menu closes over buttons that store nothing",
         ["TagDirectorySection.razor OnDeleteTag.InvokeAsync"] = "stores nothing: it opens a dialog",
@@ -85,7 +84,6 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterList.razor", "MarkAllAsync(true)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterPropertiesForm.razor", "type=\"submit\"")]
     [InlineData("TheCanalaveLibrary.SharedUI", "CustomListPage.razor", "RemoveStoryAsync(")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "DraftAutosave.razor", "DiscardAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "DraftAutosave.razor", "RestoreAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "MergeIntoPrevious(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ImportReviewPanel.razor", "Move(row, -1)")]
@@ -104,7 +102,7 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "ShipFilter.razor", "RemoveShip(ship, excluded: true)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "StoryPropertiesForm.razor", "ExternalLinks.Remove(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "TagChip.razor", "OnRemove.InvokeAsync(")]
-    [InlineData("TheCanalaveLibrary.Server", "Passkeys.razor", "value=\"delete\"")]
+    [InlineData("TheCanalaveLibrary.Server", "ConfirmSubmit.razor", "type=\"submit\"")]
     public void AButtonTheScanPassesOverIsMarkedOrKeyed(string project, string file, string press) =>
         Regex.Matches(UncaughtRefusalTests.Sources(project, file).Single().Text, @"(?s)<button\b.*?</button>").Select(b => b.Value)
             .Should().ContainSingle(b => b.Contains(press)).Which.Should().ContainAny("data-single-click", "@key=");

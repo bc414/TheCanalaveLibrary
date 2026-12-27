@@ -193,7 +193,7 @@ public class StoryPropertiesFormTests : BunitContext
     }
 
     [Fact]
-    public async Task RemoveCover_RaisesOnRemoveCover()
+    public async Task RemoveCover_AsksFirst_AndRaisesOnRemoveCover_OnlyOnceAgreedTo()
     {
         StoryPropertiesViewModel vm = MakeValidViewModel();
         vm.CoverArtRelativeUrl = "/uploads/stories/1/cover-11111111-1111-1111-1111-111111111111.png";
@@ -204,7 +204,14 @@ public class StoryPropertiesFormTests : BunitContext
             p.Add(f => f.OnRemoveCover, () => raised++);
         });
 
-        await cut.FindAll("button").Single(b => b.TextContent.Trim() == "Remove cover").ClickAsync(new());
+        await cut.FindButton("Remove cover").ClickAsync(new());
+        cut.Find("[role=dialog] p").TextContent.Should().Contain("deleted at once, whether or not you press Save");
+        await cut.FindButton("Cancel").ClickAsync(new());
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        raised.Should().Be(0);
+
+        await cut.FindButton("Remove cover").ClickAsync(new());
+        await cut.FindButton("Remove").ClickAsync(new());
 
         raised.Should().Be(1);
     }

@@ -162,7 +162,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
             "profile as it was" => await SubmitAsync("/Account/Manage", "profile", new() { ["Input.PhoneNumber"] = "" }),
             "address" => await client.GetAsync($"/Account/ConfirmEmailChange?userId={userId}&email=new-{user.Email}&code="
                 + ForALink(await users.GenerateChangeEmailTokenAsync(user, "new-" + user.Email))),
-            "outside sign-in removed" => await SubmitAsync("/Account/Manage/ExternalLogins", "remove-login-Test",
+            "outside sign-in removed" => await SubmitAsync("/Account/Manage/ExternalLogins", "remove-login-Test-key",
                 new() { ["LoginProvider"] = "Test", ["ProviderKey"] = "key" }),
             "authenticator reset" => await SubmitAsync("/Account/Manage/ResetAuthenticator", "reset-authenticator", []),
             "two-factor setup opened" => await client.GetAsync("/Account/Manage/EnableAuthenticator"),

@@ -162,7 +162,7 @@ public class ClosedDialogTests
             desk.HoldNext(write, new SavedTagSelectionValidationException([Refused]));
             Press(action)(cut);
             if (action.StartsWith("Rename")) Press("Save")(cut);
-            if (action == "Delete") Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())(cut);
+            if (action is "Delete" or "Overwrite tags with current") cut.Find("button.bg-danger").Click(); // it asks first
             Press(byAnApply ? "Apply" : "Close")(cut);
             await desk.SettleAsync();
             cut.FindAll("[role=dialog]").Should().BeEmpty("the flyout has closed");
@@ -189,6 +189,7 @@ public class ClosedDialogTests
         Click("[aria-label='More actions']")(cut);
         desk.RefuseNext("UpdateAsync", new SavedTagSelectionValidationException([Refused]));
         Press("Overwrite tags with current")(cut);
+        Press("Overwrite")(cut);
         Press("Close")(cut);
 
         await desk.SettleAsync();

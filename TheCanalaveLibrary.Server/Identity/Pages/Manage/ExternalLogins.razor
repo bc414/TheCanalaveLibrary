@@ -20,17 +20,20 @@
                 <tbody>
                 @foreach (var login in currentLogins)
                 {
+                    var removal = $"remove-login-{login.LoginProvider}-{login.ProviderKey}"; // an account can hold two logins of one provider
                     <tr>
                         <td class="px-3 py-2 border-t border-(--color-border)">@login.ProviderDisplayName</td>
                         <td class="px-3 py-2 border-t border-(--color-border)">
                             @if (showRemoveButton)
                             {
-                                <form @formname="@($"remove-login-{login.LoginProvider}")" @onsubmit="OnSubmitAsync" method="post">
+                                <form @formname="@removal" @onsubmit="OnSubmitAsync" method="post">
                                     <AntiforgeryToken/>
                                     <div>
                                         <input type="hidden" name="@nameof(LoginProvider)" value="@login.LoginProvider"/>
                                         <input type="hidden" name="@nameof(ProviderKey)" value="@login.ProviderKey"/>
-                                        <button type="submit" class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)" title="Remove this @login.ProviderDisplayName login from your account">Remove</button>
+                                        <ConfirmSubmit Id="@removal" Text="Remove" Question="Remove login?"
+                                                       Message="@($"You can no longer sign in here with {login.ProviderDisplayName}, unless you add it again.")"
+                                                       class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)" title="@($"Remove this {login.ProviderDisplayName} login from your account")" />
                                     </div>
                                 </form>
                             }

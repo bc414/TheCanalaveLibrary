@@ -34,9 +34,9 @@
                         @onclick="() => RestoreAsync(draft)">
                     Restore it
                 </button>
-                <button type="button" data-single-click class="text-(--color-text-muted) underline hover:no-underline disabled:opacity-50"
+                <button type="button" class="text-(--color-text-muted) underline hover:no-underline disabled:opacity-50"
                         disabled="@_restoring"
-                        @onclick="() => DiscardAsync(draft)">
+                        @onclick="() => AskToDiscard(draft)">
                     Discard
                 </button>
             </span>
@@ -45,6 +45,14 @@
     <InlineAlert Messages="@_leftOut" Variant="InlineAlertVariant.Info" />
     <ErrorAlert Message="@_restoreError" />
 </div>
+
+<ConfirmDialog IsOpen="@(_pendingDiscard is not null)"
+               IsOpenChanged="@(open => { if (!open) _pendingDiscard = null; })"
+               Title="Discard this draft?"
+               Message="@($"The text of your draft from {RelativeTime(_pendingDiscard?.SavedAtUtc ?? default)} will be gone for good.")"
+               ConfirmText="Discard"
+               IsDestructive="true"
+               OnConfirm="() => DiscardAsync(_pendingDiscard!)" />
 
 @code {
     /// <summary>Stable per-target key, e.g. "draft:chapter:123" or "draft:story:new".</summary>
@@ -70,6 +78,7 @@
     private readonly List<DraftEnvelope> _offers = []; // what the device held, neither restored nor discarded yet
     private bool _storedRead;        // until the browser has answered, nothing is saved over what the device may hold
     private bool _restoring;         // meanwhile the form is half filled, and nothing of it is backed up
+    private DraftEnvelope? _pendingDiscard;
     private string? _restoreError;
     private IReadOnlyList<string> _leftOut = []; // of the draft restored last
     private int _presses;            // counts restores, discards and submits: a round begun before one starts anew
@@ -253,6 +262,12 @@
         {
             _restoring = false;
         }
+    }
+
+    // On a circuit a press may be on its way as its button is disabled.
+    private void AskToDiscard(DraftEnvelope draft)
+    {
+        if (!_restoring) _pendingDiscard = draft;
     }
 
     private async Task DiscardAsync(DraftEnvelope draft)

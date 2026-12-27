@@ -112,6 +112,9 @@ Three choices worth recording so they aren't re-litigated:
 From Confirm to its answer the dialog stays over the page and takes no press, Cancel and the backdrop
 included, so its host's `OnConfirm` needs no check of its own against a second press and leaves the
 dialog open until then: a host that closes it sooner has its page take no press meanwhile (`PollView`).
+An account page has no circuit to open one: its form's submit button is a `ConfirmSubmit`
+(`Server/Identity/Shared/`), the same `Modal` in a popover that the browser opens and closes itself.
+Which presses ask: `DEFAULTS.md`; `UnaskedRemovalTests` of the unit tests finds one that does not.
 
 **A confirm that needs more than Confirm/Cancel is a `Modal` consumer, not a `ConfirmDialog`
 variant.** When the destructive action needs an input (typed confirmation), a confirm button that

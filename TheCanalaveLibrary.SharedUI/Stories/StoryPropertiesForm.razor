@@ -5,7 +5,7 @@
      - ViewModel carries field values + structured tag state + validation errors (set by the page).
      - OnValidSubmit fires when EditForm validation passes; the page then calls GetLongDescriptionAsync()
        before mapping to the write DTO. The cover is NOT part of the submit (owner ruling): picking a
-       file raises OnCoverSelected at once and "Remove cover" raises OnRemoveCover; the page uploads or
+       file raises OnCoverSelected at once and "Remove cover", which asks first, OnRemoveCover; the page uploads or
        removes through the write service, which persists the change itself. The page's writes never
        overlap: CoverUploadBusy disables the picker, "Remove cover" and the submit while a cover call
        runs; a save in flight (ViewModel.IsLoading) disables the cover controls; OtherWriteInFlight (the
@@ -89,7 +89,7 @@
                     <span class="text-4xl text-(--color-text-muted) select-none">@(ViewModel.Title is { Length: > 0 } title ? title[0] : '?')</span>
                 </div>
             }
-            <button type="button" disabled="@CoverControlsDisabled" @onclick="HandleRemoveCoverAsync"
+            <button type="button" disabled="@CoverControlsDisabled" @onclick="() => _askingToRemoveCover = true"
                     class="self-start rounded-md px-2 py-1 text-sm text-(--color-danger) transition-colors hover:bg-(--color-danger)/10 disabled:cursor-not-allowed disabled:opacity-50">
                 Remove cover
             </button>
@@ -286,6 +286,13 @@
     </button>
 </EditForm>
 
+<ConfirmDialog @bind-IsOpen="_askingToRemoveCover"
+               Title="Remove cover?"
+               Message="@($"The picture will be deleted at once, whether or not you press {SubmitLabel}, and can't be brought back.")"
+               ConfirmText="Remove"
+               IsDestructive="true"
+               OnConfirm="OnRemoveCover" />
+
 @code {
     [Parameter, EditorRequired] public StoryPropertiesViewModel ViewModel { get; set; } = null!;
     [Parameter] public EventCallback OnValidSubmit { get; set; }
@@ -376,7 +383,7 @@
     /// too, through <c>ViewModel.IsLoading</c>.</summary>
     [Parameter] public bool OtherWriteInFlight { get; set; }
 
-    /// <summary>Raised by "Remove cover" (rendered only while a cover is set).</summary>
+    /// <summary>Raised by "Remove cover" (rendered only while a cover is set), once its question is agreed to.</summary>
     [Parameter] public EventCallback OnRemoveCover { get; set; }
 
     private bool CoverControlsDisabled => CoverUploadBusy || OtherWriteInFlight || ViewModel.IsLoading;
@@ -637,7 +644,7 @@
 
     private void HandleCoverArtError() => _failedCoverUrl = ViewModel.CoverArtRelativeUrl;
 
-    private Task HandleRemoveCoverAsync() => OnRemoveCover.InvokeAsync();
+    private bool _askingToRemoveCover;
 
     // ── "Also posted on" link rows (WU38d) ───────────────────────────────────────
 

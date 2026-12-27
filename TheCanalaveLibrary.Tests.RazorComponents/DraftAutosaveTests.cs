@@ -99,7 +99,7 @@ public class DraftAutosaveTests : BunitContext
     }
 
     [Fact]
-    public void Discard_ClearsTheDeviceCopy()
+    public void Discard_AsksFirst_AndClearsTheDeviceCopy_OnlyOnceAgreedTo()
     {
         JSInterop.Setup<string?>("canalaveDeviceStore.load", Key)
             .SetResult(EnvelopeJson(new() { ["Title"] = "abandoned" }));
@@ -108,7 +108,16 @@ public class DraftAutosaveTests : BunitContext
         IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "current" });
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Discard"));
 
-        cut.FindAll("button").First(b => b.TextContent.Contains("Discard")).Click();
+        IRenderedComponent<ConfirmDialog> question = cut.FindComponent<ConfirmDialog>();
+        cut.FindButton("Discard").Click();
+        question.Find("p").TextContent.Should().Contain("text of your draft").And.Contain("gone for good");
+        question.FindButton("Cancel").Click();
+        question.FindAll("button").Should().BeEmpty();
+        cut.Markup.Should().Contain("unsaved draft");
+        JSInterop.Invocations.Should().NotContain(i => i.Identifier == "canalaveDeviceStore.clear");
+
+        cut.FindButton("Discard").Click();
+        question.FindButton("Discard").Click();
 
         cut.WaitForAssertion(() => JSInterop.VerifyInvoke("canalaveDeviceStore.clear"));
         cut.Markup.Should().NotContain("unsaved draft");
@@ -172,8 +181,10 @@ public class DraftAutosaveTests : BunitContext
         device.Invocations.Last().Arguments[1].Should().BeOfType<string>().Which.Should().Contain("typed since");
     }
 
-    [Fact]
-    public async Task APress_WhileADraftIsBeingPutInTheForm_ChangesNothing()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // its Discard is agreed to only then
+    public async Task APress_WhileADraftIsBeingPutInTheForm_ChangesNothing(bool discardWasAsked)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(EnvelopeJson(new() { ["Title"] = "recovered" }));
@@ -185,8 +196,11 @@ public class DraftAutosaveTests : BunitContext
             .Add(a => a.Texts, _ => Task.FromResult<Dictionary<string, string?>>([]))
             .Add(a => a.OnRestore, _ => { fills++; return filled.Task; }));
 
+        if (discardWasAsked) await cut.FindButton("Discard").ClickAsync(new());
+
         // The buttons are disabled, but on a circuit a second press may already be on its way.
-        Task[] presses = [.. new[] { "Restore it", "Restore it", "Discard" }.Select(text => cut.FindButton(text).ClickAsync(new()))];
+        Task[] presses = [.. new[] { "Restore it", "Restore it", "Discard" }
+            .Select(text => cut.FindAll("button").Last(b => b.TextContent.Trim() == text).ClickAsync(new()))];
         filled.SetResult([]);
         await Task.WhenAll(presses);
 
@@ -371,6 +385,7 @@ public class DraftBackupTests : BunitContext
         await EventuallyAsync(() => Offers(cut).Should().Be(2));
 
         await cut.FindAll("button").Last(b => b.TextContent.Trim() == "Discard").ClickAsync(new());
+        await cut.FindComponent<ConfirmDialog>().FindButton("Discard").ClickAsync(new());
         Offers(cut).Should().Be(1);
         await EventuallyAsync(() => Kept().Should().Equal("newer"));
 
@@ -544,6 +559,7 @@ public class DraftBackupTests : BunitContext
         await EventuallyAsync(() => _browser.Calls("canalaveDeviceStore.save").Should().BeGreaterThan(saves));
 
         await cut.FindButton("Discard").ClickAsync(new());
+        await cut.FindComponent<ConfirmDialog>().FindButton("Discard").ClickAsync(new());
         Offers(cut).Should().Be(0);
         Kept().Should().BeEmpty();
 

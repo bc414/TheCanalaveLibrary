@@ -691,6 +691,7 @@ public class StoryEditorPageTests : BunitContext
         cut.Find("img[alt='Current cover']").GetAttribute("src").Should().Be(OldCover);
 
         await ClickAsync(cut, "Remove cover");
+        await ClickAsync(cut, "Remove");
 
         _writes.Calls.Should().Equal([$"Remove:{StoryId}"]);
         cut.FindAll("img[alt='Current cover']").Should().BeEmpty();
