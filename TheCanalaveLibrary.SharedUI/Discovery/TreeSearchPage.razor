@@ -4,6 +4,7 @@
 @page "/discover/story/{StoryId:int}"
 @attribute [AllowAnonymous]
 @using Microsoft.AspNetCore.Authorization
+@implements IDisposable
 @inject IStoryReadService StoryReadService
 @inject IUserProfileReadService UserProfileReadService
 @inject IUserStoryInteractionReadService InteractionReadService
@@ -214,8 +215,9 @@ else
     private IReadOnlyList<TreeSearchEdgeType> _edgeTypes = TreeSearchControls.DefaultEdgeTypes;
     private TreeSearchSortOrder _sort = TreeSearchSortOrder.Random;
     private StoryFilterDto _filter = new();
-    // What Result came in, while the four above are what was asked for.
-    private (int MaxDegrees, IReadOnlyList<TreeSearchEdgeType> EdgeTypes, TreeSearchSortOrder Sort, StoryFilterDto Filter)? _shown;
+    private string _address = ""; // holds the controls' values; Nav.Uri changes only once the browser has reported a move
+    // What Result came in, while the five above are what was asked for.
+    private (int MaxDegrees, IReadOnlyList<TreeSearchEdgeType> EdgeTypes, TreeSearchSortOrder Sort, StoryFilterDto Filter, string Address)? _shown;
     private bool _filterApplied; // by the viewer, on this root: the defaults, read while the panel is open to it, then stay out
     private bool _searching; // the stories found before are kept, out of sight, for where the next search fails
     private bool _panelsLeft; // since the search began, by a change of tab: the panel whose Apply it was can say nothing any more
@@ -286,9 +288,12 @@ else
     // Counts the roots and the searches loaded, so that an answer a later one overtook is dropped.
     private int _loads;
 
+    public void Dispose() => _loads++; // a search that fails once the page is left never brings its address back
+
     // Seed controls from the query string, if present: before anything is awaited, so that no Apply comes first.
     private void SeedControls()
     {
+        _address = Nav.Uri;
         if (int.TryParse(DegreesQuery, out int d) && d is >= 1 and <= TreeSearchControls.MaxDegreesCeiling) _maxDegrees = d;
         if (!string.IsNullOrWhiteSpace(EdgesQuery))
         {
@@ -388,7 +393,7 @@ else
             : ShowStoriesAsync(async () =>
             {
                 await SeedFilterAsync(load);
-                if (load == _loads) _shown = (_maxDegrees, _edgeTypes, _sort, _filter);
+                if (load == _loads) _shown = (_maxDegrees, _edgeTypes, _sort, _filter, _address);
                 // per-viewer, ephemeral — reloaded fresh on restore, and these stories' still where an Apply made meanwhile fails
                 TreeSearchListingResultDto restored = Result;
                 IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(restored);
@@ -465,18 +470,8 @@ else
         _maxDegrees = selection.MaxDegrees;
         _edgeTypes = selection.EdgeTypes;
         _sort = selection.Sort;
-        string before = Nav.Uri;
         UpdateQueryString();
-        string asked = Nav.Uri;
-        try
-        {
-            await SearchAgainAsync(selection.IncludePaths);
-        }
-        catch when (Nav.Uri == asked) // still on this page
-        {
-            Nav.NavigateTo(before, replace: true); // the stories found before are back
-            throw;
-        }
+        await SearchAgainAsync(selection.IncludePaths);
     }
 
     private async Task HandleFilterApplyAsync(StoryFilterDto filter)
@@ -516,7 +511,7 @@ else
             IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(result);
             if (load != _loads) return;
             (Result, _states, _searching) = (result, states, false);
-            _shown = (_maxDegrees, _edgeTypes, _sort, _filter);
+            _shown = (_maxDegrees, _edgeTypes, _sort, _filter, _address);
         }, load);
     }
 
@@ -535,7 +530,9 @@ else
         {
             // The stories found before come back, with what they were found by, and the panel whose Apply it was says why.
             _searching = false;
-            if (_shown is { } shown) (_maxDegrees, _edgeTypes, _sort, _filter) = shown;
+            string asked = _address;
+            if (_shown is { } shown) (_maxDegrees, _edgeTypes, _sort, _filter, _address) = shown;
+            if (_address != asked) Nav.NavigateTo(_address, replace: true);
             StateHasChanged(); // Blazor draws no page whose handler has thrown
             throw;
         }
@@ -579,12 +576,12 @@ else
     private void UpdateQueryString()
     {
         string edges = string.Join(",", _edgeTypes);
-        string uri = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        _address = Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
         {
             ["degrees"] = _maxDegrees,
             ["edges"] = edges,
             ["sort"] = _sort.ToString(),
         });
-        Nav.NavigateTo(uri, replace: true);
+        Nav.NavigateTo(_address, replace: true);
     }
 }

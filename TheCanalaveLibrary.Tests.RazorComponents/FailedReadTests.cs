@@ -278,32 +278,97 @@ public class FailedReadTests
         turned.ExcludedInteractions.Should().NotBeEmpty().And.Equal(first.ExcludedInteractions);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AnAppliedSearchThatFailed_IsClaimedNeitherByTheAddress_NorByThePanelsOpenedAnew(bool filters)
+    /// <summary>The address as a browser's: it changes only once the browser has reported the move, on the circuit a
+    /// round trip later. bUnit's own changes at once.</summary>
+    private sealed class BrowserAddress : NavigationManager
     {
-        await using AnswerDesk desk = new();
+        private readonly Queue<string> _moves = new();
+
+        public BrowserAddress() => Initialize("http://localhost/", "http://localhost/discover/user/7");
+
+        protected override void NavigateToCore(string uri, NavigationOptions options) => _moves.Enqueue(uri);
+
+        public void Report()
+        {
+            while (_moves.TryDequeue(out string? uri))
+            {
+                Uri = ToAbsoluteUri(uri).AbsoluteUri;
+                NotifyLocationChanged(isInterceptedLink: false);
+            }
+        }
+    }
+
+    private static readonly Action<IRenderedComponent<DynamicComponent>> SortByDegree = cut =>
+    {
+        cut.Find("#tsc-sort").Change("1");
+        cut.FindComponent<TreeSearchControls>().FindButton("Apply").Click();
+    };
+
+    /// <param name="overtakes">The search that fails was applied while another one, by the controls, was on its way.</param>
+    /// <param name="reported">The browser reports the address the controls ask for before the search fails.</param>
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    public async Task AnAppliedSearchThatFailed_IsClaimedNeitherByTheAddress_NorByThePanelsOpenedAnew(bool filters, bool overtakes, bool reported)
+    {
+        BrowserAddress browser = new();
+        await using AnswerDesk desk = new(s => s.AddSingleton<NavigationManager>(browser));
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["UserId"] = 7 });
         await desk.SettleAsync();
-        (string before, string address) = (AnswerDesk.Shows(cut), desk.Navigation.Uri);
+        (string before, string address) = (AnswerDesk.Shows(cut), browser.Uri);
+        if (overtakes)
+        {
+            desk.HoldNext(nameof(ITreeSearchReadService.SearchAsync));
+            SortByDegree(cut);
+            if (reported) await cut.InvokeAsync(browser.Report);
+            await desk.SettleAsync();
+        }
         desk.RefuseNext(nameof(ITreeSearchReadService.SearchAsync), new TimeoutException());
         if (filters) ApplyAFilter(cut);
         else
         {
-            cut.Find("#tsc-sort").Change("1");
-            cut.FindComponent<TreeSearchControls>().FindButton("Apply").Click();
-            desk.Navigation.Uri.Should().NotBe(address);
+            cut.Find("#tsc-degrees").Input("3");
+            SortByDegree(cut);
         }
+        if (reported) await cut.InvokeAsync(browser.Report);
+        if (reported && (overtakes || !filters)) browser.Uri.Should().NotBe(address);
         await desk.SettleAsync();
+        if (overtakes) await desk.ReleaseAsync();
+        await cut.InvokeAsync(browser.Report);
 
+        cut.FindAll("[role='alert']").Should().ContainSingle();
         Raise<TreeSearchTabStrip>(t => t.OnTabChanged.InvokeAsync(TreeSearchTab.DeepDive))(cut);
         await desk.SettleAsync();
         Raise<TreeSearchTabStrip>(t => t.OnTabChanged.InvokeAsync(TreeSearchTab.Automatic))(cut);
         await desk.SettleAsync();
 
         AnswerDesk.Shows(cut).Should().Be(before);
-        desk.Navigation.Uri.Should().Be(address);
+        browser.Uri.Should().Be(address);
+    }
+
+    [Fact]
+    public async Task AnAppliedSearchThatFails_OnceThePageWasLeft_LeavesTheAddressGoneOnTo()
+    {
+        BrowserAddress browser = new();
+        await using AnswerDesk desk = new(s => s.AddSingleton<NavigationManager>(browser));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(TreeSearchPage), new Route { ["UserId"] = 7 });
+        await desk.SettleAsync();
+        desk.HoldNext(nameof(ITreeSearchReadService.SearchAsync), new TimeoutException());
+        SortByDegree(cut);
+        await desk.SettleAsync();
+        browser.NavigateTo("/news");
+        await cut.InvokeAsync(browser.Report);
+        cut.Render(p => p.Add(c => c.Type, typeof(NewsPage)).Add(c => c.Parameters, new Dictionary<string, object>()));
+
+        await desk.ReleaseAsync();
+        await cut.InvokeAsync(browser.Report);
+
+        browser.Uri.Should().Be("http://localhost/news");
     }
 
     [Fact]
