@@ -284,7 +284,8 @@ internal sealed class AnswerDesk : BunitContext
             : name.EndsWith("Id") ? id
             : name.EndsWith("Size") ? 20
             : name == "AdminCount" ? 0 // a group's page then shows its rescue panel, which reads for itself
-            : name.Contains("Count") || name.StartsWith("Item") || name.StartsWith("Total") ? 100
+            : name.Contains("Count") || name.StartsWith("Item", StringComparison.OrdinalIgnoreCase) || // a page's total among them, which its tuple calls item2
+                name.StartsWith("Total") ? 100
             : 1;
     }
 }

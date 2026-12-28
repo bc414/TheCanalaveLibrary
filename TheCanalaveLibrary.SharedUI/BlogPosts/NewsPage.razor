@@ -47,7 +47,7 @@
             }
         </div>
 
-        <PaginationControls CurrentPage="_page" PageSize="PageSize" TotalCount="TotalCount"
+        <PaginationControls CurrentPage="_page" PageSize="PageSize" TotalCount="TotalCount" Shown="@Posts"
                              OnPageChanged="HandlePageChangedAsync" />
     }
 </div>
@@ -85,27 +85,21 @@
         // (The service demotes a non-manager's includeUnpublished server-side regardless —
         // this flag is affordance, not the control.)
         if (Posts is null || _isManager)
-            await Loader.ShowAsync(ReadPostsAsync);
+            await Loader.ShowAsync(() => ReadPostsAsync(1));
 
         _isLoading = false;
     }
 
-    // Shows only the last page asked for: on a circuit a second click on the pager can come before the browser has taken
-    // the pager away.
+    // Shows only the last page asked for: the pager stays open to a click while a page is being read.
     private PageLoader Loader => field ??= new(Logger, "the site announcements", () => []);
 
-    private async Task<Action> ReadPostsAsync()
+    private async Task<Action> ReadPostsAsync(int page)
     {
         (BlogPostListingDto[] items, int totalCount) = await BlogPostService.GetSiteAnnouncementsAsync(
-            _page, PageSize, includeUnpublished: _isManager);
-        return () => (Posts, TotalCount) = (items, totalCount);
+            page, PageSize, includeUnpublished: _isManager);
+        return () => (Posts, TotalCount, _page) = (items, totalCount, page);
     }
 
-    private async Task HandlePageChangedAsync(int page)
-    {
-        _page = page;
-        _isLoading = true;
-        await Loader.ShowAsync(ReadPostsAsync);
-        _isLoading = false;
-    }
+    // The posts shown stay, with their page, until the next one is there: where it cannot be read, the pager says so.
+    private Task HandlePageChangedAsync(int page) => Loader.ShowAsync(() => ReadPostsAsync(page));
 }

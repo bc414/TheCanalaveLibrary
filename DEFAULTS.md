@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0090
+next id: DF-0091
 
 ## Entries
 
@@ -524,4 +524,10 @@ next id: DF-0090
 - default: to the sign-in page, which says that the change is stored and that the member has to sign in again, and leads back to where the page would have gone; a page that answers in place says both itself; and a page that leads to the sign-in anyway, as the one for a new password by an emailed link, says nothing of the session
 - why: the account pages refuse that session at once and ask to sign in without showing the message, so the change would again be taken for refused; `UnrenewedSessionTests` of the unit tests finds a page that does not renew by `TryRefreshSignInAsync`, not one that drops its answer
 - code: TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Tests.Unit/UnrenewedSessionTests.cs, .claude/skills/canalave-conventions/security.md
+- taken: 2026-12-28
+
+### DF-0090 · convention · What a page shows while, and after, a read that a press asked for
+- default: what it showed before stays, or comes back where the read fails, with the page and the filter it came in, and what was typed or ticked stays too; the failure is said at the control that was pressed, by a `ReadFailure` that control holds; where nothing was shown yet, or what was shown belongs to something else, as another node of the tree search does, it is said once, with Try again
+- why: a page that drops its rows before the answer is there has nothing to go back to, and a page turned on from the filter that failed would be of stories nobody sees; `UncaughtRefusalTests` finds a handler whose read nothing catches, not a host that has dropped its rows or kept the failed page or filter
+- code: TheCanalaveLibrary.SharedUI/Errors/ReadFailure.razor, TheCanalaveLibrary.SharedUI/Pagination/PaginationControls.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchControls.razor, TheCanalaveLibrary.Tests.Unit/UncaughtRefusalTests.cs, TheCanalaveLibrary.Tests.RazorComponents/FailedReadTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-28

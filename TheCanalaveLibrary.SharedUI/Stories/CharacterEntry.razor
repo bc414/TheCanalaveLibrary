@@ -59,6 +59,8 @@
                         class="text-(--color-action-ink) hover:underline">Use it instead</button>
             </div>
         }
+        <ReadFailure @ref="_lookupFailure" Shown="@Dto.CustomName" OffersRetry="true"
+                     What="This name could not be compared with the official tags. It stays as you typed it." />
         <div class="flex flex-col gap-1">
             <label for="@($"character-{_uid}-notes")" class="text-xs text-(--color-text-muted)">Notes</label>
             <textarea id="@($"character-{_uid}-notes")" value="@Dto.Nuance" @onchange="HandleNuanceChange" rows="2" maxlength="2048"
@@ -106,6 +108,7 @@
 
     private bool _noteOpen;
     private TagChipDto? _officialMatch;
+    private ReadFailure? _lookupFailure; // null until OC is ticked, below whose name it stands
 
     // Rendered in a loop (StoryPropertiesForm's character rows), so field ids must be per-instance
     // to avoid label/id collisions across rows — see canalave-conventions/testing.md and
@@ -152,9 +155,13 @@
         // Nudge check runs on commit (@onchange = blur/enter), never per keystroke — prominence
         // must not shift while typing (WU-TagFanon 4.2 analysis).
         _officialMatch = null; // the last name's
-        if (name is null || OfficialNameLookup is null) return;
-        TagChipDto? match = await OfficialNameLookup(name);
-        if (Dto.CustomName == name) _officialMatch = match; // else another was typed, or OC unticked, meanwhile
+        if (name is null || OfficialNameLookup is null || _lookupFailure is null) return;
+        await _lookupFailure.CatchAsync(async () =>
+        {
+            TagChipDto? match = await OfficialNameLookup(name);
+            if (Dto.CustomName == name) _officialMatch = match; // else another was typed, or OC unticked, meanwhile
+            StateHasChanged(); // looked up again from the message
+        });
     }
 
     private async Task ConvertToOfficialAsync()

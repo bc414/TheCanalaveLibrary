@@ -125,10 +125,7 @@ else
                 <option value="@CustomListSortEnum.TitleDesc">Title Z–A</option>
             </select>
         </div>
-        @if (!_loadErrorIsPagers)
-        {
-            @LoadErrorAlert
-        }
+        <ReadFailure @ref="_sortFailure" Shown="@Items" />
 
         <MatureDisclosureLine Items="@_gatedItems" />
 
@@ -141,7 +138,6 @@ else
                    PageSize="@PageSize"
                    TotalCount="@_storyIds.Count"
                    OnPageChanged="HandlePageChangedAsync"
-                   AbovePager="@(_loadErrorIsPagers ? LoadErrorAlert : null)"
                    CardOverlay="@OwnerRemoveOverlay" />
 
         <ConfirmDialog IsOpen="@_confirmingDelete"
@@ -185,9 +181,7 @@ else
     private IReadOnlyList<string>? _errors;
     private bool _errorsIsSessionExpired;
     private string? _refused; // the action _errors is about, as _inFlight names it, where something but the next press takes it away
-    private string? _loadError; // a failed sort or page turn's own, which only the next page read takes away
-    private bool _loadErrorIsSessionExpired;
-    private bool _loadErrorIsPagers; // shown at the pager, a full page of cards below the sort menu
+    private ReadFailure _sortFailure = null!;
 
     // A read after an action has found the list gone while a story card's menu was open. The page stays as it was until the
     // menu closes: what is typed there is about the story.
@@ -279,7 +273,6 @@ else
             Detail = detail with { ListName = _savedName ?? detail.ListName, IsPublic = _savedVisibility ?? detail.IsPublic };
             (_gatedItems, _storyIds, Items, _states) = (gatedItems, storyIds, items, states);
             (_shown, _page, _changed, _goneBehindMenu) = ((listId, sort, page), page, false, false);
-            (_loadError, _loadErrorIsSessionExpired) = (null, false);
         };
     }
 
@@ -289,33 +282,29 @@ else
         _sort = parsed;
         _page = 1;
         _changed = true; // a list that is gone answers with no ids, as an empty one does: only its header tells
-        await ShowPageAsync(byPager: false);
+        await _sortFailure.CatchAsync(ShowPageAsync);
     }
 
-    private async Task HandlePageChangedAsync(int page)
+    private Task HandlePageChangedAsync(int page)
     {
         _page = page;
-        await ShowPageAsync(byPager: true);
+        return ShowPageAsync();
     }
 
     // A sort or page that cannot be read leaves the stories shown, with the sort and page they came in, and so does the
     // failed reload of a story added or removed meanwhile.
-    private async Task ShowPageAsync(bool byPager)
+    private async Task ShowPageAsync()
     {
         try
         {
             await Loader.ShowAsync(ReadListAsync);
         }
-        catch (Exception ex)
+        finally
         {
-            _loadError = Logger.UserMessageFor(ex, "Reading page {Page} of list {ListId} by {Sort} failed unexpectedly", _page, ListId, _sort);
-            _loadErrorIsSessionExpired = ex is SessionExpiredException;
-            _loadErrorIsPagers = byPager;
+            (_, _sort, _page) = _shown;
+            StateHasChanged(); // Blazor draws no page whose handler has thrown
         }
-        (_, _sort, _page) = _shown;
     }
-
-    private RenderFragment LoadErrorAlert => @<ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" />;
 
     // The writes still on their way, by the list they were made on, but for the delete, which its dialog sends. A second
     // press of one is ignored, so no list is cloned twice and no refusal answered late stays over what the other saved.

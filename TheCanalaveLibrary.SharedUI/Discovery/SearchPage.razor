@@ -93,6 +93,7 @@ else if (_selectionUnavailable)
             </div>
         }
         <ResultsFilterPanel OnSearch="@HandleFilterChangedAsync"
+                            Shown="@Items"
                             InitialFilter="@_filter"
                             InitialIncludedTags="@_includedTagChips"
                             InitialExcludedTags="@_excludedTagChips"
@@ -108,35 +109,36 @@ else if (_selectionUnavailable)
     @* ── Main area: StoryDeck + mode-dependent controls ─────────────────────────────────── *@
     <div class="w-full min-w-0 flex-1 flex flex-col gap-4">
 
-        @if (_loadError is not null)
+        @if (LoadFailed)
         {
             <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="@(() => LoadUnaskedAsync(_unaskedLoad))" />
         }
         @* One deck for both modes, kept beside a failure while a card's menu is open: the filter kept on the device
            comes back by itself, with a sort of its own, and what is typed in that menu would go with the card. *@
-        @if (_loadError is null || _deck is { HasOpenMenu: true })
+        @if (!LoadFailed || _deck is { HasOpenMenu: true })
         {
             @* Random mode: no pagination; a page size equal to TotalCount forces TotalPages=1
                so PaginationControls self-hides. *@
             <StoryDeck @ref="_deck" OnMenusClosed="StateHasChanged"
-                       Stories="@(Items ?? [])"
+                       Stories="@(_filtering || LoadFailed ? [] : Items ?? [])"
                        UserStoryInteractionStates="@_states"
                        CurrentUserId="@_currentUserId"
-                       EmptyMessage="No stories found for these filters. Try broadening your search."
+                       EmptyMessage="@(_filtering ? "Loading…" : "No stories found for these filters. Try broadening your search.")"
                        CurrentPage="@_filter.Page"
                        PageSize="@(IsRandomMode ? TotalCount : _filter.PageSize)"
                        TotalCount="@TotalCount"
                        OnPageChanged="@HandlePageChangedAsync"
                        OnReport="@StoryReportCallback" />
         }
-        @if (_loadError is null && IsRandomMode)
+        @if (!LoadFailed && IsRandomMode)
         {
             <button type="button"
                     class="self-center rounded-md bg-(--color-mission) px-5 py-2 text-sm font-medium text-white hover:bg-(--color-mission-hover) active:bg-(--color-mission-hover) transition-colors disabled:opacity-50"
-                    disabled="@_isLoadingMore"
+                    disabled="@(_isLoadingMore || _filtering)"
                     @onclick="HandleLoadMoreAsync">
                 @(_isLoadingMore ? "Loading…" : "Give me more")
             </button>
+            <ReadFailure @ref="_moreFailure" Shown="@Items" />
         }
 
         <ReportDialog @ref="_reportDialog" />
@@ -199,7 +201,15 @@ else if (_selectionUnavailable)
     private IReadOnlyList<string> _includedShipNames = [];
     private IReadOnlyList<string> _excludedShipNames = [];
 
+    // What Items came in, while _filter is what was asked for. Stories the prerender brought came in the page's own first
+    // filter, which is put together here again, whatever is applied meanwhile.
+    private StoryFilterDto ShownFilter => _readFilter ?? _seededFilter;
+    private StoryFilterDto _seededFilter = new() { Sort = DefaultSortOrder.Random };
+    private StoryFilterDto? _readFilter;
+    private bool _filtering; // another filter's stories are being read: the ones shown before are kept, out of sight, for where they cannot be
+
     private bool _isLoadingMore;
+    private ReadFailure _moreFailure = null!;
     private bool _firstLoadDone;
     private bool _restoreAttempted;
     private bool _filterApplied; // by the viewer, through the panel
@@ -225,6 +235,8 @@ else if (_selectionUnavailable)
         ? default
         : EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.Story, id));
 
+    private bool LoadFailed => _loadError is not null && !_filtering; // the stories of a filter applied since may still come
+
     private bool IsRandomMode => _filter.Sort == DefaultSortOrder.Random;
 
     private static readonly IReadOnlyList<DefaultSortOrder> AvailableSorts =
@@ -249,6 +261,7 @@ else if (_selectionUnavailable)
     protected override async Task OnInitializedAsync()
     {
         _loadedSelectionId = SelectionId;
+        _filter = _seededFilter;
 
         // Resolve current user id (nullable — anonymous viewers are fully supported).
         if (AuthState is not null)
@@ -304,7 +317,11 @@ else if (_selectionUnavailable)
         if (SelectionId is int selectionId)
             await SeedFromSelectionAsync(selectionId);
 
-        if (Items is null)
+        if (Items is null && _filterApplied)
+        {
+            // An Apply made meanwhile reads the stories itself.
+        }
+        else if (Items is null)
         {
             // Pre-load the initial batch/page — spec §5.28: area is never blank on load. Random
             // is still the common case (the field initializer's default, and every anonymous
@@ -318,9 +335,11 @@ else if (_selectionUnavailable)
             // Items (a sorted page's real total; the proxy in random mode). Reload only the
             // per-viewer interaction states — ephemeral supplementary state, deterministic per
             // viewer, so the re-fetch is flicker-free (same treatment as StoryPage's _usiState).
-            int load = _loads;
-            IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Items);
-            if (load == _loads) _states = states;
+            // They are these stories' marks still where a filter applied meanwhile cannot be read.
+            StoryListingDto[] restored = Items;
+            StateHasChanged(); // the panel and the pager need the filter alone, and an Apply made meanwhile sends the sort the panel shows
+            IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(restored);
+            if (Items == restored) _states = states;
         }
         _firstLoadDone = true;
     }
@@ -328,7 +347,9 @@ else if (_selectionUnavailable)
     // The panel is open to an Apply while the first load's defaults are being read: a filter applied meanwhile stands.
     private void SeedFilter(Func<StoryFilterDto, StoryFilterDto> seed)
     {
-        if (!_filterApplied) _filter = seed(_filter);
+        bool applied = _filter with { Page = 1 } != _seededFilter;
+        _seededFilter = seed(_seededFilter);
+        if (!applied) _filter = _seededFilter with { Page = _filter.Page };
     }
 
     private Task<ReaderSettingsDto?>? _readerSettings;
@@ -341,7 +362,7 @@ else if (_selectionUnavailable)
         ReaderSettingsDto? reader =
             await (_readerSettings ??= SettingsService.GetViewerReaderSettingsAsync(_currentUserId, Logger));
         if (reader is { DefaultPaginationSize: > 0 })
-            _filter = _filter with { PageSize = reader.DefaultPaginationSize };
+            (_filter, _seededFilter) = (_filter with { PageSize = reader.DefaultPaginationSize }, _seededFilter with { PageSize = reader.DefaultPaginationSize });
         return reader;
     }
 
@@ -361,14 +382,14 @@ else if (_selectionUnavailable)
             _selectionUnavailable = true;
             return;
         }
-        if (_filterApplied) return; // the chips below would be another filter's too
 
-        _filter = _filter with
+        SeedFilter(f => f with
         {
             IncludedTagIds = [.. _selection.IncludedTags.Select(t => t.TagId)],
             ExcludedTagIds = [.. _selection.ExcludedTags.Select(t => t.TagId)],
             Page = 1
-        };
+        });
+        if (_filterApplied) return; // the chips below would be another filter's
 
         // The detail DTO already carries hydrated chips — seeding the panel needs no second read.
         _includedTagChips = _selection.IncludedTags;
@@ -456,20 +477,45 @@ else if (_selectionUnavailable)
     {
         _filterApplied = true;
         (_restoreError, _restoreErrorIsSessionExpired) = (null, false);
-        return ShowFilterAsync(filter with { Page = 1 }, remember: true).UnlessOvertaken(() => _loads, Logger);
+        return ShowAskedAsync(ShowFilterAsync(filter with { Page = 1 }, remember: true));
+    }
+
+    // Where a filter or a page the viewer asked for cannot be read, the stories shown stay, with the filter and the page
+    // they came in; the panel or the pager says so. With none shown yet, it is said where they would be.
+    private async Task ShowAskedAsync(Task load)
+    {
+        try
+        {
+            await load.UnlessOvertaken(() => _loads, Logger);
+        }
+        catch (Exception ex)
+        {
+            _filter = ShownFilter;
+            StateHasChanged(); // Blazor draws no page whose handler has thrown
+            if (Items is not null) throw;
+            _filterApplied = false; // before there were any stories, whose own load it has overtaken: that one is to be made again
+            _loadError = Logger.UserMessageFor(ex, "Discover's first stories, under a filter applied before they were there, could not be read");
+            _loadErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     private async Task ShowFilterAsync(StoryFilterDto filter, bool remember)
     {
         int load = ++_loads;
         _filter = filter;
-        (_loadError, _loadErrorIsSessionExpired) = (null, false);
+        _filtering = true;
+        try
+        {
+            await ReadFilterAsync(load, remember);
+        }
+        finally
+        {
+            if (load == _loads) _filtering = false;
+        }
+    }
 
-        // Reset accumulation on any filter/mode change, before anything is awaited: the last filter's pager
-        // must not turn the new filter's pages.
-        Items = [];
-        TotalCount = 0;
-
+    private async Task ReadFilterAsync(int load, bool remember)
+    {
         // Resolve seed display data for the new filter (feeds the panel on the next render).
         await ResolveSeedDisplayAsync(load);
 
@@ -480,6 +526,7 @@ else if (_selectionUnavailable)
             ? DeviceStore.SaveAsync(FilterKey(_currentUserId), DiscoveryFilterSnapshot.From(_filter))
             : Task.CompletedTask;
         if (load == _loads) await LoadFirstPageAsync(load);
+        if (load == _loads) _filtering = false; // the stories do not wait for the device
         StateHasChanged();
         await remembered;
     }
@@ -489,29 +536,38 @@ else if (_selectionUnavailable)
 
     // ── Sorted pagination ─────────────────────────────────────────────────────────────────────────
 
-    private async Task HandlePageChangedAsync(int page)
+    private Task HandlePageChangedAsync(int page)
     {
-        _filter = _filter with { Page = page };
-        await LoadSortedPageAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        if (_filtering) return Task.CompletedTask; // on a circuit a press can come before the browser has taken the pager away
+        _filter = ShownFilter with { Page = page };
+        return ShowAskedAsync(LoadSortedPageAsync(++_loads));
     }
 
     private async Task LoadSortedPageAsync(int load)
     {
         await SizePagesAsync();
         if (load != _loads) return;
-        (StoryListingDto[] items, int totalCount) = await StoryReadService.GetListingsAsync(_filter);
+        StoryFilterDto filter = _filter;
+        (StoryListingDto[] items, int totalCount) = await StoryReadService.GetListingsAsync(filter);
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(items);
         if (load != _loads) return;
-        (Items, TotalCount, _states) = (items, totalCount, states);
+        Show(items, totalCount, states, filter);
+    }
+
+    private void Show(StoryListingDto[] items, int totalCount, IReadOnlyDictionary<int, UserStoryInteractionStateDto> states, StoryFilterDto filter)
+    {
+        (Items, TotalCount, _states, _readFilter) = (items, totalCount, states, filter);
+        (_loadError, _loadErrorIsSessionExpired) = (null, false);
     }
 
     // ── Random mode ───────────────────────────────────────────────────────────────────────────────
 
     private async Task HandleLoadMoreAsync()
     {
+        if (_filtering) return; // the list it would add to is on its way out
         _isLoadingMore = true;
         // Adds to the list shown, so it belongs to that list's load and begins none of its own.
-        await LoadRandomBatchAsync(append: true, _loads).UnlessOvertaken(() => _loads, Logger);
+        await _moreFailure.CatchAsync(() => LoadRandomBatchAsync(append: true, _loads).UnlessOvertaken(() => _loads, Logger));
         _isLoadingMore = false;
     }
 
@@ -519,7 +575,8 @@ else if (_selectionUnavailable)
     {
         await SizePagesAsync();
         if (load != _loads) return;
-        StoryListingDto[] batch = await StoryReadService.GetRandomBatchAsync(_filter, _filter.PageSize);
+        StoryFilterDto filter = _filter;
+        StoryListingDto[] batch = await StoryReadService.GetRandomBatchAsync(filter, filter.PageSize);
 
         // Each draw is stateless, so it can repeat a story already shown; StoryDeck keys its cards by
         // StoryId, and a repeat would throw a duplicate-key render error.
@@ -528,7 +585,7 @@ else if (_selectionUnavailable)
         if (load != _loads) return;
         // In random mode TotalCount is not meaningful (stateless draw); use item count as a proxy
         // so StoryDeck's PaginationControls self-hides (TotalCount == PageSize == Items.Count → TotalPages=1).
-        (Items, TotalCount, _states) = (items, items.Length, states);
+        Show(items, items.Length, states, filter);
     }
 
     // ── Shared helpers ────────────────────────────────────────────────────────────────────────────

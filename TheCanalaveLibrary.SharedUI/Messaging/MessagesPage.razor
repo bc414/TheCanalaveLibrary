@@ -306,15 +306,34 @@ else
             // Mark what is shown read, up to the other party's highest id, as only theirs are ever unread (where the page
             // holds none, theirs are all older) + refresh list (updates unread counts in sidebar).
             long newestShown = _allMessages.MaxBy(m => (!m.IsOwnMessage, m.MessageId))?.MessageId ?? 0;
-            await WriteService.MarkConversationReadAsync(conversationId, newestShown);
-            Saves?.Announce(this, new ConversationRead());
-            await RefreshListsAsync().UnlessOvertaken(() => _listReads, Logger); // by the read after a reply sent in the conversation left
+            await ShowReadAsync(conversationId, newestShown, load);
         }
         catch (KeyNotFoundException)
         {
             if (load == _loads) Nav.NotFound();
         }
         if (load == _loads) _isLoading = false;
+    }
+
+    // The conversation is there by now, so neither failure takes the page: the list keeps what it says, and says so.
+    private async Task ShowReadAsync(int conversationId, long newestShown, int load)
+    {
+        try
+        {
+            await WriteService.MarkConversationReadAsync(conversationId, newestShown);
+            Saves?.Announce(this, new ConversationRead());
+        }
+        catch (Exception ex) when (load != _loads)
+        {
+            Logger.LogUnshown(ex, "Marking conversation {ConversationId} read failed after it was left", conversationId);
+            return;
+        }
+        catch (Exception ex)
+        {
+            ShowListOutOfDate(ex, confirms: false);
+            return;
+        }
+        await RefreshListsAfterActionAsync(confirms: false);
     }
 
     private int _listReads;
@@ -339,7 +358,7 @@ else
 
     /// <summary>The re-read after an accepted action. Only a failure is shown, over the list: that the action went through,
     /// unless a notice has said so, and the list is out of date. Beside the reply box it would read as the reply's.</summary>
-    private async Task RefreshListsAfterActionAsync()
+    private async Task RefreshListsAfterActionAsync(bool confirms = true)
     {
         try
         {
@@ -347,10 +366,15 @@ else
         }
         catch (Exception ex)
         {
-            _listReloadError = Logger.ReloadMessageFor(ex, "Reloading the conversation list after an action failed unexpectedly");
-            _listReloadErrorIsSessionExpired = ex is SessionExpiredException;
-            _listReloadConfirms = _stayNotice is null;
+            ShowListOutOfDate(ex, confirms && _stayNotice is null);
         }
+    }
+
+    private void ShowListOutOfDate(Exception ex, bool confirms)
+    {
+        _listReloadError = Logger.ReloadMessageFor(ex, "Bringing the conversation list up to date failed unexpectedly");
+        _listReloadErrorIsSessionExpired = ex is SessionExpiredException;
+        _listReloadConfirms = confirms;
     }
 
     // ── Event handlers ────────────────────────────────────────────────────────

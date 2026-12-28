@@ -14,13 +14,22 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// A control whose save or read fails for a reason the site has no message for says so on its page, which stays with
 /// what was typed and picked. The custom lists' handlers caught the known refusals alone, so a server fault replaced
 /// the page. The cases are the controls that save by themselves, and the lists' others. The Unit tier's
-/// <c>UncaughtRefusalTests</c> finds the handler that forgets, for a call behind a sign-in. Tier: RazorComponents (bUnit).
+/// <c>UncaughtRefusalTests</c> finds the handler that forgets. Tier: RazorComponents (bUnit).
 /// </summary>
 public class UnexpectedFailureTests
 {
     private static readonly Route List = new() { ["ListId"] = 7 };
 
-    private static readonly Action<IRenderedComponent<DynamicComponent>> TurnThePage = Raise<StoryDeck>(d => d.OnPageChanged.InvokeAsync(2));
+    // Forty stories in a list, so that it has a second page to turn to.
+    private static AnswerDesk Desk()
+    {
+        AnswerDesk desk = new();
+        desk.Answers[nameof(ICustomListReadService.GetListStoryIdsAsync)] = Enumerable.Range(1, 40).ToList();
+        return desk;
+    }
+
+    private static readonly Action<IRenderedComponent<DynamicComponent>> TurnThePage = cut =>
+        cut.FindComponent<PaginationControls>().FindAll("button").Single(b => b.TextContent.Trim() == "2").Click();
 
     private static readonly Action<IRenderedComponent<DynamicComponent>> Sort = cut => cut.Find("#list-sort").Change("TitleAsc");
 
@@ -43,7 +52,7 @@ public class UnexpectedFailureTests
     [MemberData(nameof(OfTheLists), DisableDiscoveryEnumeration = true)]
     public async Task AnUnexpectedFailure_SaysSoOnThePage_WhichKeepsWhatItHeld(Case @case)
     {
-        await using AnswerDesk desk = new();
+        await using AnswerDesk desk = Desk();
         IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
         await desk.SettleAsync();
         foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Before)
@@ -73,7 +82,7 @@ public class UnexpectedFailureTests
     [InlineData(false)]
     public async Task AListsFailedSortOrPage_SaysSoAtTheControlPressed_UntilTheNextTryIsRead(bool sorted)
     {
-        await using AnswerDesk desk = new();
+        await using AnswerDesk desk = Desk();
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CustomListPage), List);
         await desk.SettleAsync();
         desk.RefuseNext("GetListingsByIdsAsync", new InvalidOperationException("A fault."));
@@ -91,7 +100,7 @@ public class UnexpectedFailureTests
     [Fact]
     public async Task AListsPageTurn_OvertakenByARemovalWhoseReloadFails_LeavesThePagerOnThePageShown()
     {
-        await using AnswerDesk desk = new();
+        await using AnswerDesk desk = Desk();
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CustomListPage), List);
         await desk.SettleAsync();
         desk.HoldNext("GetListingsByIdsAsync");

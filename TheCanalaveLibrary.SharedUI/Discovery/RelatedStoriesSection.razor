@@ -35,11 +35,12 @@ else
                 <div class="mt-2">
                     <UserStoryInteractionFilter ExcludedKinds="@_excludedInteractions"
                                                 OnChanged="HandleFilterChangedAsync" />
+                    <ReadFailure @ref="_filterFailure" Shown="@FavoritedStories" OffersRetry="true" />
                 </div>
             </details>
         }
 
-        @if (FavoritedStories is not { Count: 0 } || _favoritedDeck is { HasOpenMenu: true })
+        @if ((FavoritedStories is not { Count: 0 } && !NothingRead) || _favoritedDeck is { HasOpenMenu: true })
         {
             <section>
                 <h2 class="text-base font-semibold text-(--color-text) mb-3">Also Favorited</h2>
@@ -52,7 +53,7 @@ else
             </section>
         }
 
-        @if (RecommendedStories is not { Count: 0 } || _recommendedDeck is { HasOpenMenu: true })
+        @if ((RecommendedStories is not { Count: 0 } && !NothingRead) || _recommendedDeck is { HasOpenMenu: true })
         {
             <section>
                 <h2 class="text-base font-semibold text-(--color-text) mb-3">Also Recommended</h2>
@@ -92,6 +93,10 @@ else
     // Set by the first live filter change: from then on the section stays, so a choice that
     // empties both strips leaves the filter in place to undo it.
     private bool _filterChanged;
+    private ReadFailure? _filterFailure;
+
+    // A filter changed before the first stories were there, whose own read failed: no strip says that it is loading.
+    private bool NothingRead => FavoritedStories is null && _filterFailure is { HasFailed: true };
 
     private bool BothEmpty =>
         !_filterChanged && FavoritedStories is { Count: 0 } && RecommendedStories is { Count: 0 };
@@ -154,6 +159,10 @@ else
     {
         _excludedInteractions = excluded;
         _filterChanged = true;
-        return Loader.ShowAsync(ReadStoriesAsync);
+        return _filterFailure!.CatchAsync(async () =>
+        {
+            await Loader.ShowAsync(ReadStoriesAsync);
+            StateHasChanged(); // read again from the message
+        });
     }
 }

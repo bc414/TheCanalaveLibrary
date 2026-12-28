@@ -127,6 +127,7 @@ else
             <aside class="w-full md:w-72 md:shrink-0 rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
                 <h2 class="mb-3 text-sm font-bold text-(--color-text-muted) uppercase tracking-wide">Filters</h2>
                 <ResultsFilterPanel OnSearch="@HandleFilterChanged"
+                                    Shown="@Items"
                                     InitialFilter="@_filter"
                                     AvailableSorts="@_availableSorts"
                                     ShowTextSearch="true"
@@ -150,6 +151,7 @@ else
     // same size. Every filter this page builds carries it; the panel echoes it on Apply.
     private int _pageSize = new StoryFilterDto().PageSize;
     private StoryFilterDto _filter = new();
+    private StoryFilterDto _shownFilter = new(); // the one Items came in, while _filter is what was asked for
 
     // Candidate IDs for the active tab — computed once per tab switch, reused across page turns.
     // Not rendered, so never persisted (browser-exposure rule: don't persist a superset the UI
@@ -262,7 +264,7 @@ else
         {
             // restored listings — only the ephemeral per-viewer states need fetching
             IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Items);
-            if (load == _loads) _states = states;
+            if (load == _loads) (_states, _shownFilter) = (states, _filter);
         }
         if (load == _loads) _isLoading = false;
     }
@@ -295,11 +297,12 @@ else
         // personalScope (WU-AccessGate): bookshelves are the viewer's OWN interaction graph —
         // Personal plane, never rating-filtered. A mature-off reader's M favorites/history stay
         // visible and manageable here (no more invisible un-deletable ghost rows).
+        StoryFilterDto filter = _filter;
         (StoryListingDto[] items, int totalCount) =
-            await StoryReadService.GetListingsAsync(_filter, _candidateIds, personalScope: true);
+            await StoryReadService.GetListingsAsync(filter, _candidateIds, personalScope: true);
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(items);
         if (load != _loads) return;
-        (Items, TotalCount, _states) = (items, totalCount, states);
+        (Items, TotalCount, _states, _shownFilter) = (items, totalCount, states, filter);
     }
 
     private async Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> GetStatesAsync(StoryListingDto[] items) =>
@@ -321,15 +324,27 @@ else
         return await StoryReadService.GetStoryIdsByAuthorAsync(_currentUserId.Value);
     }
 
-    private async Task HandleFilterChanged(StoryFilterDto filter)
-    {
-        _filter = filter with { Page = 1 };
-        await ReloadListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
-    }
+    private Task HandleFilterChanged(StoryFilterDto filter) => ShowAsync(filter with { Page = 1 });
 
-    private async Task HandlePageChanged(int page)
+    // Of a list that another filter on its way replaces, no page is turned: read now, it would undo the Apply.
+    private Task HandlePageChanged(int page) =>
+        _filter with { Page = 1 } == _shownFilter with { Page = 1 } ? ShowAsync(_shownFilter with { Page = page }) : Task.CompletedTask;
+
+    // Where they cannot be read, the stories shown stay, with the filter and the page they came in; the panel or the pager
+    // says so.
+    private async Task ShowAsync(StoryFilterDto filter)
     {
-        _filter = _filter with { Page = page };
-        await ReloadListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        if (_isLoading) return; // pressed on the tab just left, on a circuit whose browser has not taken it away yet
+        _filter = filter;
+        try
+        {
+            await ReloadListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        }
+        catch
+        {
+            _filter = _shownFilter;
+            StateHasChanged(); // Blazor draws no page whose handler has thrown
+            throw;
+        }
     }
 }

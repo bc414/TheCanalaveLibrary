@@ -97,6 +97,7 @@ else
         <PaginationControls CurrentPage="@_currentPage"
                             PageSize="@PageSize"
                             TotalCount="@_totalRootCount"
+                            Shown="@Page"
                             OnPageChanged="HandlePageChanged" />
     </div>
 }
@@ -204,6 +205,7 @@ else
     private List<CommentDto> _comments = [];
     private int _totalRootCount;
     private int _currentPage = 1;
+    private int _shownPage = 1; // the one _comments are, while _currentPage is what was asked for
 
     /// <summary>
     /// The initially-loaded first page of comments, persisted across the prerender→interactive
@@ -295,45 +297,58 @@ else
     private int _loads;
     private int _likesSaved; // counts the likes saved, which the comments show without a load
 
-    private Task LoadAsync() => ReadPageAsync().UnlessOvertaken(() => _loads, Logger);
+    private async Task LoadAsync()
+    {
+        try
+        {
+            await ReadPageAsync().UnlessOvertaken(() => _loads, Logger);
+        }
+        catch
+        {
+            _currentPage = _shownPage; // the comments shown stay
+            StateHasChanged(); // Blazor draws no component whose handler has thrown
+            throw;
+        }
+    }
 
     private async Task ReadPageAsync()
     {
-        int load = ++_loads, likes;
-        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
+        int load = ++_loads, asked = _currentPage, likes;
         CommentPageDto page;
         do
         {
             likes = _likesSaved;
             page = _target switch
             {
-                CommentTarget.Chapter     => await Comments.GetChapterCommentsAsync(ChapterId!.Value, _currentPage, PageSize),
-                CommentTarget.BlogPost    => await Comments.GetBlogPostCommentsAsync(BlogPostId!.Value, _currentPage, PageSize),
-                CommentTarget.Group       => await Comments.GetGroupCommentsAsync(GroupId!.Value, _currentPage, PageSize),
-                CommentTarget.UserProfile => await Comments.GetUserProfileCommentsAsync(ProfileUserId!.Value, _currentPage, PageSize),
+                CommentTarget.Chapter     => await Comments.GetChapterCommentsAsync(ChapterId!.Value, asked, PageSize),
+                CommentTarget.BlogPost    => await Comments.GetBlogPostCommentsAsync(BlogPostId!.Value, asked, PageSize),
+                CommentTarget.Group       => await Comments.GetGroupCommentsAsync(GroupId!.Value, asked, PageSize),
+                CommentTarget.UserProfile => await Comments.GetUserProfileCommentsAsync(ProfileUserId!.Value, asked, PageSize),
                 _                         => throw new InvalidOperationException("Unknown CommentTarget.")
             };
             if (load != _loads) return;
         } while (likes != _likesSaved); // the answer may be older than one saved meanwhile
+        bool turned = asked != _shownPage;
+        _shownPage = asked;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         CommentDto? boxed = _comments.Find(c => c.CommentId == (_replyingToId ?? _editingId));
         Page            = page;
         _comments       = Page.Comments.ToList();
         _totalRootCount = Page.TotalRootCount;
         // A reply whose comment was deleted has no parent any more and is drawn elsewhere, with a new box.
         if (boxed is null || _comments.Exists(c => (c.CommentId, c.ParentCommentId) == (boxed.CommentId, boxed.ParentCommentId))) return;
-        _ = GiveBackAsync(boxed);
+        _ = GiveBackAsync(boxed, turned ? "The comment is on another page." : "The comment is gone or has moved.");
         SetBox(null, null);
     }
 
     // The box open on the comment goes with it. The text is asked for while the box is still there, and not waited for: a
     // circuit's browser may take a minute to answer.
-    private async Task GiveBackAsync(CommentDto comment)
+    private async Task GiveBackAsync(CommentDto comment, string why)
     {
         bool reply = _replyingToId is not null;
         string? html = await (reply ? _replyBox.TakeTextAsync() : _items[comment.CommentId].TakeEditAsync());
         if (!RichTextContent.IsBlank(html))
-            ShowSaveRefusal(reply ? NotPosted(comment) : NotSaved(comment), "The comment is gone or has moved.",
-                isSessionExpired: false, html, editorOpen: false);
+            ShowSaveRefusal(reply ? NotPosted(comment) : NotSaved(comment), why, isSessionExpired: false, html, editorOpen: false);
     }
 
     // The comment is gone, deleted or removed since this section loaded: keep the refusal and reload, so its
@@ -353,21 +368,19 @@ else
         }
     }
 
-    /// <summary>The reload after an accepted action; false when it failed. That is said apart from the action, which
-    /// went through: read as its refusal, it would have a posted comment posted again.</summary>
-    private async Task<bool> ReloadAfterActionAsync()
+    /// <summary>The reload after an accepted action. Its failure is said apart from the action, which went through: read
+    /// as its refusal, it would have a posted comment posted again.</summary>
+    private async Task ReloadAfterActionAsync()
     {
         try
         {
             await LoadAsync();
-            return true;
         }
         catch (Exception ex)
         {
             _reloadError = "Your action went through, but the comments above are out of date. "
                 + Logger.ReloadMessageFor(ex, "Reloading the comments of {Target} {TargetId} after an action failed unexpectedly", _target, TargetId());
             _reloadErrorIsSessionExpired = ex is SessionExpiredException;
-            return false;
         }
     }
 
@@ -411,21 +424,21 @@ else
     }
 
     // ── Pagination ────────────────────────────────────────────────────────────────
+    // A page that cannot be read leaves the comments shown, with the box open on one of them; the pager says so.
     private async Task HandlePageChanged(int page)
     {
         _currentPage = page;
-        SetBox(null, null); // it goes with its comment
-        ClearErrors();
+        (_composerError, _error, _errorIsSessionExpired) = (null, null, false);
         await LoadAsync();
+        if (_replyingToId is null && _editingId is null) ClearEditorError(); // the box it was about has gone
     }
 
     // What was just posted is on the first page, but an editor left open keeps the page it is on: turning it would
     // throw away what is typed there. A failed reload leaves the page it had on screen, and the pager on it.
     private async Task ShowNewestAsync()
     {
-        int shown = _currentPage;
         if (_replyingToId is null && _editingId is null) _currentPage = 1;
-        if (!await ReloadAfterActionAsync()) _currentPage = shown;
+        await ReloadAfterActionAsync();
     }
 
     // ── Like (optimistic) ─────────────────────────────────────────────────────────

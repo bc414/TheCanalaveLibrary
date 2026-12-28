@@ -70,8 +70,9 @@
                 </div>
 
                 @* Direction-specific (edge, direction) toggles — the whole row swaps per anchor. *@
-                <div class="border-b border-(--color-border) px-4 py-2.5">
+                <div class="border-b border-(--color-border) space-y-2 px-4 py-2.5">
                     <ManualTreeEdgeToggles Items="BuildToggleItems()" OnToggled="HandleToggleAsync" />
+                    <ReadFailure @ref="_toggleFailure" Shown="@_neighbors" OffersRetry="true" />
                 </div>
 
                 @* Filter axes (WU-ExploreFilterAxes) — USER anchors only. A story anchor has no
@@ -109,6 +110,7 @@
                                     </button>
                                 }
                             </div>
+                            <ReadFailure @ref="_filterFailure" Shown="@_neighbors" OffersRetry="true" />
                         </div>
                     </details>
                 }
@@ -149,7 +151,7 @@
                                 {
                                     <p class="text-sm text-(--color-text-muted)">No recommendations match the checked flags.</p>
                                 }
-                                @if (_selected is { IsStory: true })
+                                @if (shown.RecommendationFamily is not null && _selected is { IsStory: true })
                                 {
                                     @foreach (ManualTreeRecItemDto item in _familyItems)
                                     {
@@ -165,7 +167,7 @@
                                 }
                                 @StoryCards(ManualTreeEdge.UserRecommendedStory, "space-y-3",
                                     shown.RecommendationFamily is null || _selected is { IsStory: true } ? [] : [.. _familyItems.Select(i => i.Story)])
-                                @ShowMore(shown.RecommendationFamily?.TotalCount, _familyItems.Count, () => { _familyPage++; return LoadPivotAsync(appendFamily: true); })
+                                @ShowMore(shown.RecommendationFamily?.TotalCount, _familyItems.Count, Section.Family)
                             </section>
                         }
 
@@ -190,17 +192,14 @@
                                         </div>
                                     }
                                 </div>
-                                @ShowMore(favoriters.TotalCount, _favoriterItems.Count, () => { _favoritersPage++; return LoadPivotAsync(appendFavoriters: true); })
+                                @ShowMore(favoriters.TotalCount, _favoriterItems.Count, Section.Favoriters)
                             </section>
                         }
 
                         @* User-anchor story sections *@
-                        @StorySection("Favorites", shown.Favorites, _favoriteItems, ManualTreeEdge.UserFavoriteStory,
-                            () => { _favoritesPage++; return LoadPivotAsync(appendFavorites: true); })
-                        @StorySection("Authored", shown.Authored, _authoredItems, ManualTreeEdge.UserAuthoredStory,
-                            () => { _authoredPage++; return LoadPivotAsync(appendAuthored: true); })
-                        @StorySection("Vouched-for authors' stories", shown.VouchedStories, _vouchedItems, ManualTreeEdge.UserVouchedStory,
-                            () => { _vouchedPage++; return LoadPivotAsync(appendVouched: true); })
+                        @StorySection("Favorites", shown.Favorites, _favoriteItems, ManualTreeEdge.UserFavoriteStory, Section.Favorites)
+                        @StorySection("Authored", shown.Authored, _authoredItems, ManualTreeEdge.UserAuthoredStory, Section.Authored)
+                        @StorySection("Vouched-for authors' stories", shown.VouchedStories, _vouchedItems, ManualTreeEdge.UserVouchedStory, Section.Vouched)
                     }
                 </div>
         </div>
@@ -249,10 +248,18 @@
     private readonly List<StoryListingDto> _favoriteItems = [];
     private readonly List<StoryListingDto> _authoredItems = [];
     private readonly List<StoryListingDto> _vouchedItems = [];
-    private int _familyPage = 1, _favoritersPage = 1, _favoritesPage = 1, _authoredPage = 1, _vouchedPage = 1;
+    private enum Section { Family, Favoriters, Favorites, Authored, Vouched }
+    private readonly Dictionary<Section, int> _pages = []; // the last one listed of each section, where that is not the first
+    // What the results shown were asked with, for the next page of one: a toggle or a filter since may have failed.
+    private StoryNeighborsRequest? _shownStoryRequest;
+    private UserNeighborsRequest? _shownUserRequest;
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _states = new Dictionary<int, UserStoryInteractionStateDto>();
     private bool _loading = true;
-    private string? _openError; // of what the tab reads as it opens, shown where the connections would be
+    private ReadFailure _toggleFailure = null!;
+    private ReadFailure _filterFailure = null!; // a member's node has it alone
+    private readonly Dictionary<Section, ReadFailure> _moreFailures = [];
+    private readonly HashSet<(int Load, Section Section)> _moreInFlight = []; // a second press would list the page twice
+    private string? _openError; // of what the tab reads as it opens, or of a node's connections, shown where these would be
     private bool _openErrorIsSessionExpired;
     private bool _initialized;
 
@@ -296,7 +303,7 @@
 
     private void ShowOpenError(Exception ex)
     {
-        _openError = Logger.UserMessageFor(ex, "Opening tree {TreeKey} failed unexpectedly", TreeKey);
+        _openError = Logger.UserMessageFor(ex, "Reading a node of tree {TreeKey} failed unexpectedly", TreeKey);
         _openErrorIsSessionExpired = ex is SessionExpiredException;
     }
 
@@ -353,7 +360,7 @@
     {
         node.Ghost = false; // selecting solidifies the frontier
         _selected = node;
-        ResetPages();
+        StartOver();
         Task saved = PersistTreeAsync(); // the connections do not wait for the device
         await LoadPivotAsync();
         await saved;
@@ -363,35 +370,86 @@
     // before the last one are dropped: added to the map, they would join a node they do not belong to.
     private int _loads;
 
-    private void ResetPages()
+    private void StartOver()
     {
         _loads++;
         _neighbors = null;
         (_openError, _openErrorIsSessionExpired) = (null, false);
-        _familyPage = _favoritersPage = _favoritesPage = _authoredPage = _vouchedPage = 1;
-        _familyItems.Clear(); _favoriterItems.Clear(); _favoriteItems.Clear(); _authoredItems.Clear(); _vouchedItems.Clear();
     }
 
-    private Task LoadPivotAsync(
-        bool appendFamily = false, bool appendFavoriters = false, bool appendFavorites = false,
-        bool appendAuthored = false, bool appendVouched = false) =>
-        ReadPivotAsync(appendFamily, appendFavoriters, appendFavorites, appendAuthored, appendVouched)
-            .UnlessOvertaken(() => _loads, Logger);
+    // The same node's results under other toggles or another filter: the ones shown are kept, out of sight, for where
+    // the others cannot be read.
+    private Task NarrowAsync()
+    {
+        _loads++;
+        (_openError, _openErrorIsSessionExpired) = (null, false);
+        return _neighbors is null ? LoadPivotAsync() : ReadBesideShownAsync();
+    }
 
-    private async Task ReadPivotAsync(
-        bool appendFamily, bool appendFavoriters, bool appendFavorites, bool appendAuthored, bool appendVouched)
+    private Task ShowMoreAsync(Section section)
+    {
+        (int, Section) more = (_loads, section);
+        // Before the message's own count: a press that reads nothing must not hide the failure of the one on its way.
+        if (_loading || _neighbors is null || !_moreInFlight.Add(more)) return Task.CompletedTask;
+        return _moreFailures[section].CatchAsync(async () =>
+        {
+            try
+            {
+                await ReadBesideShownAsync(section);
+            }
+            finally
+            {
+                _moreInFlight.Remove(more);
+            }
+        });
+    }
+
+    // The selected node's connections, with none shown yet: where they cannot be read, that is said in their place.
+    private async Task LoadPivotAsync()
+    {
+        try
+        {
+            await ReadPivotAsync(null).UnlessOvertaken(() => _loads, Logger);
+        }
+        catch (Exception ex)
+        {
+            _loading = false;
+            ShowOpenError(ex);
+            StateHasChanged();
+        }
+    }
+
+    // Others for the ones shown, or the next page of one section, which leave them where they cannot be read: the control
+    // that asked says so.
+    private async Task ReadBesideShownAsync(Section? more = null)
+    {
+        try
+        {
+            await ReadPivotAsync(more).UnlessOvertaken(() => _loads, Logger);
+        }
+        catch
+        {
+            _loading = false;
+            StateHasChanged();
+            throw;
+        }
+    }
+
+    private async Task ReadPivotAsync(Section? more)
     {
         if (_selected is null) return;
         int load = _loads;
-        bool append = appendFamily || appendFavoriters || appendFavorites || appendAuthored || appendVouched;
-        _loading = !append;
+        _loading = more is null;
         StateHasChanged();
         if (!await SeedFilterAsync() || load != _loads) return;
 
+        int PageOf(Section section) => more is null ? 1 : _pages.GetValueOrDefault(section, 1) + (section == more ? 1 : 0);
         ManualTreeNeighborsDto neighbors;
+        StoryNeighborsRequest? storyRequest = null;
+        UserNeighborsRequest? userRequest = null;
         if (_selected.IsStory)
         {
-            neighbors = await ManualTree.GetStoryNeighborsAsync(new StoryNeighborsRequest
+            storyRequest = (more is not null ? _shownStoryRequest! : new StoryNeighborsRequest
             {
                 StoryId = _selected.EntityId,
                 IncludeAuthor = _authorFromStory,
@@ -399,14 +457,17 @@
                 IncludeHiddenGems = _gemFromStory,
                 IncludeSpotlights = _spotlightFromStory,
                 IncludeFavoriters = _favoriteFromStory,
-                RecommendationsPage = _familyPage,
-                FavoritersPage = _favoritersPage,
                 PageSize = PageSize,
-            });
+            }) with
+            {
+                RecommendationsPage = PageOf(Section.Family),
+                FavoritersPage = PageOf(Section.Favoriters),
+            };
+            neighbors = await ManualTree.GetStoryNeighborsAsync(storyRequest);
         }
         else
         {
-            neighbors = await ManualTree.GetUserNeighborsAsync(new UserNeighborsRequest
+            userRequest = (more is not null ? _shownUserRequest! : new UserNeighborsRequest
             {
                 UserId = _selected.EntityId,
                 IncludeRecommendations = _recFromUser,
@@ -416,52 +477,54 @@
                 IncludeAuthored = _authoredFromUser,
                 IncludeVouchedStories = _vouchFromUser,
                 Filter = _filter,
-                RecommendationsPage = _familyPage,
-                FavoritesPage = _favoritesPage,
-                AuthoredPage = _authoredPage,
-                VouchedStoriesPage = _vouchedPage,
                 PageSize = PageSize,
-            });
+            }) with
+            {
+                RecommendationsPage = PageOf(Section.Family),
+                FavoritesPage = PageOf(Section.Favorites),
+                AuthoredPage = PageOf(Section.Authored),
+                VouchedStoriesPage = PageOf(Section.Vouched),
+            };
+            neighbors = await ManualTree.GetUserNeighborsAsync(userRequest);
         }
 
         if (load != _loads) return;
 
-        // Accumulate ("Show more" appends the next page of ONE section; anything else resets).
-        _neighbors = neighbors;
-        if (!append) ResetAccumulatedOnly();
-        if (_neighbors.RecommendationFamily is { } f && (!append || appendFamily)) _familyItems.AddRange(f.Items);
-        if (_neighbors.Favoriters is { } fv && (!append || appendFavoriters)) _favoriterItems.AddRange(fv.Items);
-        if (_neighbors.Favorites is { } fa && (!append || appendFavorites)) _favoriteItems.AddRange(fa.Items);
-        if (_neighbors.Authored is { } au && (!append || appendAuthored)) _authoredItems.AddRange(au.Items);
-        if (_neighbors.VouchedStories is { } vo && (!append || appendVouched)) _vouchedItems.AddRange(vo.Items);
-
-        await LoadStatesAsync();
+        // Before any of it is shown: unmarked, a story would look as if the marks the viewer holds on it were gone.
+        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await ReadStatesAsync(neighbors, more is not null);
         if (load != _loads) return;
+
+        // Accumulate ("Show more" appends the next page of ONE section; anything else resets).
+        (_neighbors, _shownStoryRequest, _shownUserRequest) = (neighbors, storyRequest, userRequest);
+        if (more is Section next) _pages[next] = PageOf(next);
+        else
+        {
+            _pages.Clear();
+            _familyItems.Clear(); _favoriterItems.Clear(); _favoriteItems.Clear(); _authoredItems.Clear(); _vouchedItems.Clear();
+        }
+        if (_neighbors.RecommendationFamily is { } f && more is null or Section.Family) _familyItems.AddRange(f.Items);
+        if (_neighbors.Favoriters is { } fv && more is null or Section.Favoriters) _favoriterItems.AddRange(fv.Items);
+        if (_neighbors.Favorites is { } fa && more is null or Section.Favorites) _favoriteItems.AddRange(fa.Items);
+        if (_neighbors.Authored is { } au && more is null or Section.Authored) _authoredItems.AddRange(au.Items);
+        if (_neighbors.VouchedStories is { } vo && more is null or Section.Vouched) _vouchedItems.AddRange(vo.Items);
+
+        // The marks of what was listed already stay: one may have been saved since this read began.
+        _states = (more is null ? states : new Dictionary<int, UserStoryInteractionStateDto>([.. states.Where(s => !_states.ContainsKey(s.Key)), .. _states]))
+            .With(RootUserStoryInteractionState);
         _loading = false;
         StateHasChanged();
     }
 
-    private void ResetAccumulatedOnly()
+    private async Task<IReadOnlyDictionary<int, UserStoryInteractionStateDto>> ReadStatesAsync(ManualTreeNeighborsDto neighbors, bool more)
     {
-        _familyItems.Clear(); _favoriterItems.Clear(); _favoriteItems.Clear(); _authoredItems.Clear(); _vouchedItems.Clear();
-    }
-
-    // Two sections' "Show more" may overlap: the later read asks for everything listed by then, so it alone counts.
-    private int _stateReads;
-
-    private async Task LoadStatesAsync()
-    {
-        if (CurrentUserId is null) return;
-        int read = ++_stateReads;
-        int[] storyIds = [.. _familyItems.Select(i => i.Story.StoryId)
-            .Concat(_favoriteItems.Select(s => s.StoryId))
-            .Concat(_authoredItems.Select(s => s.StoryId))
-            .Concat(_vouchedItems.Select(s => s.StoryId))
-            .Distinct()];
-        if (storyIds.Length == 0) return;
-        IReadOnlyDictionary<int, UserStoryInteractionStateDto> states =
-            await InteractionReadService.GetStatesOrUnmarkedAsync(storyIds, Logger);
-        if (read == _stateReads) _states = states.With(RootUserStoryInteractionState);
+        int[] storyIds = CurrentUserId is null ? [] : [.. (neighbors.RecommendationFamily?.Items.Select(i => i.Story) ?? [])
+            .Concat(neighbors.Favorites?.Items ?? [])
+            .Concat(neighbors.Authored?.Items ?? [])
+            .Concat(neighbors.VouchedStories?.Items ?? [])
+            .Select(s => s.StoryId).Distinct().Where(id => !more || !_states.ContainsKey(id))];
+        return storyIds.Length == 0
+            ? new Dictionary<int, UserStoryInteractionStateDto>()
+            : await InteractionReadService.GetStatesOrUnmarkedAsync(storyIds, Logger);
     }
 
     private async Task HandleToggleAsync((string Key, bool IsOn) change)
@@ -481,8 +544,7 @@
             case "vouchFromUser": _vouchFromUser = change.IsOn; break;
         }
         if (_selected is null) return; // the map is still to be opened, and is read with it then
-        ResetPages();
-        await LoadPivotAsync();
+        await _toggleFailure.CatchAsync(NarrowAsync);
     }
 
     // ── Filter axes ───────────────────────────────────────────────────────────────
@@ -513,8 +575,7 @@
     private async Task ApplyFiltersAsync()
     {
         _filter = BuildFilter();
-        ResetPages();
-        await LoadPivotAsync();
+        await _filterFailure.CatchAsync(NarrowAsync);
     }
 
     private async Task ClearFiltersAsync()
@@ -525,8 +586,7 @@
         _includedShips = _excludedShips = [];
         _excludedInteractions = _seedExcludedInteractions = [];
         _filter = null;
-        ResetPages();
-        await LoadPivotAsync();
+        await _filterFailure.CatchAsync(NarrowAsync);
     }
 
     /// <summary>How many axes are currently narrowing, for the collapsed disclosure's label —
@@ -575,7 +635,7 @@
         _displays.Clear();
         _root = ManualTreeStore.BuildRoot(RootStory, RootUser, _displays);
         _selected = _root;
-        ResetPages();
+        StartOver();
         await LoadPivotAsync();
         await cleared;
     }
@@ -624,7 +684,7 @@
     /// <summary>One user-anchor story section (Favorites / Authored / Vouched) with per-section
     /// "Show more" paging. Authored shows the Pinned badge on the matching row.</summary>
     private RenderFragment StorySection(string title, ManualTreeSectionDto<StoryListingDto>? section,
-        List<StoryListingDto> items, ManualTreeEdge edge, Func<Task> onShowMore) =>
+        List<StoryListingDto> items, ManualTreeEdge edge, Section more) =>
         @<text>
             @if (section is not null || HasOpenMenu(edge))
             {
@@ -635,7 +695,7 @@
                         <p class="text-sm text-(--color-text-muted)">Nothing here yet.</p>
                     }
                     @StoryCards(edge, "grid grid-cols-1 gap-3 md:grid-cols-2", section is null ? [] : items)
-                    @ShowMore(section?.TotalCount, items.Count, onShowMore)
+                    @ShowMore(section?.TotalCount, items.Count, more)
                 </section>
             }
         </text>;
@@ -691,15 +751,16 @@
                                         IsReadItLaterSaved="@(_states.GetValueOrDefault(item.Recommendation.StoryId)?.IsReadItLater ?? false)"
                                         OnSaved="RefreshStoryStateAsync" />;
 
-    private RenderFragment ShowMore(int? totalCount, int shownCount, Func<Task> onShowMore) =>
+    private RenderFragment ShowMore(int? totalCount, int shownCount, Section section) =>
         @<text>
             @if (totalCount - shownCount > 0)
             {
                 <button type="button"
                         class="rounded-md border border-(--color-border) px-3 py-1.5 text-xs font-semibold text-(--color-text-muted) hover:text-(--color-text)"
-                        @onclick="onShowMore">
+                        @onclick="() => ShowMoreAsync(section)">
                     Show more (@(totalCount - shownCount) more)
                 </button>
+                <ReadFailure @ref="_moreFailures[section]" Shown="@_neighbors" />
             }
         </text>;
 }

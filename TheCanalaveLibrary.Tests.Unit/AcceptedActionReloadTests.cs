@@ -44,17 +44,11 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// </summary>
 public class AcceptedActionReloadTests
 {
-    // Handlers the scan finds and accepts, each with why.
-    private static readonly Dictionary<string, string> Accepted = new()
-    {
-        ["MessagesPage.razor LoadThreadAsync"] = "opening a conversation is the page's own load, which marks it read on the way",
-    };
-
     [Fact]
     public void NoHandlerShowsAFailedReloadAsTheActionsRefusal() =>
         UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
             .SelectMany(f => HandlersReadingAsRefused(f.Text).Select(handler => $"{f.Name} {handler}"))
-            .Should().BeEquivalentTo(Accepted.Keys, "a page says an accepted action went through, whatever its reload does");
+            .Should().BeEmpty("a page says an accepted action went through, whatever its reload does");
 
     [Theory]
     [InlineData("try { await Things.DeleteAsync(1); await LoadAsync(); } catch (Exception ex) { Show(ex); }", true)]

@@ -18,6 +18,7 @@ else
             disabled="@_isLoading" @onclick="RevealAsync">
         @(_isLoading ? "Loading…" : "View stats")
     </button>
+    <ReadFailure @ref="_failure" Shown="@StoryId" />
 }
 
 @code {
@@ -26,6 +27,7 @@ else
     private long? _totalViews;
     private bool _isLoading;
     private int _loadedStoryId;
+    private ReadFailure _failure = null!;
 
     protected override void OnParametersSet()
     {
@@ -43,9 +45,11 @@ else
     {
         int storyId = StoryId;
         _isLoading = true;
-        long views = await StoryReadService.GetStoryTotalViewsAsync(storyId);
-        if (storyId != StoryId) return;
-        _totalViews = views;
-        _isLoading = false;
+        await _failure.CatchAsync(async () =>
+        {
+            long views = await StoryReadService.GetStoryTotalViewsAsync(storyId);
+            if (storyId == StoryId) _totalViews = views;
+        });
+        if (storyId == StoryId) _isLoading = false;
     }
 }

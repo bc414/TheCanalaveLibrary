@@ -82,6 +82,7 @@
             @onclick="ApplyAsync">
         Apply Filters
     </button>
+    <ReadFailure @ref="_failure" Shown="@Shown" />
 
 </div>
 
@@ -157,9 +158,14 @@
 
     /// <summary>
     /// Raised when the user clicks "Apply Filters". The emitted <see cref="StoryFilterDto"/>
-    /// is ready to pass to <c>IStoryReadService.GetListingsAsync</c>.
+    /// is ready to pass to <c>IStoryReadService.GetListingsAsync</c>. What it throws is said below the button.
     /// </summary>
     [Parameter] public EventCallback<StoryFilterDto> OnSearch { get; set; }
+
+    /// <summary>The stories beside the panel: a failed Apply's message goes once others are shown.</summary>
+    [Parameter] public object? Shown { get; set; }
+
+    private ReadFailure _failure = null!;
 
     // ── Buffered axis state ────────────────────────────────────────────────────────────────────────
 
@@ -267,7 +273,7 @@
             PageSize = _pageSize
         };
 
-        await OnSearch.InvokeAsync(dto);
+        await _failure.CatchAsync(() => OnSearch.InvokeAsync(dto));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────────

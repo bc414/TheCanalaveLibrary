@@ -112,12 +112,12 @@ else
                     <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
                         <h2 class="mb-3 text-sm font-bold text-(--color-text-muted) uppercase tracking-wide">Connections</h2>
                         <TreeSearchControls InitialMaxDegrees="_maxDegrees" InitialEdgeTypes="_edgeTypes"
-                                            InitialSort="_sort" OnApply="HandleControlsApplyAsync" />
+                                            InitialSort="_sort" OnApply="HandleControlsApplyAsync" Shown="@Result" />
                     </div>
                     <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
                         <h2 class="mb-3 text-sm font-bold text-(--color-text-muted) uppercase tracking-wide">Filters</h2>
                         @* Keyed on the root: another root starts from the defaults again, and so must the panel. *@
-                        <ResultsFilterPanel @key="(UserId, StoryId)" OnSearch="HandleFilterApplyAsync"
+                        <ResultsFilterPanel @key="(UserId, StoryId)" OnSearch="HandleFilterApplyAsync" Shown="@Result"
                                             InitialFilter="_filter"
                                             AvailableSorts="@(Array.Empty<DefaultSortOrder>())"
                                             ShowTextSearch="true"
@@ -127,7 +127,7 @@ else
                 </aside>
 
                 <div class="w-full min-w-0 flex-1 flex flex-col gap-4">
-                    @if (_searchError is null && Result is { ResultCapTruncated: true })
+                    @if (_searchError is null && !_searching && Result is { ResultCapTruncated: true })
                     {
                         <p class="rounded-md bg-(--color-warning)/15 px-3 py-2 text-sm text-(--color-warning)">
                             Showing a sample of many connections — try narrowing the filters or lowering degrees.
@@ -137,7 +137,7 @@ else
                     {
                         <ErrorAlert Message="@_searchError" ShowSignIn="@_searchErrorIsSessionExpired" OnRetry="ShowRouteAsync" />
                     }
-                    else if (Result is null && HasOpenMenu)
+                    else if ((Result is null || _searching) && HasOpenMenu)
                     {
                         <p class="text-center text-(--color-text-muted)">Loading…</p>
                     }
@@ -214,8 +214,12 @@ else
     private IReadOnlyList<TreeSearchEdgeType> _edgeTypes = TreeSearchControls.DefaultEdgeTypes;
     private TreeSearchSortOrder _sort = TreeSearchSortOrder.Random;
     private StoryFilterDto _filter = new();
+    // What Result came in, while the four above are what was asked for.
+    private (int MaxDegrees, IReadOnlyList<TreeSearchEdgeType> EdgeTypes, TreeSearchSortOrder Sort, StoryFilterDto Filter)? _shown;
     private bool _filterApplied; // by the viewer, on this root: the defaults, read while the panel is open to it, then stay out
-    private string? _searchError; // shown in the Automatic tab alone, whose search it was
+    private bool _searching; // the stories found before are kept, out of sight, for where the next search fails
+    private bool _panelsLeft; // since the search began, by a change of tab: the panel whose Apply it was can say nothing any more
+    private string? _searchError; // of a search no panel can say it of, shown in the Automatic tab alone, where its stories would be
     private bool _searchErrorIsSessionExpired;
     private string? _rootError; // the root's own read or its marks', shown where the root is, over every tab
     private bool _rootErrorIsSessionExpired;
@@ -237,7 +241,7 @@ else
     private StoryDeck? _deck;
     private bool HasOpenMenu => RootKey is not null && _deck is { HasOpenMenu: true }; // a move to another root takes the cards
 
-    private StoryListingDto[]? StoryItems => _searchError is null ? Result?.Items.Select(i => i.Story).ToArray() : null;
+    private StoryListingDto[]? StoryItems => _searchError is null && !_searching ? Result?.Items.Select(i => i.Story).ToArray() : null;
     private int ItemCount => Result?.Items.Count ?? 0;
 
     private int DegreeFor(int storyId) => Result?.Items.FirstOrDefault(i => i.Story.StoryId == storyId)?.Degree ?? 0;
@@ -379,14 +383,16 @@ else
 
         // Initial automatic traversal: restore-or-run. User-triggered traversals (Apply handlers
         // below) always run — they never see persisted state mid-session.
-        Task search = Result is null
+        Task search = Result is null || _searching // or an Apply's search, which this load has overtaken
             ? RunSearchAsync(includePaths: _edgeTypes.All(IsChainOfTrust), load)
             : ShowStoriesAsync(async () =>
             {
                 await SeedFilterAsync(load);
-                // per-viewer, ephemeral — reloaded fresh on restore
-                IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(Result);
-                if (load == _loads) _states = states;
+                if (load == _loads) _shown = (_maxDegrees, _edgeTypes, _sort, _filter);
+                // per-viewer, ephemeral — reloaded fresh on restore, and these stories' still where an Apply made meanwhile fails
+                TreeSearchListingResultDto restored = Result;
+                IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(restored);
+                if (Result == restored) _states = states;
             }, load);
         await Task.WhenAll(ShowOnceReadAsync(search), ShowOnceReadAsync(ReadRootStateAsync()));
 
@@ -449,6 +455,7 @@ else
 
     private Task HandleTabChangedAsync(TreeSearchTab tab)
     {
+        _panelsLeft |= tab != _activeTab;
         _activeTab = tab;
         return Task.CompletedTask;
     }
@@ -458,8 +465,18 @@ else
         _maxDegrees = selection.MaxDegrees;
         _edgeTypes = selection.EdgeTypes;
         _sort = selection.Sort;
+        string before = Nav.Uri;
         UpdateQueryString();
-        await SearchAgainAsync(selection.IncludePaths);
+        string asked = Nav.Uri;
+        try
+        {
+            await SearchAgainAsync(selection.IncludePaths);
+        }
+        catch when (Nav.Uri == asked) // still on this page
+        {
+            Nav.NavigateTo(before, replace: true); // the stories found before are back
+            throw;
+        }
     }
 
     private async Task HandleFilterApplyAsync(StoryFilterDto filter)
@@ -478,7 +495,7 @@ else
 
     private Task RunSearchAsync(bool includePaths, int load)
     {
-        Result = null; // loading
+        (_searching, _panelsLeft) = (true, false);
         return ShowStoriesAsync(async () =>
         {
             await SeedFilterAsync(load);
@@ -498,7 +515,8 @@ else
             if (load != _loads) return;
             IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(result);
             if (load != _loads) return;
-            (Result, _states) = (result, states);
+            (Result, _states, _searching) = (result, states, false);
+            _shown = (_maxDegrees, _edgeTypes, _sort, _filter);
         }, load);
     }
 
@@ -513,8 +531,17 @@ else
         {
             Logger.LogUnshown(ex, "A tree search failed after a later load had begun");
         }
+        catch when (_searching && Result is not null && !_panelsLeft)
+        {
+            // The stories found before come back, with what they were found by, and the panel whose Apply it was says why.
+            _searching = false;
+            if (_shown is { } shown) (_maxDegrees, _edgeTypes, _sort, _filter) = shown;
+            StateHasChanged(); // Blazor draws no page whose handler has thrown
+            throw;
+        }
         catch (Exception ex)
         {
+            if (_searching) (Result, _searching) = (null, false); // for Try again to search anew
             // Never the page's boundary: the reader may have gone on to another tab, whose map it would take away.
             _searchError = Logger.UserMessageFor(ex, "The automatic tree search from {Root} failed unexpectedly", RootKey);
             _searchErrorIsSessionExpired = ex is SessionExpiredException;

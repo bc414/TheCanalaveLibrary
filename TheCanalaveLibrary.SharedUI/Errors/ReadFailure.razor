@@ -1,0 +1,58 @@
+@namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.Extensions.Logging
+@inject ILogger<ReadFailure> Logger
+
+@* Stands at a control whose press reads something, as a pager or a filter's Apply, and says there that the read failed, so
+   that the page stays as it was. Caught nowhere, the failure would reach an error boundary, which puts its message in
+   place of the page and of what is typed on it. Self-hides. Outer Margin Rule: no m-* on the root; the control spaces it. *@
+
+<ErrorAlert Message="@_message" ShowSignIn="@_isSessionExpired"
+            OnRetry="@(OffersRetry ? EventCallback.Factory.Create(this, () => CatchAsync(_read!)) : default)" />
+
+@code {
+    /// <summary>What the control's page shows of the reads it makes: the message goes once that has changed.</summary>
+    [Parameter] public object? Shown { get; set; }
+
+    /// <summary>What failed, before the message itself, where that does not say it well enough.</summary>
+    [Parameter] public string? What { get; set; }
+
+    /// <summary>Offers to read again, where the same press cannot be made twice, as a tick.</summary>
+    [Parameter] public bool OffersRetry { get; set; }
+
+    /// <summary>The message is on the page.</summary>
+    public bool HasFailed => _message is not null;
+
+    private object? _shown;
+    private string? _message;
+    private bool _isSessionExpired;
+    private int _reads; // a failure that comes once a later press has begun its own read is only logged
+    private Func<Task>? _read;
+
+    protected override void OnParametersSet()
+    {
+        if (Equals(Shown, _shown)) return;
+        _shown = Shown;
+        Clear();
+    }
+
+    /// <summary>Awaits what a press reads, and never throws.</summary>
+    public async Task CatchAsync(Func<Task> read)
+    {
+        _reads++;
+        _read = read;
+        Clear();
+        StateHasChanged();
+        try
+        {
+            await read().UnlessOvertaken(() => _reads, Logger);
+        }
+        catch (Exception ex)
+        {
+            _message = $"{What} {Logger.UserMessageFor(ex, "A read that a press asked for failed unexpectedly")}".TrimStart();
+            _isSessionExpired = ex is SessionExpiredException;
+            StateHasChanged();
+        }
+    }
+
+    private void Clear() => (_message, _isSessionExpired) = (null, false);
+}

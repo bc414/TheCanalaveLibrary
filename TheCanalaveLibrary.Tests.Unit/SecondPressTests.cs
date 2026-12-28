@@ -21,7 +21,7 @@ public class SecondPressTests
         ["StoryPage.razor OnViewPing"] = "no press: the page's script reports a view",
         ["UserActivityTracker.razor RecordIfAuthenticated"] = "no press: a visit's own signal",
         ["SettingsPage.razor OnInitializedAsync"] = "no press: the page's own load",
-        ["MessagesPage.razor LoadThreadAsync"] = "no press: opening a conversation marks it read on the way",
+        ["MessagesPage.razor ShowReadAsync"] = "no press: opening a conversation marks it read on the way",
         ["ChapterFileImport.razor HandleFileSelected"] = "stores nothing: it reads the picked file",
         ["StoryChapterImport.razor HandleFilesSelected"] = "stores nothing: it reads the picked files",
         ["StoryChapterImport.razor HandleDocumentSelected"] = "stores nothing: it reads the picked file",

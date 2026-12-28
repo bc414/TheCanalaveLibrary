@@ -452,12 +452,6 @@ next id: TA-0558
 - code: TheCanalaveLibrary.Server/Spotlight/ServerSpotlightSlotAllocator.cs, TheCanalaveLibrary.Core/Spotlight/ISpotlightSlotAllocator.cs, TheCanalaveLibrary.Server/Http/EndpointHelpers.cs, TheCanalaveLibrary.Tests.Integration/SpotlightServiceTests.cs, .claude/skills/canalave-conventions/layer5-wasm.md
 - added: 2026-12-23
 
-### TA-0300 · bug · A page turn, filter or search whose read fails replaces the page
-- do: where a page turn, a filter, a search or another click reads something and the read fails, the message shows at the control that was used, a page turn's at the pager and never above the rows, as `AbovePager` of `StoryDeck` does it on a list's page, and the page stays, with what it showed, the filter and page that came in, and what was typed; this holds for Discover, the tree search and its two manual tabs, the bookshelves, a profile's stories and posts, the news, the groups, the comments, the related stories, the fanon axis pages, the story picked for a spotlight, a story's view count, the messages' list read again as a conversation is opened and, in the story editor, the look-up of an official tag for a character's custom name; and `UncaughtRefusalTests` of the unit tests counts every service call a handler makes, no longer only those behind a sign-in, but for a host's re-read that the child which asks for it catches
-- why: these handlers catch nothing, or only the failure of a read that a later one overtook, so a server fault, a lost connection or, since TA-0207, a request over the time limit goes on to the error boundary, which takes the page or the section away, a comment being typed with it; seen by TA-0259's builder on 2026-12-23 in WebAssembly on /discover, where a page turn answered 500 replaced the page and the text typed in the filter; the others by that test, run once over every service call; the story editor's look-up by reading, by TA-0207's finisher on 2026-12-23, since that test does not see a call a page hands to its form; the tree search's Automatic tab keeps the page since TA-0207, but its message takes the place of the stories it showed; a list's page had the same fault and was corrected in TA-0259; the messages' seen by TA-0210's second look in WebAssembly on 2026-12-24, where the list's read answered 500 replaced the page though the conversation itself had been read
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Spotlight/SpotlightRedemptionPage.razor, TheCanalaveLibrary.SharedUI/Stories/CharacterEntry.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryViewStats.razor, TheCanalaveLibrary.Tests.Unit/UncaughtRefusalTests.cs
-- added: 2026-12-23
-
 ### TA-0301 · polish · A failed page turn of the notifications, or a failed Remove on a list's page, says so out of sight above the rows
 - do: on /notifications a page turn that fails says so at the pager, and a notification whose mark as read fails says so at its row; on a list's page a story's Remove that fails says so at its card; each in view from what was pressed
 - why: each page has one message place above its rows, up to 20 of them, so from the lower rows down a failed press looks like nothing happened, as TA-0165 says of /settings; by reading, by TA-0259's finisher on 2026-12-23, after its correctness reviewer saw the same of a list's page turn, whose message was 4,300 pixels above the pager
@@ -585,12 +579,6 @@ next id: TA-0558
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
 - added: 2026-12-23
 
-### TA-0335 · bug · A failed first read of the notifications takes the header's other menus away
-- do: when the bell's first read of the unread count or of the latest notifications fails, the create menu, the messages link and the user menu beside it stay, as they do when a later refresh of the bell or the messages link's own read fails; the bell stays too, and does not say `You're all caught up.` until it has read the notifications
-- why: the bell catches the reads a navigation makes and not the first two, so their failure reaches the one boundary around all four, which puts a line with Try again in their place, Log out included; by reading, by TA-0312's correctness reviewer and finisher on 2026-12-23, older than that item
-- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor
-- added: 2026-12-23
-
 ### TA-0336 · bug · A link inside an imported file leads to a page of this site that does not exist
 - do: an import keeps a link whose address is http, https or mailto, or names its site as `//example.com/page` does; of any other, such as `#endnotes1`, `chapter2.html` or `file:///C:/notes.html`, it keeps the text and leaves the link out with a warning, as it does for what else it cannot keep
 - why: an address with no scheme was written for the file it stands in, and the site resolves it against its own: seen by TA-0223's builder on 2026-12-23 on the running app, where an HTML file with both came back from the import with `#endnotes1` and `chapter2.html` as its links and no warning, and these lead to Home and to `/chapter2.html`; the Word, EPUB and Markdown imports by reading, since all go through the one normalizer; an address with any other scheme is removed by the sanitizer, which allows those three alone, and no warning says so, by reading
@@ -616,8 +604,8 @@ next id: TA-0558
 - added: 2026-12-23
 
 ### TA-0340 · bug · A mark saved on a story card while the viewer's marks are still being read shows as not saved once they come
-- do: on Discover, in the Community Spotlight and in the tree search's Explore tab, a mark saved on a story card while the viewer's marks are being read still shows once their answer has come, with the story's other marks, as on the tree search page's own cards and the related stories, which read the marks anew after such a save
-- why: these pages take the answer as it is, though it may be older than the save, so the button goes back to not pressed while the mark is stored; on Discover and in the Spotlight the cards of a full load are there before that read is answered, and on Discover only a story the viewer already holds something on is affected; in Explore it is the read that Show more makes under the cards already shown; it takes an answer slower than the 2 seconds a press waits before it is sent, and the save itself; by reading, by TA-0261's correctness reviewer and finisher on 2026-12-23, and seen by that reviewer in WebAssembly on the card of a tree search's root before that item corrected it there; older than that item
+- do: on Discover and in the Community Spotlight, a mark saved on a story card while the viewer's marks are being read still shows once their answer has come, with the story's other marks, as on the tree search page's own cards and the related stories, which read the marks anew after such a save; and so does one saved in the tree search's Explore tab while a connection type, a filter or another node has the stories read anew
+- why: these pages take the answer as it is, though it may be older than the save, so the button goes back to not pressed while the mark is stored; on Discover and in the Spotlight the cards of a full load are there before that read is answered, and on Discover only a story the viewer already holds something on is affected; in Explore the cards are out of sight during such a read, so it takes a mark pressed just before it, or on the card whose menu keeps it on the page, while Show more has kept what was saved meanwhile since TA-0300; it takes an answer slower than the 2 seconds a press waits before it is sent, and the save itself; by reading, by TA-0261's correctness reviewer and finisher on 2026-12-23, and seen by that reviewer in WebAssembly on the card of a tree search's root before that item corrected it there; older than that item
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/CommunitySpotlightDisplay.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor
 - added: 2026-12-23
 
@@ -758,12 +746,6 @@ next id: TA-0558
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
 - added: 2026-12-24
 
-### TA-0369 · bug · A click on the list of the tab just left keeps a profile or the bookshelves on Loading
-- do: on a member's profile and on the bookshelves, a page turn or a filter sent from the list of the tab just left, before the browser shows the next tab, leaves the next tab to be read and shown
-- why: the click counts as a later load, so the next tab's own answer is dropped as overtaken and nothing takes the loading line away until another tab is opened or the page is reloaded; on a circuit such a click reaches the page up to a round trip after the tab was changed; seen in a throwaway component test of both pages by TA-0319's builder on 2026-12-24, not driven in the browser, older than that item
-- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor
-- added: 2026-12-24
-
 ### TA-0370 · bug · A save that leaves the chapter editor takes away the refusal of another action made there
 - do: a save of the chapter editor that ends by leaving its page does so only once every other action the page has sent is answered, and where one was refused the page stays with that refusal and says that the save went through, as it does for an action refused by then; and a save that went through is said to have whatever the other action's reloads clear or refuse meanwhile
 - why: the refusal goes with the page before it is read, or comes when nothing is left to show it, so the member takes what was refused for done; found by the reading of TA-0319's finisher on 2026-12-24, not driven, older than that item, which corrected the chapter editor for a refusal already there; there `StaysForARefusal` takes any word that the page is out of date to say already that the save went through, which is false once a refused action's own reload has cleared the first one, seen by that item's second look in WebAssembly on 2026-12-24 with three actions and a failed read overlapping
@@ -798,13 +780,6 @@ next id: TA-0558
 - do: on /tags, a form opened while another new tag is being saved can be sent as soon as that save is answered, not only once the directory has been read again
 - why: the page takes the save off its list before the reload but is not drawn until the whole handler ends; seen by TA-0243's second look in WebAssembly on 2026-12-24, the create answered after 1.6 seconds and the form enabled after 4.6, with nothing lost
 - code: TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor
-- blocked: small, for the batch outside the run, 2026-12-24
-- added: 2026-12-24
-
-### TA-0384 · polish · The groups and the news guard against a second page turn that cannot arise
-- do: the pages of the groups and of the news turn a page without counting which read was the last, and their comments no longer say that a second click on the pager can come before it is gone; the two `pages` rows that `LateAnswerTests` has for them, which call a callback they kept themselves, go too
-- why: the first click takes the pager away as it draws `Loading…`, and the framework drops a second one sent to it, so two page turns never overlap there; seen by TA-0210's second look on the circuit on 2026-12-24, two clicks in one tick on each page, the server's log saying that the pager was already disposed
-- code: TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.Tests.RazorComponents/LateAnswerTests.cs
 - blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
 

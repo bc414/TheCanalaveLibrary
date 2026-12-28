@@ -82,7 +82,8 @@ public class OpenCardMenuTests
         StoryCard card = await TypeInTheFirstCardsMenuAsync(desk, cut);
         desk.HoldNext(nameof(ITreeSearchReadService.SearchAsync), fails ? new TimeoutException() : null);
 
-        Raise<ResultsFilterPanel>(p => p.OnSearch.InvokeAsync(new StoryFilterDto { Sort = DefaultSortOrder.Relevance }))(cut); // finds other stories
+        cut.Find("#tsc-sort").Change("1"); // finds other stories
+        cut.FindComponent<TreeSearchControls>().FindButton("Apply").Click();
         await desk.SettleAsync();
 
         AssertStaysOpen(cut, card);
@@ -91,13 +92,13 @@ public class OpenCardMenuTests
         await desk.ReleaseAsync();
 
         AssertStaysOpen(cut, card);
-        cut.FindComponents<StoryCard>().Should().HaveCount(fails ? 1 : 3);
+        cut.FindComponents<StoryCard>().Should().HaveCount(fails ? 2 : 3, "the stories found before come back where the search fails");
         cut.Markup.Contains(ExceptionPresenter.GenericMessage).Should().Be(fails);
         cut.Markup.Should().NotContain("Loading…");
         await CloseMenuAsync(cut);
 
-        cut.FindComponents<StoryCard>().Should().HaveCount(fails ? 0 : 2).And.NotContain(c => c.Instance == card);
-        cut.FindComponents<StoryDeck>().Should().HaveCount(fails ? 0 : 1, "an empty one would say that no stories were found");
+        cut.FindComponents<StoryCard>().Should().HaveCount(2);
+        cut.FindComponents<StoryCard>().Any(c => c.Instance == card).Should().Be(fails);
     }
 
     [Fact]

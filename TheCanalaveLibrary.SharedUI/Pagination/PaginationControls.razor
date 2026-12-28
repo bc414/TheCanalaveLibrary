@@ -5,7 +5,8 @@
    just raises the requested page number via OnPageChanged so the owning page/composite re-runs its
    query with the new page. Not used in random-discovery mode ("give me more" + interaction buttons
    are the pagination there, spec §5.28). Page size is resolved upstream (User.ReaderSettings.
-   DefaultPaginationSize) and passed in — this leaf injects no service.
+   DefaultPaginationSize) and passed in — this leaf injects no service. A turn whose read fails is said
+   here, just over the buttons, so the owner lets the failure through and keeps the page it had.
 
    The page-number cells always occupy a fixed 7-slot window (min-w-[17.25rem], centered) so the
    control's total width never changes as CurrentPage/TotalPages vary — at >7 pages the slots slide;
@@ -13,6 +14,7 @@
 @if (TotalPages > 1)
 {
     <div class="flex flex-col gap-2">
+        <ReadFailure @ref="_failure" Shown="@Shown" />
         <div class="flex items-center gap-1">
             <button type="button" class="@NavButtonClasses(IsFirst)" disabled="@IsFirst"
                     aria-label="Previous page" @onclick="() => HandlePage(CurrentPage - 1)">
@@ -56,6 +58,11 @@
     [Parameter, EditorRequired] public int PageSize { get; set; }
     [Parameter, EditorRequired] public int TotalCount { get; set; }
     [Parameter] public EventCallback<int> OnPageChanged { get; set; }
+
+    /// <summary>The rows on the page: a failed turn's message goes once others are shown.</summary>
+    [Parameter] public object? Shown { get; set; }
+
+    private ReadFailure _failure = null!;
 
     private int TotalPages => PageSize <= 0 ? 0 : (int)Math.Ceiling((double)TotalCount / PageSize);
 
@@ -131,6 +138,6 @@
             return;
         }
 
-        await OnPageChanged.InvokeAsync(page);
+        await _failure.CatchAsync(() => OnPageChanged.InvokeAsync(page));
     }
 }

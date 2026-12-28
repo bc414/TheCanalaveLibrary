@@ -29,7 +29,7 @@
     @if (_openError is not null)
     {
         <div class="border-b border-(--color-border) px-4 py-2.5">
-            <ErrorAlert Message="@_openError" ShowSignIn="@_openErrorIsSessionExpired" OnRetry="OpenTreeAsync" />
+            <ErrorAlert Message="@_openError" ShowSignIn="@_openErrorIsSessionExpired" OnRetry="ReadAgainAsync" />
         </div>
     }
 
@@ -150,7 +150,7 @@
     private string? _lastSkippedNote;
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _states = new Dictionary<int, UserStoryInteractionStateDto>();
     private int _prunedCount;
-    private string? _openError; // of what the tab reads as it opens, shown over the canvas
+    private string? _openError; // of what the tab reads as it opens, and of a node's connections, shown over the canvas
     private bool _openErrorIsSessionExpired;
     private bool _initialized;
     private bool _panelAttached;
@@ -213,11 +213,18 @@
         }
         catch (Exception ex)
         {
-            _openError = Logger.UserMessageFor(ex, "Opening tree {TreeKey} failed unexpectedly", TreeKey);
-            _openErrorIsSessionExpired = ex is SessionExpiredException;
+            ShowOpenError(ex);
             StateHasChanged();
         }
     }
+
+    private void ShowOpenError(Exception ex)
+    {
+        _openError = Logger.UserMessageFor(ex, "Reading a node of tree {TreeKey} failed unexpectedly", TreeKey);
+        _openErrorIsSessionExpired = ex is SessionExpiredException;
+    }
+
+    private Task ReadAgainAsync() => _openNode is { } node ? HandleNodeClickedAsync(node) : OpenTreeAsync();
 
     // Counts the nodes opened, Reset's root included, so that a first read that one overtook says nothing.
     private int _opened;
@@ -232,13 +239,18 @@
 
     private async Task HandleNodeClickedAsync(ManualTreeNode node)
     {
+        int opened = _opened + 1;
         try
         {
             await OpenNodeAsync(node);
         }
-        catch (Exception ex) when (_openNode != node)
+        catch (Exception ex) when (opened != _opened || _openNode != node)
         {
-            Logger.LogUnshown(ex, "Reading a tree node's connections failed after another was opened");
+            Logger.LogUnshown(ex, "Reading a tree node's connections failed after another was opened, or its panel closed");
+        }
+        catch (Exception ex)
+        {
+            ShowOpenError(ex); // over the canvas: the tree stays, with the node picked
         }
     }
 
@@ -415,7 +427,7 @@
         _displays.Clear();
         _root = BuildRoot();
         if (_root is not null)
-            await OpenNodeAsync(_root);
+            await HandleNodeClickedAsync(_root);
         await cleared;
     }
 }

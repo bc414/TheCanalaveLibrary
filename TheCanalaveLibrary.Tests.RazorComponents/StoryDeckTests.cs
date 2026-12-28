@@ -316,15 +316,14 @@ public class StoryDeckTests : BunitContext
     [Fact]
     public async Task ACardThatFailsWithItsMenuOpen_IsHeldNoLonger_AndTheHostIsTold()
     {
-        Services.AddSingleton(ScriptedProxy.Create<IStoryReadService>(out ScriptedProxy reads));
-        reads.On(nameof(IStoryReadService.GetStoryTotalViewsAsync), _ => Task.FromException<long>(new TimeoutException()));
         int told = 0;
         IRenderedComponent<StoryDeck> cut = Render<StoryDeck>(p => p
             .Add(c => c.Stories, [MakeStory(1), MakeStory(2)])
+            .Add(c => c.OnReport, (int _) => throw new TimeoutException())
             .Add(c => c.OnMenusClosed, () => told++));
         cut.FindAll("button[aria-label='Story options']")[1].Click();
 
-        await cut.FindButton("View stats").ClickAsync(new());
+        await cut.FindButton("Report").ClickAsync(new());
         cut.FindAll("[data-error-boundary]").Should().ContainSingle();
         told.Should().Be(1);
         cut.Render(p => p.Add(c => c.Stories, [MakeStory(1)]));

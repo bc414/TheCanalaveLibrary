@@ -33,6 +33,8 @@
            placeholder="Search names…"
            class="self-start rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)" />
 
+    <ReadFailure @ref="_searchFailure" Shown="@Groups" OffersRetry="true" />
+
     <ErrorAlert Message="@_reloadError" ShowSignIn="@_reloadErrorIsSessionExpired" />
 
     @if (Groups is null && _loadError is not null)
@@ -45,7 +47,7 @@
     }
     else if (Groups.Count == 0)
     {
-        <p class="text-sm text-(--color-text-muted)">No names above the reach threshold@(_search is { Length: > 0 } ? " match that search" : " yet").</p>
+        <p class="text-sm text-(--color-text-muted)">No names above the reach threshold@(_shown.Search is { Length: > 0 } ? " match that search" : " yet").</p>
     }
     else
     {
@@ -160,6 +162,8 @@
                         </Authorized>
                     </AuthorizeView>
 
+                    <ReadFailure @ref="_expandFailures[groupKey]" Shown="@Groups" />
+
                     @* ── Expanded story list — gated, with count-line disclosure ── *@
                     @if (_expanded.TryGetValue(groupKey, out FanonGroupStoriesDto? stories) && stories is not null)
                     {
@@ -182,7 +186,7 @@
             }
         </div>
 
-        <PaginationControls CurrentPage="@_page" PageSize="@PageSize" TotalCount="@(TotalCount ?? 0)"
+        <PaginationControls CurrentPage="@_asked.Page" PageSize="@PageSize" TotalCount="@(TotalCount ?? 0)" Shown="@Groups"
                             OnPageChanged="HandlePageChangedAsync" />
     }
 
@@ -198,8 +202,11 @@
     [PersistentState] public int? TotalCount { get; set; }
 
     private TagTypeEnum _axis;
-    private string _search = "";
-    private int _page = 1;
+    private string _search = ""; // as it stands in the box
+    private (string Search, int Page) _asked = ("", 1);
+    private (string Search, int Page) _shown = ("", 1); // what Groups came in, while _asked is what was asked for
+    private ReadFailure _searchFailure = null!;
+    private readonly Dictionary<string, ReadFailure> _expandFailures = []; // by group, as _expanded
     private readonly Dictionary<string, FanonGroupStoriesDto?> _expanded = [];
 
     // Mod link-panel state
@@ -242,7 +249,7 @@
         _loadedAxisSlug = AxisSlug;
         _loads++; // a move to a slug that is no axis loads nothing, and still drops what is in flight
         _search = "";
-        _page = 1;
+        _asked = _shown = ("", 1);
         _linkingGroupKey = null;
         _notifyGroupKey = null;
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
@@ -280,33 +287,61 @@
     // search from before a move away and back carries the old visit's search and page.
     private int _loads;
 
-    private Task LoadAsync() => ReadGroupsAsync().UnlessOvertaken(() => _loads, Logger);
+    // Groups that cannot be read leave the ones shown, with the search and the page they came in.
+    private async Task LoadAsync()
+    {
+        try
+        {
+            await ReadGroupsAsync().UnlessOvertaken(() => _loads, Logger);
+        }
+        catch when (Groups is not null)
+        {
+            _asked = _shown;
+            StateHasChanged(); // Blazor draws no page whose handler has thrown
+            throw;
+        }
+    }
 
     private async Task ReadGroupsAsync()
     {
         int load = ++_loads;
         (_loadError, _loadErrorIsSessionExpired) = (null, false);
         TagTypeEnum axis = _axis; // a move mid-load may set _axis to -1, which the count read must not send
-        List<FanonGroupDto> groups = (await FanonService.GetGroupsAsync(axis, _search, _page, PageSize)).ToList();
-        int total = await FanonService.GetGroupCountAsync(axis, _search);
+        (string search, int page) = _asked;
+        List<FanonGroupDto> groups = (await FanonService.GetGroupsAsync(axis, search, page, PageSize)).ToList();
+        int total = await FanonService.GetGroupCountAsync(axis, search);
         if (load != _loads) return;
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         Groups = groups;
         TotalCount = total;
+        _shown = (search, page);
         _expanded.Clear();
     }
 
     private async Task HandleSearchChanged(ChangeEventArgs e)
     {
         _search = e.Value?.ToString() ?? "";
-        _page = 1;
-        await LoadAsync();
+        if (Groups is not null) await _searchFailure.CatchAsync(SearchAsync);
+        else // none to keep: it says so in their place
+        {
+            _asked = (_search, 1);
+            await LoadFirstAsync();
+        }
     }
 
-    private async Task HandlePageChangedAsync(int page)
+    // Asked again from the message too, since the box raises its change only once for one text.
+    private async Task SearchAsync()
     {
-        _page = page;
+        _asked = (_search, 1);
         await LoadAsync();
+        StateHasChanged();
+    }
+
+    private Task HandlePageChangedAsync(int page)
+    {
+        if (_asked.Search != _shown.Search) return Task.CompletedTask; // of a list that a search on its way replaces
+        _asked = (_shown.Search, page);
+        return LoadAsync();
     }
 
     private async Task ToggleExpandAsync(FanonGroupDto group)
@@ -314,7 +349,9 @@
         string key = $"{group.BaseTag.TagId}:{group.Name}";
         if (_expanded.Remove(key)) return;
         _expanded[key] = null;
-        await ReadStoriesAsync(group, key).UnlessOvertaken(() => _loads, Logger);
+        ReadFailure failure = _expandFailures[key];
+        await failure.CatchAsync(() => ReadStoriesAsync(group, key).UnlessOvertaken(() => _loads, Logger));
+        if (failure.HasFailed) _expanded.Remove(key); // the next press asks again
     }
 
     private async Task ReadStoriesAsync(FanonGroupDto group, string key)

@@ -52,6 +52,7 @@
             @onclick="ApplyAsync">
         Apply
     </button>
+    <ReadFailure @ref="_failure" Shown="@Shown" />
     @if (_selectedEdges.Count == 0)
     {
         <p class="text-xs text-(--color-danger)">Select at least one connection type.</p>
@@ -81,6 +82,11 @@
     [Parameter] public IReadOnlyList<TreeSearchEdgeType> InitialEdgeTypes { get; set; } = DefaultEdgeTypes;
     [Parameter] public TreeSearchSortOrder InitialSort { get; set; } = TreeSearchSortOrder.Random;
     [Parameter] public EventCallback<TreeSearchControlsSelection> OnApply { get; set; }
+
+    /// <summary>The stories beside the controls: a failed Apply's message goes once others are shown.</summary>
+    [Parameter] public object? Shown { get; set; }
+
+    private ReadFailure _failure = null!;
 
     private int _maxDegrees;
     private HashSet<TreeSearchEdgeType> _selectedEdges = [];
@@ -134,7 +140,7 @@
             IncludePaths = includePaths,
         };
 
-        await OnApply.InvokeAsync(selection);
+        await _failure.CatchAsync(() => OnApply.InvokeAsync(selection));
     }
 
     private static string EdgeLabel(TreeSearchEdgeType edge) => edge switch

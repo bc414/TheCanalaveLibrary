@@ -278,6 +278,32 @@ public class LateTextTests
         GivenBack(cut).Should().HaveCount(typed == "" ? 0 : 1);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ACommentsBox_StillOpenWhenAnotherPageIsThere_GivesBackWhatIsTypedInIt(bool edit, bool openedSinceTheTurn)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        CommentDto first = cut.FindComponents<CommentItem>()[0].Instance.Comment;
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        Action<IRenderedComponent<DynamicComponent>> open = edit ? Edit(0) : Reply(0);
+        if (!openedSinceTheTurn) open(cut);
+        Raise<PaginationControls>(p => p.OnPageChanged.InvokeAsync(2))(cut);
+        if (openedSinceTheTurn) open(cut);
+        cut.FindComponents<CommentEditor>().Should().HaveCount(2, "the page is still on its way");
+
+        await desk.SettleAsync();
+
+        cut.FindComponents<CommentEditor>().Should().ContainSingle();
+        GivenBack(cut).Should().ContainSingle();
+        cut.Find("[role=dialog] [role=alert]").TextContent.Trim().Should().Be(
+            $"{(edit ? $"Your edit of \"{first.CommentText}\" was not saved." : $"Your reply to {first.AuthorUsername} was not posted.")} The comment is on another page.");
+    }
+
     // The comment it answered is deleted: it stands alone from then on, in another place, where a box would open anew.
     [Fact]
     public async Task AReplysEdit_OnceItStandsAlone_IsGivenBack()

@@ -49,6 +49,7 @@
         <PaginationControls CurrentPage="_currentPage"
                             PageSize="_pageSize"
                             TotalCount="TotalCount"
+                            Shown="@Groups"
                             OnPageChanged="HandlePageChanged" />
     }
 
@@ -76,38 +77,23 @@
         if (Groups is null)
         {
             // No persisted prerender value to restore — fetch. (Restore-or-fetch ??= idiom in
-            // branch form: the tuple deconstruction in LoadAsync can't be a single ??=.)
-            await LoadAsync();
+            // branch form: the tuple deconstruction in ReadGroupsAsync can't be a single ??=.)
+            await Loader.ShowAsync(() => ReadGroupsAsync(1));
         }
-        else
-        {
-            // [PersistentState] restored the initially-loaded page (Groups + TotalCount).
-            _isLoading = false;
-        }
-    }
-
-    // Shows only the last page asked for: on a circuit a second click on the pager can come before the browser has taken
-    // the pager away.
-    private PageLoader Loader => field ??= new(Logger, "the groups", () => []);
-
-    private async Task LoadAsync()
-    {
-        _isLoading = true;
-        await Loader.ShowAsync(ReadGroupsAsync);
         _isLoading = false;
     }
 
+    // Shows only the last page asked for: the pager stays open to a click while a page is being read.
+    private PageLoader Loader => field ??= new(Logger, "the groups", () => []);
+
     // Plain assignments — page-change fetches are user-driven interactive actions, never
     // short-circuited by persisted state.
-    private async Task<Action> ReadGroupsAsync()
+    private async Task<Action> ReadGroupsAsync(int page)
     {
-        (GroupCardDto[] items, int total) = await GroupService.GetListingsAsync(_currentPage, _pageSize);
-        return () => (Groups, TotalCount) = (items, total);
+        (GroupCardDto[] items, int total) = await GroupService.GetListingsAsync(page, _pageSize);
+        return () => (Groups, TotalCount, _currentPage) = (items, total, page);
     }
 
-    private async Task HandlePageChanged(int page)
-    {
-        _currentPage = page;
-        await LoadAsync();
-    }
+    // The groups shown stay, with their page, until the next one is there: where it cannot be read, the pager says so.
+    private Task HandlePageChanged(int page) => Loader.ShowAsync(() => ReadGroupsAsync(page));
 }

@@ -231,6 +231,7 @@ else
                         <PaginationControls CurrentPage="@_blogPage"
                                             PageSize="@BlogPageSize"
                                             TotalCount="@BlogTotalCount"
+                                            Shown="@BlogPosts"
                                             OnPageChanged="@HandleBlogPageChanged" />
                     }
                 </div>
@@ -377,6 +378,7 @@ else
                     <aside class="w-full md:w-72 md:shrink-0 rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
                         <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-(--color-text-muted)">Filters</h2>
                         <ResultsFilterPanel OnSearch="@HandleStoryFilterChanged"
+                                            Shown="@StoryItems"
                                             InitialFilter="@_storyFilter"
                                             AvailableSorts="@_availableSorts"
                                             ShowTextSearch="true"
@@ -500,6 +502,10 @@ else
     private StoryFilterDto _storyFilter = new();
 
     private int _blogPage = 1;
+
+    // What the listings shown came in, while the two above are what was asked for.
+    private StoryFilterDto _shownStoryFilter = new();
+    private int _shownBlogPage = 1;
 
     private bool _initialized;
     // The route whose load last began (sentinel: no real UserId equals this; a null tab is a bad slug), and the
@@ -713,9 +719,10 @@ else
     private async Task ReloadStoryListingsAsync(int load, StoryListingDto[]? restored = null)
     {
         bool personalScope = IsPersonalScope;
+        StoryFilterDto filter = _storyFilter;
         (StoryListingDto[] items, int totalCount) = restored is not null
             ? (restored, StoryTotalCount)
-            : await StoryReadService.GetListingsAsync(_storyFilter, _candidateIds, personalScope);
+            : await StoryReadService.GetListingsAsync(filter, _candidateIds, personalScope);
         if (load != _loads) return;
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = items.Length > 0 && _currentUserId.HasValue
             ? await InteractionReadService.GetStatesOrUnmarkedAsync([.. items.Select(i => i.StoryId)], Logger)
@@ -723,7 +730,7 @@ else
         if (load != _loads) return;
         IReadOnlyList<GatedMetadataDto> gatedItems = await GetGatedDisclosureAsync(personalScope);
         if (load != _loads) return;
-        (StoryItems, StoryTotalCount, _interactionStates, _gatedItems) = (items, totalCount, states, gatedItems);
+        (StoryItems, StoryTotalCount, _interactionStates, _gatedItems, _shownStoryFilter) = (items, totalCount, states, gatedItems, filter);
     }
 
     // Mature count-line disclosure (WU-AccessGate, person-scoped listing surfaces): the M items
@@ -741,16 +748,16 @@ else
                 _ => [],
             };
 
-    private async Task LoadBlogAsync(int load)
+    // Restore-or-fetch: ClearTabPayload clears BlogPosts before every non-initial load, so non-null here means the
+    // initial load restored it, page 1.
+    private Task LoadBlogAsync(int load) => BlogPosts is null ? ReadBlogAsync(load) : Task.CompletedTask;
+
+    private async Task ReadBlogAsync(int load)
     {
-        // Restore-or-fetch: BlogPosts is cleared by every non-initial path (ClearTabPayload /
-        // HandleBlogPageChanged), so non-null here means the initial load restored it.
-        if (BlogPosts is null)
-        {
-            (BlogPostListingDto[] posts, int totalCount) = await BlogPostReadService.GetByAuthorAsync(
-                UserId, _blogPage, BlogPageSize, includeUnpublished: _isOwner);
-            if (load == _loads) (BlogPosts, BlogTotalCount) = (posts, totalCount);
-        }
+        int page = _blogPage;
+        (BlogPostListingDto[] posts, int totalCount) = await BlogPostReadService.GetByAuthorAsync(
+            UserId, page, BlogPageSize, includeUnpublished: _isOwner);
+        if (load == _loads) (BlogPosts, BlogTotalCount, _shownBlogPage) = (posts, totalCount, page);
     }
 
     private async Task LoadSeriesAsync(int load)
@@ -794,25 +801,47 @@ else
 
     // ── Story tab event handlers ──────────────────────────────────────────────────
 
-    private async Task HandleStoryFilterChanged(StoryFilterDto filter)
-    {
-        _storyFilter = filter with { Page = 1 };
-        await ReloadStoryListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
-    }
+    private Task HandleStoryFilterChanged(StoryFilterDto filter) => ShowStoriesAsync(filter with { Page = 1 });
 
-    private async Task HandleStoryPageChanged(int page)
+    // Of a list that another filter on its way replaces, no page is turned: read now, it would undo the Apply.
+    private Task HandleStoryPageChanged(int page) =>
+        _storyFilter with { Page = 1 } == _shownStoryFilter with { Page = 1 }
+            ? ShowStoriesAsync(_shownStoryFilter with { Page = page }) : Task.CompletedTask;
+
+    // Where they cannot be read, the stories shown stay, with the filter and the page they came in; the panel or the pager
+    // says so.
+    private async Task ShowStoriesAsync(StoryFilterDto filter)
     {
-        _storyFilter = _storyFilter with { Page = page };
-        await ReloadStoryListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        if (_isLoading) return; // pressed on the tab just left, on a circuit whose browser has not taken it away yet
+        _storyFilter = filter;
+        try
+        {
+            await ReloadStoryListingsAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        }
+        catch
+        {
+            _storyFilter = _shownStoryFilter;
+            StateHasChanged(); // Blazor draws no page whose handler has thrown
+            throw;
+        }
     }
 
     // ── Blog tab event handlers ───────────────────────────────────────────────────
 
     private async Task HandleBlogPageChanged(int page)
     {
+        if (_isLoading) return; // as above
         _blogPage = page;
-        BlogPosts = null; // force a plain fetch — persisted state never applies to page turns
-        await LoadBlogAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        try
+        {
+            await ReadBlogAsync(++_loads).UnlessOvertaken(() => _loads, Logger);
+        }
+        catch
+        {
+            _blogPage = _shownBlogPage; // the posts shown stay, and the pager says why
+            StateHasChanged(); // Blazor draws no page whose handler has thrown
+            throw;
+        }
     }
 
     /// <summary>

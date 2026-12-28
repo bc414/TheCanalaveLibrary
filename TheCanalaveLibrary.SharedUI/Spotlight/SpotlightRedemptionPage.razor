@@ -127,12 +127,17 @@
                 </div>
 
                 @* Step 2 — optional recommendation to display beside the story *@
-                @if (_pickedStoryId is not null)
+                @if (_pickedStoryId is int storyId)
                 {
                     <div class="flex flex-col gap-3 rounded-xl border border-(--color-border) bg-(--color-surface) p-4">
                         <h3 class="text-sm font-semibold uppercase tracking-wide text-(--color-text-muted)">2. Show a recommendation beside it (optional)</h3>
 
-                        @if (_storyRecs.Count == 0)
+                        @if (_recsError is not null)
+                        {
+                            <ErrorAlert Message="@_recsError" ShowSignIn="@_recsErrorIsSessionExpired"
+                                        OnRetry="@(() => SelectStoryAsync(storyId, _pickedStoryTitle!, _preselected))" />
+                        }
+                        else if (_storyRecs.Count == 0)
                         {
                             <p class="text-sm text-(--color-text-muted)">This story has no recommendations yet — the spotlight will show the story on its own.</p>
                         }
@@ -221,6 +226,9 @@
     private string? _pickedStoryTitle;
     private int? _pickedRecommendationId;
     private List<RecommendationDto> _storyRecs = [];
+    private int? _preselected; // to be picked once they are read
+    private string? _recsError; // shown where they would be: the pick stays, and can be booked without one
+    private bool _recsErrorIsSessionExpired;
     private DateTime? _pickedBlockStart;
 
     protected override async Task OnInitializedAsync()
@@ -257,6 +265,8 @@
         (_error, _errorIsSessionExpired) = (null, false);
         _pickedStoryId = storyId;
         _pickedStoryTitle = title;
+        _preselected = preselectRecommendationId;
+        ShowStoryRecs([], null);
         try
         {
             // Primary path pre-attaches the candidate's own recommendation.
@@ -267,6 +277,11 @@
         {
             Logger.LogUnshown(ex, "Loading a story's recommendations failed after the pick changed");
         }
+        catch (Exception ex)
+        {
+            _recsError = Logger.UserMessageFor(ex, "Loading the recommendations of story {StoryId} failed unexpectedly", storyId);
+            _recsErrorIsSessionExpired = ex is SessionExpiredException;
+        }
     }
 
     /// <summary>The picked story's recommendations, with <paramref name="recommendationId"/> picked; none when it isn't
@@ -274,6 +289,7 @@
     private void ShowStoryRecs(List<RecommendationDto> recs, int? recommendationId)
     {
         _storyRecs = recs;
+        (_recsError, _recsErrorIsSessionExpired) = (null, false);
         _pickedRecommendationId = recs.Any(r => r.RecommendationId == recommendationId) ? recommendationId : null;
     }
 
@@ -282,8 +298,7 @@
         (_error, _errorIsSessionExpired) = (null, false);
         _pickedStoryId = null;
         _pickedStoryTitle = null;
-        _pickedRecommendationId = null;
-        _storyRecs = [];
+        ShowStoryRecs([], null);
     }
 
     private async Task RedeemAsync()

@@ -61,7 +61,8 @@
             <div class="flex items-center justify-between border-b border-(--color-border) px-4 py-2">
                 <span class="text-sm font-semibold text-(--color-text)">Notifications</span>
                 <button type="button"
-                        class="text-xs text-(--color-text-muted) hover:text-(--color-text) transition-colors"
+                        class="text-xs text-(--color-text-muted) hover:text-(--color-text) transition-colors disabled:opacity-50"
+                        disabled="@(_preview is null)"
                         @onclick="MarkAllReadAsync">
                     Mark all read
                 </button>
@@ -72,7 +73,20 @@
                 <div class="px-4 pt-2"><ErrorAlert Message="@_error" ShowSignIn="@_errorIsSessionExpired" /></div>
             }
 
-            @if (_preview.Length == 0)
+            @if (_preview is null)
+            {
+                <div class="px-4 py-4">
+                    @if (_readError is null)
+                    {
+                        <p class="text-center text-sm text-(--color-text-muted)">Loading…</p>
+                    }
+                    else
+                    {
+                        <ErrorAlert Message="@_readError" ShowSignIn="@_readErrorIsSessionExpired" OnRetry="RefreshAsync" />
+                    }
+                </div>
+            }
+            else if (_preview.Length == 0)
             {
                 <p class="px-4 py-6 text-center text-sm text-(--color-text-muted)">
                     You're all caught up.
@@ -105,7 +119,9 @@
     private const string PersistKey = "notifications-unread";
 
     private bool _open;
-    private NotificationDto[] _preview = [];
+    private NotificationDto[]? _preview; // null until the first read of them has been answered
+    private string? _readError; // that read's, shown in their place
+    private bool _readErrorIsSessionExpired;
     private string? _error;
     private bool _errorIsSessionExpired;
     private NotificationRead? _refused; // the mark _error is about
@@ -140,7 +156,7 @@
         }
 
         // Restore-or-fetch for the count; the preview always loads fresh.
-        await ReadAsync(UnreadCount).UnlessOvertaken(() => _reads, Logger);
+        await RefreshAsync(UnreadCount);
     }
 
     private Task PersistCountAsync()
@@ -168,15 +184,25 @@
         if (_refused is not null && read.Covers(_refused)) ClearError();
         ShowRead(read);
         // One older than the preview, or all up to one: only the server knows what the count shown still holds.
-        if (read.AndOlder || _preview.All(n => n.NotificationId != read.NotificationId)) await RefreshAsync();
+        if (read.AndOlder || _preview is null || _preview.All(n => n.NotificationId != read.NotificationId)) await RefreshAsync();
         await InvokeAsync(StateHasChanged);
     }
 
-    private async Task RefreshAsync()
+    private Task RefreshAsync() => RefreshAsync(null);
+
+    // Never throws, the first read included: the header's other menus stand beside the bell in one boundary.
+    private async Task RefreshAsync(int? count)
     {
+        (_readError, _readErrorIsSessionExpired) = (null, false);
+        int read = _reads + 1;
         try
         {
-            await ReadAsync();
+            await ReadAsync(count);
+        }
+        catch (Exception ex) when (_preview is null && read == _reads)
+        {
+            _readError = Logger.UserMessageFor(ex, "Reading the bell's notifications failed unexpectedly");
+            _readErrorIsSessionExpired = ex is SessionExpiredException;
         }
         catch (Exception ex)
         {
@@ -211,6 +237,7 @@
     private void ShowRead(NotificationRead read)
     {
         _marksSaved++;
+        if (_preview is null) return; // the read on its way asks again
         int unread = _preview.Count(n => !n.IsRead); // a refresh or Mark all read may have shown it, and counted it, already
         _preview = [.. _preview.Select(n => read.Covers(new(n.NotificationId)) ? n with { IsRead = true } : n)];
         int left = _preview.Count(n => !n.IsRead);
@@ -266,6 +293,7 @@
 
     private async Task MarkAllReadAsync()
     {
+        if (_preview is null) return; // none has been seen
         // Up to the newest the panel shows: one that came in since has not been seen.
         NotificationRead read = new(_preview.Select(n => n.NotificationId).DefaultIfEmpty().Max(), AndOlder: true);
         if (_marksInFlight.Any(m => m.AndOlder)) return; // whichever newest it names: the list may have been read again since
