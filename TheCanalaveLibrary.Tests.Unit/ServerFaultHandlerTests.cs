@@ -1,5 +1,6 @@
 using System.Net;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
 
@@ -8,7 +9,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// <summary>
 /// <see cref="ServerFaultHandler"/> under real client services, as the WASM host wires it: every way
 /// a service sends a request surfaces the server's fault with the server's id, and only that fault,
-/// an expired session as one, and a request over the time limit as a failure. Tier: Unit.
+/// an expired session as one, a request over the time limit as a failure, and a create without an answer as what may have
+/// been stored. What the server makes of one sent again is <c>CreateOnceTests</c>' (Integration). Tier: Unit.
 /// </summary>
 public class ServerFaultHandlerTests
 {
@@ -92,6 +94,79 @@ public class ServerFaultHandlerTests
         Func<Task> act = () => http.GetAsync("api/anything", left.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    public static TheoryData<HttpMessageHandler> NoAnswers() => new()
+    {
+        new UnansweredHandler(), new UnfinishedBodyHandler(), new CannedHandler(HttpStatusCode.BadGateway, "<html>Bad gateway</html>"),
+    };
+
+    [Theory]
+    [MemberData(nameof(NoAnswers), DisableDiscoveryEnumeration = true)]
+    public async Task ACreateWithoutAnAnswer_ThrowsUnansweredCreateException(HttpMessageHandler connection)
+    {
+        HttpClient http = NewClient(new ServerFaultHandler(connection) { Limit = TimeSpan.FromMilliseconds(50) });
+
+        await FluentActions.Awaiting(() => new ClientCustomListWriteService(http).CreateListAsync("A list", false))
+            .Should().ThrowAsync<UnansweredCreateException>();
+    }
+
+    [Fact]
+    public async Task ACreatesServerFault_IsOne() =>
+        await FluentActions.Awaiting(() => new ClientCustomListWriteService(Answering(HttpStatusCode.InternalServerError, Envelope))
+            .CreateListAsync("A list", false)).Should().ThrowAsync<ServerFaultException>("the server answered");
+
+    // What is sent after either is meant anew: a page opened again shows what was stored, and what is deleted may be what the
+    // create had made.
+    [Fact]
+    public async Task AnUnansweredCreate_IsNamedToTheServer_UntilItsPageIsLeftOrOneOfItsKindDeleted()
+    {
+        Navigation navigation = new();
+        CannedHandler connection = new(HttpStatusCode.BadGateway, "");
+        HttpClient http = NewClient(new ServerFaultHandler(connection).ForgettingOnLeaving(navigation));
+        ClientCustomListWriteService lists = new(http);
+
+        string first = await KeysAsync();
+        (await KeysAsync()).Should().EndWith("," + first);
+        navigation.GoTo("http://localhost/messages/6?page=2");
+        await http.DeleteAsync("api/comments/3");
+        (await KeysAsync()).Should().Contain(first, "it is still the same page, and what was deleted is no list");
+        navigation.GoTo("http://localhost/messages/7");
+        (await KeysAsync()).Should().NotContain(",");
+        await http.DeleteAsync("api/custom-lists/3");
+        (await KeysAsync()).Should().NotContain(",");
+
+        async Task<string> KeysAsync()
+        {
+            (await FluentActions.Awaiting(() => lists.CreateListAsync("A list", false)).Should().ThrowAsync<UnansweredCreateException>())
+                .Which.Message.Should().Contain("does not save it twice");
+            return connection.LastRequest!.Headers.GetValues(UnansweredCreateException.KeyHeader).Single();
+        }
+    }
+
+    [Fact]
+    public async Task ACreateWhosePageWasLeftBeforeItsAnswerWasLost_IsToldToBeLookedFor()
+    {
+        Navigation navigation = new();
+        HttpClient http = NewClient(new ServerFaultHandler(new UnansweredHandler()) { Limit = TimeSpan.FromMilliseconds(200) }
+            .ForgettingOnLeaving(navigation));
+
+        Task<int> create = new ClientCustomListWriteService(http).CreateListAsync("A list", false);
+        navigation.GoTo("http://localhost/messages/7");
+
+        (await FluentActions.Awaiting(() => create).Should().ThrowAsync<UnansweredCreateException>())
+            .Which.Message.Should().Contain("Look for it before you send it again.");
+    }
+
+    private sealed class Navigation : NavigationManager
+    {
+        public Navigation() => Initialize("http://localhost/", "http://localhost/messages/6");
+
+        public void GoTo(string uri)
+        {
+            Uri = uri;
+            NotifyLocationChanged(isInterceptedLink: false);
+        }
     }
 
     private sealed class UnansweredHandler : HttpMessageHandler

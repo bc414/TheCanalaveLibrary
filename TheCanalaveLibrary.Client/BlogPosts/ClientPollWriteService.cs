@@ -18,14 +18,14 @@ public sealed class ClientPollWriteService(HttpClient http) : ClientPollReadServ
 {
     public async Task<int> CreateSitePollAsync(PollEditDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/polls/site", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/polls/site", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
 
     public async Task<int> CreateBlogPostPollAsync(int blogPostId, PollEditDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync($"api/polls/blog-post/{blogPostId}", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync($"api/polls/blog-post/{blogPostId}", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }

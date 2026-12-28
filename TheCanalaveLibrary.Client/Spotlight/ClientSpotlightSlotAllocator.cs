@@ -14,7 +14,7 @@ public sealed class ClientSpotlightSlotAllocator(HttpClient http) : ISpotlightSl
 {
     public async Task<int> GrantSlotAsync(int toUserId, SpotlightSlotSource source, Rating maxStoryRating = Rating.E)
     {
-        HttpResponseMessage response = await http.PostAsync(
+        HttpResponseMessage response = await http.PostCreateAsync(
             $"api/spotlight-slots?toUserId={toUserId}&source={(int)source}&maxStoryRating={(int)maxStoryRating}",
             content: null);
         await ThrowIfFailedAsync(response);

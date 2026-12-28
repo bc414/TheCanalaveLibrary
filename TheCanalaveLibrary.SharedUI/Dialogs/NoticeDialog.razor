@@ -11,7 +11,7 @@
    Usage:
      <NoticeDialog @ref="_notice" Title="Tag directory" />
      ...
-     _notice.Show($"\"{name}\" was not saved. {why}", ex is SessionExpiredException);
+     _notice.Show($"\"{name}\" {ExceptionPresenter.WasNot(ex, "saved")}. {why}", ex is SessionExpiredException);
 *@
 
 @* A click beside the dialog, which it can come up under, closes it only where no text goes with it. *@

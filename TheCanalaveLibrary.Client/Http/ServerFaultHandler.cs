@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.Components;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Client;
@@ -18,11 +19,34 @@ namespace TheCanalaveLibrary.Client;
 /// (<see cref="NewClient"/>): that one's answers as a cancellation, which Blazor drops, so a page whose
 /// load timed out showed no error and stayed as it was. Here a request that takes too long throws
 /// <see cref="TimeoutException"/>, a failure like any other.
+///
+/// A create (<see cref="ClientHttpHelpers.PostCreateAsync"/>) that gets no answer of the server's throws
+/// <see cref="UnansweredCreateException"/> instead, since it may have been stored. Every create carries a key of its
+/// own, and with it those of the unanswered ones sent to the same address from the same page, by which the server
+/// gives it the answer of the one it repeats.
 /// </summary>
 public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
 {
     /// <summary>How long a request may take, its answer's body included: <see cref="HttpClient"/>'s own default.</summary>
     public TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(100);
+
+    // The keys of the creates that got no answer, by the address they were sent to.
+    private readonly Dictionary<string, List<string>> _unanswered = [];
+
+    /// <summary>Has the unanswered creates forgotten once their page is left: opened again, it shows what is stored, and
+    /// what is sent from it then, though it be the same short reply, is meant anew.</summary>
+    public ServerFaultHandler ForgettingOnLeaving(NavigationManager navigation)
+    {
+        string page = new Uri(navigation.Uri).AbsolutePath;
+        navigation.LocationChanged += (_, to) =>
+        {
+            string next = new Uri(to.Location).AbsolutePath;
+            if (next == page) return;
+            page = next;
+            _unanswered.Clear();
+        };
+        return this;
+    }
 
     /// <summary>The client over this handler, as the WASM host registers it.</summary>
     public HttpClient NewClient(Uri baseAddress) =>
@@ -31,7 +55,10 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        HttpResponseMessage response = await SendWithinLimitAsync(request, cancellationToken);
+        if (request.Method == HttpMethod.Delete) ForgetCreatesOfTheKindOf(request.RequestUri!.AbsolutePath);
+        HttpResponseMessage response = request.Options.TryGetValue(ClientHttpHelpers.MakesSomething, out _)
+            ? await SendCreateAsync(request, cancellationToken)
+            : await SendWithinLimitAsync(request, cancellationToken);
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             response.Dispose();
@@ -44,6 +71,48 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
             throw new ServerFaultException(traceId);
         }
         return response;
+    }
+
+    // What is deleted may be what an unanswered create had made. The same one sent after that is meant anew, and lost if it
+    // were given the first one's answer.
+    private void ForgetCreatesOfTheKindOf(string deleted)
+    {
+        foreach (string address in _unanswered.Keys.Where(a => Kind(a) == Kind(deleted)).ToList()) _unanswered.Remove(address);
+
+        static string? Kind(string address) => address.Split('/').ElementAtOrDefault(2); // "comments" of "/api/comments/chapter"
+    }
+
+    private async Task<HttpResponseMessage> SendCreateAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        string address = request.RequestUri!.AbsolutePath;
+        string key = Guid.NewGuid().ToString("N");
+        if (!_unanswered.TryGetValue(address, out List<string>? earlier)) _unanswered[address] = earlier = [];
+        request.Headers.Add(UnansweredCreateException.KeyHeader, string.Join(',', earlier.Prepend(key)));
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await SendWithinLimitAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutException)
+        {
+            throw Unanswered(ex);
+        }
+        // A server fault without the envelope is a proxy's page: the server's own answer never came.
+        if (response.StatusCode >= HttpStatusCode.InternalServerError && await ClientHttpHelpers.ReadTraceIdAsync(response) is null)
+        {
+            using (response) throw Unanswered(new HttpRequestException(null, null, response.StatusCode));
+        }
+
+        if (response.Headers.TryGetValues(UnansweredCreateException.KeyHeader, out IEnumerable<string>? repeated))
+            earlier.Remove(repeated.Single());
+        return response;
+
+        UnansweredCreateException Unanswered(Exception ex)
+        {
+            earlier.Add(key);
+            return new(recognized: _unanswered.GetValueOrDefault(address) == earlier, ex); // or forgotten while it was on its way
+        }
     }
 
     private async Task<HttpResponseMessage> SendWithinLimitAsync(

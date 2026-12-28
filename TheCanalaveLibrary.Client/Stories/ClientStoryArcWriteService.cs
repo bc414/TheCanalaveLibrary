@@ -18,7 +18,7 @@ public sealed class ClientStoryArcWriteService(HttpClient http)
 {
     public async Task<int> CreateArcAsync(CreateStoryArcDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/story-arcs", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/story-arcs", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }

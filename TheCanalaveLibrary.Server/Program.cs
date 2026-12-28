@@ -845,6 +845,7 @@ app.UseAuthorization();
 
 // After UseStaticFiles (assets exempt), before UseAntiforgery.
 app.UseRateLimiter();
+app.UseMiddleware<CreateOnceMiddleware>(); // where: see its summary
 app.UseAntiforgery();
 app.MapStaticAssets();
 

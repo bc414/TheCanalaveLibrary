@@ -239,6 +239,8 @@ protected property (C# primary-ctor params can't be shared with a subclass that 
 base — avoids CS9107), and the client mirrors server short-circuits — no round trip for a
 contractual no-op.
 
+- **What makes something is sent by `ClientHttpHelpers.PostCreateAsync`/`PostCreateAsJsonAsync`**, never by a plain POST
+  (`error-handling.md` §"The API error envelope").
 - **Registration** (`Client/Program.cs`): `AddScoped` for each client impl, beside the existing
   same-origin `HttpClient` registration.
 - **Cookie auth is free:** WASM's fetch-backed `HttpClient` sends the Identity cookie on

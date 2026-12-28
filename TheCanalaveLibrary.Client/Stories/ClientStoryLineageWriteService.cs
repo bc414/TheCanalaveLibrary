@@ -18,7 +18,7 @@ public sealed class ClientStoryLineageWriteService(HttpClient http)
 {
     public async Task RequestLineageAsync(CreateStoryLineageDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/story-lineage", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/story-lineage", dto);
         await ThrowIfWriteFailedAsync(response);
     }
 

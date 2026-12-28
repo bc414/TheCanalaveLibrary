@@ -21,14 +21,14 @@ public sealed class ClientMessagingWriteService(HttpClient http)
 {
     public async Task<int> StartConversationAsync(StartConversationDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/messaging/conversations", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/messaging/conversations", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
 
     public async Task<MessageDto> SendMessageAsync(int conversationId, string messageHtml)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync(
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync(
             $"api/messaging/conversations/{conversationId}/messages", messageHtml);
         await ThrowIfWriteFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<MessageDto>())!;

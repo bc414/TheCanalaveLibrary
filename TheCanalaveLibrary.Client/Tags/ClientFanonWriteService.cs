@@ -12,7 +12,7 @@ public class ClientFanonWriteService(HttpClient http) : ClientFanonReadService(h
 {
     public async Task<int> LinkGroupAsync(FanonLinkCreateDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/fanon/links", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/fanon/links", dto);
         await ThrowIfFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }

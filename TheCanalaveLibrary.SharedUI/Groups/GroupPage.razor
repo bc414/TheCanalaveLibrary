@@ -855,7 +855,7 @@ else
                 ? await PresentAfterReloadAsync(ex, "Adding a story", Place.Stories)
                 : Present(ex, "Adding a story");
             if (dto.GroupId != GroupId) return;
-            (_pickError, _pickErrorIsSessionExpired) = ($"\"{title}\" was not added. {reason}", isSessionExpired);
+            (_pickError, _pickErrorIsSessionExpired) = ($"\"{title}\" {ExceptionPresenter.WasNot(ex, "added")}. {reason}", isSessionExpired);
         }
         finally { _inFlight.Remove((dto.GroupId, action)); }
     }

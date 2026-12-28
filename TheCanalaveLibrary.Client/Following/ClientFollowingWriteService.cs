@@ -43,7 +43,7 @@ public sealed class ClientFollowingWriteService(HttpClient http)
     public async Task<bool> VouchAsync(int targetUserId, string? vouchText)
     {
         HttpResponseMessage response =
-            await Http.PostAsJsonAsync($"api/following/vouches/{targetUserId}", vouchText);
+            await Http.PostCreateAsJsonAsync($"api/following/vouches/{targetUserId}", vouchText);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<bool>();
     }

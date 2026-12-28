@@ -41,14 +41,14 @@ public class LateTextTests
     [InlineData(false)]
     public async Task AReplysRefusal_OnceAnotherConversationIsOpen_SaysWhichItIsAbout_GivesItsTextBack_AndChangesNothingThere(bool beforeTheText)
     {
-        foreach (Exception refusal in new Exception[] { new SessionExpiredException(), new KeyNotFoundException(), new InvalidOperationException("A fault.") })
+        foreach (Exception refusal in new Exception[] { new SessionExpiredException(), new KeyNotFoundException(), new InvalidOperationException("A fault."), new UnansweredCreateException(recognized: false) })
         {
             await using AnswerDesk desk = new();
             (IRenderedComponent<DynamicComponent> cut, ConversationThreadDto left) = await SendAndMoveOnAsync(desk, beforeTheText, refusal);
 
-            IRenderedComponent<NoticeDialog> notice = cut.FindComponents<NoticeDialog>().Single(n => n.Instance.Title == "Reply not sent");
+            IRenderedComponent<NoticeDialog> notice = cut.FindComponents<NoticeDialog>().Single(n => n.Instance.Title == "Your reply");
             notice.Find("[role=alert]").TextContent.Trim().Should()
-                .StartWith($"Your reply to {left.OtherParticipant!.Username} in \"{left.Subject}\" was not sent. {ExceptionPresenter.GetUserMessage(refusal)}");
+                .StartWith($"Your reply to {left.OtherParticipant!.Username} in \"{left.Subject}\" {(refusal is UnansweredCreateException ? "may have been" : "was not")} sent. {ExceptionPresenter.GetUserMessage(refusal)}");
             notice.SignInLinks().Should().Be(refusal is SessionExpiredException ? 1 : 0);
             notice.FindComponent<RichTextView>().Instance.HtmlContent.Should().Be("<p>A reply</p>");
             if (refusal is InvalidOperationException)
@@ -207,6 +207,26 @@ public class LateTextTests
     }
 
     [Fact]
+    public async Task AReplyWithoutAnAnswer_OnceItsBoxHasGone_IsNotSaidToHaveFailed()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        CommentDto first = cut.FindComponents<CommentItem>()[0].Instance.Comment;
+        Reply(0)(cut);
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        desk.HoldNext("PostChapterCommentAsync", new UnansweredCreateException(recognized: true));
+        cut.Find("[aria-label='Reply']").Click();
+        Reply(1)(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.Find("[role=alert]").TextContent.Should().Contain($"Your reply to {first.AuthorUsername} may have been posted. No answer came back");
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Typed</p>");
+    }
+
+    [Fact]
     public async Task AReplyAccepted_LeavesTheBoxOpenedAnewForItsComment()
     {
         await using AnswerDesk desk = new();
@@ -343,13 +363,15 @@ public class LateTextTests
     // The box opened anew is another one, without the text that was typed in the first.
     [Theory]
     [InlineData("Submit Recommendation", "Your recommendation was not submitted.")]
+    [InlineData("Submit Recommendation", "Your recommendation may have been submitted.", true)]
     [InlineData("Save Changes", "Your edit was not saved.")]
-    public async Task ARecommendationsRefusal_OnceItsBoxWasCancelledAndOpenedAnew_GivesItsTextBack(string button, string notSaved)
+    public async Task ARecommendationsRefusal_OnceItsBoxWasCancelledAndOpenedAnew_GivesItsTextBack(string button, string notSaved, bool answerLost = false)
     {
         await using AnswerDesk desk = new();
         (IRenderedComponent<DynamicComponent> cut, Action<IRenderedComponent<DynamicComponent>> open) = await OpenABoxAsync(desk, button);
         TextOnItsWay(desk).SetResult("<p>Typed</p>");
-        desk.HoldNext(button == "Save Changes" ? "EditAsync" : "SubmitAsync", new SessionExpiredException());
+        Exception refusal = answerLost ? new UnansweredCreateException(recognized: true) : new SessionExpiredException();
+        desk.HoldNext(button == "Save Changes" ? "EditAsync" : "SubmitAsync", refusal);
         AsStillEnabled(cut);
         IElement cancel = cut.Find("[aria-label='Cancel']");
         cut.Find($"[aria-label='{button}']").Click();
@@ -360,8 +382,8 @@ public class LateTextTests
         await desk.ReleaseAsync();
 
         cut.FindAll("[role=alert]").Should().ContainSingle("it is not the open box's")
-            .Which.TextContent.Should().Contain($"{notSaved} {new SessionExpiredException().Message}");
-        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Typed</p>");
+            .Which.TextContent.Should().Contain($"{notSaved} {refusal.Message}");
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain("<p>Typed</p>").And.NotContain("Not saved", "it may have been");
         cut.FindComponents<RecommendationEditor>().Should().ContainSingle();
     }
 

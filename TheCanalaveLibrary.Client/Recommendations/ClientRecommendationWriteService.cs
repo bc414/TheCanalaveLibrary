@@ -24,7 +24,7 @@ public sealed class ClientRecommendationWriteService(HttpClient http)
 {
     public async Task<int> SubmitAsync(RecommendationSubmitDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/recommendations", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/recommendations", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }

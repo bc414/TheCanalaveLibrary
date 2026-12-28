@@ -18,7 +18,7 @@ public sealed class ClientStoryWriteService(HttpClient http) : ClientStoryReadSe
 {
     public async Task<int> CreateStoryAsync(CreateStoryDTO dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/stories", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/stories", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }

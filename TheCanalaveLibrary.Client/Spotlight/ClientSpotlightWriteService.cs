@@ -18,7 +18,7 @@ public sealed class ClientSpotlightWriteService(HttpClient http)
 {
     public async Task RedeemSlotAsync(RedeemSpotlightSlotDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/spotlight/redeem", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/spotlight/redeem", dto);
         await ClientHttpHelpers.ThrowIfWriteFailedAsync(response, errs => new SpotlightValidationException([.. errs]));
     }
 }

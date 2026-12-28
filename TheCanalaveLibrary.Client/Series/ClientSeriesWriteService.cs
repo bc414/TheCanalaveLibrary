@@ -19,7 +19,7 @@ public sealed class ClientSeriesWriteService(HttpClient http)
 {
     public async Task<int> CreateSeriesAsync(CreateSeriesDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/series", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/series", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
@@ -38,7 +38,7 @@ public sealed class ClientSeriesWriteService(HttpClient http)
 
     public async Task AddStoryAsync(int seriesId, int storyId)
     {
-        HttpResponseMessage response = await Http.PostAsync($"api/series/{seriesId}/stories/{storyId}", null);
+        HttpResponseMessage response = await Http.PostCreateAsync($"api/series/{seriesId}/stories/{storyId}", null);
         await ThrowIfWriteFailedAsync(response);
     }
 

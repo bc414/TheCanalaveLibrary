@@ -444,7 +444,7 @@ public class MessagesPageTests : BunitContext
         }
 
         await desk.ReleaseAsync(); // before the address has changed
-        cut.FindComponents<NoticeDialog>().Single(n => n.Instance.Title == "Reply not sent")
+        cut.FindComponents<NoticeDialog>().Single(n => n.Instance.Title == "Your reply")
             .FindComponent<RichTextView>().Instance.HtmlContent.Should().Be("<p>A reply</p>");
     }
 

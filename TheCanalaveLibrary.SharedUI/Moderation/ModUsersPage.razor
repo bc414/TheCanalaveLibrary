@@ -306,7 +306,7 @@
         }
     }
 
-    <NoticeDialog @ref="_notice" Title="Action not taken" />
+    <NoticeDialog @ref="_notice" Title="Account action" />
 </div>
 
 @code {
@@ -491,7 +491,7 @@
         {
             (string message, bool isSessionExpired) = await RefusalAsync(ex);
             if (panel == _panels) (_actionError, _actionErrorIsSessionExpired) = (message, isSessionExpired);
-            else _notice.Show($"Your earlier action on \"{username}\" did not go through. {message}", isSessionExpired, text: submission.Reason);
+            else _notice.Show($"Your earlier action on \"{username}\" {ExceptionPresenter.WasNot(ex, "taken")}. {message}", isSessionExpired, text: submission.Reason);
         }
         finally { if (userId == UserId) _acting = false; }
     }

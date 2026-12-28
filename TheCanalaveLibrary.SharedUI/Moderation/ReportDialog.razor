@@ -96,7 +96,7 @@
     </Footer>
 </Modal>
 
-<NoticeDialog @ref="_notice" Title="Report not sent" />
+<NoticeDialog @ref="_notice" Title="Your report" />
 
 @code {
     private bool _isOpen;
@@ -178,7 +178,7 @@
         }
         catch (Exception ex) when (open != _opens)
         {
-            _notice.Show($"Your earlier report was not sent. {Logger.UserMessageFor(ex, "Submitting a report failed unexpectedly after its dialog was closed")}",
+            _notice.Show($"Your earlier report {ExceptionPresenter.WasNot(ex, "sent")}. {Logger.UserMessageFor(ex, "Submitting a report failed unexpectedly after its dialog was closed")}",
                 ex is SessionExpiredException, text: notes);
         }
         catch (Exception ex)

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Bunit;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
@@ -80,6 +81,19 @@ public class ClosedDialogTests
         cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(c.About).And.Contain(Refused);
         Press("Close")(cut);
         cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(Cases), DisableDiscoveryEnumeration = true)]
+    public async Task ACreateWithoutAnAnswerAfterItsDialogWasClosed_IsNotSaidToHaveFailed(Case c)
+    {
+        await using AnswerDesk desk = new();
+        UnansweredCreateException unanswered = new(recognized: true);
+        IRenderedComponent<DynamicComponent> cut = await SaveAndCloseAsync(desk, c, unanswered);
+
+        await desk.ReleaseAsync();
+
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should().MatchRegex($@"^\s*(Your earlier|"")[^.]* may have been \w+\. {Regex.Escape(unanswered.Message)}\s*$");
     }
 
     [Theory]

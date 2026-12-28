@@ -146,6 +146,13 @@ has the tolerant read and the factory shape). These exception types complete the
 | 401 | `SessionExpiredException` | The cookie handler's 401 *and* a service's `InvalidOperationException`→401 arm both reconstruct as this — a **session** signal, not an authorization denial (403 stays `UnauthorizedAccessException`; see `identity-and-authorization.md`). |
 | 5xx (unhandled) | `ServerFaultException(string? traceId)` | Thrown by `ServerFaultHandler` when the body carries the envelope's `traceId`; carries the **server's** trace id so the id a user reports is the id of the request that actually failed, correct under both InteractiveServer and the WASM hop (`Activity.Current` is null in WASM — the client has no OpenTelemetry). |
 | none in time | `TimeoutException` | Thrown by `ServerFaultHandler` when the answer, body included, is not in within its `Limit`. Unexpected like a lost connection: the generic message, logged at `Error`. |
+| none at all, to a create | `UnansweredCreateException` | Thrown by `ServerFaultHandler` when a create (`ClientHttpHelpers.PostCreateAsync`) got no answer of the server's, for whatever cause: it may have been stored, so nothing says that it failed. |
+
+**A create whose answer was lost** is never told as failed, and sent again unchanged from its page it is not stored
+twice. A client service sends what makes something by `PostCreateAsync` or `PostCreateAsJsonAsync`, never by a plain POST
+(`CreatePostTests` of the unit tests finds one); the handler and `CreateOnceMiddleware` do the rest, and the page shows
+the exception's message like any other. What a page puts before that message, and the title over it, go by the default on
+a create that got no answer (`DEFAULTS.md`): `ExceptionPresenter.WasNot(ex, "saved")`, not "was not saved".
 
 **Channel per failure kind** (extends "Feedback channels" above): validation → `InlineAlert`;
 permission (403) / not-found (404) → `InlineAlert`; session-expired (401) → `InlineAlert` +

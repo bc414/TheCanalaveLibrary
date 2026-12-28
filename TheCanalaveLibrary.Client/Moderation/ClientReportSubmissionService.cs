@@ -29,7 +29,7 @@ public sealed class ClientReportSubmissionService(HttpClient http) : IReportSubm
 
     public async Task SubmitReportAsync(SubmitReportRequest request)
     {
-        HttpResponseMessage response = await http.PostAsJsonAsync("api/moderation/reports", request);
+        HttpResponseMessage response = await http.PostCreateAsJsonAsync("api/moderation/reports", request);
         await ClientHttpHelpers.ThrowIfWriteFailedAsync(response,
             errs => new ModerationValidationException([.. errs]));
     }

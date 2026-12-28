@@ -19,7 +19,7 @@ public sealed class ClientBlogPostWriteService(HttpClient http)
 {
     public async Task<int> CreateProfileBlogPostAsync(CreateProfileBlogPostDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/blog-posts", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/blog-posts", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
@@ -46,7 +46,7 @@ public sealed class ClientBlogPostWriteService(HttpClient http)
 
     public async Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/blog-posts/group", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/blog-posts/group", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
@@ -59,7 +59,7 @@ public sealed class ClientBlogPostWriteService(HttpClient http)
 
     public async Task<int> CreateSiteBlogPostAsync(CreateSiteBlogPostDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/blog-posts/site", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/blog-posts/site", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }

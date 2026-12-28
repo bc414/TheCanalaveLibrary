@@ -21,28 +21,28 @@ public sealed class ClientCommentWriteService(HttpClient http)
 {
     public async Task<long> PostChapterCommentAsync(PostChapterCommentDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/comments/chapter", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/comments/chapter", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<long>();
     }
 
     public async Task<long> PostBlogPostCommentAsync(PostBlogPostCommentDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/comments/blog-post", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/comments/blog-post", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<long>();
     }
 
     public async Task<long> PostGroupCommentAsync(PostGroupCommentDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/comments/group", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/comments/group", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<long>();
     }
 
     public async Task<long> PostUserProfileCommentAsync(PostUserProfileCommentDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/comments/profile", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/comments/profile", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<long>();
     }

@@ -37,6 +37,7 @@ public static class ExceptionPresenter
         or MessagingPermissionException
         or WriteRateLimitExceededException
         or SessionExpiredException
+        or UnansweredCreateException
         or UnauthorizedAccessException
         or KeyNotFoundException;
 
@@ -50,7 +51,7 @@ public static class ExceptionPresenter
         // Single-message typed exceptions whose Message is deliberately user-ready.
         VouchLimitException or ContentRatingExceededException
             or MessagingPermissionException or WriteRateLimitExceededException
-            or SessionExpiredException => [ex.Message],
+            or SessionExpiredException or UnansweredCreateException => [ex.Message],
 
         // BCL types the write services use by documented convention — fixed friendly text;
         // their actual Message may be framework-generated developer text.
@@ -66,6 +67,13 @@ public static class ExceptionPresenter
 
     /// <summary>Single-string convenience for surfaces holding one error field.</summary>
     public static string GetUserMessage(Exception ex) => string.Join(" ", GetUserMessages(ex));
+
+    /// <summary>
+    /// What is said of a create before its failure's message: that it was not <paramref name="done"/> ("sent", "saved"),
+    /// or that it may have been, where no answer to it came back.
+    /// </summary>
+    public static string WasNot(Exception ex, string done) =>
+        ex is UnansweredCreateException ? $"may have been {done}" : $"was not {done}";
 
     /// <summary>
     /// Appends a trace id so a user-reported generic error can be found in the logs. Prefers

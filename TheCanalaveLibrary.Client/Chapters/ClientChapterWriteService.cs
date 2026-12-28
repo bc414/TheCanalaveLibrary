@@ -18,7 +18,7 @@ public sealed class ClientChapterWriteService(HttpClient http)
 {
     public async Task<int> CreateChapterAsync(CreateChapterDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/chapters", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/chapters", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
@@ -33,7 +33,7 @@ public sealed class ClientChapterWriteService(HttpClient http)
             throw new ChapterValidationException(
                 ["This import is too large to send at once. Import it in smaller parts: remove some of its chapters from the list, and import those on their own afterwards."]);
 
-        HttpResponseMessage response = await Http.PostAsync("api/chapters/import", body);
+        HttpResponseMessage response = await Http.PostCreateAsync("api/chapters/import", body);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
@@ -41,7 +41,7 @@ public sealed class ClientChapterWriteService(HttpClient http)
     public async Task<long> AddAlternateVersionAsync(int chapterId, CreateChapterDto dto)
     {
         HttpResponseMessage response =
-            await Http.PostAsJsonAsync($"api/chapters/{chapterId}/versions", dto);
+            await Http.PostCreateAsJsonAsync($"api/chapters/{chapterId}/versions", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<long>();
     }

@@ -18,7 +18,7 @@ public sealed class ClientTagWriteService(HttpClient http) : ClientTagReadServic
 {
     public async Task<TagSaveResult> CreateTagAsync(CreateTagDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/tags", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/tags", dto);
         await ThrowIfWriteFailedAsync(response);
         return (await response.Content.ReadFromJsonAsync<TagSaveResult>())!;
     }

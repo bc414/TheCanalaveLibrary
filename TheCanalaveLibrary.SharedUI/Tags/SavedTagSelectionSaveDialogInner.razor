@@ -61,7 +61,7 @@
     </Footer>
 </Modal>
 
-<NoticeDialog @ref="_notice" Title="Tag selection not saved" />
+<NoticeDialog @ref="_notice" Title="Tag selection" />
 
 @code {
     /// <summary>Current on-screen included tag ids (from TagFilter's aggregate, across all types).</summary>
@@ -118,7 +118,7 @@
         }
         catch (Exception ex) when (open != _opens)
         {
-            _notice.Show($"\"{input.Nickname}\" was not saved. {Logger.UserMessageFor(ex, "Saving the current tag selection failed unexpectedly")}",
+            _notice.Show($"\"{input.Nickname}\" {ExceptionPresenter.WasNot(ex, "saved")}. {Logger.UserMessageFor(ex, "Saving the current tag selection failed unexpectedly")}",
                 ex is SessionExpiredException);
         }
         catch (Exception ex)

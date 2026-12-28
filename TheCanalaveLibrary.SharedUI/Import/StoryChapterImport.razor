@@ -412,7 +412,7 @@
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Bulk chapter import commit failed for story {StoryId}", StoryId);
-            if (import != _imports) _errors.Add("Your earlier import was not saved.");
+            if (import != _imports) _errors.Add($"Your earlier import {ExceptionPresenter.WasNot(ex, "saved")}.");
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
         }

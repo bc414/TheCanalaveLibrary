@@ -128,7 +128,7 @@ else
 }
 
 @* Outside the above, which Loading… takes the place of when a conversation is opened. *@
-<NoticeDialog @ref="_notice" Title="Reply not sent" />
+<NoticeDialog @ref="_notice" Title="Your reply" />
 
 @code {
     // ── Route / query params ──────────────────────────────────────────────────
@@ -384,7 +384,7 @@ else
         catch (Exception ex) when (load != _loads)
         {
             ShowUnsent(thread, Logger.UserMessageFor(ex, "Sending a reply in conversation {ConversationId} failed unexpectedly after it was left", thread.ConversationId),
-                ex is SessionExpiredException, html);
+                ex is SessionExpiredException, html, ExceptionPresenter.WasNot(ex, "sent"));
         }
         catch (Exception ex)
         {
@@ -397,8 +397,8 @@ else
     }
 
     // Once the reply's conversation has been left, and its box with the text in it.
-    private void ShowUnsent(ConversationThreadDto thread, string why, bool isSessionExpired, string? html) =>
-        _notice.Show($"Your reply to {thread.OtherParticipant?.Username ?? "[deleted user]"} in \"{SocialDescriptionHelper.FromPlainText(thread.Subject, 60)}\" was not sent. {why}",
+    private void ShowUnsent(ConversationThreadDto thread, string why, bool isSessionExpired, string? html, string wasNot = "was not sent") =>
+        _notice.Show($"Your reply to {thread.OtherParticipant?.Username ?? "[deleted user]"} in \"{SocialDescriptionHelper.FromPlainText(thread.Subject, 60)}\" {wasNot}. {why}",
             isSessionExpired, html);
 
     // Empties the reply box now that the message is sent, before the sidebar refresh, which can fail on its own. Quill

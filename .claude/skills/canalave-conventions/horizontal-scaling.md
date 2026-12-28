@@ -126,3 +126,10 @@ circuit. At N≥2 a page on another node than the one that took the log-out goes
 check asks the browser, and that node takes a copy of the cookie, as every node does after a restart.
 
 **Action, whenever N≥2 happens:** move it to the store the signal buffers move to (§3).
+
+## 10. The creates already answered — needs the shared store
+
+`CreateOnceMiddleware` keeps in process memory the answer to each create of the last day, so that one sent again after
+its answer was lost is stored once. At N≥2 one that lands on another node is stored again, as after a restart at N=1.
+
+**Action, whenever N≥2 happens:** keep the answers in the store the signal buffers move to (§3).

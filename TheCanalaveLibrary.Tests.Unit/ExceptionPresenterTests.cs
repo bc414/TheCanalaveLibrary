@@ -34,6 +34,23 @@ public class ExceptionPresenterTests
         ExceptionPresenter.GetUserMessages(ex).Should().Equal("Title is required.");
     }
 
+    // ── a create without an answer ────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UnansweredCreateException_NeverSaysThatItFailed(bool recognized)
+    {
+        var ex = new UnansweredCreateException(recognized);
+
+        ExceptionPresenter.IsUserFacing(ex).Should().BeTrue();
+        ExceptionPresenter.GetUserMessage(ex).Should().Be(ex.Message)
+            .And.StartWith("No answer came back from the site, so this may have been saved all the same.");
+        ex.Message.Contains("does not save it twice").Should().Be(recognized);
+        ExceptionPresenter.WasNot(ex, "sent").Should().Be("may have been sent");
+        ExceptionPresenter.WasNot(new SessionExpiredException(), "sent").Should().Be("was not sent");
+    }
+
     // ── single-message user-ready types ───────────────────────────────────────────
 
     [Fact]

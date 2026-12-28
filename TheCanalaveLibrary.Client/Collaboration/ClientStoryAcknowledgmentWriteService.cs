@@ -18,7 +18,7 @@ public sealed class ClientStoryAcknowledgmentWriteService(HttpClient http)
 {
     public async Task RequestAcknowledgmentAsync(CreateStoryAcknowledgmentDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/story-acknowledgments", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/story-acknowledgments", dto);
         await ThrowIfWriteFailedAsync(response);
     }
 

@@ -24,7 +24,7 @@ public sealed class ClientGroupWriteService(HttpClient http)
 {
     public async Task<int> CreateGroupAsync(CreateGroupDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/groups", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/groups", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
@@ -49,7 +49,7 @@ public sealed class ClientGroupWriteService(HttpClient http)
 
     public async Task AddStoryAsync(AddGroupStoryDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/groups/stories", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/groups/stories", dto);
         await ThrowIfWriteFailedAsync(response);
     }
 
@@ -76,7 +76,7 @@ public sealed class ClientGroupWriteService(HttpClient http)
 
     public async Task<int> CreateFolderAsync(CreateFolderDto dto)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/groups/folders", dto);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/groups/folders", dto);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }

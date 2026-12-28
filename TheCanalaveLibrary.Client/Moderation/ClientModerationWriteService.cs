@@ -54,7 +54,7 @@ public sealed class ClientModerationWriteService(HttpClient http)
             (suspendedUntilUtc is DateTime s
                 ? $"&suspendedUntilUtc={Uri.EscapeDataString(s.ToString("o"))}"
                 : "");
-        HttpResponseMessage response = await Http.PostAsJsonAsync(
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync(
             $"api/moderation/reports/{reportId}/account-action{query}", reason);
         await ThrowIfWriteFailedAsync(response);
     }
@@ -66,7 +66,7 @@ public sealed class ClientModerationWriteService(HttpClient http)
             (suspendedUntilUtc is DateTime s
                 ? $"&suspendedUntilUtc={Uri.EscapeDataString(s.ToString("o"))}"
                 : "");
-        HttpResponseMessage response = await Http.PostAsJsonAsync(
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync(
             $"api/moderation/users/{targetUserId}/account-action{query}", reason);
         await ThrowIfWriteFailedAsync(response);
     }

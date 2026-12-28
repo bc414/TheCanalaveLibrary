@@ -15,7 +15,7 @@ public sealed class ClientCustomListWriteService(HttpClient http)
 {
     public async Task<int> CreateListAsync(string listName, bool isPublic)
     {
-        HttpResponseMessage response = await Http.PostAsync(
+        HttpResponseMessage response = await Http.PostCreateAsync(
             $"api/custom-lists?listName={Uri.EscapeDataString(listName)}&isPublic={isPublic}",
             content: null);
         await ThrowIfWriteFailedAsync(response);
@@ -45,7 +45,7 @@ public sealed class ClientCustomListWriteService(HttpClient http)
 
     public async Task AddStoryAsync(int listId, int storyId)
     {
-        HttpResponseMessage response = await Http.PostAsync(
+        HttpResponseMessage response = await Http.PostCreateAsync(
             $"api/custom-lists/{listId}/stories/{storyId}", content: null);
         await ThrowIfWriteFailedAsync(response);
     }
@@ -59,7 +59,7 @@ public sealed class ClientCustomListWriteService(HttpClient http)
 
     public async Task<int> CloneListAsync(int sourceListId)
     {
-        HttpResponseMessage response = await Http.PostAsync(
+        HttpResponseMessage response = await Http.PostCreateAsync(
             $"api/custom-lists/{sourceListId}/clone", content: null);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();

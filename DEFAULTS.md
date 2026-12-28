@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0087
+next id: DF-0089
 
 ## Entries
 
@@ -507,3 +507,15 @@ next id: DF-0087
 - why: Blazor sends no lost event again while the field goes on showing what was typed, so the next save stored the form without it; a poll's ticks were turned over at each change, so one that came twice would have voted for what the page did not show; `OnOffButtonTests` of the unit tests finds a tick box whose handler is not given the event, and `LostChangesTests` holds the mark on the controls it lists, while nothing fails when a new handler is given the event and turns over all the same, or when a new control that saves at its change has no mark
 - code: TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js, TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/DiscoverySettingsForm.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.Tests.Unit/OnOffButtonTests.cs, TheCanalaveLibrary.Tests.Unit/LostChangesTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-27
+
+### DF-0087 · convention · What a page says of a create that got no answer
+- default: that it may have been saved, never that it failed or was not: a sentence of the page's own before the exception's message takes its verb from `ExceptionPresenter.WasNot`, and the title of the dialog or panel it stands in says neither
+- why: the connection can drop after the thing was stored, and a page that calls it failed has a member make it a second time; `CreatePostTests` of the unit tests finds a client service that sends a create by a plain POST, not one that sends it by a PUT, and nothing finds a sentence or a title that says it failed
+- code: TheCanalaveLibrary.Core/Errors/ExceptionPresenter.cs, TheCanalaveLibrary.Core/Errors/UnansweredCreateException.cs, TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ReportDialog.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionSaveDialogInner.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.Tests.Unit/CreatePostTests.cs, .claude/skills/canalave-conventions/error-handling.md
+- taken: 2026-12-28
+
+### DF-0088 · unseen · When a create sent again is taken for the one whose answer was lost
+- default: only where the same member sends the same again, with nothing in it changed, to the same address, within a day and from the page it was first sent from, and nothing of its kind has been deleted from that page since; it is then answered as the first was and stores nothing, while one that differs in anything is stored as a create of its own
+- why: what is taken for a repeat is told as saved and is not stored, so a thing meant anew would be lost without a word, as one sent once the page was opened again or once what the first had made was deleted; one that differs may be meant for somebody else, as a reply to another member, so it is not refused, and where it was the same text corrected both are seen and one can be deleted
+- code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Tests.Integration/CreateOnceTests.cs, TheCanalaveLibrary.Tests.Unit/ServerFaultHandlerTests.cs
+- taken: 2026-12-28

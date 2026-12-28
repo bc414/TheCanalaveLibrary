@@ -565,15 +565,16 @@ public class LaterClickTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AnImportReadWhileAnotherIsCreated_StaysOnOffer(bool fails)
+    [InlineData(null)]
+    [InlineData(typeof(SessionExpiredException))]
+    [InlineData(typeof(UnansweredCreateException))]
+    public async Task AnImportReadWhileAnotherIsCreated_StaysOnOffer(Type? failure)
     {
         await using AnswerDesk desk = new();
         IRenderedComponent<DynamicComponent> cut = OpenImport(desk);
         Upload(cut, "story.md");
         await desk.SettleAsync();
-        desk.HoldNext(nameof(IChapterWriteService.CreateImportedChaptersAsync), fails ? new SessionExpiredException() : null);
+        desk.HoldNext(nameof(IChapterWriteService.CreateImportedChaptersAsync), failure is null ? null : failure == typeof(SessionExpiredException) ? new SessionExpiredException() : new UnansweredCreateException(recognized: true));
         cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
         await desk.SettleAsync();
         ChooseKind(cut, 2);
@@ -584,7 +585,8 @@ public class LaterClickTests
         await desk.ReleaseAsync();
 
         cut.FindAll("input[aria-label='Chapter title']").Should().NotBeEmpty("they are the next import's");
-        cut.Markup.Should().Contain(fails ? "Your earlier import was not saved." : "created as drafts");
+        cut.Markup.Should().Contain(failure is null ? "created as drafts"
+            : failure == typeof(SessionExpiredException) ? "Your earlier import was not saved." : "Your earlier import may have been saved.");
     }
 
     private static IRenderedComponent<DynamicComponent> OpenImport(AnswerDesk desk)

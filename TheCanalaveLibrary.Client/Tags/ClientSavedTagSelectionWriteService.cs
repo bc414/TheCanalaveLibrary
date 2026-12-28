@@ -18,7 +18,7 @@ public sealed class ClientSavedTagSelectionWriteService(HttpClient http)
 {
     public async Task<int> CreateAsync(SavedTagSelectionInput input)
     {
-        HttpResponseMessage response = await Http.PostAsJsonAsync("api/saved-tag-selections", input);
+        HttpResponseMessage response = await Http.PostCreateAsJsonAsync("api/saved-tag-selections", input);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }
@@ -38,7 +38,7 @@ public sealed class ClientSavedTagSelectionWriteService(HttpClient http)
     public async Task<int> CopyPublicSelectionAsync(int sourceId)
     {
         HttpResponseMessage response =
-            await Http.PostAsync($"api/saved-tag-selections/{sourceId}/copy", content: null);
+            await Http.PostCreateAsync($"api/saved-tag-selections/{sourceId}/copy", content: null);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<int>();
     }

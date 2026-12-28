@@ -259,7 +259,7 @@ else
         {
             (string message, bool isSessionExpired) = await RefusalAsync(ex, "Saving tag {TagId} failed unexpectedly", tag?.TagId);
             if (editor == _editors) (_editorError, _editorErrorIsSessionExpired) = (message, isSessionExpired);
-            else _notice.Show($"\"{tag?.TagName ?? result.TagName}\" was not saved. {message}", isSessionExpired);
+            else _notice.Show($"\"{tag?.TagName ?? result.TagName}\" {ExceptionPresenter.WasNot(ex, "saved")}. {message}", isSessionExpired);
             return;
         }
         finally

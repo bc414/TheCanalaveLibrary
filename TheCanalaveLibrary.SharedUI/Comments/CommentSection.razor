@@ -128,7 +128,7 @@ else
 
 <ReportDialog @ref="_reportDialog" />
 
-<NoticeDialog @ref="_notice" Title="Comment not saved" />
+<NoticeDialog @ref="_notice" Title="Your comment" />
 
 @* ── Inline error feedback ───────────────────────────────────────────────────── *@
 @if (_error is not null || _editorError is not null || _composerError is not null || _reloadError is not null)
@@ -398,7 +398,7 @@ else
         else _notice.Show($"{notSaved} {message}", isSessionExpired, html);
     }
 
-    private static string NotPosted(CommentDto root) => $"Your reply to {root.AuthorUsername ?? "[deleted user]"} was not posted.";
+    private static string NotPosted(CommentDto root, string wasNot = "was not posted") => $"Your reply to {root.AuthorUsername ?? "[deleted user]"} {wasNot}.";
 
     private static string NotSaved(CommentDto comment) => $"Your edit of \"{SocialDescriptionHelper.Clean(comment.CommentText, 60)}\" was not saved.";
 
@@ -532,7 +532,7 @@ else
         catch (Exception ex)
         {
             // No reload even when the comment is gone: it would take the typed reply with it.
-            ShowSaveRefusal(NotPosted(root),
+            ShowSaveRefusal(NotPosted(root, ExceptionPresenter.WasNot(ex, "posted")),
                 Logger.UserMessageFor(ex, "Posting a reply to comment {CommentId} failed unexpectedly", parentId),
                 ex is SessionExpiredException, html, editorOpen: IsOpen(box, root));
         }

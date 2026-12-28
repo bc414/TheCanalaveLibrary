@@ -22,6 +22,25 @@ internal static class ClientHttpHelpers
     /// <c>detail</c>.</summary>
     private const string GenericValidationMessage = "The request failed validation.";
 
+    /// <summary>Marks a request that makes something, for <see cref="ServerFaultHandler"/>.</summary>
+    public static readonly HttpRequestOptionsKey<bool> MakesSomething = new("MakesSomething");
+
+    /// <summary>
+    /// POST of a write that makes something, which sent twice would be there twice. Where no answer comes back,
+    /// <see cref="ServerFaultHandler"/> says so and has the same create recognized when it is sent again. A POST that
+    /// reads, or that only sets a state, uses the plain form (<c>CreatePostTests</c> lists those).
+    /// </summary>
+    public static Task<HttpResponseMessage> PostCreateAsync(this HttpClient http, string url, HttpContent? content)
+    {
+        HttpRequestMessage request = new(HttpMethod.Post, url) { Content = content };
+        request.Options.Set(MakesSomething, true);
+        return http.SendAsync(request);
+    }
+
+    /// <summary><see cref="PostCreateAsync"/> with a JSON body.</summary>
+    public static Task<HttpResponseMessage> PostCreateAsJsonAsync<T>(this HttpClient http, string url, T value) =>
+        http.PostCreateAsync(url, JsonContent.Create(value));
+
     /// <summary>Reads <c>ProblemDetails.Detail</c> off a 4xx response body. Null if absent —
     /// including a body-less response, which the strict <c>ReadFromJsonAsync</c> would reject as
     /// malformed JSON.</summary>

@@ -164,7 +164,7 @@ else
 @* ── Report dialog — the section hosts its own, the CommentSection pattern ── *@
 <ReportDialog @ref="_reportDialog" />
 
-<NoticeDialog @ref="_notice" Title="Not saved" />
+<NoticeDialog @ref="_notice" Title="Recommendation" />
 
 @* ── Inline error feedback ────────────────────────────────────────────────────── *@
 @if (_error is not null || _editorError is not null || _readItLaterError is not null || _reloadError is not null || Loader.OutOfDate is not null)
@@ -358,7 +358,7 @@ else
         }
         catch (Exception ex)
         {
-            ShowSaveRefusal("Your recommendation was not submitted.",
+            ShowSaveRefusal($"Your recommendation {ExceptionPresenter.WasNot(ex, "submitted")}.",
                 Logger.UserMessageFor(ex, "Submitting a recommendation for story {StoryId} failed unexpectedly", StoryId),
                 ex is SessionExpiredException, html, editorOpen: box == _boxes);
         }

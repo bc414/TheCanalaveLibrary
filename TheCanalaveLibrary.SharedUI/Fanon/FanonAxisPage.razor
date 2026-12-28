@@ -372,7 +372,7 @@
                 ? await ReloadAfterRefusalAsync(ex)
                 : (Logger.UserMessageFor(ex, "Linking fanon group {Name} failed", group.Name), ex is SessionExpiredException);
             if (_linkingGroupKey == panel && IsListed(group)) (_linkError, _linkErrorIsSessionExpired) = (message, isSessionExpired);
-            else _notice.Show($"\"{group.Name}\" was not linked. {message}", isSessionExpired);
+            else _notice.Show($"\"{group.Name}\" {ExceptionPresenter.WasNot(ex, "linked")}. {message}", isSessionExpired);
         }
         finally
         {
