@@ -515,8 +515,8 @@ next id: DF-0090
 - taken: 2026-12-28
 
 ### DF-0088 · unseen · When a create sent again is taken for the one whose answer was lost
-- default: only where the same member sends the same again, with nothing in it changed, to the same address, within a day and from the page it was first sent from, and nothing of its kind has been deleted from that page since; it is then answered as the first was and stores nothing, while one that differs in anything is stored as a create of its own
-- why: what is taken for a repeat is told as saved and is not stored, so a thing meant anew would be lost without a word, as one sent once the page was opened again or once what the first had made was deleted; one that differs may be meant for somebody else, as a reply to another member, so it is not refused, and where it was the same text corrected both are seen and one can be deleted
+- default: only where the same member sends the same again, with nothing in it changed, to the same address, within a day and from the page it was first sent from, and nothing of its kind has been deleted from that page since, nor an account reinstated where it is a moderator's account action; it is then answered as the first was and stores nothing, while one that differs in anything is stored as a create of its own
+- why: what is taken for a repeat is told as saved and is not stored, so a thing meant anew would be lost without a word, as one sent once the page was opened again or once what the first had made was deleted or undone; one that differs may be meant for somebody else, as a reply to another member, so it is not refused, and where it was the same text corrected both are seen and one can be deleted
 - code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Tests.Integration/CreateOnceTests.cs, TheCanalaveLibrary.Tests.Unit/ServerFaultHandlerTests.cs
 - taken: 2026-12-28
 

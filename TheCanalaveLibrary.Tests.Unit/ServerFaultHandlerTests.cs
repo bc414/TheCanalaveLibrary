@@ -144,6 +144,26 @@ public class ServerFaultHandlerTests
         }
     }
 
+    // A ban that was lifted and is given again for the same reason was answered as the first, and the account stayed active.
+    [Fact]
+    public async Task AnUnansweredAccountAction_IsNamedToTheServer_UntilAnAccountIsReinstated()
+    {
+        CannedHandler connection = new(HttpStatusCode.BadGateway, "");
+        ClientModerationWriteService moderation = new(NewClient(new ServerFaultHandler(connection)));
+
+        string first = await KeysOfABanAsync();
+        (await KeysOfABanAsync()).Should().EndWith("," + first);
+        await FluentActions.Awaiting(() => moderation.ReinstateUserAsync(7, "By mistake")).Should().ThrowAsync<HttpRequestException>();
+        (await KeysOfABanAsync()).Should().NotContain(",");
+
+        async Task<string> KeysOfABanAsync()
+        {
+            await FluentActions.Awaiting(() => moderation.ApplyAccountActionToUserAsync(7, 1, ModeratorActionType.BanUser, "Spam"))
+                .Should().ThrowAsync<UnansweredCreateException>();
+            return connection.LastRequest!.Headers.GetValues(UnansweredCreateException.KeyHeader).Single();
+        }
+    }
+
     [Fact]
     public async Task ACreateWhosePageWasLeftBeforeItsAnswerWasLost_IsToldToBeLookedFor()
     {

@@ -97,7 +97,8 @@ public sealed class CreateOnceMiddleware(RequestDelegate next)
             _answers.Set(own, new Answer(sent, http.Response.StatusCode, http.Response.ContentType, body.ToArray()), new MemoryCacheEntryOptions
             {
                 AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1),
-                Size = body.Length + 1000, // about what the rest of an entry takes
+                // The key and the query are as long as the client made them, two bytes a character. The rest takes about 1000.
+                Size = body.Length + 2 * (own.Length + sent.Length) + 1000,
             });
         }
         body.Position = 0;

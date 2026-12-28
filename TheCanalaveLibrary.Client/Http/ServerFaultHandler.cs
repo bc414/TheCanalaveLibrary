@@ -55,7 +55,9 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        if (request.Method == HttpMethod.Delete) ForgetCreatesOfTheKindOf(request.RequestUri!.AbsolutePath);
+        // A reinstatement is no DELETE, and undoes what an account action made.
+        if (request.Method == HttpMethod.Delete || request.RequestUri!.AbsolutePath.EndsWith("/reinstate"))
+            ForgetCreatesOfTheKindOf(request.RequestUri!.AbsolutePath);
         HttpResponseMessage response = request.Options.TryGetValue(ClientHttpHelpers.MakesSomething, out _)
             ? await SendCreateAsync(request, cancellationToken)
             : await SendWithinLimitAsync(request, cancellationToken);
@@ -73,11 +75,11 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
         return response;
     }
 
-    // What is deleted may be what an unanswered create had made. The same one sent after that is meant anew, and lost if it
-    // were given the first one's answer.
-    private void ForgetCreatesOfTheKindOf(string deleted)
+    // What is deleted or undone may be what an unanswered create had made. The same one sent after that is meant anew, and
+    // lost if it were given the first one's answer.
+    private void ForgetCreatesOfTheKindOf(string undone)
     {
-        foreach (string address in _unanswered.Keys.Where(a => Kind(a) == Kind(deleted)).ToList()) _unanswered.Remove(address);
+        foreach (string address in _unanswered.Keys.Where(a => Kind(a) == Kind(undone)).ToList()) _unanswered.Remove(address);
 
         static string? Kind(string address) => address.Split('/').ElementAtOrDefault(2); // "comments" of "/api/comments/chapter"
     }
