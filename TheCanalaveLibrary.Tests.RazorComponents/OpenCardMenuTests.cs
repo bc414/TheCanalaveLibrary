@@ -294,6 +294,25 @@ public class OpenCardMenuTests
         AssertSaidToBeGone(cut);
     }
 
+    // The keyboard reaches the banner while a menu is open.
+    [Fact]
+    public async Task AVouchsNoteTypedMeanwhile_IsGivenBackOnceTheMenuIsClosed()
+    {
+        await using AnswerDesk desk = new();
+        desk.JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>A note.</p>");
+        IRenderedComponent<DynamicComponent> cut = await OpenAuthoredWithUnfollowHeldAsync(desk);
+        await TypeInTheFirstCardsMenuAsync(desk, cut);
+        Press("Vouch")(cut);
+        HideTheProfile(desk);
+        await desk.ReleaseAsync();
+        cut.Find("[role=dialog]").TextContent.Should().Contain("Submit vouch");
+
+        await CloseMenuAsync(cut);
+
+        AssertSaidToBeGone(cut);
+        cut.Find("[role=dialog]").TextContent.Should().Contain("The note of your vouch was not saved.").And.Contain("A note.");
+    }
+
     /// <summary>The menu closes before it calls back, and the page gives way at that.</summary>
     [Theory]
     [InlineData(false)]

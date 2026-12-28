@@ -174,6 +174,95 @@ public class GoneSubjectTests
         if (write == "VouchAsync") notices.Should().Contain(t => t.Contains("Your vouch was not given."));
     }
 
+    private static async Task<IRenderedComponent<DynamicComponent>> OpenFollowedProfileAsync(AnswerDesk desk)
+    {
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = new UserRelationshipStateDto(true, false, false, 0);
+        return await OpenAsync(desk, Subject.Profile);
+    }
+
+    private static string[] VouchNotices(IRenderedComponent<DynamicComponent> cut) =>
+        [.. cut.FindAll("[role=dialog][aria-label='Your vouch']").Select(d => d.TextContent)];
+
+    // The dialog goes with the banner, whatever has found the profile gone.
+    [Theory]
+    [InlineData(nameof(ICommentWriteService.PostUserProfileCommentAsync), "[aria-label='Post Comment']")]
+    [InlineData(nameof(IFollowingWriteService.SetReceiveAlertsAsync), "[aria-label='Enable alerts']")]
+    public async Task AVouchsNoteBeingTyped_IsGivenBack_OnceItsProfileIsGone(string write, string pressed)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenFollowedProfileAsync(desk);
+        desk.HoldNext(write, new KeyNotFoundException());
+        Click(pressed)(cut);
+        Press("Vouch")(cut);
+        await desk.SettleAsync();
+        Goes(desk, Subject.Profile, cut);
+
+        await desk.ReleaseAsync();
+
+        cut.Markup.Should().Contain("This profile doesn't exist.");
+        VouchNotices(cut).Should().ContainSingle().Which.Should().Contain("The note of your vouch was not saved.").And.Contain(Typed);
+    }
+
+    public static TheoryData<Exception?, bool, string> AnswersThatKeepNoNote()
+    {
+        const string notGiven = "Your vouch was not given.";
+        return new()
+        {
+            { new SessionExpiredException(), true, "Sign in" },
+            { new UnansweredCreateException(recognized: true), true, "Your vouch may have been given." },
+            { new KeyNotFoundException(), true, notGiven },
+            { new VouchLimitException(), true, notGiven },
+            { new VouchLimitException(), false, notGiven },
+            { null, true, notGiven }, // vouched in another tab, whose note stays
+            { null, false, notGiven },
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(AnswersThatKeepNoNote), DisableDiscoveryEnumeration = true)]
+    public async Task AVouchOnItsWayWhenItsProfileGoes_IsGivenBackByItsOwnAnswer(Exception? refusal, bool aCommentFindsItGone, string said)
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IFollowingWriteService.VouchAsync)] = false;
+        IRenderedComponent<DynamicComponent> cut = await OpenFollowedProfileAsync(desk);
+        Press("Vouch")(cut);
+        desk.HoldNext(nameof(IFollowingWriteService.VouchAsync), refusal);
+        Press("Submit vouch")(cut);
+        await desk.SettleAsync();
+        Goes(desk, Subject.Profile, cut);
+        if (aCommentFindsItGone)
+        {
+            desk.RefuseNext(nameof(ICommentWriteService.PostUserProfileCommentAsync), new KeyNotFoundException());
+            PostComment(cut);
+            await desk.SettleAsync();
+            cut.Markup.Should().Contain("This profile doesn't exist.");
+            VouchNotices(cut).Should().BeEmpty("it may be saved yet");
+        }
+
+        await desk.ReleaseAsync();
+
+        VouchNotices(cut).Should().ContainSingle().Which.Should().Contain(said).And.Contain(Typed);
+    }
+
+    // As the dialog asks, with the note still in it: the keyboard reaches the button behind.
+    [Fact]
+    public async Task TheNoteAnotherVouchKeptOut_IsGivenBack_WhereRemovingThatOneFindsTheProfileGone()
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IFollowingWriteService.VouchAsync)] = false;
+        IRenderedComponent<DynamicComponent> cut = await OpenFollowedProfileAsync(desk);
+        desk.Answers[nameof(IFollowingReadService.GetRelationshipStateAsync)] = new UserRelationshipStateDto(true, false, true, 1);
+        Press("Vouch")(cut);
+        Press("Submit vouch")(cut);
+        await desk.SettleAsync();
+        Goes(desk, Subject.Profile, cut);
+
+        Press("✓ Vouched")(cut);
+        await desk.SettleAsync();
+
+        VouchNotices(cut).Should().ContainSingle().Which.Should().Contain("The note of your vouch was not saved.").And.Contain(Typed);
+    }
+
     [Fact]
     public async Task AReportBeingTyped_StaysOnceItsPostIsGone()
     {

@@ -88,7 +88,8 @@ else
             @* ── Persistent banner ───────────────────────────────────────────────────── *@
             <div class="border-b border-(--color-border) bg-(--color-surface)">
                 <div class="mx-auto max-w-6xl">
-                    <ProfileBanner Header="@Header"
+                    <ProfileBanner @ref="_banner"
+                                   Header="@Header"
                                    IsOwner="@_isOwner"
                                    CurrentUserId="@_currentUserId"
                                    RelationshipState="@_relationship"
@@ -488,10 +489,27 @@ else
     // The same with no menu open: the page says so in place, and the comments stay for what is typed there.
     private bool _gone;
     private StoryDeck? _storyDeck;
+    private ProfileBanner? _banner;
 
     private void LeaveGoneProfile()
     {
-        if (_goneBehindMenu) (_gone, _goneBehindMenu) = (true, false);
+        if (!_goneBehindMenu) return;
+        _goneBehindMenu = false;
+        ShowGone();
+    }
+
+    private void ShowGone()
+    {
+        if (!_gone && _banner is not null) _ = GiveBackVouchNoteAsync(_banner);
+        _gone = true;
+    }
+
+    // Asked for while its dialog is still there, and not waited for, as what is typed in the comments is.
+    private async Task GiveBackVouchNoteAsync(ProfileBanner banner)
+    {
+        string? note = await banner.TakeVouchNoteAsync();
+        if (!RichTextContent.IsBlank(note))
+            _notice.Show("The note of your vouch was not saved. This profile can no longer be shown.", isSessionExpired: false, note);
     }
 
     // Honest hidden states (WU-AccessGate Phase 1). A page opened on, or moved to, a missing user is the styled 404
@@ -700,8 +718,12 @@ else
             _accessState = accessState;
             if (header is not null) _pressOutcome = null; // the banner's buttons say it
             _goneBehindMenu = shown && !_gone && header is null && _storyDeck is { HasOpenMenu: true };
-            _gone = shown && header is null && !_goneBehindMenu;
-            if (shown && header is null) return;
+            if (shown && header is null)
+            {
+                if (!_goneBehindMenu) ShowGone();
+                return;
+            }
+            _gone = false;
             _wallClosed = shown && !isOwner && header!.AllowProfileComments == SocialInteractionPermission.Nobody
                 && (_wallClosed || _header!.AllowProfileComments != SocialInteractionPermission.Nobody);
             (_header, _relationship, _loadedUserId) = (header, relationship, userId);
@@ -903,7 +925,9 @@ else
         if (_relationship is not null) _relationship = change.Apply(_relationship);
         _pressOutcome = change.Refusal ?? WentThrough;
         await CheckProfileAsync();
-        if (_gone && !RichTextContent.IsBlank(change.Note)) _notice.Show($"Your vouch was not given. {change.Refusal}", isSessionExpired: false, change.Note);
+        if (!_gone || RichTextContent.IsBlank(change.Note)) return;
+        string wasNot = change.Failure is { } ex ? ExceptionPresenter.WasNot(ex, "given") : "was not given";
+        _notice.Show($"Your vouch {wasNot}. {change.Refusal}", change.Failure is SessionExpiredException, change.Note);
     }
 
     // Also after a refusal in the comments or of a report, which can be about one comment or its text alone.

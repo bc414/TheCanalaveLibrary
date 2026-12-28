@@ -87,7 +87,8 @@
                                   IsFollowing="@RelationshipState.IsFollowing"
                                   ReceiveAlerts="@RelationshipState.ReceiveAlerts"
                                   OnChanged="OnRelationshipChanged" />
-                    <VouchButton TargetUserId="@Header.UserId"
+                    <VouchButton @ref="_vouchButton"
+                                 TargetUserId="@Header.UserId"
                                  IsFollowing="@RelationshipState.IsFollowing"
                                  IsVouched="@RelationshipState.IsVouched"
                                  AtVouchLimit="@(RelationshipState.OutgoingVouchCount >= FollowingConstants.MaxVouchesPerUser)"
@@ -170,4 +171,9 @@
     /// item hidden through UserCard's HasDelegate gate.
     /// </summary>
     [Parameter] public EventCallback<int> OnReportUser { get; set; }
+
+    private VouchButton? _vouchButton;
+
+    /// <summary><see cref="VouchButton.TakeNoteAsync"/> of the banner's button.</summary>
+    public async Task<string?> TakeVouchNoteAsync() => _vouchButton is null ? null : await _vouchButton.TakeNoteAsync();
 }

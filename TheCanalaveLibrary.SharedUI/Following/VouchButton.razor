@@ -94,6 +94,8 @@
     private bool _isVouched;
     private bool _atVouchLimit;
     private bool _busy;
+    private bool _submitting; // the dialog's note, while _busy is also a removal
+    private bool _taken; // off the page, with the dialog
     private bool _dialogOpen;
     private bool _confirmingRemoval;
     private EditorView? _editorRef;
@@ -119,6 +121,14 @@
         else _dialogOpen = true;
     }
 
+    /// <summary>The note typed in the dialog, for a host that is about to take the button off the page. Null where there is
+    /// none, and while it is being submitted: a note that is then not saved comes with <see cref="OnChanged"/>.</summary>
+    public async Task<string?> TakeNoteAsync()
+    {
+        _taken = true;
+        return _dialogOpen && !_submitting && _editorRef is { } editor ? await editor.TakeHtmlAsync() : null;
+    }
+
     private void CancelDialog()
     {
         ClearError();
@@ -128,7 +138,7 @@
     private async Task HandleSubmitVouch()
     {
         if (_editorRef is not { } editor || _busy) return;
-        _busy = true;
+        _busy = _submitting = true;
         string? note = null;
         try
         {
@@ -141,7 +151,7 @@
             if (noteSaved) _dialogOpen = false;
             else _error = "You have already vouched for this user, so this note was not saved. "
                 + "To use it, copy it, then remove your vouch and vouch again.";
-            await OnChanged.InvokeAsync(new(r => r with { IsVouched = true, OutgoingVouchCount = r.OutgoingVouchCount + 1 }, _error));
+            await OnChanged.InvokeAsync(new(r => r with { IsVouched = true, OutgoingVouchCount = r.OutgoingVouchCount + 1 }, _error, noteSaved ? null : note));
         }
         catch (Exception ex)
         {
@@ -149,13 +159,13 @@
             if (ex is VouchLimitException)
             {
                 _atVouchLimit = true;
-                await OnChanged.InvokeAsync(new(r => r with { OutgoingVouchCount = FollowingConstants.MaxVouchesPerUser }, _error));
+                await OnChanged.InvokeAsync(new(r => r with { OutgoingVouchCount = FollowingConstants.MaxVouchesPerUser }, _error, note, ex));
             }
-            else if (ex is KeyNotFoundException) await OnChanged.InvokeAsync(new(r => r, _error, note));
+            else if (ex is KeyNotFoundException || _taken) await OnChanged.InvokeAsync(new(r => r, _error, note, ex));
         }
         finally
         {
-            _busy = false;
+            _busy = _submitting = false;
         }
     }
 
