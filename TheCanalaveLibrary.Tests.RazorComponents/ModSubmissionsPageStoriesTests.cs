@@ -264,10 +264,10 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         public Task ClaimReportAsync(long reportId) => throw new NotImplementedException();
         public Task ResolveNoActionAsync(long reportId, string? actionNotes) => throw new NotImplementedException();
         public Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false) => throw new NotImplementedException();
-        public Task ApplyAccountActionAsync(long reportId, ModeratorActionType action, string reason, DateTime? suspendedUntilUtc = null) => throw new NotImplementedException();
-        public Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId, ModeratorActionType action, string reason, DateTime? suspendedUntilUtc = null) => throw new NotImplementedException();
+        public Task ApplyAccountActionAsync(long reportId, ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null) => throw new NotImplementedException();
+        public Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId, ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null) => throw new NotImplementedException();
         public Task SetCanAutoApproveAsync(int targetUserId, bool canAutoApprove, short reasonId, string reason) => throw new NotImplementedException();
-        public Task ReinstateUserAsync(int targetUserId, string reason) => throw new NotImplementedException();
+        public Task ReinstateUserAsync(int targetUserId, string reason, AccountStatusDto shown) => throw new NotImplementedException();
         public Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes) => throw new NotImplementedException();
     }
 }

@@ -237,6 +237,7 @@
         @if (_pendingAction is { } pending)
         {
             <AccountActionPanel TargetLabel="@_history.Username"
+                                Standing="new(_history.AccountStatus, _history.SuspendedUntilUtc)"
                                 Action="pending"
                                 Busy="_acting"
                                 ErrorMessage="@_actionError"
@@ -462,6 +463,7 @@
         if (_acting || _history is null || _pendingAction is not { } action) return;
 
         (int userId, string username) = (_history.UserId, _history.Username);
+        AccountStatusDto shown = submission.Shown!; // this page always gives the panel one
         int panel = _panels;
         _acting = true;
         _actionError = null;
@@ -471,13 +473,14 @@
         {
             // Reinstate has its own method (no reason category — the audit row carries "Other").
             if (action == ModeratorActionType.ReinstateUser)
-                await ModerationWriteService.ReinstateUserAsync(userId, submission.Reason);
+                await ModerationWriteService.ReinstateUserAsync(userId, submission.Reason, shown);
             else
                 await ModerationWriteService.ApplyAccountActionToUserAsync(
                     userId,
                     _reasonId,
                     action,
                     submission.Reason,
+                    shown,
                     submission.SuspendedUntilUtc);
 
             if (panel == _panels) CancelAccountAction();

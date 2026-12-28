@@ -22,8 +22,6 @@ public class StaleRowRefusalTests
         ["ChapterEditorPage.razor AddImportAsVersionAsync"] = "adds to the chapter the page edits, not to a listed one",
         ["TagAdoptionsPage.razor UndismissAsync"] = "only a deleted tag is refused, and a listed one, which a fanon link names, cannot be",
         ["GroupPage.razor HandleLeaveAsync"] = "a group already left is accepted",
-        ["MyAcknowledgmentsPage.razor HandleRequestAsync"] = "asks for a new credit from the form's picks",
-        ["MyStoryLineagesPage.razor HandleRequestAsync"] = "asks for a new link from the form's picks",
         ["MessagesPage.razor LoadThreadAsync"] = "a first load, whose refusal is the thread's own",
         ["MessagesPage.razor HandleSubmitComposeAsync"] = "starts a new conversation, whose refusal is about none that is listed",
         ["MessagesPage.razor HandleToggleArchiveAsync"] = "a member's place in a conversation goes only with their account",

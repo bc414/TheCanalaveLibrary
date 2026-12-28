@@ -34,11 +34,11 @@ public class FakeModerationWriteService : IModerationWriteService
         throw new NotImplementedException("FakeModerationWriteService.ResolveWithRemovalAsync not expected in this test.");
 
     public Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
-        string reason, DateTime? suspendedUntilUtc = null) =>
+        string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null) =>
         throw new NotImplementedException("FakeModerationWriteService.ApplyAccountActionAsync not expected in this test.");
 
     public Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId,
-        ModeratorActionType action, string reason, DateTime? suspendedUntilUtc = null) =>
+        ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null) =>
         throw new NotImplementedException("FakeModerationWriteService.ApplyAccountActionToUserAsync not expected in this test.");
 
     public Task ApproveStoryAsync(int storyId) =>
@@ -50,7 +50,7 @@ public class FakeModerationWriteService : IModerationWriteService
     public Task SetCanAutoApproveAsync(int targetUserId, bool canAutoApprove, short reasonId, string reason) =>
         throw new NotImplementedException("FakeModerationWriteService.SetCanAutoApproveAsync not expected in this test.");
 
-    public Task ReinstateUserAsync(int targetUserId, string reason) =>
+    public Task ReinstateUserAsync(int targetUserId, string reason, AccountStatusDto shown) =>
         throw new NotImplementedException("FakeModerationWriteService.ReinstateUserAsync not expected in this test.");
 
     // ── Group rescue (opt-in recording for GroupAdminRescuePanel's tests) ─────────────────────────

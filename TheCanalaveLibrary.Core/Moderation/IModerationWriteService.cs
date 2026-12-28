@@ -61,9 +61,12 @@ public interface IModerationWriteService : IModerationReadService
     /// (resolved with action taken; no status write, stamp bump or second ban notification).
     /// Tells a member reporter the outcome (<c>ReportResolved</c>, report id). Closes no other report
     /// (owner ruling).</para>
+    /// <para>The action holds only for <paramref name="shown"/>, the standing the moderator's page showed: where the
+    /// account's is another by now, nothing is stored (<see cref="ModerationValidationException"/>, saying what it is).
+    /// A standing ban still answers the report, whatever was shown.</para>
     /// </summary>
     Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
-        string reason, DateTime? suspendedUntilUtc = null);
+        string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null);
 
     /// <summary>
     /// Applies an account action to a user with no existing report — the moderator-initiated path
@@ -73,12 +76,12 @@ public interface IModerationWriteService : IModerationReadService
     /// moderation-action table). <c>ReporterUserId == ModeratorUserId</c> is what marks the row as
     /// moderator-initiated; <paramref name="reasonId"/> is a real seeded <c>ReportReason</c>, chosen
     /// by the moderator. Because the row opens and resolves together, <c>ActiveReportCount</c> is
-    /// deliberately untouched (no +1/-1 pair). Same transition table and reason length as
-    /// <see cref="ApplyAccountActionAsync"/>, and a second Ban is refused here (there is no report for a
+    /// deliberately untouched (no +1/-1 pair). Same transition table, reason length and hold on
+    /// <paramref name="shown"/> as <see cref="ApplyAccountActionAsync"/>, and a second Ban is refused here (there is no report for a
     /// standing ban to answer); sends no report receipt (an owner ruling's guardrail).</para>
     /// </summary>
     Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId, ModeratorActionType action,
-        string reason, DateTime? suspendedUntilUtc = null);
+        string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null);
 
     /// <summary>
     /// Returns a Warned, Suspended or Banned user to <c>Active</c> and clears
@@ -89,10 +92,11 @@ public interface IModerationWriteService : IModerationReadService
     /// stamp bump and no notification (no type exists).
     /// <para>Throws <see cref="UnauthorizedAccessException"/> for a non-moderator,
     /// <see cref="KeyNotFoundException"/> for an unknown user, and
-    /// <see cref="ModerationValidationException"/> for a self-target, a blank or over-long reason, or a
-    /// user who is already Active.</para>
+    /// <see cref="ModerationValidationException"/> for a self-target, a blank or over-long reason, a
+    /// user who is already Active, or one whose standing is no longer <paramref name="shown"/>, the one
+    /// the moderator's page showed.</para>
     /// </summary>
-    Task ReinstateUserAsync(int targetUserId, string reason);
+    Task ReinstateUserAsync(int targetUserId, string reason, AccountStatusDto shown);
 
     // ── Group rescue (owner ruling, WU-UserDeletion 2026-10-13) ──────
 

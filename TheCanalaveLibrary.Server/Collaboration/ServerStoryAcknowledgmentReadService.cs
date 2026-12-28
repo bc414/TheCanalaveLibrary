@@ -62,7 +62,8 @@ public class ServerStoryAcknowledgmentReadService(
                 sa.AcknowledgedUser.UserName,
                 sa.AcknowledgmentRoleId,
                 sa.AcknowledgmentRole.RoleName,
-                sa.StatusId))
+                sa.StatusId,
+                sa.DateAcknowledged))
             .ToListAsync();
 
         List<StoryAcknowledgmentIncomingRequestDto> incoming = await (

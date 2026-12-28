@@ -65,7 +65,7 @@ public class HiddenStoryRequestTests : BunitContext
     public async Task ALineageLink_IsRemovedWithoutTheTitle()
     {
         IRenderedComponent<MyStoryLineagesPage> cut = RenderLineages(
-            new([new(4, "Mine", HiddenId, null, 1, "Inspired By", StoryLineageStatus.Pending)], []), nameof(IStoryLineageWriteService.DeleteLineageAsync));
+            new([new(4, "Mine", HiddenId, null, 1, "Inspired By", StoryLineageStatus.Pending, DateTime.UtcNow)], []), nameof(IStoryLineageWriteService.DeleteLineageAsync));
 
         AssertRow(cut, "Mine — Inspired By of a story that isn't public");
         await cut.FindButton("Remove").ClickAsync(new());

@@ -20,7 +20,9 @@ public interface IStoryAcknowledgmentWriteService : IStoryAcknowledgmentReadServ
     /// <para><b>Re-request after decline:</b> the composite key is
     /// <c>(StoryId, AcknowledgedUserId, AcknowledgmentRoleId)</c> — a prior
     /// <see cref="StoryAcknowledgmentStatus.Declined"/> row for the same triple is updated back to
-    /// Pending, not duplicate-inserted.</para>
+    /// Pending, not duplicate-inserted. Only where <see cref="CreateStoryAcknowledgmentDto.RefusedRequestDate"/>
+    /// names it: an answer the asker's page did not show is refused with
+    /// <see cref="StoryAcknowledgmentValidationException"/>, and stays.</para>
     ///
     /// <para><b>Throttle (owner ruling):</b> every request notifies the credited user, so every
     /// request throws <see cref="WriteRateLimitExceededException"/>

@@ -174,7 +174,9 @@
                             }
                         </div>
 
-                        <button type="button" @onclick="HandleRequestAsync"
+                        @* The links the button was drawn beside, also once others have been read. *@
+                        StoryLineageManageDto shown = ManageData;
+                        <button type="button" data-single-click @onclick="() => HandleRequestAsync(shown)"
                                 disabled="@(_sourceStoryId is null || _typeId is null || _targetStory is null || _busy)"
                                 class="mt-2 w-fit rounded-md bg-(--color-mission) px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50">
                             @(_busy ? "Requesting…" : "Request Link")
@@ -212,9 +214,10 @@
     private bool _createErrorsIsSessionExpired;
 
     // That the page is out of date is said in the section of the last action accepted since it was read, which it
-    // confirms, or of the requests if none was: only a refusal there has the page read again.
+    // confirms, or of the last one refused if none was.
     private enum Place { Incoming, Outgoing, Create }
     private Place? _acceptedAt;
+    private Place _refusedAt;
 
     private int? _sourceStoryId;
     private short? _typeId;
@@ -255,7 +258,13 @@
         return Loader.ReloadAsync(ReadPageAsync);
     }
 
-    private RenderFragment? OutOfDateAt(Place place) => place != (_acceptedAt ?? Place.Incoming) ? null
+    private Task ReloadAfterRefusalAsync(Place refusedAt)
+    {
+        _refusedAt = refusedAt;
+        return Loader.ReloadAsync(ReadPageAsync, refused: true);
+    }
+
+    private RenderFragment? OutOfDateAt(Place place) => place != (_acceptedAt ?? _refusedAt) ? null
         : @<ErrorAlert Messages="@Loader.OutOfDate" ShowSignIn="@Loader.OutOfDateIsSessionExpired" />;
 
     // Source changed — the target picker's ExcludeStoryId changed too; drop a stale pick that may
@@ -267,7 +276,7 @@
     // Each action asks whether another is on its way, and whether what its button was for is still there: `disabled`, and
     // the answer that takes the button away, reach a circuit's browser a round trip late, and a second press would be
     // refused over what the first has done.
-    private async Task HandleRequestAsync()
+    private async Task HandleRequestAsync(StoryLineageManageDto shown)
     {
         if (_busy || _sourceStoryId is not int sourceId || _typeId is not short typeId || _targetStory is not { } target) return;
         _createErrors.Clear();
@@ -279,7 +288,9 @@
             {
                 SourceStoryId = sourceId,
                 TargetStoryId = target.StoryId,
-                TypeId = typeId
+                TypeId = typeId,
+                RefusedRequestDate = shown.Outgoing.FirstOrDefault(l => l.Status == StoryLineageStatus.Rejected
+                    && (l.SourceStoryId, l.TargetStoryId, l.TypeId) == (sourceId, target.StoryId, typeId))?.DateRequested
             });
             // Anything picked anew meanwhile makes the form the next link's.
             if ((_sourceStoryId, _typeId, _targetStory) == (sourceId, typeId, target)) (_typeId, _targetStory) = (null, null);
@@ -289,6 +300,7 @@
         {
             _createErrors.AddRange(ex.Errors);
             _createErrorsIsSessionExpired = false;
+            await ReloadAfterRefusalAsync(Place.Create); // rejected, or asked for, since the page was read
         }
         catch (Exception ex)
         {
@@ -318,7 +330,7 @@
             _incomingError = Logger.UserMessageFor(ex, "Approving lineage {SourceStoryId} → {TargetStoryId} failed unexpectedly",
                 req.SourceStoryId, req.TargetStoryId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
-            if (IsMovedUnderThePage(ex)) await Loader.ReloadAsync(ReadPageAsync, refused: true);
+            if (IsMovedUnderThePage(ex)) await ReloadAfterRefusalAsync(Place.Incoming);
         }
         finally
         {
@@ -342,7 +354,7 @@
             _incomingError = Logger.UserMessageFor(ex, "Rejecting lineage {SourceStoryId} → {TargetStoryId} failed unexpectedly",
                 req.SourceStoryId, req.TargetStoryId);
             _incomingErrorIsSessionExpired = ex is SessionExpiredException;
-            if (IsMovedUnderThePage(ex)) await Loader.ReloadAsync(ReadPageAsync, refused: true);
+            if (IsMovedUnderThePage(ex)) await ReloadAfterRefusalAsync(Place.Incoming);
         }
         finally
         {

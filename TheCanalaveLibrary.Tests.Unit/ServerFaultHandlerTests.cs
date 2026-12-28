@@ -153,12 +153,13 @@ public class ServerFaultHandlerTests
 
         string first = await KeysOfABanAsync();
         (await KeysOfABanAsync()).Should().EndWith("," + first);
-        await FluentActions.Awaiting(() => moderation.ReinstateUserAsync(7, "By mistake")).Should().ThrowAsync<HttpRequestException>();
+        await FluentActions.Awaiting(() => moderation.ReinstateUserAsync(7, "By mistake", new(AccountStatusEnum.Banned, null))).Should().ThrowAsync<HttpRequestException>();
         (await KeysOfABanAsync()).Should().NotContain(",");
 
         async Task<string> KeysOfABanAsync()
         {
-            await FluentActions.Awaiting(() => moderation.ApplyAccountActionToUserAsync(7, 1, ModeratorActionType.BanUser, "Spam"))
+            await FluentActions.Awaiting(() => moderation.ApplyAccountActionToUserAsync(7, 1, ModeratorActionType.BanUser, "Spam",
+                    new(AccountStatusEnum.Active, null)))
                 .Should().ThrowAsync<UnansweredCreateException>();
             return connection.LastRequest!.Headers.GetValues(UnansweredCreateException.KeyHeader).Single();
         }

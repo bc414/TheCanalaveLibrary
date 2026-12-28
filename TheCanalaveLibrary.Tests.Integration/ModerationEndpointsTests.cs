@@ -214,7 +214,7 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsJsonAsync($"/api/moderation/users/{target}/reinstate", FreeText);
+        HttpResponseMessage response = await client.PostAsJsonAsync($"/api/moderation/users/{target}/reinstate?shownStatus=Banned", FreeText);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await UserStatusAsync(target)).Should().Be(AccountStatusEnum.Active);
@@ -229,7 +229,7 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsJsonAsync($"/api/moderation/users/{target}/reinstate", "x");
+        HttpResponseMessage response = await client.PostAsJsonAsync($"/api/moderation/users/{target}/reinstate?shownStatus=Banned", "x");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest,
             "a business rule is a 400 — never the 401 an InvalidOperationException would map to");
@@ -283,6 +283,26 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
 
         (await UserStatusAsync(target)).Should().Be(AccountStatusEnum.Suspended);
         (await ActionTakenAsync(r => r.ReportId == reportId)).Should().Be(FreeText);
+    }
+
+    // The standing goes to the page and back as text, its end to the microsecond the database keeps.
+    [Fact]
+    public async Task AStandingReadOverHttp_IsRecognizedWhenItComesBack()
+    {
+        int modId = await SeedUserAsync("mod");
+        int target = await SeedUserAsync("target");
+        long reportId = await SeedReportAsync(ReportedEntityType.User, target, await SeedUserAsync("reporter"), target);
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+        ClientModerationWriteService client = ModeratorClient();
+        await client.ApplyAccountActionToUserAsync(target, 1, ModeratorActionType.SuspendUser, FreeText, DateTime.UtcNow.AddDays(7));
+
+        AccountStatusDto shown = (await client.GetReportQueueAsync()).Single(r => r.ReportId == reportId).AccountStanding!;
+        await client.ApplyAccountActionAsync(reportId, ModeratorActionType.SuspendUser, FreeText, shown, DateTime.UtcNow.AddDays(9));
+        UserModerationHistoryDto account = (await client.GetUserModerationHistoryAsync(target))!;
+        await client.ReinstateUserAsync(target, FreeText, new(account.AccountStatus, account.SuspendedUntilUtc));
+
+        shown.Status.Should().Be(AccountStatusEnum.Suspended);
+        (await UserStatusAsync(target)).Should().Be(AccountStatusEnum.Active);
     }
 
     [Fact]

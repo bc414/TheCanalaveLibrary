@@ -18,6 +18,10 @@ public class CreateStoryLineageDto
 
     [Required]
     public short TypeId { get; set; }
+
+    /// <summary>The date of the request the asker's page showed as rejected, null where it showed none: only that
+    /// rejection is asked over again (<see cref="StoryLineageOutgoingDto.DateRequested"/>).</summary>
+    public DateTime? RefusedRequestDate { get; set; }
 }
 
 public static class CreateStoryLineageDtoValidations

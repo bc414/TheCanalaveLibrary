@@ -201,6 +201,8 @@ public class ServerModerationReadService(
         public DateTime? DateResolved { get; init; }
         public required string ReasonName { get; init; }
         public string? ReporterUserName { get; init; }
+        public AccountStatusEnum? AccountStatus { get; init; } // of ReportedUserId
+        public DateTime? SuspendedUntilUtc { get; init; }
     }
 
     private static IQueryable<ReportRow> ProjectReportRows(ReadOnlyApplicationDbContext readDb, IQueryable<Report> reports) =>
@@ -208,6 +210,8 @@ public class ServerModerationReadService(
         join rr in readDb.ReportReasons on r.ReportReasonId equals rr.ReportReasonId
         join reporter in readDb.Users on r.ReporterUserId equals reporter.Id into reporters
         from rep in reporters.DefaultIfEmpty()
+        join answerable in readDb.Users on r.ReportedUserId equals answerable.Id into answerables
+        from ans in answerables.DefaultIfEmpty()
         select new ReportRow
         {
             ReportId = r.ReportId,
@@ -221,6 +225,8 @@ public class ServerModerationReadService(
             DateResolved = r.DateResolved,
             ReasonName = rr.ReasonName,
             ReporterUserName = (string?)rep.UserName,
+            AccountStatus = (AccountStatusEnum?)ans.AccountStatus,
+            SuspendedUntilUtc = ans.SuspendedUntilUtc,
         };
 
     private static ReportQueueItemDto ToItem(ReportRow r, (string Label, string? Url, int Count) target) =>
@@ -237,7 +243,8 @@ public class ServerModerationReadService(
             r.ActionTaken,
             r.DateReported,
             r.DateResolved,
-            target.Count);
+            target.Count,
+            r.AccountStatus is { } status ? AccountStatusDto.Now(status, r.SuspendedUntilUtc) : null);
 
     // ── Private: two-pass batch target resolution ─────────────────────────────────
 

@@ -15,7 +15,8 @@ public record StoryLineageOutgoingDto(
     string? TargetTitle,
     short TypeId,
     string TypeName,
-    StoryLineageStatus Status);
+    StoryLineageStatus Status,
+    DateTime DateRequested);
 
 /// <summary>
 /// One incoming <see cref="StoryLineageStatus.Pending"/> request targeting a story the caller owns

@@ -32,7 +32,9 @@ public record ReportQueueItemDto(
     DateTime DateReported,
     DateTime? DateResolved,
     /// <summary>ActiveReportCount on the target entity — used for triage ordering.</summary>
-    int TargetActiveReportCount);
+    int TargetActiveReportCount,
+    /// <summary>How the account an action on this report lands on stands now; null when there is none.</summary>
+    AccountStatusDto? AccountStanding = null);
 
 /// <summary>
 /// One user's moderation record for <c>/mod/users/{UserId}</c> — current account standing plus every

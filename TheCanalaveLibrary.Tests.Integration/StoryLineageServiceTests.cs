@@ -149,7 +149,17 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
         await RejectLineageAsync(sourceStoryId, targetStoryId, 4);
 
         SetActiveUser(_authorId);
-        await RequestLineageAsync(sourceStoryId, targetStoryId, 4); // re-request, same triple
+        StoryLineage rejected = (await GetRawLineageAsync(sourceStoryId, targetStoryId, 4))!;
+        foreach (DateTime? shown in new DateTime?[] { null, rejected.DateCreated.AddDays(-1) }) // Pending, and an earlier rejection
+        {
+            await FluentActions.Awaiting(() => RequestLineageAsync(sourceStoryId, targetStoryId, 4, shown))
+                .Should().ThrowAsync<StoryLineageValidationException>().WithMessage("*has been rejected since*");
+            (await GetRawLineageAsync(sourceStoryId, targetStoryId, 4)).Should().BeEquivalentTo(rejected);
+        }
+
+        StoryLineageOutgoingDto link = (await GetManageDataAsync()).Outgoing.Should().ContainSingle().Which;
+        link.Status.Should().Be(StoryLineageStatus.Rejected);
+        await RequestLineageAsync(sourceStoryId, targetStoryId, 4, link.DateRequested); // re-request, same triple
 
         StoryLineage? row = await GetRawLineageAsync(sourceStoryId, targetStoryId, 4);
         row.Should().NotBeNull("composite PK reused, not duplicate-inserted");
@@ -627,7 +637,7 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
     // Private helpers — service calls
     // ─────────────────────────────────────────────────────────────────────────────
 
-    private async Task RequestLineageAsync(int sourceStoryId, int targetStoryId, short typeId)
+    private async Task RequestLineageAsync(int sourceStoryId, int targetStoryId, short typeId, DateTime? refusedRequestDate = null)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IStoryLineageWriteService svc = scope.ServiceProvider.GetRequiredService<IStoryLineageWriteService>();
@@ -635,7 +645,8 @@ public class StoryLineageServiceTests(PostgresFixture postgres) : IntegrationTes
         {
             SourceStoryId = sourceStoryId,
             TargetStoryId = targetStoryId,
-            TypeId        = typeId
+            TypeId        = typeId,
+            RefusedRequestDate = refusedRequestDate
         });
     }
 

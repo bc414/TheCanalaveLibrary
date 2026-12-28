@@ -121,6 +121,7 @@
     @if (_activeReport is not null && _pendingAccountAction is { } pendingAction)
     {
         <AccountActionPanel TargetLabel="@_activeReport.TargetLabel"
+                            Standing="_activeReport.AccountStanding"
                             Action="pendingAction"
                             Busy="_acting"
                             ErrorMessage="@_actionError"
@@ -239,6 +240,8 @@
         return () =>
         {
             (Reports, _queueHasResolved) = (reports, withResolved);
+            // The open panel shows the account's standing as it was read last.
+            if (_activeReport is { } active) _activeReport = reports.FirstOrDefault(r => r.ReportId == active.ReportId) ?? active;
             (_readError, _readErrorIsSessionExpired) = ([], false);
         };
     }
@@ -407,12 +410,14 @@
     {
         if (_acting || _activeReport?.ReportId is not long reportId || _pendingAccountAction is not { } action) return;
 
+        // With no account to show the service has none to act on, and says so.
+        AccountStatusDto shown = submission.Shown ?? new(AccountStatusEnum.Active, null);
         _acting = true;
         ClearErrors();
         try
         {
             await ModerationService.ApplyAccountActionAsync(
-                reportId, action, submission.Reason, submission.SuspendedUntilUtc);
+                reportId, action, submission.Reason, shown, submission.SuspendedUntilUtc);
             CloseActionPanelOf(reportId);
             await Loader.ReloadAsync(ReadQueueAsync);
         }

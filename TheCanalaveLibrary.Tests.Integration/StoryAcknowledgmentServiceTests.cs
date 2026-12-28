@@ -127,7 +127,17 @@ public class StoryAcknowledgmentServiceTests(PostgresFixture postgres) : Integra
         await DeclineAsync(storyId, PlannerRoleId);
 
         SetActiveUser(_authorId);
-        await RequestAsync(storyId, _recipientId, PlannerRoleId); // re-request, same triple
+        StoryAcknowledgment declined = (await GetRawAsync(storyId, _recipientId, PlannerRoleId))!;
+        foreach (DateTime? shown in new DateTime?[] { null, declined.DateAcknowledged.AddDays(-1) }) // Pending, and an earlier decline
+        {
+            await FluentActions.Awaiting(() => RequestAsync(storyId, _recipientId, PlannerRoleId, shown))
+                .Should().ThrowAsync<StoryAcknowledgmentValidationException>().WithMessage("*has been declined since*");
+            (await GetRawAsync(storyId, _recipientId, PlannerRoleId)).Should().BeEquivalentTo(declined);
+        }
+
+        StoryAcknowledgmentOutgoingDto credit = (await GetManageDataAsync()).Outgoing.Should().ContainSingle().Which;
+        credit.Status.Should().Be(StoryAcknowledgmentStatus.Declined);
+        await RequestAsync(storyId, _recipientId, PlannerRoleId, credit.DateRequested); // re-request, same triple
 
         StoryAcknowledgment? row = await GetRawAsync(storyId, _recipientId, PlannerRoleId);
         row.Should().NotBeNull("composite PK reused, not duplicate-inserted");
@@ -413,7 +423,7 @@ public class StoryAcknowledgmentServiceTests(PostgresFixture postgres) : Integra
     // Private helpers — service calls
     // ─────────────────────────────────────────────────────────────────────────────
 
-    private async Task RequestAsync(int storyId, int acknowledgedUserId, short roleId)
+    private async Task RequestAsync(int storyId, int acknowledgedUserId, short roleId, DateTime? refusedRequestDate = null)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IStoryAcknowledgmentWriteService svc = scope.ServiceProvider.GetRequiredService<IStoryAcknowledgmentWriteService>();
@@ -421,7 +431,8 @@ public class StoryAcknowledgmentServiceTests(PostgresFixture postgres) : Integra
         {
             StoryId = storyId,
             AcknowledgedUserId = acknowledgedUserId,
-            AcknowledgmentRoleId = roleId
+            AcknowledgmentRoleId = roleId,
+            RefusedRequestDate = refusedRequestDate
         });
     }
 

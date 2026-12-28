@@ -75,6 +75,9 @@ public class SingleClickTests
                 "a second press would store what the refusal tells of, and take it away before it is read");
 
     [Theory]
+    [InlineData("TheCanalaveLibrary.SharedUI", "AccountActionPanel.razor", "ConfirmAsync(")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "MyAcknowledgmentsPage.razor", "HandleRequestAsync(")]
+    [InlineData("TheCanalaveLibrary.SharedUI", "MyStoryLineagesPage.razor", "HandleRequestAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "MoveUp(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "MoveDown(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "Hide(")]

@@ -164,7 +164,9 @@
                             }
                         </div>
 
-                        <button type="button" @onclick="HandleRequestAsync"
+                        @* The credits the button was drawn beside, also once others have been read. *@
+                        StoryAcknowledgmentManageDto shown = ManageData;
+                        <button type="button" data-single-click @onclick="() => HandleRequestAsync(shown)"
                                 disabled="@(_storyId is null || _roleId is null || _pickedUser is null || _busy)"
                                 class="mt-2 w-fit rounded-md bg-(--color-mission) px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50">
                             @(_busy ? "Crediting…" : "Send Credit")
@@ -250,7 +252,7 @@
     // Each action asks whether another is on its way, and whether what its button was for is still there: `disabled`, and
     // the answer that takes the button away, reach a circuit's browser a round trip late, and a second press would be
     // refused over what the first has done.
-    private async Task HandleRequestAsync()
+    private async Task HandleRequestAsync(StoryAcknowledgmentManageDto shown)
     {
         if (_busy || _storyId is not int storyId || _roleId is not short roleId || _pickedUser is not { } user) return;
         _createErrors.Clear();
@@ -262,7 +264,9 @@
             {
                 StoryId = storyId,
                 AcknowledgedUserId = user.UserId,
-                AcknowledgmentRoleId = roleId
+                AcknowledgmentRoleId = roleId,
+                RefusedRequestDate = shown.Outgoing.FirstOrDefault(c => c.Status == StoryAcknowledgmentStatus.Declined
+                    && (c.StoryId, c.AcknowledgedUserId, c.RoleId) == (storyId, user.UserId, roleId))?.DateRequested
             });
             // Anything picked anew meanwhile makes the form the next credit's.
             if ((_storyId, _roleId, _pickedUser) == (storyId, roleId, user)) (_roleId, _pickedUser) = (null, null);
@@ -272,6 +276,7 @@
         {
             _createErrors.AddRange(ex.Errors);
             _createErrorsIsSessionExpired = false;
+            await ReloadAsync(Place.Create, refused: true); // declined, or asked for, since the page was read
         }
         catch (Exception ex)
         {

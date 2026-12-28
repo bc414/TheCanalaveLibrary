@@ -103,28 +103,33 @@ public static class ModerationEndpoints
                     EndpointHelpers.NoContentAsync(() => moderation.ResolveWithRemovalAsync(reportId, removalReason, hardDelete)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
-        // suspendedUntilUtc is a nullable DateTime — automatically optional, no lambda default needed.
+        // suspendedUntilUtc is a nullable DateTime — automatically optional, no lambda default needed. shownStatus and
+        // shownUntilUtc are the standing the moderator's page showed, on this route and the two below.
         group.MapPost("/reports/{reportId:long}/account-action",
                 (IModerationWriteService moderation, long reportId, ModeratorActionType action,
-                        [FromBody] string reason, DateTime? suspendedUntilUtc) =>
-                    EndpointHelpers.NoContentAsync(() =>
-                        moderation.ApplyAccountActionAsync(reportId, action, reason, suspendedUntilUtc)))
+                        [FromBody] string reason, AccountStatusEnum shownStatus, DateTime? shownUntilUtc,
+                        DateTime? suspendedUntilUtc) =>
+                    EndpointHelpers.NoContentAsync(() => moderation.ApplyAccountActionAsync(
+                        reportId, action, reason, new(shownStatus, shownUntilUtc), suspendedUntilUtc)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // Moderator-initiated account action — no pre-existing report (WU-UserModeration). The
         // service files the audit Report row itself; reasonId is one of the seeded ReportReasons.
         group.MapPost("/users/{userId:int}/account-action",
                 (IModerationWriteService moderation, int userId, short reasonId,
-                        ModeratorActionType action, [FromBody] string reason, DateTime? suspendedUntilUtc) =>
+                        ModeratorActionType action, [FromBody] string reason, AccountStatusEnum shownStatus,
+                        DateTime? shownUntilUtc, DateTime? suspendedUntilUtc) =>
                     EndpointHelpers.NoContentAsync(() => moderation.ApplyAccountActionToUserAsync(
-                        userId, reasonId, action, reason, suspendedUntilUtc)))
+                        userId, reasonId, action, reason, new(shownStatus, shownUntilUtc), suspendedUntilUtc)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // Reinstate (WU-ModerationIntegrity) — the only path back to Active and out of a
         // ban; files its own audit Report row.
         group.MapPost("/users/{userId:int}/reinstate",
-                (IModerationWriteService moderation, int userId, [FromBody] string reason) =>
-                    EndpointHelpers.NoContentAsync(() => moderation.ReinstateUserAsync(userId, reason)))
+                (IModerationWriteService moderation, int userId, [FromBody] string reason,
+                        AccountStatusEnum shownStatus, DateTime? shownUntilUtc) =>
+                    EndpointHelpers.NoContentAsync(() =>
+                        moderation.ReinstateUserAsync(userId, reason, new(shownStatus, shownUntilUtc))))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         // Group rescue (owner ruling, WU-UserDeletion) — a moderator makes a member the admin

@@ -48,35 +48,35 @@ public sealed class ClientModerationWriteService(HttpClient http)
     }
 
     public async Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
-        string reason, DateTime? suspendedUntilUtc = null)
+        string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null)
     {
-        string query = $"?action={action}" +
-            (suspendedUntilUtc is DateTime s
-                ? $"&suspendedUntilUtc={Uri.EscapeDataString(s.ToString("o"))}"
-                : "");
+        string query = $"?action={action}&{ShownQuery(shown)}{DateQuery("suspendedUntilUtc", suspendedUntilUtc)}";
         HttpResponseMessage response = await Http.PostCreateAsJsonAsync(
             $"api/moderation/reports/{reportId}/account-action{query}", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 
     public async Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId,
-        ModeratorActionType action, string reason, DateTime? suspendedUntilUtc = null)
+        ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null)
     {
-        string query = $"?reasonId={reasonId}&action={action}" +
-            (suspendedUntilUtc is DateTime s
-                ? $"&suspendedUntilUtc={Uri.EscapeDataString(s.ToString("o"))}"
-                : "");
+        string query = $"?reasonId={reasonId}&action={action}&{ShownQuery(shown)}{DateQuery("suspendedUntilUtc", suspendedUntilUtc)}";
         HttpResponseMessage response = await Http.PostCreateAsJsonAsync(
             $"api/moderation/users/{targetUserId}/account-action{query}", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task ReinstateUserAsync(int targetUserId, string reason)
+    public async Task ReinstateUserAsync(int targetUserId, string reason, AccountStatusDto shown)
     {
         HttpResponseMessage response = await Http.PostAsJsonAsync(
-            $"api/moderation/users/{targetUserId}/reinstate", reason);
+            $"api/moderation/users/{targetUserId}/reinstate?{ShownQuery(shown)}", reason);
         await ThrowIfWriteFailedAsync(response);
     }
+
+    private static string ShownQuery(AccountStatusDto shown) =>
+        $"shownStatus={shown.Status}{DateQuery("shownUntilUtc", shown.SuspendedUntilUtc)}";
+
+    private static string DateQuery(string name, DateTime? date) =>
+        date is DateTime d ? $"&{name}={Uri.EscapeDataString(d.ToString("o"))}" : "";
 
     public async Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes)
     {

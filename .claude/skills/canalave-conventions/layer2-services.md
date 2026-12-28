@@ -1513,6 +1513,9 @@ kind (g), `identity-and-authorization.md` §"Parent-visibility guards"; the bare
 discovery FTS (`StoryListing.SearchVector`, a whole-word-ranked GIN index tuned for browse relevance,
 not incremental substring matching).
 
+A request over a Rejected link, or over a Declined credit, names the date of the request whose refusal the
+asker's page showed, and is refused where it showed none or another (`DEFAULTS.md` DF-0069).
+
 ### Write path — route by tag type
 
 `StoryMappers.UpdateStoryEditableProperties` clears and rebuilds each per-story collection, routing by
@@ -2076,7 +2079,10 @@ entry points before any mutation. A *live* suspension is `Suspended` with `Suspe
 
 - **Banned is leavable only via Reinstate:** `.claude/rules/features/moderation.md` §"Account-Status
   Enforcement".
-- **A standing ban answers a report** (*derived*). `ApplyAccountActionAsync(report, BanUser)` on an
+- **An action holds only for the standing the page showed,** the status and a suspension's end, which it
+  names; another decision made since is refused after the table's own refusals (`DEFAULTS.md` DF-0069).
+  A suspension that has only run out since is no decision.
+- **A standing ban answers a report** (*derived*), whatever standing the page showed. `ApplyAccountActionAsync(report, BanUser)` on an
   account that is already banned resolves the report against the ban in place: `ResolvedActionTaken`,
   the moderator's reason, −1 on the count, and 81 to the member reporter — but no status write, no
   security-stamp bump and no second 74. Without it, account actions closing no siblings plus

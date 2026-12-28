@@ -693,8 +693,65 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
             .Should().ThrowAsync<KeyNotFoundException>();
 
         SetActiveUser(target);
-        await FluentActions.Invoking(() => Mod().ReinstateUserAsync(_modId, "x"))
+        await FluentActions.Invoking(() => Mod().ReinstateUserAsync(_modId, "x", new(AccountStatusEnum.Active, null)))
             .Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    // The page may have been open since before another moderator's decision.
+    [Theory]
+    [InlineData(AccountStatusEnum.Suspended, 3, AccountStatusEnum.Suspended, 30, true)] // lengthened
+    [InlineData(AccountStatusEnum.Suspended, 3, AccountStatusEnum.Banned, null, true)]
+    [InlineData(AccountStatusEnum.Active, null, AccountStatusEnum.Suspended, 30, true)]
+    [InlineData(AccountStatusEnum.Suspended, 3, AccountStatusEnum.Suspended, 3, false)]
+    public async Task AnAccountAction_HoldsOnlyForTheStandingThePageShowed(
+        AccountStatusEnum shownStatus, int? shownDays, AccountStatusEnum status, int? days, bool refused)
+    {
+        DateTime today = DateTime.UtcNow.Date;
+        AccountStatusDto shown = new(shownStatus, shownDays is int s ? today.AddDays(s) : null);
+        int target = await SeedUserAsync("Target");
+        long report = await SubmitAsAsync(await SeedUserAsync("R1"), ReportedEntityType.User, target);
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        DateTime? end = days is int d ? today.AddDays(d) : null;
+        async Task standAsync()
+        {
+            using IServiceScope scope = Factory.Services.CreateScope();
+            await Db(scope).Users.Where(u => u.Id == target)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.AccountStatus, status).SetProperty(x => x.SuspendedUntilUtc, end));
+        }
+
+        foreach (Func<Task> act in new Func<Task>[]
+                 {
+                     () => Mod().ReinstateUserAsync(target, "x", shown),
+                     () => Mod().ApplyAccountActionToUserAsync(target, _reasonId, ModeratorActionType.SuspendUser, "x", shown, today.AddDays(2)),
+                     () => Mod().ApplyAccountActionAsync(report, ModeratorActionType.SuspendUser, "x", shown, today.AddDays(2)),
+                 })
+        {
+            await standAsync();
+            if (!refused)
+            {
+                await act();
+                continue;
+            }
+
+            await act.Should().ThrowAsync<ModerationValidationException>();
+            User stored = await LoadUserAsync(target);
+            (stored.AccountStatus, stored.SuspendedUntilUtc).Should().Be((status, end));
+        }
+
+        using IServiceScope after = Factory.Services.CreateScope();
+        (await Db(after).Reports.CountAsync(r => r.ReportStatusId == ReportStatusEnum.ResolvedActionTaken)).Should().Be(refused ? 0 : 3);
+    }
+
+    [Fact]
+    public async Task ASuspensionThatOnlyRanOutSinceThePageShowedIt_IsNoOtherDecision()
+    {
+        int target = await SeedUserAsync("Target");
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+
+        await Mod().ApplyAccountActionToUserAsync(target, _reasonId, ModeratorActionType.WarnUser, "x",
+            new(AccountStatusEnum.Suspended, DateTime.UtcNow.AddMinutes(-1)));
+
+        (await LoadUserAsync(target)).AccountStatus.Should().Be(AccountStatusEnum.Warned);
     }
 
     [Fact]

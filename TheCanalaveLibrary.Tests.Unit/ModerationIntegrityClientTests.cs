@@ -128,14 +128,15 @@ public class ModerationIntegrityClientTests
     public static TheoryData<string, Func<ClientModerationWriteService, string, Task>, string>
         ModeratorTextCalls => new()
     {
-        { "reinstate", (svc, text) => svc.ReinstateUserAsync(42, text), "/api/moderation/users/42/reinstate" },
+        { "reinstate", (svc, text) => svc.ReinstateUserAsync(42, text, new(AccountStatusEnum.Suspended, new(2027, 1, 31, 12, 0, 0, DateTimeKind.Utc))),
+            "/api/moderation/users/42/reinstate?shownStatus=Suspended&shownUntilUtc=2027-01-31T12%3A00%3A00.0000000Z" },
         { "no action", (svc, text) => svc.ResolveNoActionAsync(9, text), "/api/moderation/reports/9/resolve-no-action" },
         { "removal", (svc, text) => svc.ResolveWithRemovalAsync(9, text, hardDelete: true),
             "/api/moderation/reports/9/resolve-removal?hardDelete=True" },
-        { "report account action", (svc, text) => svc.ApplyAccountActionAsync(9, ModeratorActionType.WarnUser, text),
-            "/api/moderation/reports/9/account-action?action=WarnUser" },
-        { "user account action", (svc, text) => svc.ApplyAccountActionToUserAsync(42, 3, ModeratorActionType.BanUser, text),
-            "/api/moderation/users/42/account-action?reasonId=3&action=BanUser" },
+        { "report account action", (svc, text) => svc.ApplyAccountActionAsync(9, ModeratorActionType.WarnUser, text, new(AccountStatusEnum.Active, null)),
+            "/api/moderation/reports/9/account-action?action=WarnUser&shownStatus=Active" },
+        { "user account action", (svc, text) => svc.ApplyAccountActionToUserAsync(42, 3, ModeratorActionType.BanUser, text, new(AccountStatusEnum.Warned, null)),
+            "/api/moderation/users/42/account-action?reasonId=3&action=BanUser&shownStatus=Warned" },
         { "reject", (svc, text) => svc.RejectStoryAsync(5, text), "/api/moderation/submissions/5/reject" },
         { "auto-approve", (svc, text) => svc.SetCanAutoApproveAsync(42, false, 3, text),
             "/api/moderation/users/42/auto-approve?enabled=False&reasonId=3" },
@@ -177,7 +178,7 @@ public class ModerationIntegrityClientTests
         var handler = new CannedHandler(HttpStatusCode.BadRequest, """{"detail":"This account is already active."}""");
         ClientModerationWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.ReinstateUserAsync(42, "x");
+        Func<Task> act = () => svc.ReinstateUserAsync(42, "x", new(AccountStatusEnum.Banned, null));
 
         (await act.Should().ThrowAsync<ModerationValidationException>())
             .Which.Errors.Should().Equal("This account is already active.");

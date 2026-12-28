@@ -15,4 +15,9 @@ public record AccountStatusDto(AccountStatusEnum Status, DateTime? SuspendedUnti
         stored != AccountStatusEnum.Suspended || suspendedUntilUtc > DateTime.UtcNow
             ? new(stored, suspendedUntilUtc)
             : new(AccountStatusEnum.Active, null);
+
+    /// <summary>The standing as a moderator reads it, e.g. "Suspended until 2027-01-31 12:00 UTC".</summary>
+    public string InWords() => Status == AccountStatusEnum.Suspended
+        ? $"Suspended until {SuspendedUntilUtc:yyyy-MM-dd HH:mm} UTC"
+        : Status.ToString();
 }

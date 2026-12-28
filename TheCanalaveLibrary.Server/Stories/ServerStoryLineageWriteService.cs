@@ -88,11 +88,7 @@ public class ServerStoryLineageWriteService(
         // authorless target has nobody to tell.
         bool notifies = !selfOwned && target.AuthorId is not null;
 
-        StoryLineageValidationException alreadyExists = new(["A lineage link of this type to this story already exists."]);
-        if (await writeDb.StoryLineages.AnyAsync(l => l.SourceStoryId == dto.SourceStoryId
-                && l.TargetStoryId == dto.TargetStoryId && l.RelationshipTypeId == dto.TypeId
-                && l.StatusId != StoryLineageStatus.Rejected))
-            throw alreadyExists;
+        DateTime? rejectedRequest = await RejectionShownAsync(dto);
 
         // Owner ruling: a request that notifies the target's author spends a RepeatRequest token —
         // a first request too, because deleting a Rejected link and asking again leaves no trace of
@@ -103,7 +99,7 @@ public class ServerStoryLineageWriteService(
 
         // Re-request after a prior rejection reuses the row (composite PK) rather than duplicate-inserting — see
         // IStoryLineageWriteService.RequestLineageAsync doc. In one statement, so a rejected link removed meanwhile
-        // is asked for anew, and one another tab asked for first is refused.
+        // is asked for anew, and one another tab asked for first, or one rejected since the check above, is refused.
         StoryLineageStatus status = selfOwned ? StoryLineageStatus.Approved : StoryLineageStatus.Pending;
         int requested;
         try
@@ -113,7 +109,7 @@ public class ServerStoryLineageWriteService(
                 VALUES ({dto.SourceStoryId}, {dto.TargetStoryId}, {dto.TypeId}, {(short)status}, {DateTime.UtcNow})
                 ON CONFLICT (source_story_id, target_story_id, relationship_type_id) DO UPDATE SET
                     status_id = EXCLUDED.status_id, date_created = EXCLUDED.date_created
-                WHERE story_lineages.status_id = {(short)StoryLineageStatus.Rejected}
+                WHERE story_lineages.status_id = {(short)StoryLineageStatus.Rejected} AND story_lineages.date_created = {rejectedRequest}
                 """));
         }
         // A story was deleted after its check: the same answer as a missing one.
@@ -125,7 +121,11 @@ public class ServerStoryLineageWriteService(
         {
             throw new StoryLineageValidationException(["The target story could not be found."]);
         }
-        if (requested == 0) throw alreadyExists;
+        if (requested == 0)
+        {
+            await RejectionShownAsync(dto);
+            throw AlreadyExists(); // what stood in the way is gone again
+        }
 
         // Best-effort post-commit — never let a notification failure roll back the primary action.
         if (notifies && target.AuthorId is int targetAuthorId)
@@ -141,6 +141,28 @@ public class ServerStoryLineageWriteService(
                     dto.SourceStoryId, targetAuthorId);
             }
         }
+    }
+
+    private static StoryLineageValidationException AlreadyExists() =>
+        new(["A lineage link of this type to this story already exists."]);
+
+    /// <summary>
+    /// The date of the rejected request that a new one takes the place of, null where there is no such link. Refuses one
+    /// over a link that stands, and one over a rejection the asker's page did not show: nobody is told of a rejection,
+    /// so storing over it would lose the answer unread and ask the same person again.
+    /// </summary>
+    private async Task<DateTime?> RejectionShownAsync(CreateStoryLineageDto dto)
+    {
+        var link = await writeDb.StoryLineages
+            .Where(l => l.SourceStoryId == dto.SourceStoryId && l.TargetStoryId == dto.TargetStoryId && l.RelationshipTypeId == dto.TypeId)
+            .Select(l => new { l.StatusId, l.DateCreated })
+            .SingleOrDefaultAsync();
+        if (link is null) return null;
+        if (link.StatusId != StoryLineageStatus.Rejected) throw AlreadyExists();
+        if (link.DateCreated != dto.RefusedRequestDate)
+            throw new StoryLineageValidationException(
+                ["This link has been rejected since this page showed it. Nothing was sent; request it again if you still want to."]);
+        return link.DateCreated;
     }
 
     /// <summary>

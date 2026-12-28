@@ -17,6 +17,11 @@
     <h2 class="mb-2 text-base font-semibold text-text">
         @ActionVerb on @TargetLabel
     </h2>
+    @{ AccountStatusDto? shown = Standing; } @* Confirm hands on what it was drawn beside, also once another has been read *@
+    @if (shown is not null)
+    {
+        <p class="mb-2 text-sm text-(--color-text-muted)">The account's standing now: @shown.InWords()</p>
+    }
 
     <SaveHold Held="@Busy">
         @if (Action == ModeratorActionType.SuspendUser)
@@ -47,10 +52,10 @@
     }
 
     <div class="flex gap-2">
-        <button type="button" data-saves
+        <button type="button" data-saves data-single-click
                 class="@ConfirmClass"
                 disabled="@Busy"
-                @onclick="ConfirmAsync">
+                @onclick="() => ConfirmAsync(shown)">
             Confirm
         </button>
         <button type="button"
@@ -62,10 +67,14 @@
 </div>
 
 @code {
-    /// <summary>What the moderator submitted, once this panel's own validation has passed.</summary>
-    public record Submission(string Reason, DateTime? SuspendedUntilUtc);
+    /// <summary>What the moderator submitted, once this panel's own validation has passed, and the
+    /// <see cref="Standing"/> shown beside the button they pressed.</summary>
+    public record Submission(string Reason, DateTime? SuspendedUntilUtc, AccountStatusDto? Shown = null);
 
     [Parameter, EditorRequired] public string TargetLabel { get; set; } = "";
+
+    /// <summary>How the account the action lands on stands, which the action holds for; null where a report has none.</summary>
+    [Parameter] public AccountStatusDto? Standing { get; set; }
 
     /// <summary>Warn / Suspend / Ban / Reinstate. Only Suspend renders the end-date field.</summary>
     [Parameter, EditorRequired] public ModeratorActionType Action { get; set; }
@@ -121,7 +130,7 @@
         ? "rounded-md bg-(--color-success)/15 px-3 py-1 text-sm text-(--color-success) ring-1 ring-(--color-success)/30 transition-colors hover:bg-(--color-success)/25 disabled:opacity-50"
         : "rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50";
 
-    private async Task ConfirmAsync()
+    private async Task ConfirmAsync(AccountStatusDto? shown)
     {
         if (string.IsNullOrWhiteSpace(_reason))
         {
@@ -145,6 +154,6 @@
             ? DateTime.SpecifyKind(local, DateTimeKind.Utc)
             : null;
 
-        await OnConfirm.InvokeAsync(new Submission(_reason!, suspendedUntilUtc));
+        await OnConfirm.InvokeAsync(new Submission(_reason!, suspendedUntilUtc, shown));
     }
 }

@@ -871,7 +871,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
 
         SetActiveUser(_reporterId); // plain user, not moderator
         Func<Task> act = () => GetMod().ApplyAccountActionToUserAsync(
-            targetId, reasonId, ModeratorActionType.BanUser, "Not allowed.");
+            targetId, reasonId, ModeratorActionType.BanUser, "Not allowed.", new(AccountStatusEnum.Active, null));
 
         await act.Should().ThrowAsync<UnauthorizedAccessException>().WithMessage("*Moderator*");
     }

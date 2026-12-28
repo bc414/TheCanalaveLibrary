@@ -23,7 +23,9 @@ public interface IStoryLineageWriteService : IStoryLineageReadService
     /// <para><b>Re-request after rejection:</b> the composite key is
     /// <c>(SourceStoryId, TargetStoryId, RelationshipTypeId)</c> — a prior
     /// <see cref="StoryLineageStatus.Rejected"/> row for the same triple is updated back to
-    /// Pending/Approved (per the auto-approve rule above), not duplicate-inserted.</para>
+    /// Pending/Approved (per the auto-approve rule above), not duplicate-inserted. Only where
+    /// <see cref="CreateStoryLineageDto.RefusedRequestDate"/> names it: a rejection the asker's page did not show is
+    /// refused with <see cref="StoryLineageValidationException"/>, and stays.</para>
     ///
     /// <para><b>Throttle (owner ruling):</b> a request that would notify the target's author
     /// throws <see cref="WriteRateLimitExceededException"/> (<see cref="WriteActionKind.RepeatRequest"/>)

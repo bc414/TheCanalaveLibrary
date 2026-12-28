@@ -364,7 +364,7 @@ public class ServerModerationWriteService(
     }
 
     public async Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
-        string reason, DateTime? suspendedUntilUtc = null)
+        string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null)
     {
         int modId = ActiveUser.RequireModerator();
         AccountStatusEnum newStatus = ToAccountStatus(action);
@@ -393,7 +393,10 @@ public class ServerModerationWriteService(
 
             DateTime now = DateTime.UtcNow;
             if (!alreadyBanned)
+            {
                 EnsureLegalAccountTransition(targetUser, action, suspendedUntilUtc, now);
+                EnsureStandingShown(targetUser, shown);
+            }
 
             report.ReportStatusId = ReportStatusEnum.ResolvedActionTaken;
             report.ModeratorUserId = modId;
@@ -426,7 +429,7 @@ public class ServerModerationWriteService(
     }
 
     public async Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId,
-        ModeratorActionType action, string reason, DateTime? suspendedUntilUtc = null)
+        ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null)
     {
         int modId = ActiveUser.RequireModerator();
         AccountStatusEnum newStatus = ToAccountStatus(action);
@@ -445,6 +448,7 @@ public class ServerModerationWriteService(
 
             DateTime now = DateTime.UtcNow;
             EnsureLegalAccountTransition(targetUser, action, suspendedUntilUtc, now);
+            EnsureStandingShown(targetUser, shown);
 
             // The Report row IS the audit record — there is no separate moderation-action table. A
             // moderator acting without a member report files one.
@@ -465,7 +469,7 @@ public class ServerModerationWriteService(
         await NotifyAccountActionAsync(targetUserId, action, modId);
     }
 
-    public async Task ReinstateUserAsync(int targetUserId, string reason)
+    public async Task ReinstateUserAsync(int targetUserId, string reason, AccountStatusDto shown)
     {
         int modId = ActiveUser.RequireModerator();
 
@@ -486,6 +490,7 @@ public class ServerModerationWriteService(
 
             if (targetUser.AccountStatus == AccountStatusEnum.Active)
                 throw new ModerationValidationException(["This account is already active."]);
+            EnsureStandingShown(targetUser, shown);
 
             // The only writer of Active, and the only way out of Banned. The audit row is
             // the moderator-initiated shape (layer2-services.md §"Account actions"), reason "Other" — the
@@ -872,6 +877,20 @@ public class ServerModerationWriteService(
                     throw new ModerationValidationException(["This account is already banned."]);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Refuses an action on an account whose standing is no longer the one the moderator's page showed: what another
+    /// moderator has decided since is overturned only by somebody who has seen it. A suspension that has only run out
+    /// since was decided by nobody, so both sides are taken as they come to now.
+    /// </summary>
+    private static void EnsureStandingShown(User target, AccountStatusDto shown)
+    {
+        AccountStatusDto standing = AccountStatusDto.Now(target.AccountStatus, target.SuspendedUntilUtc);
+        if (standing != AccountStatusDto.Now(shown.Status, shown.SuspendedUntilUtc))
+            throw new ModerationValidationException(
+                [$"This account's standing has changed since this page showed it. It is now: {standing.InWords()}. " +
+                 "Nothing was done; confirm again if you still want to."]);
     }
 
     /// <summary>

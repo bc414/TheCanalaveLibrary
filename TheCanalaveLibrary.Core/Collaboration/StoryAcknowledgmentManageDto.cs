@@ -13,7 +13,8 @@ public record StoryAcknowledgmentOutgoingDto(
     string? AcknowledgedUserName,
     short RoleId,
     string RoleName,
-    StoryAcknowledgmentStatus Status);
+    StoryAcknowledgmentStatus Status,
+    DateTime DateRequested);
 
 /// <summary>
 /// One incoming <see cref="StoryAcknowledgmentStatus.Pending"/> credit where the caller is the

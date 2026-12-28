@@ -19,6 +19,10 @@ public class CreateStoryAcknowledgmentDto
 
     [Required]
     public short AcknowledgmentRoleId { get; set; }
+
+    /// <summary>The date of the request the asker's page showed as declined, null where it showed none: only that
+    /// answer is asked over again (<see cref="StoryAcknowledgmentOutgoingDto.DateRequested"/>).</summary>
+    public DateTime? RefusedRequestDate { get; set; }
 }
 
 public static class CreateStoryAcknowledgmentDtoValidations

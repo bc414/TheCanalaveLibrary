@@ -165,7 +165,7 @@ public class ModUsersPageTests : BunitContext
         cut.Find("textarea").Change("Appeal upheld.");
         await cut.FindButton("Confirm").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
-        writeService.LastReinstate.Should().Be((42, "Appeal upheld."),
+        writeService.LastReinstate.Should().Be((42, "Appeal upheld.", new AccountStatusDto(AccountStatusEnum.Banned, null)),
             "Reinstate has its own method — the only path out of a ban (service §2.1.3)");
         writeService.LastUserAction.Should().BeNull("Reinstate never goes through the account-action overload");
     }
@@ -295,13 +295,13 @@ public class ModUsersPageTests : BunitContext
     {
         public (int TargetUserId, short ReasonId, ModeratorActionType Action, string Reason, DateTime? Until)? LastUserAction { get; private set; }
         public (int TargetUserId, bool CanAutoApprove, short ReasonId, string Reason)? LastAutoApprove { get; private set; }
-        public (int TargetUserId, string Reason)? LastReinstate { get; private set; }
+        public (int TargetUserId, string Reason, AccountStatusDto Shown)? LastReinstate { get; private set; }
 
         public Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes) => throw new NotImplementedException();
 
-        public Task ReinstateUserAsync(int targetUserId, string reason)
+        public Task ReinstateUserAsync(int targetUserId, string reason, AccountStatusDto shown)
         {
-            LastReinstate = (targetUserId, reason);
+            LastReinstate = (targetUserId, reason, shown);
             return Task.CompletedTask;
         }
 
@@ -322,11 +322,11 @@ public class ModUsersPageTests : BunitContext
         public Task RejectStoryAsync(int storyId, string reason) => throw new NotImplementedException();
 
         public Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
-            string reason, DateTime? suspendedUntilUtc = null) =>
+            string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null) =>
             throw new NotImplementedException("/mod/users acts on a user, never on a report id.");
 
         public Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId,
-            ModeratorActionType action, string reason, DateTime? suspendedUntilUtc = null)
+            ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null)
         {
             LastUserAction = (targetUserId, reasonId, action, reason, suspendedUntilUtc);
             return Task.CompletedTask;

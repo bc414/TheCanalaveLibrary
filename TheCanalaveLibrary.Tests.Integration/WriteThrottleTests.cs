@@ -290,7 +290,7 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
             db.StoryAcknowledgments.Add(new StoryAcknowledgment
             {
                 StoryId = storyId, AcknowledgedUserId = declinedRecipientId, AcknowledgmentRoleId = BetaReaderRoleId,
-                StatusId = StoryAcknowledgmentStatus.Declined, DateAcknowledged = DateTime.UtcNow,
+                StatusId = StoryAcknowledgmentStatus.Declined, DateAcknowledged = DateTime.UnixEpoch,
                 DateResponded = DateTime.UtcNow,
             });
             await db.SaveChangesAsync();
@@ -307,7 +307,10 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
         }
 
         Func<Task> refused = () => credits.RequestAcknowledgmentAsync(new CreateStoryAcknowledgmentDto
-            { StoryId = storyId, AcknowledgedUserId = declinedRecipientId, AcknowledgmentRoleId = BetaReaderRoleId });
+        {
+            StoryId = storyId, AcknowledgedUserId = declinedRecipientId, AcknowledgmentRoleId = BetaReaderRoleId,
+            RefusedRequestDate = DateTime.UnixEpoch,
+        });
         await refused.Should().ThrowAsync<WriteRateLimitExceededException>();
 
         // The scope's next save: an unthrottled revoke of one of the other credits.
@@ -407,7 +410,7 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
             db.StoryLineages.Add(new StoryLineage
             {
                 SourceStoryId = ownStories[0], TargetStoryId = othersStory, RelationshipTypeId = InspiredByTypeId,
-                StatusId = StoryLineageStatus.Rejected, DateCreated = DateTime.UtcNow,
+                StatusId = StoryLineageStatus.Rejected, DateCreated = DateTime.UnixEpoch,
             });
             await db.SaveChangesAsync();
         }
@@ -422,7 +425,10 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
         }
 
         Func<Task> refused = () => lineage.RequestLineageAsync(new CreateStoryLineageDto
-            { SourceStoryId = ownStories[0], TargetStoryId = othersStory, TypeId = InspiredByTypeId });
+        {
+            SourceStoryId = ownStories[0], TargetStoryId = othersStory, TypeId = InspiredByTypeId,
+            RefusedRequestDate = DateTime.UnixEpoch,
+        });
         await refused.Should().ThrowAsync<WriteRateLimitExceededException>();
 
         // The scope's next save: a self-owned link, which auto-approves and is never charged.

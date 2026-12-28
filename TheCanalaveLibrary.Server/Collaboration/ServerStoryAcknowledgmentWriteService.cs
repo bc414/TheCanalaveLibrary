@@ -61,11 +61,7 @@ public class ServerStoryAcknowledgmentWriteService(
         if (!roleExists)
             throw new StoryAcknowledgmentValidationException(["The selected role is not valid."]);
 
-        StoryAcknowledgmentValidationException alreadyExists = new(["A credit of this role for this user already exists."]);
-        if (await writeDb.StoryAcknowledgments.AnyAsync(a => a.StoryId == dto.StoryId
-                && a.AcknowledgedUserId == dto.AcknowledgedUserId && a.AcknowledgmentRoleId == dto.AcknowledgmentRoleId
-                && a.StatusId != StoryAcknowledgmentStatus.Declined))
-            throw alreadyExists;
+        DateTime? declinedRequest = await DeclineShownAsync(dto);
 
         // Owner ruling: every request notifies the credited user (there is no self case), so every
         // request spends a RepeatRequest token — first requests too, because a revoke followed by a
@@ -75,7 +71,8 @@ public class ServerStoryAcknowledgmentWriteService(
 
         // Re-request after a prior decline reuses the row (composite PK) rather than duplicate-inserting — see
         // IStoryAcknowledgmentWriteService.RequestAcknowledgmentAsync doc. In one statement, so a declined credit
-        // revoked meanwhile is asked for anew, and one another tab asked for first is refused.
+        // revoked meanwhile is asked for anew, and one another tab asked for first, or one declined since the check
+        // above, is refused.
         int requested;
         try
         {
@@ -85,6 +82,7 @@ public class ServerStoryAcknowledgmentWriteService(
                 ON CONFLICT (story_id, acknowledged_user_id, acknowledgment_role_id) DO UPDATE SET
                     status_id = EXCLUDED.status_id, date_acknowledged = EXCLUDED.date_acknowledged, date_responded = NULL
                 WHERE story_acknowledgments.status_id = {(short)StoryAcknowledgmentStatus.Declined}
+                    AND story_acknowledgments.date_acknowledged = {declinedRequest}
                 """));
         }
         // The story or the credited account was deleted after its check: the same answer as a missing one.
@@ -97,7 +95,11 @@ public class ServerStoryAcknowledgmentWriteService(
         {
             throw new StoryAcknowledgmentValidationException(["The selected user could not be found."]);
         }
-        if (requested == 0) throw alreadyExists;
+        if (requested == 0)
+        {
+            await DeclineShownAsync(dto);
+            throw AlreadyExists(); // what stood in the way is gone again
+        }
 
         // Best-effort post-commit — never let a notification failure roll back the primary action.
         try
@@ -110,6 +112,29 @@ public class ServerStoryAcknowledgmentWriteService(
                 "Failed to send NewStoryAcknowledgement notification for story {StoryId} to user {AcknowledgedUserId}",
                 dto.StoryId, dto.AcknowledgedUserId);
         }
+    }
+
+    private static StoryAcknowledgmentValidationException AlreadyExists() =>
+        new(["A credit of this role for this user already exists."]);
+
+    /// <summary>
+    /// The date of the declined request that a new one takes the place of, null where there is no such credit. Refuses
+    /// one over a credit that stands, and one over a decline the asker's page did not show: nobody is told of a decline,
+    /// so storing over it would lose the answer unread and ask the same person again.
+    /// </summary>
+    private async Task<DateTime?> DeclineShownAsync(CreateStoryAcknowledgmentDto dto)
+    {
+        var credit = await writeDb.StoryAcknowledgments
+            .Where(a => a.StoryId == dto.StoryId && a.AcknowledgedUserId == dto.AcknowledgedUserId
+                && a.AcknowledgmentRoleId == dto.AcknowledgmentRoleId)
+            .Select(a => new { a.StatusId, a.DateAcknowledged })
+            .SingleOrDefaultAsync();
+        if (credit is null) return null;
+        if (credit.StatusId != StoryAcknowledgmentStatus.Declined) throw AlreadyExists();
+        if (credit.DateAcknowledged != dto.RefusedRequestDate)
+            throw new StoryAcknowledgmentValidationException(
+                ["This credit has been declined since this page showed it. Nothing was sent; send it again if you still want to."]);
+        return credit.DateAcknowledged;
     }
 
     /// <summary>

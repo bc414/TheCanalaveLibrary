@@ -67,7 +67,7 @@ public class StaleRowReloadTests : BunitContext
     public async Task ACreditAnotherTabAnsweredOrItsStoryTookAway(string button, bool reloadFails)
     {
         StoryAcknowledgmentManageDto shown = new(
-            [new StoryAcknowledgmentOutgoingDto(8, "Mine", 5, "Beta", 1, "Beta Reader", StoryAcknowledgmentStatus.Pending)],
+            [new StoryAcknowledgmentOutgoingDto(8, "Mine", 5, "Beta", 1, "Beta Reader", StoryAcknowledgmentStatus.Pending, DateTime.UtcNow)],
             [new StoryAcknowledgmentIncomingRequestDto(9, "Theirs", "Author", 1, "Beta Reader")]);
         Script<IStoryAcknowledgmentWriteService>()
             .On(nameof(IStoryAcknowledgmentReadService.GetManageDataForUserAsync), Read(() => shown))
@@ -489,6 +489,124 @@ public class StaleRowReloadTests : BunitContext
         cut.FindAll("button").Count(b => b.TextContent.Trim() == "Reinstate").Should().Be(reloadFails ? 0 : 1, "the page shows the ban");
         cut.Find("textarea").GetAttribute("value").Should().Be("Spam.", "the open panel keeps the typed reason");
     }
+
+    // Another moderator suspends the account while the panel is open. A press names the standing it was drawn beside, one
+    // made before the browser had the new standing included.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnAccountsStanding_ThatAnotherModeratorChanged_IsNamedOnceItIsShown(bool byReport)
+    {
+        AccountStatusDto standing = new(AccountStatusEnum.Active, null);
+        List<AccountStatusDto> named = [];
+        Func<object?[], object?> refuse = args =>
+        {
+            named.Add(args.OfType<AccountStatusDto>().Single());
+            return Task.FromException(new ModerationValidationException([Refused]));
+        };
+        ReportQueueItemDto[] queue() => [new(1, ReportedEntityType.Story, 42, "A Story", null, "Spam", null, ReportStatusEnum.UnderReview,
+            "Reporter", 3, null, DateTime.UtcNow, null, 1, standing)];
+        Func<object?[], object?> history = Read<UserModerationHistoryDto?>(
+            () => new(42, "SomeUser", null, standing.Status, standing.SuspendedUntilUtc, 0, []));
+        Script<IModerationReadService>()
+            .On(nameof(IModerationReadService.GetReportQueueAsync), Read(queue))
+            .On(nameof(IModerationReadService.GetUserModerationHistoryAsync), history);
+        Script<IModerationWriteService>()
+            .On(nameof(IModerationReadService.GetReportQueueAsync), Read(queue))
+            .On(nameof(IModerationWriteService.ApplyAccountActionAsync), refuse)
+            .On(nameof(IModerationWriteService.ApplyAccountActionToUserAsync), refuse);
+        Services.AddSingleton<IReportSubmissionService>(new FakeReportSubmissionService { Reasons = [new ReportReasonDto(4, "Harassment", null)] });
+        Services.AddSingleton<IUserProfileReadService>(new FakeUserProfileReadService());
+        IRenderedComponent<DynamicComponent> cut = Render<DynamicComponent>(p => p
+            .Add(c => c.Type, byReport ? typeof(ModReportsPage) : typeof(ModUsersPage))
+            .Add(c => c.Parameters, byReport ? new Dictionary<string, object>() : new() { ["UserId"] = 42 }));
+        if (byReport) await ClickAsync(cut, "Act");
+        await ClickAsync(cut, byReport ? "Warn user" : "Warn");
+        await cut.Find("textarea").ChangeAsync(new() { Value = "Spam." });
+        AccountStatusDto before = standing;
+        standing = new(AccountStatusEnum.Suspended, new(2099, 1, 31, 12, 0, 0, DateTimeKind.Utc));
+        Func<Task> press = cut.FindButton("Confirm").AsDrawn();
+
+        await press();
+        await press();
+        cut.FindComponent<AccountActionPanel>().Markup.Should().Contain(Refused).And.Contain("Suspended until 2099-01-31 12:00 UTC");
+        cut.Find("textarea").GetAttribute("value").Should().Be("Spam.");
+        await ClickAsync(cut, "Confirm");
+
+        named.Should().Equal(before, before, standing);
+    }
+
+    // The page still shows the first request as pending, or not at all. The refusal has the page read again, so that the
+    // next press asks over the refusal it shows.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALinkRejectedSince_IsAskedForAgain_OnceTheRejectionIsShown(bool reloadFails)
+    {
+        DateTime asked = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        StoryLineageOutgoingDto link = new(1, "Mine", 2, "Theirs", 1, "Prequel", StoryLineageStatus.Pending, asked);
+        List<DateTime?> named = [];
+        Script<IStoryLineageWriteService>()
+            .On(nameof(IStoryLineageReadService.GetManageDataForUserAsync), Read(() => new StoryLineageManageDto([link], [])))
+            .On(nameof(IStoryLineageReadService.GetLineageTypesAsync), Read<IReadOnlyList<StoryLineageTypeDto>>(() => [new(1, "Prequel")]))
+            .On(nameof(IStoryLineageWriteService.RequestLineageAsync), args =>
+            {
+                named.Add(((CreateStoryLineageDto)args[0]!).RefusedRequestDate);
+                return Task.FromException(new StoryLineageValidationException([Refused]));
+            });
+        OwnOneStory();
+        IRenderedComponent<MyStoryLineagesPage> cut = Render<MyStoryLineagesPage>();
+        await cut.Find("#lineage-source-story").ChangeAsync(new() { Value = "1" });
+        await cut.Find("#lineage-type").ChangeAsync(new() { Value = "1" });
+        await cut.InvokeAsync(() => cut.FindComponent<StoryTitlePicker>().Instance.OnStorySelected.InvokeAsync(new(2, "Theirs", null)));
+        link = link with { Status = StoryLineageStatus.Rejected };
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, "Request Link");
+        AssertShown(cut, Refused, reloadFails);
+        cut.Find("li").TextContent.Should().Contain(reloadFails ? "Pending" : "Rejected");
+        await ClickAsync(cut, "Request Link");
+
+        named.Should().Equal(null, reloadFails ? null : asked);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACreditDeclinedSince_IsSentAgain_OnceTheDeclineIsShown(bool reloadFails)
+    {
+        DateTime asked = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        StoryAcknowledgmentOutgoingDto credit = new(1, "Mine", 5, "Beta", 1, "Beta Reader", StoryAcknowledgmentStatus.Pending, asked);
+        List<DateTime?> named = [];
+        Script<IStoryAcknowledgmentWriteService>()
+            .On(nameof(IStoryAcknowledgmentReadService.GetManageDataForUserAsync), Read(() => new StoryAcknowledgmentManageDto([credit], [])))
+            .On(nameof(IStoryAcknowledgmentReadService.GetAcknowledgmentRolesAsync),
+                Read<IReadOnlyList<AcknowledgmentRoleDto>>(() => [new(1, "Beta Reader")]))
+            .On(nameof(IStoryAcknowledgmentWriteService.RequestAcknowledgmentAsync), args =>
+            {
+                named.Add(((CreateStoryAcknowledgmentDto)args[0]!).RefusedRequestDate);
+                return Task.FromException(new StoryAcknowledgmentValidationException([Refused]));
+            });
+        OwnOneStory();
+        Services.AddSingleton<IUserProfileReadService>(new FakeUserProfileReadService());
+        IRenderedComponent<MyAcknowledgmentsPage> cut = Render<MyAcknowledgmentsPage>();
+        await cut.Find("#ack-story").ChangeAsync(new() { Value = "1" });
+        await cut.Find("#ack-role").ChangeAsync(new() { Value = "1" });
+        await cut.InvokeAsync(() => cut.FindComponent<UserPicker>().Instance.OnUserSelected.InvokeAsync(new(5, "Beta", null, null, [])));
+        credit = credit with { Status = StoryAcknowledgmentStatus.Declined };
+        FailReloads(reloadFails);
+
+        await ClickAsync(cut, "Send Credit");
+        AssertShown(cut, Refused, reloadFails);
+        cut.Find("li").TextContent.Should().Contain(reloadFails ? "Pending" : "Declined");
+        await ClickAsync(cut, "Send Credit");
+
+        named.Should().Equal(null, reloadFails ? null : asked);
+    }
+
+    private void OwnOneStory() => Script<IStoryReadService>()
+        .On(nameof(IStoryReadService.GetStoryIdsByAuthorAsync), _ => Task.FromResult<IReadOnlyList<int>>([1]))
+        .On(nameof(IStoryReadService.GetListingsByIdsAsync), _ => Task.FromResult(new[] { StoryListingTestSupport.MakeStory(1) }));
 
     [Theory]
     [InlineData(false)]

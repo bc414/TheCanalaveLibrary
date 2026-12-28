@@ -73,7 +73,8 @@ public class ServerStoryLineageReadService(
                     : null,
                 sl.RelationshipTypeId,
                 sl.RelationshipType.TypeName,
-                sl.StatusId))
+                sl.StatusId,
+                sl.DateCreated))
             .ToListAsync();
 
         List<StoryLineageIncomingRequestDto> incoming = await (

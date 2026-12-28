@@ -478,9 +478,13 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
             await t.SeedAsync(new StoryAcknowledgment
             {
                 StoryId = t._ownStoryId, AcknowledgedUserId = t._targetId, AcknowledgmentRoleId = 1, StatusId = StoryAcknowledgmentStatus.Declined,
+                DateAcknowledged = DateTime.UnixEpoch,
             });
             await t.InterleaveAsync<ServerStoryAcknowledgmentWriteService>("INSERT INTO story_acknowledgments", "DELETE FROM story_acknowledgments;",
-                s => s.RequestAcknowledgmentAsync(new() { StoryId = t._ownStoryId, AcknowledgedUserId = t._targetId, AcknowledgmentRoleId = 1 }));
+                s => s.RequestAcknowledgmentAsync(new()
+                {
+                    StoryId = t._ownStoryId, AcknowledgedUserId = t._targetId, AcknowledgmentRoleId = 1, RefusedRequestDate = DateTime.UnixEpoch,
+                }));
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM story_acknowledgments WHERE status_id = {(short)StoryAcknowledgmentStatus.Pending}"))
                 .Should().Be(1, "a revoked credit can be asked for again");
         },
@@ -489,11 +493,38 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
             await t.SeedAsync(new StoryLineage
             {
                 SourceStoryId = t._ownStoryId, TargetStoryId = t._storyId, RelationshipTypeId = 1, StatusId = StoryLineageStatus.Rejected,
+                DateCreated = DateTime.UnixEpoch,
             });
             await t.InterleaveAsync<ServerStoryLineageWriteService>("INSERT INTO story_lineages", "DELETE FROM story_lineages;",
-                s => s.RequestLineageAsync(new() { SourceStoryId = t._ownStoryId, TargetStoryId = t._storyId, TypeId = 1 }));
+                s => s.RequestLineageAsync(new()
+                {
+                    SourceStoryId = t._ownStoryId, TargetStoryId = t._storyId, TypeId = 1, RefusedRequestDate = DateTime.UnixEpoch,
+                }));
             (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM story_lineages WHERE status_id = {(short)StoryLineageStatus.Pending}"))
                 .Should().Be(1, "a removed link can be asked for again");
+        },
+        // Asked for in another tab, and refused there, between this request's look and its write.
+        ["the credit declined since · RequestAcknowledgment"] = async t =>
+        {
+            await t.InterleaveAsync<ServerStoryAcknowledgmentWriteService>("INSERT INTO story_acknowledgments", $"""
+                INSERT INTO story_acknowledgments (story_id, acknowledged_user_id, acknowledgment_role_id, status_id, date_acknowledged)
+                VALUES ({t._ownStoryId}, {t._targetId}, 1, {(short)StoryAcknowledgmentStatus.Declined}, now());
+                """, async s => await FluentActions.Awaiting(() => s.RequestAcknowledgmentAsync(
+                    new() { StoryId = t._ownStoryId, AcknowledgedUserId = t._targetId, AcknowledgmentRoleId = 1 }))
+                .Should().ThrowAsync<StoryAcknowledgmentValidationException>().WithMessage("*has been declined since*"));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM story_acknowledgments WHERE status_id = {(short)StoryAcknowledgmentStatus.Declined}"))
+                .Should().Be(1);
+        },
+        ["the link rejected since · RequestLineage"] = async t =>
+        {
+            await t.InterleaveAsync<ServerStoryLineageWriteService>("INSERT INTO story_lineages", $"""
+                INSERT INTO story_lineages (source_story_id, target_story_id, relationship_type_id, status_id, date_created)
+                VALUES ({t._ownStoryId}, {t._storyId}, 1, {(short)StoryLineageStatus.Rejected}, now());
+                """, async s => await FluentActions.Awaiting(() => s.RequestLineageAsync(
+                    new() { SourceStoryId = t._ownStoryId, TargetStoryId = t._storyId, TypeId = 1 }))
+                .Should().ThrowAsync<StoryLineageValidationException>().WithMessage("*has been rejected since*"));
+            (await t.CountAsync($"SELECT COUNT(*)::int AS \"Value\" FROM story_lineages WHERE status_id = {(short)StoryLineageStatus.Rejected}"))
+                .Should().Be(1);
         },
         ["the version, with its chapter · UpdateChapterContent"] = async t =>
         {
