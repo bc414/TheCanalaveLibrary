@@ -258,7 +258,7 @@ const RANDOM = 'One that is random is run again, and never left untracked: its c
 
 const landPrompt = parts => `You are the LANDER of ${parts.map(p => p.item.id).join(' and ')}: you alone write to master in this step. ${COMMON}
 ## What is ready
-${parts.map(p => p.removed ? `- ${p.item.id} needs no change (${p.removed}): ${p.note} It is committed by removing ${isBundle(p.item.id) ? `its entries, ${groupOf(p.item.id).ids.join(', ')}, those still there` : 'its entry'}.` : `- ${p.item.id}: ${p.item.title}. Its change is the commit \`${p.fixed}\`, built, reviewed and fixed in a copy of its own on \`${p.fixed}^\`; its message is ${STATE}/scratch/${p.item.id}/message.txt, and what it changes in the lists ${STATE}/scratch/${p.item.id}/lists.md, new ids written NEW-1 and so on.`).join('\n')}
+${parts.map(p => p.removed ? `- ${p.item.id} needs no change (${p.removed}): ${p.note} It is committed by removing ${isBundle(p.item.id) ? `those of its entries, ${groupOf(p.item.id).ids.join(', ')}, that the note shows to be not real or done; any other stays, with what was found added to it` : 'its entry'}.` : `- ${p.item.id}: ${p.item.title}. Its change is the commit \`${p.fixed}\`, built, reviewed and fixed in a copy of its own on \`${p.fixed}^\`; its message is ${STATE}/scratch/${p.item.id}/message.txt, and what it changes in the lists ${STATE}/scratch/${p.item.id}/lists.md, new ids written NEW-1 and so on.`).join('\n')}
 ## Do
 To set the tree aside, here and below: \`git -C ${R} add -A\`, without which a stash is refused after a conflict, then \`git -C ${R} stash push -m "tcl-run lander ${parts.map(p => p.item.id).join('+')}, ${D}"\`.
 1. \`git -C ${R} status --short\` is empty. Anything there strayed from a copy, or is an earlier lander's half: set it aside and say so in your note. If \`git -C ${R} log --oneline -12\` already shows an item's commit, an earlier lander made it: leave that item out of steps 2 to 5, but report it committed, and do step 6 for it unless its follow-up is there too.
@@ -330,12 +330,15 @@ ${visitors(stage).filter(v => !next.visits[v.key]).map(v => `The ${v.key} died b
 
 // What the run keeps of one item: its outcome, its attempts and deaths, and the findings its next attempt starts from.
 const tracker = item => {
-  const id = item.id, attempt = (next.attempts[id] ?? 0) + 1
+  // A bundle is worked once and then apart, so it never has a last attempt, whatever its first entry had by itself.
+  const id = item.id, attempt = isBundle(id) ? 1 : (next.attempts[id] ?? 0) + 1
   // A bundle is worked as one item once. After that each entry still in the list, its first one included, is an item of
   // its own: one taken out, or all of them where the item failed. So the first one gets no outcome, which would hide it.
   const split = findings => {
     if (!isBundle(id)) return false
     const g = groupOf(id)
+    // A lander's note names the whole bundle's commit, for a builder of the whole.
+    if (next.earlier[id]) next.earlier[id] = next.earlier[id].filter(e => e.reviewer !== LANDER)
     next.priority.splice(next.priority.indexOf(g), 1, ...g.ids.map(x => ({ cause: g.cause, ids: [x], sites: [], bundle: false, effort: 'xhigh' })))
     // Alone, since a lander would take the bundle's commit, which bears the first one's id, for the item's own.
     next.alone.push(...g.ids)
@@ -568,7 +571,9 @@ async function step(item, rest) {
   const mates = groupOf(item.id)?.ids ?? []
   // What can lose something and the small fixes that people meet move on side by side (owner ruling, 2026-12-28).
   const early = e => isBundle(e.id) && !isBundle(item.id)
-  const others = canPair(item) ? rest.filter(e => canPair(e) && !mates.includes(e.id)).sort((a, b) => early(b) - early(a)).slice(0, 20) : []
+  // A group is offered by its first open entry, under which it is worked, so that what is kept of it is found again.
+  const heads = e => !groupOf(e.id) || rest.find(x => groupOf(x.id) === groupOf(e.id)) === e
+  const others = canPair(item) ? rest.filter(e => canPair(e) && !mates.includes(e.id) && heads(e)).sort((a, b) => early(b) - early(a)).slice(0, 20) : []
   if (!others.length) return work(item, 'expansion')
   phase('Queue')
   const c = await call(`pair:${item.id}`, pairPrompt(item, others), { phase: 'Queue', schema: PAIR, model: 'fable', effort: 'medium' })

@@ -295,6 +295,35 @@ test('a bundle that fails is worked apart, each fix with two attempts of its own
   assert.deepEqual(l.result.next.attempts, {});
 });
 
+test('a bundle that could not land beside another is worked whole and alone; where it then fails, no fix is told of its commit', async () => {
+  const ids = ['TA-0001', 'TA-0002', 'TA-0003', 'TA-0004'], open = new Set(ids);
+  const priority = [{ cause: 'c', ids: ['TA-0001'], sites: [], bundle: false, effort: 'xhigh' }, { cause: 'On one page.', ids: ['TA-0002', 'TA-0003'], sites: [], bundle: true, effort: 'medium' },
+    { cause: 'c', ids: ['TA-0004'], sites: [], bundle: false, effort: 'medium' }];
+  let whole = 0;
+  const l = await launch({ phase: 'expand', pairs: true, hold: true, fixedPassDone: true, priority, sorted: ids, urgent: ['TA-0004'] }, (label, prompt) => {
+    const lane = /lanes\//.test(prompt);
+    if (label === 'queue') return { entries: [...open].map((id) => ({ id, kind: 'bug', title: id, blocked: false })), skipped: '' };
+    if (label.startsWith('pair:')) return { stop: false, beside: 'TA-0002', why: '', skipped: '' };
+    if (!lane && label === 'build:TA-0002' && /a bundle as/.test(prompt) && ++whole) return { outcome: 'failed', note: 'n', commit: '', tree: '', skipped: '' };
+    if (label.startsWith('finish:') && !lane) open.delete(label.slice(7));
+    if (label.startsWith('land:')) { open.delete('TA-0004'); return { items: [{ id: 'TA-0004', outcome: 'committed', commit: 'm4', note: '' }, { id: 'TA-0002', outcome: 'conflict', commit: '', note: 'c' }], added: [], outside: [], note: '', skipped: '' }; }
+    return healthy(label);
+  });
+  const builds = l.calls.filter((c) => c.label.startsWith('build:'));
+  assert.deepEqual(builds.map((c) => c.label.slice(6)), ['TA-0004', 'TA-0002', 'TA-0001', 'TA-0002', 'TA-0002', 'TA-0003']);
+  assert.doesNotMatch(l.prompt('pair:TA-0004'), /entry TA-0003 /, 'a group is offered once, by its first entry');
+  assert.equal(l.labels.filter((x) => x.startsWith('land:')).length, 1, 'neither of its entries goes beside another again');
+  assert.match(builds[3].prompt, /Do not build it again/, 'the whole is told of its finished commit');
+  assert.ok(builds.slice(4).every((c) => !/Do not build it again/.test(c.prompt)));
+});
+
+test('a bundle has no last attempt, though its first entry had one by itself before', async () => {
+  const open = new Set(['TA-0001', 'TA-0002', 'TA-0003']);
+  const l = await bundle(open, (label) => { if (label.startsWith('finish:')) open.clear(); }, { attempts: { 'TA-0001': 1 } });
+  assert.match(l.prompt('build:TA-0001'), /attempt 1 of 2/);
+  assert.doesNotMatch(l.prompt('build:TA-0001'), /being the last attempt/);
+});
+
 test('a bundle that three launches died on is worked apart', async () => {
   const open = new Set(['TA-0001', 'TA-0002', 'TA-0003']);
   const l = await bundle(open, (label) => { if (label.startsWith('finish:')) open.delete(label.slice(7)); }, { deaths: { 'TA-0001': 3 } });
