@@ -616,9 +616,10 @@ else
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Import-as-version failed for chapter {ChapterId}", _chapterId);
-            _viewModel.ShowServerError(ex);
-            _importRefusal = _viewModel.ServerValidationErrors;
+            bool another = _importedDraft is not null && !ReferenceEquals(_importedDraft, draft); // on offer by now, whose Cancel is not about this one
+            _viewModel.ShowServerError(ex, $"{(another ? "The text imported before the one now on offer" : "The imported text")} {ExceptionPresenter.WasNot(ex, "added")} as a new version. "
+                + Logger.UserMessageFor(ex, "Import-as-version failed for chapter {ChapterId}", _chapterId));
+            if (!another) _importRefusal = _viewModel.ServerValidationErrors;
         }
         finally
         {

@@ -135,13 +135,15 @@ text is cleared whenever the dialog opens.
 while its save is on its way, a backdrop click included (`ConfirmDialog`, `StoryDeleteDialog`, `ComposeConversationModal`;
 the closing handler asks `Busy` itself, since `disabled` reaches a circuit's browser a round trip late, and
 a form that first reads its editor is busy from the press, as `MessageComposer.IsSending` says), or the
-answer asks whether what it was saved from is still what is open: by its key where each has one
-(`FanonAxisPage`), by a count of openings and closings where the same one can be opened again
-(`ReportDialog`, `TagDirectoryPage`). If it is not, the answer leaves the one open by then alone and gives a
+answer asks whether what it was saved from is still what is open, by a count of openings and closings, since the
+same one can be opened again (`ReportDialog`, `TagDirectoryPage`). If it is not, the answer leaves the one open by then alone and gives a
 refusal, naming what was not saved, to a `NoticeDialog` beside it, outside whatever closes, which logs it once
 the page has been left. The text that went with what was closed goes to the notice too, which gives it back to
 copy (`DEFAULTS.md` DF-0032). An inline panel follows the same rule (`ModSubmissionsPage` keeps its one panel where
-it is). `ClosedDialogTests` of the unit tests finds a `Modal` that does neither, not a panel.
+it is while its save is on its way), also where the refusal itself closes it, its row or its page's subject being gone
+(`GroupFolderManagementPage`, `ModUsersPage`), and one that goes because a reload finds its row gone gives its text back
+as well (DF-0039; `SavedTagSelectionLoadFlyoutInner`). `ClosedDialogTests` of the unit
+tests finds a `Modal` that does neither, not a panel; a new panel joins `GivenBackTextTests` of the component tests.
 
 **An editor closes once its save is accepted, never before,** so a refused save leaves what was typed for it:
 `RefusedTextTests` of the unit tests finds a handler that closes or empties one on the way. `ConfirmDialog`

@@ -384,7 +384,7 @@ private async Task LoadDataAsync()
 - **A write's answer asks whether what was written to is still shown**: capture the route's id, or the open
   editor's, and everything typed, before the first await; after it change the page, leave it, or close the
   editor only when the id is still the one shown. A refusal that comes once its dialog or panel is closed is
-  told (`ModReportsPage`'s queue, or a `NoticeDialog`: `layer3.5-structure.md` "Container Composite"); once the
+  told in a `NoticeDialog`, which gives back what was typed there (`layer3.5-structure.md` "Container Composite"); once the
   page shows something else and has no place for it, log it (`LogUnshown`, which logs
   a typed refusal too, since no one is shown it) in a first `catch (Exception ex) when (…)` clause. The busy
   flag is reset by the move and cleared by a write only for its own entity.

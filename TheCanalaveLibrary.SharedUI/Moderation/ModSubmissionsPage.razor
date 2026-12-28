@@ -54,8 +54,8 @@
         </button>
     </nav>
 
-    @* Queue-level feedback, on either tab, for an approve failure (a reject panel's error slot shows
-       only while it is open on that row) and for a row handled elsewhere. *@
+    @* Queue-level feedback, on either tab, for an approve failure: a rejection's shows in its panel, or in a
+       notice once that has closed. *@
     @{
         (string? Message, bool IsSessionExpired) actionError = _actionErrors.GetValueOrDefault(_tab);
     }
@@ -229,6 +229,8 @@
             </section>
         </div>
     }
+
+    <NoticeDialog @ref="_notice" Title="Rejection" />
 </div>
 
 @code {
@@ -311,19 +313,57 @@
     private async Task<Action> ReadSubmissionsAsync()
     {
         StorySubmissionQueueItemDto[] submissions = await ModerationService.GetPendingSubmissionsAsync();
-        return () => Submissions = submissions;
+        return () =>
+        {
+            if (!submissions.Any(s => s.StoryId == _storyReject.RejectingId)) GiveBackReason(_storyReject, StoryToReject);
+            Submissions = submissions;
+        };
     }
 
     private async Task<Action> ReadAccountsAsync()
     {
         PendingAccountVerificationDto[] accounts = [.. await ExternalVerificationService.GetPendingAccountVerificationsAsync()];
-        return () => PendingAccounts = accounts;
+        return () =>
+        {
+            if (!accounts.Any(a => a.UserExternalIdentityId == _accountReject.RejectingId)) GiveBackReason(_accountReject, AccountToReject);
+            PendingAccounts = accounts;
+        };
     }
 
     private async Task<Action> ReadLinksAsync()
     {
         PendingLinkVerificationDto[] links = [.. await ExternalVerificationService.GetPendingLinkVerificationsAsync()];
-        return () => PendingLinks = links;
+        return () =>
+        {
+            if (!links.Any(l => l.StoryExternalLinkId == _linkReject.RejectingId)) GiveBackReason(_linkReject, LinkToReject);
+            PendingLinks = links;
+        };
+    }
+
+    // ── What is typed in a reject panel that goes ─────────────────────────────────
+
+    private NoticeDialog _notice = null!;
+
+    // What each open panel is about, for a notice to name.
+    private string StoryToReject => $"\"{Submissions?.FirstOrDefault(s => s.StoryId == _storyReject.RejectingId)?.Title}\"";
+    private string AccountToReject => $"The {_accountToReject?.PlatformName} account of {_accountToReject?.UserName}";
+    private string LinkToReject => PendingLinks?.FirstOrDefault(l => l.StoryExternalLinkId == _linkReject.RejectingId) is { } link
+        ? $"The {link.PlatformName} link of \"{link.StoryTitle}\"" : "";
+
+    // The panel goes with its row, or since its row is no longer what the reason was typed about.
+    private void GiveBackReason(RejectReasonState reject, string what)
+    {
+        if (!string.IsNullOrWhiteSpace(reject.Reason))
+            _notice.Show($"{what} is no longer waiting here, or has changed. Your reason for rejecting it was not sent.", isSessionExpired: false, text: reject.Reason);
+        reject.Cancel();
+    }
+
+    // Already handled elsewhere, deleted by its author, or changed by the member, the reason being about it as it was: the
+    // panel closes, and a notice says what was not rejected and gives the reason back.
+    private void ShowRejectRefusal(RejectReasonState reject, string what, Exception ex)
+    {
+        _notice.Show($"{what} was not rejected. {ExceptionPresenter.GetUserMessage(ex)}", isSessionExpired: false, text: reject.Reason);
+        reject.Cancel();
     }
 
     /// <summary>What a queue says over its rows, that they are out of date, or in the place of rows it does not
@@ -359,6 +399,7 @@
         try
         {
             await ModerationService.ApproveStoryAsync(storyId);
+            if (_storyReject.RejectingId == storyId) _storyReject.Cancel(); // given up for the approval
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
@@ -390,10 +431,7 @@
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            // Already handled elsewhere, or deleted by its author — the row is gone after the reload, so
-            // the message moves to the queue-level slot (the reject panel closes with its row).
-            _storyReject.Cancel();
-            _actionErrors[SubmissionTab.Stories] = (ExceptionPresenter.GetUserMessage(ex), false);
+            ShowRejectRefusal(_storyReject, StoryToReject, ex);
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync, refused: true);
         }
         catch (Exception ex)
@@ -422,13 +460,14 @@
         try
         {
             await ExternalVerificationService.ApproveAccountVerificationAsync(shown.UserExternalIdentityId, Reviewed(shown));
+            if (_accountReject.RejectingId == shown.UserExternalIdentityId) _accountReject.Cancel();
             await AccountsLoader.ReloadAsync(ReadAccountsAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
             // Already handled elsewhere, or changed by the member: show why, and reload so the row goes or is as it is now.
             // A reason typed in this row's reject panel was about the account as it was.
-            if (_accountReject.RejectingId == shown.UserExternalIdentityId) _accountReject.Cancel();
+            if (_accountReject.RejectingId == shown.UserExternalIdentityId) GiveBackReason(_accountReject, AccountToReject);
             _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
             await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
         }
@@ -455,10 +494,7 @@
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
-            // Already handled elsewhere, the panel closing with its row, or changed by the member, the reason being about
-            // the account as it was: the message moves to the queue-level slot.
-            _accountReject.Cancel();
-            _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
+            ShowRejectRefusal(_accountReject, AccountToReject, ex);
             await AccountsLoader.ReloadAsync(ReadAccountsAsync, refused: true);
         }
         catch (Exception ex)
@@ -479,6 +515,7 @@
         try
         {
             await ExternalVerificationService.ApproveLinkVerificationAsync(storyExternalLinkId);
+            if (_linkReject.RejectingId == storyExternalLinkId) _linkReject.Cancel();
             await LinksLoader.ReloadAsync(ReadLinksAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
@@ -508,8 +545,7 @@
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
         {
-            _linkReject.Cancel();
-            _actionErrors[SubmissionTab.Imports] = (ExceptionPresenter.GetUserMessage(ex), false);
+            ShowRejectRefusal(_linkReject, LinkToReject, ex);
             await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
         }
         catch (Exception ex)

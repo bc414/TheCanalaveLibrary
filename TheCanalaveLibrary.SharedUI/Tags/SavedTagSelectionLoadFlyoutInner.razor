@@ -235,7 +235,7 @@
     {
         _open = false;
         _menuOpenId = null;
-        _renamingId = null;
+        CloseRename();
         _confirmDeleteId = null;
         _pendingOverwrite = null;
     }
@@ -263,28 +263,43 @@
     private async Task<Action> ReadSelectionsAsync()
     {
         List<SavedTagSelectionSummaryDto> selections = await ReadService.GetMySelectionsAsync(_sort);
-        return () => (_selections, _loadError, _loadErrorIsSessionExpired) = (selections, null, false);
+        return () =>
+        {
+            (_selections, _loadError, _loadErrorIsSessionExpired) = (selections, null, false);
+            if (_renamingId is int id && !selections.Exists(s => s.Id == id)) GiveBackRename();
+        };
+    }
+
+    // The box goes with its row. What is on its way is given back by its own refusal.
+    private void GiveBackRename()
+    {
+        if (RenameTyped is { } typed && _sentRename != (_renames, typed))
+            _notice.Show("The saved tag selection you were renaming is no longer here.", isSessionExpired: false, text: typed);
+        CloseRename();
     }
 
     // A row's refusal shows here in the flyout, never through the page's error boundary. Another tab may have
     // deleted the selection: its rename box closes, and the reload drops its row. Close, a backdrop click and an Apply
     // answered first can close the flyout before the answer, and opening it clears what it says.
-    private async Task ShowRowErrorAsync(Exception ex, string operation, int selectionId)
+    private async Task ShowRowErrorAsync(Exception ex, string operation, int selectionId, (int Box, string? Typed)? rename = null)
     {
         Logger.LogUnexpected(ex, "{Operation} (selection {SelectionId}) failed unexpectedly", operation, selectionId);
-        if (!_open)
+        bool isGone = ex is KeyNotFoundException;
+        if (!_open || rename is { } sent && (isGone || sent.Box != _renames))
         {
             string name = _selections.Find(s => s.Id == selectionId) is { } row ? $" for \"{row.Nickname}\"" : "";
-            _notice.Show($"{operation} did not go through{name}. {ExceptionPresenter.GetUserMessage(ex)}", ex is SessionExpiredException);
-            return;
+            _notice.Show($"{operation} did not go through{name}. {ExceptionPresenter.GetUserMessage(ex)}", ex is SessionExpiredException, text: rename?.Typed);
+            if (!_open) return;
         }
+        else
+        {
+            _errors = [.. ExceptionPresenter.GetUserMessages(ex)];
+            _errorsIsSessionExpired = ex is SessionExpiredException;
+            _refused = (operation, selectionId);
+        }
+        if (!isGone) return;
 
-        _errors = [.. ExceptionPresenter.GetUserMessages(ex)];
-        _errorsIsSessionExpired = ex is SessionExpiredException;
-        _refused = (operation, selectionId);
-        if (ex is not KeyNotFoundException) return;
-
-        CloseRename(selectionId);
+        if (_renamingId == selectionId) GiveBackRename();
         await Loader.ReloadAsync(ReadSelectionsAsync, refused: true);
     }
 
@@ -367,7 +382,7 @@
     private void CancelRename()
     {
         ClearRefusedRename(_renamingId);
-        _renamingId = null;
+        CloseRename();
     }
 
     private void ClearRefusedRename(int? id)
@@ -378,19 +393,38 @@
     // Another row's box may have been opened by the time this row's save is answered.
     private void CloseRename(int id)
     {
-        if (_renamingId == id) _renamingId = null;
+        if (_renamingId == id) CloseRename();
     }
+
+    private void CloseRename()
+    {
+        _renames++;
+        _renamingId = null;
+    }
+
+    // Counts the box's openings and closings: a refusal goes to the box its text was sent from, never to one opened since.
+    private int _renames;
+    private (int Box, string? Typed)? _sentRename; // on its way, from the box opened last
+
+    // What the member has typed in the box, to give back once it has gone.
+    private string? RenameTyped =>
+        string.Join('\n', new[] { _renameNicknameTyped ? _renameNickname : "", _renameDescriptionTyped ? _renameDescription : "" }
+            .Where(t => !string.IsNullOrWhiteSpace(t))) is { Length: > 0 } typed ? typed : null;
 
     private async Task SaveRenameAsync(int id)
     {
+        if (_inFlight.Contains((RenameOperation, id))) return;
         (string, string) sent = (_renameNickname, _renameDescription);
+        (int Box, string? Typed) rename = (_renames, RenameTyped);
+        _sentRename = rename;
         // What was typed, not what differs from the row, which another tab may have renamed since.
         await UpdateAsync(id, new(
             Nickname: _renameNicknameTyped ? _renameNickname : null,
             Description: _renameDescriptionTyped ? _renameDescription : null), RenameOperation, () =>
         {
             if ((_renameNickname, _renameDescription) == sent) CloseRename(id); // more typed since is still to be saved
-        });
+        }, rename);
+        if (_sentRename == rename) _sentRename = null;
     }
 
     private void BeginOverwrite(SavedTagSelectionSummaryDto row)
@@ -435,7 +469,8 @@
 
     // A row action names only what it changes: another can be clicked before this one is answered, and
     // whatever else it sent would undo it.
-    private async Task UpdateAsync(int id, SavedTagSelectionUpdate update, string operation, Action? accepted = null)
+    private async Task UpdateAsync(int id, SavedTagSelectionUpdate update, string operation, Action? accepted = null,
+        (int Box, string? Typed)? rename = null)
     {
         if (!_inFlight.Add((operation, id))) return;
         ClearRefusal();
@@ -445,7 +480,7 @@
         }
         catch (Exception ex)
         {
-            await ShowRowErrorAsync(ex, operation, id);
+            await ShowRowErrorAsync(ex, operation, id, rename);
             return;
         }
         finally

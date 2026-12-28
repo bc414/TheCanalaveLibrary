@@ -124,7 +124,7 @@ public class GroupAdminRescuePanelTests : BunitContext
         IRenderedComponent<GroupAdminRescuePanel> cut = Render<GroupAdminRescuePanel>(p => p
             .Add(c => c.GroupId, GroupId)
             .Add(c => c.OnAssigned, (string name) => _assigned.Add(name))
-            .Add(c => c.OnStale, (string message) => stale.Add(message)));
+            .Add(c => c.OnStale, ((GroupAdminRescuePanel Panel, Exception Refusal) r) => stale.Add(ExceptionPresenter.GetUserMessage(r.Refusal))));
 
         cut.Find("select").Change("21");
         cut.Find("textarea").Input("Requested");

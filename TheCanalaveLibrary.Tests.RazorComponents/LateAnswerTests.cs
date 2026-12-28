@@ -496,7 +496,7 @@ public class LateAnswerTests
         IElement notes = cut.Find("#action-notes");
         notes.GetAttribute("value").Should().Be("typed for the second");
         notes.ParentElement!.ParentElement!.TextContent.Should().NotContain(new SessionExpiredException().Message, "it is not this report's");
-        cut.Markup.Contains(new SessionExpiredException().Message).Should().Be(refused, "a refusal shows over the queue");
+        cut.Markup.Contains(new SessionExpiredException().Message).Should().Be(refused, "a refusal is told in a notice");
     }
 
     // The report has left the queue that the Show resolved box brings, and is still in the one the refusal reads again.

@@ -1524,6 +1524,26 @@ public class StoryEditorPageTests : BunitContext
         PreviewRows(cut).Should().Equal("1. Two", "2. Three", "3. One");
     }
 
+    [Theory]
+    [InlineData(true)] // the arc was deleted in another tab
+    [InlineData(false)] // the chapters were renumbered there, so every unsaved row goes
+    public void AnArcsSave_WhoseRefusalTakesItsRowAway_SaysWhatWasNotSaved(bool deleted)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two")];
+        _arcs = [new StoryArcDto(5, "Book", 1, 1)];
+        IRenderedComponent<StoryArcManagerPanel> arcs = RenderEditor(StoryStatusEnum.InProgress).FindComponent<StoryArcManagerPanel>();
+        ArcTitles(arcs)[0].Input("Book, renamed");
+        if (deleted) _arcs = [];
+        else _chapters = [Chapter(12, 1, "Two"), Chapter(11, 2, "One")];
+        _arcRefusal = deleted ? new KeyNotFoundException() : new StoryArcValidationException(["The chapters were renumbered."]);
+
+        arcs.FindButton("Save").Click();
+
+        ArcTitles(arcs).Select(t => t.GetAttribute("value")).Should().Equal(deleted ? [] : ["Book"]);
+        arcs.Find("[role=alert]").TextContent.Should().Contain("The arc \"Book, renamed\", chapters 1 to 1, was not saved.")
+            .And.Contain(ExceptionPresenter.GetUserMessage(_arcRefusal));
+    }
+
     [Fact]
     public async Task AnImport_AfterAnotherTabRenumbered_ReloadsTheArcsToo()
     {

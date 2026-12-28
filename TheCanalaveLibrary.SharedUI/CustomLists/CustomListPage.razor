@@ -150,6 +150,8 @@ else
     </div>
 }
 
+<NoticeDialog @ref="_notice" Title="List" />
+
 @code {
     [Parameter] public int ListId { get; set; }
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
@@ -195,6 +197,10 @@ else
 
     private bool _renaming;
     private string _renameValue = "";
+    // Counts the box's openings and closings: Cancel and Rename stay open to a click while a name is being saved, so its
+    // refusal may come once the box is closed, or open with another name.
+    private int _renames;
+    private NoticeDialog _notice = null!; // a refused rename's, once its box has gone
     private bool _confirmingDelete;
 
     private bool _initialized;
@@ -217,7 +223,7 @@ else
         if (!_initialized || ListId == _loadedListId) return;
         _sort = CustomListSortEnum.DateAddedDesc;
         _page = 1;
-        _renaming = false;
+        CancelRename();
         _confirmingDelete = false;
         _cloned = false;
         _errors = null;
@@ -323,14 +329,14 @@ else
 
     private void CancelRename()
     {
+        _renames++;
         _renaming = false;
         if (_refused == "rename") (_errors, _errorsIsSessionExpired) = (null, false);
     }
 
     private async Task SaveRenameAsync()
     {
-        int listId = ListId;
-        string name = _renameValue;
+        (int listId, int rename, string name) = (ListId, _renames, _renameValue);
         if (!_inFlight.Add((listId, "rename"))) return;
         _errors = null;
         _errorsIsSessionExpired = false;
@@ -345,9 +351,16 @@ else
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex)
         {
-            ShowFailure(ex, "Renaming list {ListId} failed unexpectedly", listId);
-            _refused = "rename";
-            await ReloadAfterRefusalAsync(ex);
+            await ReloadAfterRefusalAsync(ex); // first, since the box goes with a list that is gone
+            if (listId != ListId) LogLeftBehind(ex, listId);
+            else if (rename != _renames || Detail is null || _goneBehindMenu)
+                _notice.Show($"The list's new name was not saved. {Logger.UserMessageFor(ex, "Renaming list {ListId} failed unexpectedly", listId)}",
+                    ex is SessionExpiredException, text: name);
+            else
+            {
+                ShowFailure(ex, "Renaming list {ListId} failed unexpectedly", listId);
+                _refused = "rename";
+            }
         }
         finally { _inFlight.Remove((listId, "rename")); }
     }

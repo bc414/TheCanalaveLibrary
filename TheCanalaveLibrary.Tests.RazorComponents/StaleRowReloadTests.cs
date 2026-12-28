@@ -149,6 +149,7 @@ public class StaleRowReloadTests : BunitContext
         if (action == "Delete") await cut.FindComponent<ConfirmDialog>().FindAll("button")[1].ClickAsync(new());
 
         AssertShown(cut, clone ? Refused : Gone, reloadFails);
+        if (action == "Rename") await ClickAsync(cut, "Close"); // the notice that gives the name back
         notFound.Should().BeFalse("it would take the refusal away");
         cut.FindAll("h1").Should().HaveCount(gone && !reloadFails ? 0 : 1);
         if (gone && !reloadFails) cut.FindAll("button, select, input").Should().BeEmpty("nothing is offered on a list that is gone");

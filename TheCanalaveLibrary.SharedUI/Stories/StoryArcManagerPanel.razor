@@ -264,6 +264,9 @@
         catch (Exception ex)
         {
             await ShowErrorAsync(ex, "Saving", row.StoryArcId);
+            // The reload has taken the row away, and what was typed in it.
+            if (row.IsUnsaved && !_rows.Contains(row))
+                _errorMessages = [$"The arc \"{row.Title}\", chapters {row.Start} to {row.End}, was not saved.", .. _errorMessages];
         }
         finally
         {

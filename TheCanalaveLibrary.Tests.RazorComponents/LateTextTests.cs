@@ -522,6 +522,26 @@ public class LateTextTests
         cut.FindAll("[role=dialog] p").Select(p => p.TextContent).Where(p => p == "Typed").Should().HaveCount(accepted ? 0 : 1);
     }
 
+    // The writer has one listed already, whose edit they open before the browser has handed the new one's text over.
+    [Fact]
+    public async Task ANewRecommendation_WhoseTextComesOnceAnEditWasOpened_IsGivenBack_AndNotSent()
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, _) = await OpenABoxAsync(desk, "Submit Recommendation");
+        AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved, own: true)(cut);
+        JSRuntimeInvocationHandler<string> text = TextOnItsWay(desk);
+        AsStillEnabled(cut);
+        cut.Find("[aria-label='Submit Recommendation']").Click();
+        Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId))(cut);
+
+        text.SetResult("<p>Typed</p>");
+
+        cut.WaitForAssertion(() => GivenBack(cut).Should().ContainSingle());
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain("Your recommendation was not submitted.");
+        desk.Calls.Should().NotContain(c => c.StartsWith("SubmitAsync"));
+        cut.FindComponent<RecommendationEditor>().Instance.SaveLabel.Should().Be("Save Changes");
+    }
+
     // A like refused since its recommendation is gone has the list read again.
     private static async Task ReadAgainAsync(AnswerDesk desk, IRenderedComponent<DynamicComponent> cut, List<RecommendationDto> read)
     {

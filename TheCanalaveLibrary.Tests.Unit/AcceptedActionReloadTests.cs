@@ -150,6 +150,7 @@ public class AcceptedActionReloadTests
         ["GroupFolderManagementPage.razor ShowGroup"] = "it changes only a rating the group no longer allows and a parent that is gone",
         ["GroupAdminRescuePanel.razor LoadMembersAsync"] = "it clears only a member who has left",
         ["ModUsersPage.razor ReadAccountAsync"] = "it picks a reason only with the first list of them",
+        ["ModUsersPage.razor CancelAutoApproveChange"] = "it closes only the form of an account that is gone, whose reason is given back",
         ["SeriesCreateEditPage.razor ReadStoriesAsync"] = "it clears only a story that can no longer be added",
         ["MyAcknowledgmentsPage.razor ReadPageAsync"] = "it clears only a story that is gone",
         ["MyStoryLineagesPage.razor ReadPageAsync"] = "it clears only a story that is gone",

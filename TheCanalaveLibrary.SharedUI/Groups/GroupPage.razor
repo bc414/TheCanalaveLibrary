@@ -124,7 +124,7 @@ else
 
             @* Owner ruling: an admin-less group waits for a site moderator. Affordance only —
                AssignGroupAdminAsync's guards are the control. A refusal reloads the group and keeps its
-               message here, where the panel was: the reload may hide the panel (error-handling.md). *@
+               message here, beside the panel, or in a notice where the reload hides it. *@
             @Alert(Place.Rescue, _rescueRefusal, isSessionExpired: false)
             @if (_viewerIsModerator && Group.AdminCount == 0)
             {
@@ -132,11 +132,13 @@ else
                    Its boundary goes too, so its members' read that fails after that never replaces the page. *@
                 int groupId = Group.GroupId;
                 <CanalaveErrorBoundary Label="group-rescue" Compact="true">
-                    <GroupAdminRescuePanel GroupId="@groupId"
+                    <GroupAdminRescuePanel @ref="_rescuePanel"
+                                           GroupId="@groupId"
                                            Group="@Group"
                                            OnAssigning="@(() => _rescueRefusal = null)"
                                            OnAssigned="@(name => HandleAdminAssignedAsync(name, groupId))"
-                                           OnStale="@(refusal => HandleRescueStaleAsync(refusal, groupId))" />
+                                           OnStale="@(r => HandleRescueStaleAsync(r.Panel, r.Refusal, groupId))"
+                                           OnFailedOnceGone="@(f => GiveBackRescueNotes(f.Panel, f.Failure, groupId))" />
                 </CanalaveErrorBoundary>
             }
         </div>
@@ -291,6 +293,8 @@ else
     </div>
 }
 
+<NoticeDialog @ref="_notice" Title="Group admin" />
+
 @code {
     [Parameter] public int GroupId { get; set; }
 
@@ -322,6 +326,8 @@ else
     // The rescue panel's last refusal ("moved under the panel"), shown after the reload it triggered. It goes with
     // Join and Leave's message beside it, when another assignment is sent, and once an admin is assigned.
     private string? _rescueRefusal;
+    private GroupAdminRescuePanel? _rescuePanel; // still the last one shown once it has gone
+    private NoticeDialog _notice = null!; // the rescue panel's, once it has gone with the notes typed in it
 
     // Inline refusals, each beside its controls (error-handling.md: a refusal is never a toast). The
     // message and its Sign-in flag are always set together (Present, the Clear* helpers).
@@ -510,6 +516,11 @@ else
             : _interactionStates;
         return () =>
         {
+            // Another moderator has given the group an admin, so the rescue panel goes. Notes on their way are given back by
+            // their own refusal.
+            if (_shownGroupId == groupId && Group?.AdminCount == 0 && group.AdminCount > 0
+                && _rescuePanel is { IsAssigning: false } rescue && !string.IsNullOrWhiteSpace(rescue.Notes))
+                _notice.Show("This group has been given an admin meanwhile.", isSessionExpired: false, text: rescue.Notes);
             _shownGroupId      = groupId;
             _acceptedAt        = null;
             _goneBehindMenu    = false;
@@ -545,14 +556,22 @@ else
 
     /// <summary>
     /// The rescue panel's refusal: the group moved under it (another moderator assigned an admin, or the
-    /// picked member left). Reload the group — the panel hides once it has an admin — and keep the message
-    /// where the panel was (error-handling.md, the child-panel case).
+    /// picked member left). Reload the group — the panel hides once it has an admin, and a notice then gives the
+    /// message and the notes typed there — and keep the message beside a panel that stays.
     /// </summary>
-    private async Task HandleRescueStaleAsync(string refusal, int groupId)
+    private async Task HandleRescueStaleAsync(GroupAdminRescuePanel panel, Exception refusal, int groupId)
     {
-        if (groupId != GroupId) return;
-        await ReloadAsync(Place.Rescue, refused: true);
-        if (groupId == GroupId) _rescueRefusal = refusal;
+        if (groupId == GroupId) await ReloadAsync(Place.Rescue, refused: true);
+        // Another panel stands here once the page was left and come back to.
+        if (groupId == GroupId && panel == _rescuePanel && Group?.AdminCount == 0) _rescueRefusal = ExceptionPresenter.GetUserMessage(refusal);
+        else GiveBackRescueNotes(panel, refusal, groupId);
+    }
+
+    private void GiveBackRescueNotes(GroupAdminRescuePanel panel, Exception ex, int groupId)
+    {
+        if (groupId != GroupId) LogLeftBehind(ex, "Assigning an admin");
+        else _notice.Show($"The admin {ExceptionPresenter.WasNot(ex, "assigned")}. {Logger.UserMessageFor(ex, "Assigning an admin to group {GroupId} failed unexpectedly", groupId)}",
+            ex is SessionExpiredException, text: panel.Notes);
     }
 
     // Joining, leaving, adding a story and filing one, while on their way, by the group they were asked in. A second press

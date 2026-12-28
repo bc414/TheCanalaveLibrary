@@ -149,15 +149,10 @@
                                     Notify @group.UnnotifiedAuthorCount new @(group.UnnotifiedAuthorCount == 1 ? "author" : "authors")
                                 </button>
                             }
-                            @* Outside the controls: the reload after a refusal may take away the button or the
-                               link panel it came from. *@
+                            @* Outside the controls: the reload after a refusal may take away the button it came from. *@
                             @if (_notifyGroupKey == groupKey)
                             {
                                 <ErrorAlert Message="@_notifyError" ShowSignIn="@_notifyErrorIsSessionExpired" />
-                            }
-                            @if (_linkingGroupKey == groupKey && group.LinkedTargetTag is not null)
-                            {
-                                <ErrorAlert Message="@_linkError" ShowSignIn="@_linkErrorIsSessionExpired" />
                             }
                         </Authorized>
                     </AuthorizeView>
@@ -213,6 +208,7 @@
     private string? _linkingGroupKey;
     private TagChipDto? _pickedTarget;
     private string _newTagName = "";
+    private int _linkPanels; // counts the panel's openings: opened again for one group, it is another, without the name typed in the first
     private string? _linkError;
     private bool _linkErrorIsSessionExpired;
     private NoticeDialog _notice = null!; // a refusal's, once its panel is closed, another group's is open or its row is gone
@@ -366,6 +362,7 @@
 
     private void OpenLinkPanel(string key)
     {
+        _linkPanels++;
         _linkingGroupKey = key;
         _pickedTarget = null;
         // Deliberately NOT pre-filled — see the create-path comment in the markup.
@@ -388,14 +385,14 @@
     {
         // The panel confirmed in: when the link answers, another group's may be open, or none after a move.
         if (_linkingGroupKey is not { } panel || !_inFlight.Add(panel)) return;
-        string axisSlug = AxisSlug;
+        (int opened, string axisSlug, string? newTagName) = (_linkPanels, AxisSlug, _pickedTarget is null ? _newTagName.Trim() : null);
         _linkError = null;
         _linkErrorIsSessionExpired = false;
         if (_notifyGroupKey == panel) _notifyGroupKey = null; // the unlinked group's leftover notify refusal
         try
         {
             await FanonWriteService.LinkGroupAsync(new FanonLinkCreateDto(group.Name, group.BaseTag.TagId,
-                _pickedTarget?.TagId, _pickedTarget is null ? _newTagName.Trim() : null));
+                _pickedTarget?.TagId, newTagName));
             if (_linkingGroupKey == panel) _linkingGroupKey = null;
             if (axisSlug == AxisSlug) await ReloadAfterActionAsync();
         }
@@ -408,8 +405,10 @@
             (string message, bool isSessionExpired) = ex is TagValidationException or KeyNotFoundException
                 ? await ReloadAfterRefusalAsync(ex)
                 : (Logger.UserMessageFor(ex, "Linking fanon group {Name} failed", group.Name), ex is SessionExpiredException);
-            if (_linkingGroupKey == panel && IsListed(group)) (_linkError, _linkErrorIsSessionExpired) = (message, isSessionExpired);
-            else _notice.Show($"\"{group.Name}\" {ExceptionPresenter.WasNot(ex, "linked")}. {message}", isSessionExpired);
+            // Linked by another moderator meanwhile, the row stays and its panel goes.
+            if (_linkingGroupKey == panel && opened == _linkPanels && Listed(group) is { LinkedTargetTag: null })
+                (_linkError, _linkErrorIsSessionExpired) = (message, isSessionExpired);
+            else _notice.Show($"\"{group.Name}\" {ExceptionPresenter.WasNot(ex, "linked")}. {message}", isSessionExpired, text: newTagName);
         }
         finally
         {
@@ -424,7 +423,7 @@
         _notifyError = null;
         _notifyErrorIsSessionExpired = false;
         string axisSlug = AxisSlug;
-        if (_linkingGroupKey == groupKey) _linkingGroupKey = null; // the linked group's leftover link refusal
+        if (_linkingGroupKey == groupKey) _linkingGroupKey = null; // left open when another moderator linked the group
         try
         {
             await FanonWriteService.NotifyNewAuthorsAsync(group.Name, group.BaseTag.TagId);
@@ -439,7 +438,7 @@
             (string message, bool isSessionExpired) = ex is KeyNotFoundException
                 ? await ReloadAfterRefusalAsync(ex)
                 : (Logger.UserMessageFor(ex, "Notify-new failed for fanon group {Name}", group.Name), ex is SessionExpiredException);
-            if (IsListed(group)) (_notifyGroupKey, _notifyError, _notifyErrorIsSessionExpired) = (groupKey, message, isSessionExpired);
+            if (Listed(group) is not null) (_notifyGroupKey, _notifyError, _notifyErrorIsSessionExpired) = (groupKey, message, isSessionExpired);
             else _notice.Show($"The new authors of \"{group.Name}\" were not notified. {message}", isSessionExpired);
         }
         finally
@@ -449,8 +448,8 @@
     }
 
     // A page turn, a search or a reload may have taken the group's row away, and the place for its refusal with it.
-    private bool IsListed(FanonGroupDto group) =>
-        Groups?.Exists(g => (g.BaseTag.TagId, g.Name) == (group.BaseTag.TagId, group.Name)) is true;
+    private FanonGroupDto? Listed(FanonGroupDto group) =>
+        Groups?.Find(g => (g.BaseTag.TagId, g.Name) == (group.BaseTag.TagId, group.Name));
 
     /// <summary>The reload after an accepted link or notification. Its failure is the list's, so it shows over the
     /// groups: the link panel has closed.</summary>

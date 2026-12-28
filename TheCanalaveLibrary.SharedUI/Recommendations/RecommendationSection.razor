@@ -138,6 +138,7 @@ else
             <RecommendationEditor SaveLabel="Submit Recommendation"
                                    Busy="@_busy"
                                    OnSave="html => HandleSubmitAsync(box, html)"
+                                   OnUnread="unread => ShowSaveRefusal(NotSubmitted, unread.Why, false, unread.Html, editorOpen: false)"
                                    OnCancel="HandleComposeCancel" />
         }
     </div>
@@ -337,10 +338,18 @@ else
     private RecommendationDto? Listed(int id) => Recs?.Find(r => r.RecommendationId == id);
 
     // ── Submit new ────────────────────────────────────────────────────────────────
+    private const string NotSubmitted = "Your recommendation was not submitted.";
+
     // `box` is that of the composer whose Submit was pressed: on a circuit its text comes a round trip later.
     private async Task HandleSubmitAsync(int box, string html)
     {
-        if (_busy || box != _boxes) return; // cancelled before the browser had given the text
+        if (box != _boxes)
+        {
+            // Not by its Cancel, after which the editor hands nothing on: the edit of the one they have listed was opened.
+            ShowSaveRefusal(NotSubmitted, "Something else was opened before its text had been read.", isSessionExpired: false, html, editorOpen: false);
+            return;
+        }
+        if (_busy) return;
         _busy = true;
         ClearErrors();
         try
@@ -353,7 +362,7 @@ else
         {
             await ReloadAfterRefusalAsync();
             if (_alreadyRecommended && box == _boxes) SetBox(composing: false, editing: null); // the refusal after it, which gives back what that takes away
-            ShowSaveRefusal("Your recommendation was not submitted.", ExceptionPresenter.GetUserMessage(ex),
+            ShowSaveRefusal(NotSubmitted, ExceptionPresenter.GetUserMessage(ex),
                 isSessionExpired: false, html, editorOpen: box == _boxes);
         }
         catch (Exception ex)

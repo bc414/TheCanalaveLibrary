@@ -232,6 +232,34 @@ public class LostBrowserCallTests : BunitContext
         desk.Calls.Should().NotContain(c => c.StartsWith("EditAsync"));
     }
 
+    // The writer has one listed already, whose edit they open while the press still waits for the text.
+    [Fact]
+    public async Task ANewRecommendation_WhoseTextIsLostOnTheWay_IsGivenBack_OnceAnEditWasOpened()
+    {
+        await using AnswerDesk desk = Desk();
+        _browser.Html = $"<p>{new string('a', RecommendationConstants.MinLength)}</p>";
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(RecommendationSection), new Route { ["StoryId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer });
+        await desk.SettleAsync();
+        Press("Recommend this story")(cut);
+        await EventuallyAsync(desk, () => !cut.Find("[aria-label='Submit Recommendation']").HasAttribute("disabled"));
+        AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved, own: true)(cut);
+        _browser.Lose("canalaveEditor.getHtml");
+        int asked = _browser.Calls("canalaveEditor.getHtml");
+        await cut.InvokeAsync(() => // in one turn, as above
+        {
+            cut.Find("[aria-label='Submit Recommendation']").Click();
+            Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId))(cut);
+        });
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveEditor.getHtml") > asked + 1);
+
+        _browser.Answer("canalaveEditor.getHtml");
+
+        await EventuallyAsync(desk, () => cut.FindAll("[role=dialog] [role=alert]").Count == 1);
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain("Your recommendation was not submitted.");
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain(_browser.Html);
+        desk.Calls.Should().NotContain(c => c.StartsWith("SubmitAsync"));
+    }
+
     private async Task<(IRenderedComponent<DynamicComponent> Cut, Action Leave)> OpenABoxAsync(AnswerDesk desk, string button)
     {
         Route conversation(int id) => new() { ["ConversationId"] = id };

@@ -95,6 +95,9 @@
     // InteractiveAuto handoff even though the value differs per instance (WU-A11y, 2026-07-31).
     private readonly string _uid = Guid.NewGuid().ToString("N")[..8];
 
+    /// <summary>The reason as typed, for a host whose reload takes the panel away.</summary>
+    public string? Reason => _reason;
+
     private string? _reason;
     private DateTime? _suspendUntil;
     private string? _localError;

@@ -120,6 +120,8 @@
                 </p>
             </ConfirmDialog>
         }
+
+        <NoticeDialog @ref="_notice" Title="Folder" />
     </Authorized>
     @* No <NotAuthorized> branch: page-level [Authorize] means the router renders the denial
        (SignInRequired via Routes.razor) — an inline branch here is unreachable dead code
@@ -142,6 +144,7 @@
     private bool _busy;
     private List<string> _errors = [];
     private bool _errorsIsSessionExpired;
+    private NoticeDialog _notice = null!; // a refusal's that takes away the box the name was typed in
 
     // Create-form state — transient, never persisted.
     private string _newName = string.Empty;
@@ -296,17 +299,30 @@
         {
             _errors.AddRange(ex.Errors);
             await Loader.ReloadAsync(ReadFoldersAsync, refused: true); // the group may allow a lower rating than when it was read
+            GiveBackNewFolder(load);
         }
-        catch (UnauthorizedAccessException) { _forbidden = true; }
+        catch (UnauthorizedAccessException)
+        {
+            _forbidden = true;
+            GiveBackNewFolder(load);
+        }
         catch (KeyNotFoundException)
         {
             // The chosen parent was deleted (another admin or tab) after this page loaded.
             _errors.Add("That parent folder no longer exists.");
             if (_newParentFolderId == parentId) _newParentFolderId = null;
             await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
+            GiveBackNewFolder(load);
         }
         catch (Exception ex) { ShowFailure(ex, "Creating a folder"); }
         finally { if (load == _loads) _busy = false; }
+    }
+
+    // A refusal takes the form away where the group is gone, or the viewer's say over it: the page then gives the reason.
+    private void GiveBackNewFolder(int load)
+    {
+        if (load == _loads && (_forbidden || Group is null))
+            _notice.Show("The new folder was not created.", isSessionExpired: false, text: _newName);
     }
 
     // A write whose page has moved on to another group has nowhere left to show its refusal.
@@ -365,10 +381,14 @@
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Renaming a folder"); }
         catch (GroupValidationException ex) { _renameErrors = ex.Errors; }
-        catch (UnauthorizedAccessException) { _forbidden = true; }
+        catch (UnauthorizedAccessException)
+        {
+            _forbidden = true;
+            _notice.Show("The folder's new name was not saved.", isSessionExpired: false, text: _editName);
+        }
         catch (KeyNotFoundException)
         {
-            _errors.Add("That folder no longer exists.");
+            _notice.Show("The folder's new name was not saved. That folder no longer exists.", isSessionExpired: false, text: _editName);
             _editingFolderId = null;
             await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
         }

@@ -119,7 +119,7 @@
         catch (Exception ex) when (open != _opens)
         {
             _notice.Show($"\"{input.Nickname}\" {ExceptionPresenter.WasNot(ex, "saved")}. {Logger.UserMessageFor(ex, "Saving the current tag selection failed unexpectedly")}",
-                ex is SessionExpiredException);
+                ex is SessionExpiredException, text: input.Description);
         }
         catch (Exception ex)
         {

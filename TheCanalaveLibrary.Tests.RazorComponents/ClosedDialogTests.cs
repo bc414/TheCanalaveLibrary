@@ -26,10 +26,10 @@ public class ClosedDialogTests
     /// <param name="About">What the notice names.</param>
     /// <param name="Field">The field typed in, found by its css.</param>
     /// <param name="Type">Types a text in that field.</param>
-    /// <param name="GivesBack">The notice has that text, to copy.</param>
+    /// <param name="GivesBack">What the notice gives back, to copy, once `First` has been typed.</param>
     public sealed record Case(Type Component, Route Parameters, string Write, string About, string Field,
         Action<IRenderedComponent<DynamicComponent>> Open, Action<IRenderedComponent<DynamicComponent>, string> Type,
-        Action<IRenderedComponent<DynamicComponent>> Save, Action<IRenderedComponent<DynamicComponent>>? OpenAnother = null, bool GivesBack = false)
+        Action<IRenderedComponent<DynamicComponent>> Save, Action<IRenderedComponent<DynamicComponent>>? OpenAnother = null, string GivesBack = "First")
     {
         public override string ToString() => $"{Component.Name} {Write}";
     }
@@ -43,18 +43,23 @@ public class ClosedDialogTests
         return
         [
             new(typeof(SavedTagSelectionSaveDialog), new() { ["IncludedTagIds"] = new[] { 1 } }, "CreateAsync", "\"First\" was not saved.",
-                "#stsd-nickname", Press("Save current…"), (cut, text) => cut.Find("#stsd-nickname").Input(text), Press("Save")),
-            new(typeof(TagDirectoryPage), [], "CreateTagAsync", "\"First\" was not saved.", "#tag-name", Press("+ New Tag"), change("#tag-name"), submit),
+                "#stsd-nickname", Press("Save current…"), (cut, text) =>
+                {
+                    cut.Find("#stsd-nickname").Input(text);
+                    cut.Find("#stsd-description").Input(text);
+                }, Press("Save")),
+            new(typeof(TagDirectoryPage), [], "CreateTagAsync", "\"First\" was not saved.", "#tag-name", Press("+ New Tag"), change("#tag-name"), submit,
+                GivesBack: "Tag Name: First\nTag Type: Character"),
             new(typeof(TagDirectoryPage), [], "UpdateTagAsync", "\"TagName", "#tag-name", Click("[title^='Edit ']"), change("#tag-name"), submit,
-                Press("+ New Tag")),
+                Press("+ New Tag"), GivesBack: "Tag Name: First"),
             new(typeof(ReportDialog), [], "SubmitReportAsync", "Your earlier report was not sent.", "#report-notes",
                 Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, 6)), (cut, text) =>
                 {
                     cut.Find("#report-reason").Change(cut.FindAll("#report-reason option")[1].GetAttribute("value"));
                     cut.Find("#report-notes").Change(text);
-                }, Press("Submit Report"), Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, 7)), GivesBack: true),
+                }, Press("Submit Report"), Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, 7))),
             new(typeof(ModUsersPage), user, "ApplyAccountActionToUserAsync", "Your earlier action on \"Username", "textarea",
-                Press("Warn"), change("textarea"), Press("Confirm"), Press("Ban"), GivesBack: true),
+                Press("Warn"), change("textarea"), Press("Confirm"), Press("Ban")),
             new(typeof(FanonAxisPage), new() { ["AxisSlug"] = "characters" }, "LinkGroupAsync", "was not linked.", "[placeholder='New tag name']",
                 OpenLinkPanel, change("[placeholder='New tag name']"), Press("Create “First” and notify"), PressNth("Link to tag…", 1)),
         ];
@@ -130,9 +135,9 @@ public class ClosedDialogTests
             IRenderedComponent<NoticeDialog> notice = cut.FindComponent<NoticeDialog>();
             notice.Find("[role=alert]").TextContent.Should().Contain(c.About).And.Contain(refusal.Message);
             notice.SignInLinks().Should().Be(1);
-            if (c.GivesBack) notice.FindAll("p").Should().Contain(p => p.TextContent == "First");
+            notice.FindAll("p").Should().Contain(p => p.TextContent == c.GivesBack);
             notice.Find("[role=dialog]").ParentElement!.Click();
-            notice.FindAll("[role=alert]").Should().HaveCount(c.GivesBack ? 1 : 0, "a click beside it does not throw a text away");
+            notice.FindAll("[role=alert]").Should().ContainSingle("a click beside it does not throw a text away");
         }
     }
 
@@ -186,6 +191,8 @@ public class ClosedDialogTests
             cut.FindAll("li").Should().BeEmpty("it stays closed");
             string alert = cut.Find("[role=dialog] [role=alert]").TextContent;
             alert.Should().Contain(operation).And.Contain($"\"{nickname}\"").And.Contain(Refused);
+            cut.Find("[role=dialog]").ParentElement!.Click();
+            cut.FindAll("[role=alert]").Should().BeEmpty("nothing was typed, so a click beside the notice closes it");
         }
     }
 

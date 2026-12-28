@@ -197,6 +197,8 @@
             </div>
         </div>
     }
+
+    <NoticeDialog @ref="_notice" Title="Report action" />
 </div>
 
 @code {
@@ -220,7 +222,11 @@
     private readonly HashSet<long> _claimsInFlight = [];
     private string? _actionError;
     private bool _actionErrorIsSessionExpired;
-    private string? _queueError; // a refusal whose report has no panel open: no reload takes it away
+    private NoticeDialog _notice = null!; // a refused action's, once its panel has gone
+    // Counts what a click can open or close while an action is sent, a report's panel by Act or Cancel and the account
+    // action's by its Cancel: the panel open at the answer may be another one.
+    private int _panels;
+    private string? _queueError; // a refused claim's: no reload takes it away
     private bool _queueErrorIsSessionExpired;
     private IReadOnlyList<string> _readError = []; // the Show resolved box's failed read, which the next read takes away
     private bool _readErrorIsSessionExpired;
@@ -262,23 +268,30 @@
     }
 
     /// <summary>The reload after a refused action, since another moderator may have resolved the report first. The
-    /// refusal stays in the panel while its report is still open; once it is not, the panel closes and the
-    /// refusal shows over the queue.</summary>
-    private async Task ReloadAfterRefusalAsync(long reportId, Exception refusal)
+    /// refusal stays in the panel while its report is still open; once it is not, the report's panel closes, also one
+    /// opened anew meanwhile, and a notice gives the refusal.</summary>
+    private async Task ReloadAfterRefusalAsync(ReportQueueItemDto report, int panel, Exception refusal, string? typed)
     {
         await Loader.ReloadAsync(ReadQueueAsync, refused: true);
-        if (Reports?.Any(r => r.ReportId == reportId && r.Status is ReportStatusEnum.Open or ReportStatusEnum.UnderReview) != true)
-            CloseActionPanelOf(reportId);
-        ShowRefusal(reportId, ExceptionPresenter.GetUserMessage(refusal), isSessionExpired: false);
+        if (_activeReport?.ReportId == report.ReportId
+            && Reports?.Any(r => r.ReportId == report.ReportId && r.Status is ReportStatusEnum.Open or ReportStatusEnum.UnderReview) != true)
+        {
+            // Notes typed before the account action's panel took their place, or in the panel opened anew.
+            if (typed != _actionNotes) typed = $"{typed}\n\n{_actionNotes}".Trim();
+            CloseActionPanel();
+        }
+        ShowRefusal(report, panel, refusal, ExceptionPresenter.GetUserMessage(refusal), typed);
     }
 
-    // In its report's panel, or over the queue once that panel is gone: closed, or open for another report.
-    private void ShowRefusal(long reportId, string message, bool isSessionExpired)
+    // In the panel it was sent from, or, once that has gone, in a notice that says what was not done and gives back the
+    // notes or the reason typed there.
+    private void ShowRefusal(ReportQueueItemDto report, int panel, Exception refusal, string message, string? typed)
     {
-        if (_activeReport?.ReportId == reportId)
+        bool isSessionExpired = refusal is SessionExpiredException;
+        if (panel == _panels)
             (_actionError, _actionErrorIsSessionExpired) = (message, isSessionExpired);
         else
-            (_queueError, _queueErrorIsSessionExpired) = (message, isSessionExpired);
+            _notice.Show($"Your action on the report of \"{report.TargetLabel}\" {ExceptionPresenter.WasNot(refusal, "taken")}. {message}", isSessionExpired, text: typed);
     }
 
     // Every action starts without the last one's message, in any slot; the flags travel with them.
@@ -311,6 +324,7 @@
 
     private void OpenActionPanel(ReportQueueItemDto report)
     {
+        _panels++;
         _activeReport = report;
         _actionNotes = null;
         _pendingAccountAction = null;
@@ -320,47 +334,52 @@
     // Its own message goes with it, never one over the queue: a claim may have been refused since the panel opened.
     private void CloseActionPanel()
     {
+        _panels++;
         _activeReport = null;
         _actionNotes = null;
         _pendingAccountAction = null;
         (_actionError, _actionErrorIsSessionExpired) = (null, false);
     }
 
-    // What an answered action closes: Cancel and another report's Act stay open to a click while it is sent, and
-    // the panel then open stays.
-    private void CloseActionPanelOf(long reportId)
+    // What an accepted action closes: Cancel and another report's Act stay open to a click while it is sent, and
+    // the panel then open stays. One opened anew for the same report goes, since that is resolved.
+    private void CloseActionPanelOf(ReportQueueItemDto report, int panel)
     {
-        if (_activeReport?.ReportId == reportId) CloseActionPanel();
+        if (_activeReport?.ReportId != report.ReportId) return;
+        if (panel != _panels && !string.IsNullOrWhiteSpace(_actionNotes))
+            _notice.Show($"Your action on the report of \"{report.TargetLabel}\" was taken, without these notes.", isSessionExpired: false, text: _actionNotes);
+        CloseActionPanel();
     }
 
     private async Task ResolveNoActionAsync()
     {
-        if (_acting || _activeReport?.ReportId is not long reportId) return; // answered, its panel is closed
+        if (_acting || _activeReport is not { } report) return; // answered, its panel is closed
+        (int panel, string? notes) = (_panels, _actionNotes);
         _acting = true;
         ClearErrors();
         try
         {
-            await ModerationService.ResolveNoActionAsync(reportId, _actionNotes);
-            CloseActionPanelOf(reportId);
+            await ModerationService.ResolveNoActionAsync(report.ReportId, notes);
+            CloseActionPanelOf(report, panel);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            await ReloadAfterRefusalAsync(reportId, ex);
+            await ReloadAfterRefusalAsync(report, panel, ex, notes);
         }
         catch (Exception ex)
         {
-            ShowRefusal(reportId, Logger.UserMessageFor(ex, "Resolving a report (no action) failed unexpectedly"),
-                ex is SessionExpiredException);
+            ShowRefusal(report, panel, ex, Logger.UserMessageFor(ex, "Resolving a report (no action) failed unexpectedly"), notes);
         }
         finally { _acting = false; }
     }
 
     private async Task SoftRemoveAsync()
     {
-        if (_acting || _activeReport?.ReportId is not long reportId) return;
+        if (_acting || _activeReport is not { } report) return;
+        (int panel, string? notes) = (_panels, _actionNotes);
         ClearErrors();
-        if (string.IsNullOrWhiteSpace(_actionNotes))
+        if (string.IsNullOrWhiteSpace(notes))
         {
             _actionError = "A removal reason is required.";
             return;
@@ -369,18 +388,17 @@
         _acting = true;
         try
         {
-            await ModerationService.ResolveWithRemovalAsync(reportId, _actionNotes);
-            CloseActionPanelOf(reportId);
+            await ModerationService.ResolveWithRemovalAsync(report.ReportId, notes);
+            CloseActionPanelOf(report, panel);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            await ReloadAfterRefusalAsync(reportId, ex);
+            await ReloadAfterRefusalAsync(report, panel, ex, notes);
         }
         catch (Exception ex)
         {
-            ShowRefusal(reportId, Logger.UserMessageFor(ex, "Resolving a report (removal) failed unexpectedly"),
-                ex is SessionExpiredException);
+            ShowRefusal(report, panel, ex, Logger.UserMessageFor(ex, "Resolving a report (removal) failed unexpectedly"), notes);
         }
         finally { _acting = false; }
     }
@@ -394,6 +412,7 @@
 
     private void OpenAccountAction(ModeratorActionType action)
     {
+        if (_acting) return; // `disabled` reaches a circuit's browser a round trip late, and the notes on their way stay in their panel
         _pendingAccountAction = action;
         ClearErrors();
     }
@@ -402,13 +421,15 @@
     /// with it, never one over the queue.</summary>
     private void CancelAccountAction()
     {
+        _panels++;
         _pendingAccountAction = null;
         (_actionError, _actionErrorIsSessionExpired) = (null, false);
     }
 
     private async Task ConfirmAccountActionAsync(AccountActionPanel.Submission submission)
     {
-        if (_acting || _activeReport?.ReportId is not long reportId || _pendingAccountAction is not { } action) return;
+        if (_acting || _activeReport is not { } report || _pendingAccountAction is not { } action) return;
+        int panel = _panels;
 
         // With no account to show the service has none to act on, and says so.
         AccountStatusDto shown = submission.Shown ?? new(AccountStatusEnum.Active, null);
@@ -417,18 +438,17 @@
         try
         {
             await ModerationService.ApplyAccountActionAsync(
-                reportId, action, submission.Reason, shown, submission.SuspendedUntilUtc);
-            CloseActionPanelOf(reportId);
+                report.ReportId, action, submission.Reason, shown, submission.SuspendedUntilUtc);
+            CloseActionPanelOf(report, panel);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            await ReloadAfterRefusalAsync(reportId, ex);
+            await ReloadAfterRefusalAsync(report, panel, ex, submission.Reason);
         }
         catch (Exception ex)
         {
-            ShowRefusal(reportId, Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly"),
-                ex is SessionExpiredException);
+            ShowRefusal(report, panel, ex, Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly"), submission.Reason);
         }
         finally { _acting = false; }
     }

@@ -259,7 +259,7 @@ else
         {
             (string message, bool isSessionExpired) = await RefusalAsync(ex, "Saving tag {TagId} failed unexpectedly", tag?.TagId);
             if (editor == _editors) (_editorError, _editorErrorIsSessionExpired) = (message, isSessionExpired);
-            else _notice.Show($"\"{tag?.TagName ?? result.TagName}\" {ExceptionPresenter.WasNot(ex, "saved")}. {message}", isSessionExpired);
+            else _notice.Show($"\"{tag?.TagName ?? result.TagName}\" {ExceptionPresenter.WasNot(ex, "saved")}. {message}", isSessionExpired, text: Changed(tag, result));
             return;
         }
         finally
@@ -267,6 +267,23 @@ else
             _saving.Remove(tag?.TagId);
         }
         await ReloadAfterActionAsync();
+    }
+
+    // What was changed in the form, or filled in for a new tag, a line for each field.
+    private string Changed(TagChipDto? tag, TagEditorFormResult result)
+    {
+        string? parent(int? id) => id is null ? null : Directory?.SelectMany(g => g.Nodes).FirstOrDefault(n => n.Tag.TagId == id)?.Tag.TagName;
+        (string Field, string? Was, string? Is)[] fields =
+        [
+            ("Tag Name", tag?.TagName, result.TagName),
+            ("Tag Type", tag?.TagTypeId.ToString(), result.TagTypeId.ToString()),
+            ("Parent Tag", parent(tag?.ParentTagId), parent(result.ParentTagId)),
+            ("Description", tag?.Description, result.Description),
+            ("Sprite Identifier", tag?.SpriteIdentifier, result.SpriteIdentifier),
+            ("Fanon tag", tag?.IsFanon is true ? "yes" : "no", result.IsFanon ? "yes" : "no"),
+            ("Allow custom names", tag?.AllowCustomName is true ? "yes" : "no", result.AllowCustomName ? "yes" : "no"),
+        ];
+        return string.Join('\n', fields.Where(f => f.Is != f.Was).Select(f => $"{f.Field}: {f.Is ?? "none"}"));
     }
 
     private async Task ConfirmDeleteAsync()

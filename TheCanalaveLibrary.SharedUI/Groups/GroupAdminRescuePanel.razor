@@ -1,5 +1,6 @@
 @namespace TheCanalaveLibrary.SharedUI
 @using Microsoft.Extensions.Logging
+@implements IDisposable
 @inject IModerationWriteService ModerationService
 @inject IGroupReadService GroupReadService
 @inject ILogger<GroupAdminRescuePanel> Logger
@@ -90,14 +91,24 @@
     [Parameter] public EventCallback<string> OnAssigned { get; set; }
 
     /// <summary>
-    /// Raised with the refusal's message when the service refused because the group moved under the
-    /// panel (another moderator already assigned an admin, or the member left). The host reloads the
-    /// group, which hides this panel once the group has an admin, and shows the message itself: the
-    /// reload can remove the panel, so a message kept here would be lost
-    /// (<c>error-handling.md</c>, the child-panel case). Without a handler the panel keeps the message
-    /// and reloads its own member list.
+    /// Raised with the refusal when the service refused because the group moved under the panel (another
+    /// moderator already assigned an admin, or the member left). The host reloads the group, which hides
+    /// this panel once the group has an admin, and shows the message itself: the reload can remove the
+    /// panel, so a message kept here would be lost. By then the host may show another panel for the same
+    /// group, so this one is handed on with it. Without a handler the panel keeps the message and reloads
+    /// its own member list.
     /// </summary>
-    [Parameter] public EventCallback<string> OnStale { get; set; }
+    [Parameter] public EventCallback<(GroupAdminRescuePanel Panel, Exception Refusal)> OnStale { get; set; }
+
+    /// <summary>Raised with any other failure of an assignment that is answered once the panel has gone, another action
+    /// having found an admin meanwhile: nothing is left here to say it in. The host shows or logs it.</summary>
+    [Parameter] public EventCallback<(GroupAdminRescuePanel Panel, Exception Failure)> OnFailedOnceGone { get; set; }
+
+    /// <summary>The notes as typed, for a host whose reload takes the panel away.</summary>
+    public string Notes => _notes;
+
+    /// <summary>True until an assignment is answered: its refusal then tells of the notes sent with it.</summary>
+    public bool IsAssigning => _busy;
 
     /// <summary>The first page only: a rescue picks among the longest-standing members, and the note
     /// below the select says when there are more.</summary>
@@ -114,6 +125,9 @@
     private bool _busy;
     private string? _error;
     private bool _errorIsSessionExpired;
+    private bool _hasLeft; // the page
+
+    public void Dispose() => _hasLeft = true;
 
     private bool CanSubmit => !_busy && _selectedUserId is not null && !string.IsNullOrWhiteSpace(_notes);
 
@@ -149,16 +163,15 @@
             // message (OnStale). The panel, still shown after that or standalone, reloads the member list so
             // the stale choice stops being offered (error-handling.md — a failed reload is appended, never
             // shown instead).
-            string refusal = ExceptionPresenter.GetUserMessage(ex);
             if (OnStale.HasDelegate)
             {
                 GroupDetailDto? before = Group;
-                await OnStale.InvokeAsync(refusal);
+                await OnStale.InvokeAsync((this, ex));
                 if (ReferenceEquals(Group, before)) return; // gone, or the group could not be read again
             }
             else
             {
-                _error = refusal;
+                _error = ExceptionPresenter.GetUserMessage(ex);
             }
 
             try { await LoadMembersAsync(); }
@@ -167,6 +180,10 @@
                 _error = $"{_error} {Logger.ReloadMessageFor(reloadEx,
                     "Reloading group {GroupId}'s members after a refused assignment failed", GroupId)}".TrimStart();
             }
+        }
+        catch (Exception ex) when (_hasLeft)
+        {
+            await OnFailedOnceGone.InvokeAsync((this, ex));
         }
         catch (Exception ex)
         {

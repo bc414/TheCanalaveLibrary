@@ -90,17 +90,20 @@ public class CancelledEditorTests
             new(typeof(RecommendationSection), author, "RequestRevisionAsync", [recs(own: false), askRevision(0)], Press("Send revision request"),
                 PressCancel, "SetLikeAsync", likeRec, askRevision(1), NotSaved: "Your revision request was not sent."),
             new(typeof(SavedTagSelectionLoadFlyout), [], "UpdateAsync", [Press("Load saved"), onSelection(0, "Rename / edit note")], Press("Save"),
-                PressCancel, "UpdateAsync", onSelection(1, "Make public"), onSelection(1, "Rename / edit note")),
+                PressCancel, "UpdateAsync", onSelection(1, "Make public"), onSelection(1, "Rename / edit note"),
+                NotSaved: "Renaming a saved tag selection did not go through for \"Nickname 1\"."),
             new(typeof(CustomListPage), new() { ["ListId"] = 7 }, "RenameListAsync", [Press("Rename")], Press("Save"),
-                PressCancel, "SetListVisibilityAsync", Press("Make public"), Press("Rename")),
+                PressCancel, "SetListVisibilityAsync", Press("Make public"), Press("Rename"), NotSaved: "The list's new name was not saved."),
             new(typeof(GroupPage), new() { ["GroupId"] = 7 }, "AddStoryAsync", [Press("+ Add Story")], pickStory,
                 PressCancel, "RemoveStoryAsync", removeStory, NotSaved: "\"A story\" was not added."),
             new(typeof(GroupPage), new() { ["GroupId"] = 7 }, "AddStoryAsync", [Press("+ Add Story")], pickStory,
                 PressNth("Cancel", 1), "RemoveStoryAsync", removeStory, NotSaved: "\"A story\" was not added."),
             new(typeof(ChapterEditorPage), new() { ["StoryId"] = 7, ["ChapterNumber"] = 1, ["VersionOrder"] = 1 }, "AddAlternateVersionAsync",
-                [import], Press("Add as new version"), PressCancel, "SetPublishedAsync", Press("Publish"), import),
+                [import], Press("Add as new version"), PressCancel, "SetPublishedAsync", Press("Publish"), import,
+                NotSaved: "The imported text was not added as a new version."),
             new(typeof(ModReportsPage), [], "ApplyAccountActionAsync", [TwoToClaim, Press("Act"), Press("Warn user")],
-                Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null))), PressCancel, "ClaimReportAsync", Press("Claim")),
+                Raise<AccountActionPanel>(p => p.OnConfirm.InvokeAsync(new("A reason", null))), PressCancel, "ClaimReportAsync", Press("Claim"),
+                NotSaved: "Your action on the report of \"TargetLabel 1\" was not taken."),
         ];
     }
 
@@ -108,9 +111,7 @@ public class CancelledEditorTests
 
     public static TheoryData<Editor> OpenedAnew() => [.. All().Where(e => e.Anew is not null)];
 
-    // Not the list's own rename, which is about the same list, nor another import, which is about the same chapter.
-    public static TheoryData<Editor> OpenedForAnother() =>
-        [.. All().Where(e => e.Anew is not null && !e.Waits && e.Component != typeof(CustomListPage) && e.Component != typeof(ChapterEditorPage))];
+    public static TheoryData<Editor> OpenedForAnother() => [.. All().Where(e => e.Anew is not null && !e.Waits)];
 
     public static TheoryData<Editor> LeftWhileSaving() => [.. All().Where(e => !e.Waits)];
 

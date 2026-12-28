@@ -236,7 +236,8 @@
 
         @if (_pendingAction is { } pending)
         {
-            <AccountActionPanel TargetLabel="@_history.Username"
+            <AccountActionPanel @ref="_panel"
+                                TargetLabel="@_history.Username"
                                 Standing="new(_history.AccountStatus, _history.SuspendedUntilUtc)"
                                 Action="pending"
                                 Busy="_acting"
@@ -342,7 +343,9 @@
     private bool _reportsErrorIsSessionExpired;
 
     private ModeratorActionType? _pendingAction;
+    private AccountActionPanel? _panel; // still the last one shown once it has gone
     private bool _acting;
+    private string? _sent; // the reason on its way, while _acting
     private string? _actionError;
     private bool _actionErrorIsSessionExpired;
     private NoticeDialog _notice = null!;
@@ -414,10 +417,21 @@
             history is not null && _reasons.Count == 0 ? await ReportSubmission.GetReportReasonsAsync() : _reasons;
         return () =>
         {
+            if (history is null && _history is not null) CloseWithTheAccount(_history.Username);
             _history = history;
             if (_reasons.Count == 0 && reasons.Count > 0) _reasonId = reasons[0].ReasonId;
             (_reasons, _loading, _outOfDate) = (reasons, false, default);
         };
+    }
+
+    // The account is gone, and the panel and the form with it. What is on its way is given back by its own refusal.
+    private void CloseWithTheAccount(string username)
+    {
+        foreach (string? typed in new[] { _pendingAction is null ? null : _panel?.Reason, _autoApproveReason })
+            if (!string.IsNullOrWhiteSpace(typed) && !(_acting && typed == _sent))
+                _notice.Show($"The account of \"{username}\" is gone, and what you wrote about it was not sent.", isSessionExpired: false, text: typed);
+        CancelAccountAction();
+        CancelAutoApproveChange();
     }
 
     /// <summary>The reload after an accepted action. The list says over itself that it is out of date, also once the
@@ -466,6 +480,7 @@
         AccountStatusDto shown = submission.Shown!; // this page always gives the panel one
         int panel = _panels;
         _acting = true;
+        _sent = submission.Reason;
         _actionError = null;
         _actionErrorIsSessionExpired = false;
 
@@ -501,7 +516,7 @@
 
     /// <summary>What a refusal says. Another moderator may have changed the account since the page loaded: it is
     /// read again beside the open panel or form, which keeps the typed reason, and a failed reload is added after the
-    /// refusal, never instead of it: a panel closed since has both told in one notice.</summary>
+    /// refusal, never instead of it: a panel closed since, or gone with its account, has both told in one notice.</summary>
     private async Task<(string Message, bool IsSessionExpired)> RefusalAsync(Exception ex)
     {
         string message = Logger.UserMessageFor(ex, "Acting on an account failed unexpectedly");
@@ -552,6 +567,7 @@
         (int userId, string username) = (_history.UserId, _history.Username);
         (int form, string reason) = (_autoApproveForms, _autoApproveReason);
         _acting = true;
+        _sent = reason;
         _autoApproveError = null;
         try
         {
