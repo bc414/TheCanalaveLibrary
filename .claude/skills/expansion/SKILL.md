@@ -9,8 +9,11 @@ The plugin's `Kinds of work`, `TODO-AGENT.md` and `Doing a piece of work` hold h
 built; this file adds how TCL runs the pass.
 
 - **The queue:** the corrective work comes first, from one running list. A triage groups the open bugs
-  by root cause, orders the groups, what can lose or expose data first and then foundations first, and
-  finds the same mistake's other places. What puts itself right within a day and loses nothing, as a
+  by root cause, orders the groups and finds the same mistake's other places. The order has four steps,
+  foundations first within each: what can lose or expose something, what a person typed included, or undo
+  what another person decided; what people meet in normal use, moderators and those who use the keyboard or
+  a screen reader among them; what a page says wrongly, or not at all, once something has failed; odd input,
+  bad timing and tests that fail now and then. What puts itself right within a day and loses nothing, as a
   number that a nightly pass corrects, goes last of all. A bug found meanwhile is written down and comes after those in
   order, unless it can lose or corrupt stored data or expose private content: that one is worked next.
   Once enough have come in, all are triaged anew. When no bug is left, a use pass checks the fixed site

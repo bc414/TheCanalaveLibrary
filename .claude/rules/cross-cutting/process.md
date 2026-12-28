@@ -12,10 +12,10 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   ending a phase when a round finds nothing above `nice to have` was rejected, since an audit of a
   codebase this size does not come back empty, and so was splitting slices until no audit hits its
   finding cap (chosen 2026-11-28).
-- **Expansion works by root cause, foundations first, not by the plugin's kind order or by severity
-  to users:** entries that share a root cause are fixed once, in the code all of them go through,
-  and their groups come before the rest; with no users and no real data, engineering soundness
-  sets the order (typed 2026-12-08: "The site isn't ready for any usage. I want the best path to
+- **Expansion works by root cause, not by the plugin's kind order:** entries that share a root cause are
+  fixed once, in the code all of them go through, and within each step of the bugs' order the foundations
+  come first; with no users and no real data, engineering soundness is what the pass is for,
+  not a date (typed 2026-12-08: "The site isn't ready for any usage. I want the best path to
   engineering soundness. There isn't any real data yet.").
 - **The run's expansion works two items in one step wherever two can share it, to put the usage
   that is doubled until 2027-01-03 into real bugs sooner:** each is built, reviewed and fixed in a git
@@ -33,13 +33,13 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   enough have come in. A round's fixed list had a bug that stops people wait until the round was worked, and
   ended on a few wide items that could share no step; the sorting was what it was worth, not the waiting
   (chosen 2026-12-24).
-- **A use pass comes while bugs are still open, and the order stays foundations first:** agents use the
-  site as several kinds of visitor would, so that what people meet in normal use is known before the rest
-  is put in order. Foundations first has two exceptions: a bug that can lose or expose data goes before
-  them, and of two groups alike the one people meet in normal use goes ahead. Waiting with the pass until
-  no bug is left, which a list that grows may never reach, and working what people meet first throughout,
-  which would leave to the live site the faults that are hardest to see and to report, were put to him and
-  not taken (chosen 2026-12-24).
+- **A use pass comes while bugs are still open:** agents use the site as several kinds of visitor would, so
+  that what people meet in normal use is known before the rest is put in order. Waiting with the pass until
+  no bug is left, which a list that grows may never reach, was put to him and not taken (chosen 2026-12-24).
+- **The bugs are worked in the expansion skill's four steps, what people meet in normal use second, right after
+  what can lose or expose something:** the run finds about as many bugs as it fixes, so with foundations first
+  throughout, the order until then, the usage that is doubled until 2027-01-03 would end with what every visitor
+  meets still unfixed (chosen 2026-12-27).
 - **What puts itself right within a day and loses nothing is an improvement and is worked last,** however many places
   show it: a deleted story still counted on a profile until the nightly recount was fixed among the bugs that lose what
   people type (typed 2026-12-27: "it's an already built improvement. It just had the wrong priority.").

@@ -180,7 +180,7 @@ Read ${skill('consolidation')} whole: its audit section is your brief.${next.rou
 ${JSON.stringify(next.reported.filter(f => f.slice === slice).map(({ finding, outcome }) => ({ finding, outcome })), null, 1)}` : ''}`
 
 const TRIAGE_PROMPT = `You are the read-only triage of the expansion phase's queue, at its start or once enough has been added to it, in a fresh context; edit nothing, and run no build, test or app. ${COMMON}
-Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the open bugs, and any polish entry with the same cause, by root cause: a defect or a missing control that one fix would settle, in code all of them go through or by the same correction in each place. Read the code each entry names to confirm the cause is shared, and keep apart an entry that only looks like the others. For each cause, search the whole codebase for every other place with the same mistake, and confirm each by reading it: the same correction must apply there. Leave out every ruling, every feature and every entry with a \`blocked:\` line. Order the groups so: first those that can lose or corrupt stored data or show someone what they may not see; then foundations first: how a write is committed and what a failed one leaves behind; validation at the API boundary and the value domains the database enforces; the path a refusal or a fault takes to the user; who may see and do what; concurrent writes and paging; then any other group, larger groups first, and of two alike the one people meet in normal use before the one that needs bad timing or a fault around them, and otherwise the older. An entry is in at most one group, and a bug that shares its cause with none is a group of its own. For each group give its cause in one sentence, its entries' ids, the most foundational first, and the other places you confirmed.`
+Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the open bugs, and any polish entry with the same cause, by root cause: a defect or a missing control that one fix would settle, in code all of them go through or by the same correction in each place. Read the code each entry names to confirm the cause is shared, and keep apart an entry that only looks like the others. For each cause, search the whole codebase for every other place with the same mistake, and confirm each by reading it: the same correction must apply there. Leave out every ruling, every feature and every entry with a \`blocked:\` line. Order the groups in these steps, each group where its most pressing entry stands: first what can lose or corrupt stored data or what a person typed, show someone what they may not see, or undo what another person decided; then what people meet in normal use, members, moderators and those who use the site by the keyboard or a screen reader alike; then what a page says wrongly, or does not say, once something has failed, been refused or ended; then what needs odd input, such as invisible characters, or bad timing, such as two tabs or two people at one moment, and tests that fail now and then; and last of all what puts itself right within a day and loses nothing. Within a step foundations first: how a write is committed and what a failed one leaves behind; validation at the API boundary and the value domains the database enforces; the path a refusal or a fault takes to the user; who may see and do what; concurrent writes and paging; then any other group, larger groups first, and of two alike the older. An entry is in at most one group, and a bug that shares its cause with none is a group of its own. For each group give its cause in one sentence, its entries' ids, the most foundational first, and the other places you confirmed.`
 
 const QUEUE_PROMPT = `Read ${R}/TODO-AGENT.md's entry headings and \`blocked:\` lines (\`grep -n -e '^### TA-' -e '^- blocked:' TODO-AGENT.md\`) and return every entry: its id, its kind (the heading's second field), its title, and whether it has a \`blocked:\` line. Edit nothing.`
 
@@ -192,7 +192,7 @@ The candidates, in the order they would be worked:
 ${others.map(e => `- ${describe(e, 'expansion')}`).join('\n')}
 A candidate qualifies when all of these hold:
 - No source or test file is likely to be changed by both. The conventions under .claude/skills/ do not count, nor do TODO-AGENT.md and DEFAULTS.md.
-- It builds on nothing that comes before it in this list and is still to be done: the order is foundations first.
+- It builds on nothing that comes before it in this list and is still to be done.
 - They answer no common question, and neither changes behaviour, shared code or a convention that the other builds on or must follow.
 - At most one of them needs a database migration, and at most one touches packages, project files, the app's startup (Program.cs) or set-up that tests share.
 Of those that qualify take one of about the same size as ${item.id}, since the quicker of the two waits for the slower, and otherwise the earliest. Return its id as \`beside\`; empty when none qualifies or you cannot tell.`
@@ -415,10 +415,9 @@ async function review(item, mode, w, mate) {
 const hasEntry = o => /^\W*TA-\d{4}\b/.test(o.entry ?? '')
 const flagLoose = (id, faults) => { if (faults.length) steps.push(`finish ${id}: outside the item, not queued: ${faults.map(o => o.finding).join(' | ')}`) }
 const queueUrgent = ids => { next.urgent = [...new Set([...next.urgent, ...ids])] }
-// Xhigh (owner ruling, 2026-12-21): usage is no bottleneck until 2027-01-03, and reviewers find fewer problems in an
-// xhigh builder's work. After that date he rules again; medium, at about 37% less usage per ordinary bug, is the
-// other setting that has been measured (on Opus 5.5).
-const BUILDER_EFFORT = 'xhigh'
+// Medium, on trial (owner ruling, 2026-12-27): on Opus 5.5 it took about 37% less usage per ordinary bug than xhigh. On
+// Opus 5.6 launches 57, 60, 62 and 63 ran at xhigh; he rules again once medium has been measured against them.
+const BUILDER_EFFORT = 'medium'
 
 async function workItem(item, mode) {
   const { id, attempt, account, block, died, failed } = tracker(item)
@@ -628,7 +627,7 @@ async function consolidate(head) {
 }
 
 // The corrective work comes first, from one running list (owner ruling, 2026-12-24): a triage groups every open bug by
-// root cause, what can lose or expose data and then the foundations first, and finds the same mistake's other places; each
+// root cause, orders the groups in the skill's steps, and finds the same mistake's other places; each
 // cause is fixed once. A bug found meanwhile comes after those in order, unless it is urgent, and once enough have come in
 // the next launch triages them all anew. When no bug is left, a use pass checks the fixed site before the rulings, features
 // and polish build on it, and another ends the phase. The session can ask for one sooner.
