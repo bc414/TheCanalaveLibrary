@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0566
+next id: TA-0567
 
 ## Entries
 
@@ -1485,4 +1485,10 @@ next id: TA-0566
 - why: a warning, a suspension and a ban of such an account are refused to them since TA-0422, whose text asked for this too; it was left out, since the choice below makes no exception for an administrator's account, and whether there is one is Brian's to say; a revoke only sends the administrator's next story to the approval queue, and any moderator can restore it
 - code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - blocked: goes against Brian's choice of 2026-08-04 that any moderator may revoke auto-approve, on record in `.claude/rules/features/stories.md` under `Is the F48 approval queue mandatory?`, 2026-12-28
+- added: 2026-12-28
+
+### TA-0566 · bug · A profile offers its comment box to a member whose comments its owner's setting refuses
+- do: where a profile takes comments only from the people its owner follows, a member who is not one of them is told so in place of the comment box and of Reply, while the comments stay
+- why: the page knows only whether the wall is off, so the box is offered and every comment typed in it refused; by reading, met by TA-0323's builder
+- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs
 - added: 2026-12-28
