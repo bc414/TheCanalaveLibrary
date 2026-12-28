@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0555
+next id: TA-0557
 
 ## Entries
 
@@ -1498,3 +1498,15 @@ next id: TA-0555
 - why: `ReadLinksAsync` first gives each row the state of its own address and then puts back, by the link's old id, that of every review asked for on the visit, so a row that has been given another address keeps `Pending moderator review` and a disabled button; seen by TA-0425's second look on 2026-12-27 in WebAssembly on /story/1/edit, where one address was moved to another row and its own row given a new one; nothing is stored wrongly and loading the page again puts it right; brought in by that item, before which the reload after a save did so
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-27
+
+### TA-0555 · bug · A change that was stored though its answer was lost is told as failed, and pressed again it is refused as already made or tells somebody again
+- do: in WebAssembly, where a change of something that is there already is sent and no answer to it reaches the browser, the page says that it may have been stored, as it does for a create, and pressing again is answered as the first press was: the moderators' actions, the review of an account's or a link's verification, a story's submission, the answer to a credit or an inspiration, a poll's close and a request for a revision
+- why: TA-0457 has only what makes something say so and be recognized when it is sent again; every other POST, and each PUT and DELETE, still reads `Something went wrong on our end. Please try again.`, and the second press of one that was stored is refused, as `This account is already active.` after a reinstatement, or tells somebody again who has read the first notice, as a second request for the same revision does; most of the others only store the same again; found by TA-0457's builder on 2026-12-28 by reading, the POSTs from the list in `CreatePostTests`, the PUTs and DELETEs not looked at one by one
+- code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientExternalVerificationWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryLineageWriteService.cs, TheCanalaveLibrary.Client/Collaboration/ClientStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Client/BlogPosts/ClientPollWriteService.cs, TheCanalaveLibrary.Client/Recommendations/ClientRecommendationWriteService.cs, TheCanalaveLibrary.Tests.Unit/CreatePostTests.cs
+- added: 2026-12-28
+
+### TA-0556 · bug · A thing just made is made a second time by the retry where the site was restarted after the answer to the first was lost
+- do: a create whose answer was lost, sent again unchanged from its page after the server was started anew, is stored once and answered as the first was, as it is without a restart
+- why: the answers of the last day are kept in the server's memory alone, so after a restart, as at each deploy, the next press stores the thing a second time, though the page has said that it does not; both have to happen within one visit of the page, and the second thing is seen and can be deleted; left by TA-0457, whose fidelity reviewer found it on 2026-12-28 by reading; it needs a table for the answers, which TA-0457 did not add
+- code: TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Core/Errors/UnansweredCreateException.cs, .claude/skills/canalave-conventions/horizontal-scaling.md
+- added: 2026-12-28
