@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0568
+next id: TA-0569
 
 ## Entries
 
@@ -1473,4 +1473,10 @@ next id: TA-0568
 - do: a warning, a suspension and a ban of the moderator's own account are refused from a report as they are from the account's page, and the report's panel offers none of them and says why
 - why: `ApplyAccountActionAsync` does not ask whether the account is the caller's own, as the three actions of the account's page do, so a slip on a report about one's own story shuts the moderator out until a colleague reinstates them; the correctness reviewer of TA-0422 warned the moderator's own account that way in the running app on 2026-12-28; `AReportDrivenAccountActionOnTheActingModerator_SendsThemNothing` expects the action to land and changes with it
 - code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.Core/Moderation/ModerationDtos.cs, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Tests.Integration/ModerationServiceTests.cs
+- added: 2026-12-28
+
+### TA-0568 · bug · A page opened while its browser was logged out stays as for a visitor once the member has signed in again
+- do: a page that runs on the server, needs no sign-in and was opened while its browser was signed out shows the member what it shows a member, such as Follow, the comment box and Edit and Delete on their own comments, once its circuit is given their sign-in, whether they sign in again after a log-out or its connection comes back with a sign-in, and what was typed or picked on it since is kept; where the document itself was loaded signed out, the header's link to the profile, the theme and the reader's text settings are the member's as well
+- why: each of these reads its viewer once, as it is made, so its header shows the member signed in over a page for a visitor until they go on to another or load it again; seen by TA-0540's correctness reviewer on the circuit on 2026-12-28, where /user/3, opened by a link after a log-out, had no button and no comment box after the new sign-in; the other places, and the connection that comes back, are by reading; the page in WebAssembly keeps its member through a log-out, by reading; TA-0540 left it, being more than five files, and making the page anew in the layout instead would lose the filter picked on Discover
+- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Home/HomePage.razor, TheCanalaveLibrary.SharedUI/Spotlight/CommunitySpotlightDisplay.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/RichText/ReaderDisplayProvider.razor, TheCanalaveLibrary.SharedUI/Sprites/ThemeContextProvider.razor
 - added: 2026-12-28
