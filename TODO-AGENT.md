@@ -1371,12 +1371,6 @@ next id: TA-0568
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
 - added: 2026-12-27
 
-### TA-0547 · bug · A log-out in the same moment as a save leaves that save's form able to sign the browser in again
-- do: once a log-out was answered, no form sent before it signs the browser in again, however close together the two were sent, as DF-0079 has it
-- why: `SignOutAsync` gives the account a new concurrency stamp, which ends every answer kept for a form, and goes on without a word where that write is refused because the save was stored in between, so the save's answer, with the session in it, is given again to the same form; seen by TA-0502's second look on 2026-12-27 with a script that sent a save and a log-out from one browser up to 5 ms apart, in 3 of 60 pairs; it takes the very form, from the page it was sent from, within the half hour; since that item
-- code: TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Identity/CanalaveUserStore.cs, TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs
-- added: 2026-12-27
-
 ### TA-0548 · bug · Delete or Rename of a passkey, or Remove of an outside login, that another tab has removed answers a bare 400
 - do: a press on a passkey's or an outside login's form whose row has gone meanwhile brings the page back as it is now and says that it is no longer there
 - why: the form is named by its row, so once that has gone the page has no form of the name, and the framework answers `Cannot submit the form` in plain text; seen by TA-0514's second look on 2026-12-27 with a script on the running app for the delete of a passkey, the other two by reading; older than that item; TA-0531 is a bare 400 of another cause
