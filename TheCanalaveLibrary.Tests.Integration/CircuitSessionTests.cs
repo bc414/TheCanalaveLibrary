@@ -131,12 +131,12 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
             .Awaiting(() => scope.ServiceProvider.GetRequiredService<IJSRuntime>().InvokeVoidAsync("fetch").AsTask())
             .Should().ThrowAsync<InvalidOperationException>()).Which;
         TaskCompletionSource askedForTheLastTime = new();
-        Func<HttpResponseMessage>[] failures =
+        Func<HttpResponseMessage?>[] failures =
         [
             () => throw prerendering,
             () => throw new TaskCanceledException(),
             () => new(HttpStatusCode.BadGateway) { Content = new StringContent("Bad gateway") },
-            () => new(HttpStatusCode.TooManyRequests),
+            () => null, // whoever has the page can make its fetch answer anything
         ];
 
         using Page page = Open(browser.Session(), browser, failures:
@@ -144,10 +144,61 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         using Page renewedPage = Open(renewed.Session(), renewed, failures: failures);
 
         await renewedPage.EndedAsync();
+        renewedPage.Answers.Should().Be(0);
         await askedForTheLastTime.Task.WaitAsync(TimeSpan.FromSeconds(30));
         await Task.Delay(500);
         page.IsSignedOut.Should().BeFalse();
         page.Member.RequireUserId().Should().Be(userId);
+    }
+
+    [Fact]
+    public async Task APageWhoseCheckTheDatabaseDoesNotAnswer_StaysAsItIs_AndIsCheckedAgainSoon()
+    {
+        int userId = await SeedUserAsync("staying");
+        int bannedId = await SeedUserAsync("banned");
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId),
+            banned = await SessionRenewalTests.SignInAsync(host.Factory, bannedId);
+        using IServiceScope scope = host.Factory.Services.CreateScope();
+        ApplicationDbContext writeDb = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await writeDb.Users.FindAsync(bannedId))!.AccountStatus = AccountStatusEnum.Banned;
+        await writeDb.SaveChangesAsync();
+        TaskCompletionSource failed = new();
+
+        using Page page = Open(browser.Session(), browser, databaseFailures: [() => throw new TimeoutException()]);
+        using Page bannedPage = Open(banned.Session(), banned, databaseFailures:
+            [() => { failed.SetResult(); throw new TaskCanceledException(); }]); // what the framework's own end of a check looks like
+
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await Task.Delay(500);
+        bannedPage.IsSignedOut.Should().BeFalse();
+        await bannedPage.EndedAsync();
+        await page.AnsweredAsync();
+        await Task.Delay(500);
+        page.IsSignedOut.Should().BeFalse();
+        page.Member.RequireUserId().Should().Be(userId);
+    }
+
+    [Fact]
+    public async Task ACheckThatFailsOnceAnotherSignInHasTakenItsPlace_LeavesThatOne()
+    {
+        int userId = await SeedUserAsync("connecting");
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        ClaimsPrincipal session = browser.Session(), later = browser.Session();
+        TaskCompletionSource failed = new();
+        Page page = null!;
+        using Page opened = page = Open(session, browser, databaseFailures:
+        [
+            () =>
+            {
+                page.ConnectAnew(later);
+                failed.SetResult();
+                throw new TimeoutException();
+            },
+        ]);
+
+        await failed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        await Task.Delay(500);
+        page.IsSignedOut.Should().BeFalse();
     }
 
     [Fact]
@@ -325,16 +376,17 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
 
     /// <summary>A page in <paramref name="browser"/> whose circuit was given <paramref name="session"/> as it opened, some
     /// seconds before the cookie of that is due to be checked, or after. Its first questions of the browser end as
-    /// <paramref name="failures"/> do.</summary>
+    /// <paramref name="failures"/> do, and its first of the database as <paramref name="databaseFailures"/>.</summary>
     private Page Open(
-        ClaimsPrincipal session, SessionRenewalTests.Browser browser, int secondsUntilDue = 1, params Func<HttpResponseMessage>[] failures)
+        ClaimsPrincipal session, SessionRenewalTests.Browser browser, int secondsUntilDue = 1,
+        Action[]? databaseFailures = null, params Func<HttpResponseMessage?>[] failures)
     {
         ClaimsIdentity signIn = (ClaimsIdentity)session.Identity!;
         Claim madeAt = signIn.FindFirst(ApplicationUserClaimsPrincipalFactory.MadeAt)!;
         DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(madeAt.Value)).Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(2));
         signIn.RemoveClaim(madeAt);
         signIn.AddClaim(new(madeAt.Type, DateTimeOffset.UtcNow.AddSeconds(secondsUntilDue).AddMinutes(-30).ToUnixTimeMilliseconds().ToString()));
-        return new(host.Factory.Services.CreateScope(), session, new(browser.Client, new(failures)));
+        return new(host.Factory.Services.CreateScope(), session, new(browser.Client, new(failures)), new(databaseFailures ?? []));
     }
 
     private sealed class Page : IDisposable
@@ -347,18 +399,19 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         private readonly TaskCompletionSource _ended = new();
         private readonly Address _address = new();
 
-        public Page(IServiceScope circuit, ClaimsPrincipal session, BrowserCalls browser)
+        public Page(IServiceScope circuit, ClaimsPrincipal session, BrowserCalls browser, Queue<Action> databaseFailures)
         {
             _circuit = circuit;
             _browser = browser;
             IServiceProvider services = circuit.ServiceProvider;
             _signIn = (AuthenticationStateProvider)ActivatorUtilities.CreateInstance(
-                services, services.GetRequiredService<AuthenticationStateProvider>().GetType(), browser);
+                services, services.GetRequiredService<AuthenticationStateProvider>().GetType(), browser,
+                new Scopes(services.GetRequiredService<IServiceScopeFactory>(), databaseFailures));
             // The request a circuit is connected by stays with it for as long as the connection does.
             HttpContextAccessor connection = new() { HttpContext = new DefaultHttpContext { User = session } };
             Member = new ServerActiveUserContext(
                 connection, _signIn, services.GetRequiredService<SavedClaims>(), services.GetRequiredService<IMemoryCache>());
-            ((IHostEnvironmentAuthenticationStateProvider)_signIn).SetAuthenticationState(Task.FromResult(new AuthenticationState(session)));
+            ConnectAnew(session);
             _signIn.AuthenticationStateChanged += state =>
             {
                 if (state.Result.User.Identity?.IsAuthenticated is not true) _ended.SetResult();
@@ -369,6 +422,10 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
 
         /// <summary>Whom the page's services save for.</summary>
         public IActiveUserContext Member { get; }
+
+        /// <summary>Gives the circuit the sign-in of a connection.</summary>
+        public void ConnectAnew(ClaimsPrincipal session) =>
+            ((IHostEnvironmentAuthenticationStateProvider)_signIn).SetAuthenticationState(Task.FromResult(new AuthenticationState(session)));
 
         public Task EndedAsync() => _ended.Task.WaitAsync(Limit);
 
@@ -389,6 +446,16 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         }
     }
 
+    /// <summary>What a check reads the account through, whose first reads end as <paramref name="failures"/> do.</summary>
+    private sealed class Scopes(IServiceScopeFactory scopes, Queue<Action> failures) : IServiceScopeFactory
+    {
+        public IServiceScope CreateScope()
+        {
+            if (failures.TryDequeue(out Action? fail)) fail();
+            return scopes.CreateScope();
+        }
+    }
+
     private sealed class Address : NavigationManager
     {
         public Address() => Initialize("https://localhost/", "https://localhost/");
@@ -401,7 +468,7 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
     }
 
     /// <summary>What a circuit has its browser do: ask the site for something, with the cookie the browser holds by then.</summary>
-    private sealed class BrowserCalls(HttpClient browser, Queue<Func<HttpResponseMessage>> failures) : IJSRuntime
+    private sealed class BrowserCalls(HttpClient browser, Queue<Func<HttpResponseMessage?>> failures) : IJSRuntime
     {
         public TaskCompletionSource Answered { get; } = new();
 
@@ -410,8 +477,9 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
         {
             identifier.Should().Be("fetch");
-            return (TValue)(object)new Response(this,
-                failures.TryDequeue(out Func<HttpResponseMessage>? fail) ? fail() : await browser.GetAsync((string)args![0]!));
+            HttpResponseMessage? response =
+                failures.TryDequeue(out Func<HttpResponseMessage?>? fail) ? fail() : await browser.GetAsync((string)args![0]!);
+            return (TValue)(object)(response is null ? null : new Response(this, response))!;
         }
 
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>

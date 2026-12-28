@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0092
+next id: DF-0093
 
 ## Entries
 
@@ -536,4 +536,10 @@ next id: DF-0092
 - default: an action that takes something from an Admin's account, as a warning, a suspension and a ban do, is refused to a moderator who is no Admin, from a report as from the account's page; one that takes nothing stays any moderator's, as a reinstatement does, and a Ban that only answers a report about an account banned by then. Auto-approve is outside this line: `.claude/rules/features/stories.md`
 - why: any moderator could otherwise lock out the site's administrator; each action asks for itself, through `EnsureMaySanctionAsync`, and nothing fails when a new one forgets to
 - code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
+- taken: 2026-12-28
+
+### DF-0092 · unseen · What becomes of an open page while its member's account cannot be read for the check of its session
+- default: a page that runs on the server stays signed in, with what is typed in it, and the account is asked for again every few seconds, however long that takes; only once it has been read does the check end the page or keep it, so the page of a member who was banned, and one of a session that a new password has ended, stay until then; that holds for the account's read alone, never for a browser that gives no answer, for which DF-0081 and DF-0084 stand
+- why: ended for want of an answer, every page whose check fell into a restart of the database lost its sign-in and the text typed in it, while a page kept gains whoever has it little, since what it reads and saves comes from the database that does not answer; the browser is in the hands of whoever has the page, so waiting for its answer without end would let a thief's page outlast a new password
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-28

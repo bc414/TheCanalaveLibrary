@@ -16,6 +16,7 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     ILoggerFactory loggerFactory,
+    ILogger<IdentityRevalidatingAuthenticationStateProvider> logger,
     IServiceScopeFactory scopeFactory,
     IJSRuntime browser,
     IOptions<IdentityOptions> options,
@@ -23,6 +24,9 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     IMemoryCache sessions)
     : RevalidatingServerAuthenticationStateProvider(loggerFactory)
 {
+    // Longer waits are the database's own: it tries for about a minute before it gives up.
+    private static readonly TimeSpan UntilAskedAgain = TimeSpan.FromSeconds(10);
+
     // The sign-in that has had its first check. A connection made anew brings another.
     private ClaimsPrincipal? _checked;
 
@@ -47,24 +51,43 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
         AuthenticationState authenticationState, CancellationToken cancellationToken)
     {
         _checked = authenticationState.User;
-        if (sessions.HasEnded(authenticationState.User)) return false;
-
-        string stamp;
-        // Get the user manager from a new scope to ensure it fetches fresh data
-        await using (AsyncServiceScope scope = scopeFactory.CreateAsyncScope())
-        {
-            UserManager<User> userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
-            if (await userManager.GetUserAsync(authenticationState.User) is not { } user
-                || CanalaveSignInManager.StandingRefusal(user) is not null)
-                return false;
-            stamp = await userManager.GetSecurityStampAsync(user);
-        }
-
-        bool holds = await BrowserHoldsAsync(stamp, cancellationToken)
-            // It could not say. Whoever keeps the answer back could give a false one, so a page opened with this very stamp stays.
-            ?? authenticationState.User.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType) == stamp;
+        bool holds = await StampAsync(authenticationState.User, cancellationToken) is { } stamp
+            && (await BrowserHoldsAsync(stamp, cancellationToken)
+                // It could not say. Whoever keeps the answer back could give a false one, so a page opened with this very stamp stays.
+                ?? authenticationState.User.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType) == stamp);
         // A false answer would end the sign-in that has taken this one's place.
         return holds || cancellationToken.IsCancellationRequested;
+    }
+
+    /// <summary>
+    /// The account's present stamp, or null where the session has ended or the account lets the member in no more. Asked for
+    /// until the account can be read: the framework signs the page out for any failure of its check, and what is typed there
+    /// goes with it.
+    /// </summary>
+    private async Task<string?> StampAsync(ClaimsPrincipal signIn, CancellationToken cancellationToken)
+    {
+        while (!sessions.HasEnded(signIn))
+        {
+            try
+            {
+                // Get the user manager from a new scope to ensure it fetches fresh data
+                await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
+                UserManager<User> userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+                return await userManager.GetUserAsync(signIn) is { } user && CanalaveSignInManager.StandingRefusal(user) is null
+                    ? await userManager.GetSecurityStampAsync(user)
+                    : null;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "The account of user {UserId} could not be read to check an open page's session",
+                    signIn.FindFirstValue(options.Value.ClaimsIdentity.UserIdClaimType));
+            }
+
+            // Where another sign-in has taken this one's place, this throws what ends the check without ending that one.
+            await Task.Delay(UntilAskedAgain, cancellationToken);
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -88,10 +111,10 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
                 if (await answer.InvokeAsync<string>("text") == stamp) return true;
                 if (++answered == 2) return false;
             }
-            // InvalidOperationException: the page is still being prerendered, with no browser to ask yet.
-            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException or InvalidOperationException)
+            catch (Exception)
             {
-                // sanctioned-silent: the browser is asked again, and the caller decides for one that never answers.
+                // sanctioned-silent: the browser is asked again, and the caller decides for one that never answers. It can fail in
+                // any way, a page still being prerendered having none yet and whoever has the page being able to change its fetch.
             }
         }
         return null;

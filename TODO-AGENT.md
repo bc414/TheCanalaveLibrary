@@ -1347,12 +1347,6 @@ next id: TA-0568
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Core/Identity/ActiveUserContextExtensions.cs
 - added: 2026-12-27
 
-### TA-0537 · bug · A page on the server signs its member out when the database does not answer at the page's half-hourly check
-- do: a page that runs on the server and whose check of the session fails, as when the database is restarted at that moment, stays signed in with what is typed in it and is checked again soon after, until a check is answered; one that is answered ends the page or keeps it as now
-- why: the framework's revalidation takes any exception of the check for a refusal: it logs an error and signs the page out, and a page that needs a sign-in then puts the invitation to sign in where a story was being typed; the database's own retries give up after about a minute; found by TA-0496's builder in the framework's source, by reading, not run; older than that item
-- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs
-- added: 2026-12-27
-
 ### TA-0540 · bug · A page on the server whose browser has logged out goes on refusing once the same member has logged in again
 - do: a page that runs on the server and whose session has ended works again once its browser is signed in as the same member again, as the page in WebAssembly does, with what is typed in it kept; where another member is signed in by then it goes on refusing
 - why: the page's circuit keeps the sign-in it was opened with and is given another only when its connection is made anew, so after a log-out by mistake and a new log-in every save in another open tab is refused until that is loaded again, which takes a short form's text with it; since TA-0538, before which such a page went on as the member through both; seen by that item's builder and its correctness reviewer on 2026-12-27 on the running app: with /story/5 open on a circuit, logged out and in again as the same member, Private Favorite and Mark all read answered that the session has expired; a page that a new password elsewhere has ended is the same, by reading
