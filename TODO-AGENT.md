@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0560
+next id: TA-0562
 
 ## Entries
 
@@ -898,8 +898,8 @@ next id: TA-0560
 - added: 2026-12-24
 
 ### TA-0406 · bug · Nothing on the site leads to the tree search
-- do: the tree search is reached from the site: one's own from Discover, a story's from its page and from its card's menu, and a member's from their profile and from their card's menu; and a unit test takes every page's address and fails for one that no link, form or move of another file of the site leads to, but for a short list of pages reached otherwise, each with its reason
-- why: no page links to `/discover/me`, `/discover/user/{id}` or `/discover/story/{id}`, though the spec has the links; the reader of the use pass of 2026-12-24 looked everywhere with three accounts and found the address only in the spec, and a search of the code finds it only in the page's own file; it is the third page nothing leads to, after the account pages and the new chapter's, which every tier passed, since each opens a page by its address
+- do: the tree search is reached from the site: one's own from Discover, a story's from its page and from its card's menu, and a member's from their profile and from their card's menu; a move from one root to another on the page starts from the degrees, the connections and the sort that its address names or, where it names none, from the defaults, as a load of that address does; and a unit test takes every page's address and fails for one that no link, form or move of another file of the site leads to, but for a short list of pages reached otherwise, each with its reason
+- why: no page links to `/discover/me`, `/discover/user/{id}` or `/discover/story/{id}`, though the spec has the links; the reader of the use pass of 2026-12-24 looked everywhere with three accounts and found the address only in the spec, and a search of the code finds it only in the page's own file; it is the third page nothing leads to, after the account pages and the new chapter's, which every tier passed, since each opens a page by its address; the controls are only ever set from an address that names them, so a second root is searched with the first one's, seen by TA-0300's second look on 2026-12-28 in WebAssembly from /discover/user/8?sort=ByDegree&degrees=4 to /discover/story/238, which no link makes until these are there
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.Tests.Unit
 - added: 2026-12-24
 
@@ -1490,4 +1490,16 @@ next id: TA-0560
 - do: Approve and Reject on /mod/submissions hold only for the submission the queue showed, which its date names; where the story has been submitted anew since, nothing is stored or sent, the moderator is told so, and the queue is read again with a typed reason kept
 - why: both name the story by id and ask only that it waits for approval, so once another moderator has rejected it and its author has sent it again, an Approve on a page read before that publishes the new submission, and has the author's next stories published without a review, though that moderator has seen neither the rejection nor the new submission; found by reading on 2026-12-28 by TA-0543's correctness reviewer and its finisher, not run; older than that item
 - code: TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
+- added: 2026-12-28
+
+### TA-0560 · bug · What was made while its answer was lost, then changed, is told as made again when it is sent once more, and nothing is stored
+- do: a create, a suspension among them, that is sent again unchanged from its page after what the first one made was changed there is carried out as a new one or refused, never answered as the first was; and a change of something else between the two presses still leaves a repeat a repeat
+- why: the browser forgets a create whose answer was lost only once something of its kind is deleted or an account is reinstated, so after a suspension whose answer was lost and a second one with another end, the first sent again closes the panel without a word while the second one's end stands: seen by TA-0457's two second looks on 2026-12-28 in WebAssembly on /mod/users/7; by reading, so for a tag and a group's folder that were renamed in between, which are told as made and do not exist; the page shows afterwards what is stored; brought in by TA-0457; to forget at every PUT would bring that item's own fault back wherever something else is edited in between
+- code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor
+- added: 2026-12-28
+
+### TA-0561 · bug · A page turn of the news or the groups gives no sign until its page has come
+- do: from the press on, the news and the groups show that a page is being read, by the pager's number as on the other pages or in words, while the rows shown stay as they are until the answer
+- why: with the read held for 1.2 s the pager stood on page 1 with the old rows and no other sign, so on a slow connection the press looks lost: seen by TA-0300's mender on 2026-12-28 in WebAssembly on /groups, the news by reading; brought in by that item, before which `Loading…` took the rows' place
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor
 - added: 2026-12-28
