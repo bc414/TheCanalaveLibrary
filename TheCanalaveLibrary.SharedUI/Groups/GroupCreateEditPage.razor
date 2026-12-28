@@ -85,13 +85,22 @@
                     </div>
 
                     @* ── Submit ───────────────────────────────────────────────── *@
+                    @if (_gone)
+                    {
+                        <p class="text-sm text-(--color-text)">
+                            This group is gone, or you are no longer an admin of it, so it can't be saved. What you typed is still here to copy.
+                        </p>
+                    }
                     <div class="flex gap-3">
-                        <button type="button" @onclick="HandleSubmitAsync"
-                                disabled="@_busy"
-                                class="rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
-                            @(_busy ? "Saving…" : (GroupId.HasValue ? "Save Changes" : "Create Group"))
-                        </button>
-                        <a href="@(GroupId.HasValue ? $"/group/{GroupId.Value}" : "/groups")"
+                        @if (!_gone)
+                        {
+                            <button type="button" @onclick="HandleSubmitAsync"
+                                    disabled="@_busy"
+                                    class="rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
+                                @(_busy ? "Saving…" : (GroupId.HasValue ? "Save Changes" : "Create Group"))
+                            </button>
+                        }
+                        <a href="@(GroupId.HasValue && !_gone ? $"/group/{GroupId.Value}" : "/groups")"
                            class="rounded-md border border-(--color-border) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
                             Cancel
                         </a>
@@ -120,6 +129,7 @@
 
     private bool _isLoading = true;
     private bool _forbidden;
+    private bool _gone; // so a save of what was typed was refused, and any other would be
     private bool _busy;
     private List<string> _errors = [];
     private bool _errorsIsSessionExpired;
@@ -147,6 +157,7 @@
         _busy = false;
         _isLoading = true;
         _forbidden = false;
+        _gone = false;
         _errors.Clear();
         _errorsIsSessionExpired = false;
         _name = string.Empty;
@@ -229,15 +240,12 @@
         {
             Logger.LogUnshown(ex, "Saving a group failed after its page was left");
         }
-        catch (UnauthorizedAccessException)
-        {
-            _forbidden = true;
-        }
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Saving group {GroupId} failed unexpectedly", GroupId);
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
+            _gone = GroupId.HasValue && ex is UnauthorizedAccessException or KeyNotFoundException;
             _busy = false; // not once saved: a press before the page has gone would save it again
         }
     }

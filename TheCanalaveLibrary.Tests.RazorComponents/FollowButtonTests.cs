@@ -167,18 +167,20 @@ public class FollowButtonTests : BunitContext
     public async Task FollowButton_RefusedFollow_ShowsTheRefusal_AndStaysUnfollowed()
     {
         _fakeService.WriteThrows = new KeyNotFoundException();
-        bool raised = false;
+        RelationshipChange? raised = null;
         IRenderedComponent<FollowButton> cut = Render<FollowButton>(p => p
             .Add(c => c.TargetUserId, 99)
             .Add(c => c.IsFollowing, false)
-            .Add(c => c.OnChanged, _ => raised = true));
+            .Add(c => c.OnChanged, change => raised = change));
 
         Func<Task> click = () => cut.Find("button")
             .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
         await click.Should().NotThrowAsync();
 
         cut.Find("button").TextContent.Trim().Should().Be("Follow");
-        raised.Should().BeFalse("a refused follow changes nothing the host holds");
+        UserRelationshipStateDto held = new(false, false, false, 2);
+        raised!.Apply(held).Should().Be(held, "a refused follow changes nothing the host holds");
+        raised.Refusal.Should().Be(ExceptionPresenter.NotFoundMessage, "the host reads whether the profile is still there");
         cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
 
         // The next attempt starts clean.

@@ -7,4 +7,5 @@ namespace TheCanalaveLibrary.SharedUI;
 /// button's own message where the press was refused, null once it was accepted. The host says it when the read that
 /// follows finds the profile gone, since the button goes with it.
 /// </summary>
-public sealed record RelationshipChange(Func<UserRelationshipStateDto, UserRelationshipStateDto> Apply, string? Refusal);
+/// <param name="Note">The note of a vouch refused because the profile is gone, which goes with the button too.</param>
+public sealed record RelationshipChange(Func<UserRelationshipStateDto, UserRelationshipStateDto> Apply, string? Refusal, string? Note = null);

@@ -46,7 +46,7 @@ else if (Group is null)
 }
 else
 {
-    <PageTitle>@Group.GroupName</PageTitle>
+    <PageTitle>@(_gone ? "Group not found" : Group.GroupName)</PageTitle>
     <SocialMetaTags Title="@Group.GroupName" Description="@OgDescription" ImageUrl="@OgImageUrl" Url="@OgUrl" OgType="website"/>
     @if (Group.AudienceType == GroupAudienceType.Mature)
     {
@@ -56,96 +56,111 @@ else
 
     <div class="mx-auto max-w-6xl px-3 py-4 md:px-4 md:py-8 flex flex-col gap-6 md:gap-8">
 
-        @* ── Group header ─────────────────────────────────────────────────────────── *@
-        <div class="flex flex-col gap-3">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div class="flex flex-col gap-1">
-                    <div class="flex flex-wrap items-center gap-3">
-                        <h1 class="text-3xl font-bold text-(--color-text)">@Group.GroupName</h1>
-                        <span class="@GroupDisplayFormat.AudienceBadgeClasses(Group.AudienceType) rounded px-2 py-0.5 text-xs font-medium ring-1">
-                            @GroupDisplayFormat.AudienceBadgeLabel(Group.AudienceType)
-                        </span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-(--color-text-muted)">
-                        <span>@Group.MemberCount @(Group.MemberCount == 1 ? "member" : "members")</span>
-                        @if (Group.CreatorDisplayName is not null)
-                        {
+        @if (_gone)
+        {
+            <ErrorAlert Messages="@([_membershipError ?? "", _storyError ?? "", _pickError ?? "", _folderError ?? ""])" />
+            @if (_gate is not null)
+            {
+                <ContentGateInterstitial Metadata="@_gate" />
+            }
+            else
+            {
+                <p class="text-(--color-danger)">Group not found.</p>
+            }
+        }
+        else
+        {
+            @* ── Group header ─────────────────────────────────────────────────────────── *@
+            <div class="flex flex-col gap-3">
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div class="flex flex-col gap-1">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <h1 class="text-3xl font-bold text-(--color-text)">@Group.GroupName</h1>
+                            <span class="@GroupDisplayFormat.AudienceBadgeClasses(Group.AudienceType) rounded px-2 py-0.5 text-xs font-medium ring-1">
+                                @GroupDisplayFormat.AudienceBadgeLabel(Group.AudienceType)
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-(--color-text-muted)">
+                            <span>@Group.MemberCount @(Group.MemberCount == 1 ? "member" : "members")</span>
+                            @if (Group.CreatorDisplayName is not null)
+                            {
+                                <span>·</span>
+                                <span>Created by
+                                    <a href="/user/@Group.CreatorId"
+                                       class="text-(--color-action-ink) hover:underline">@Group.CreatorDisplayName</a>
+                                </span>
+                            }
                             <span>·</span>
-                            <span>Created by
-                                <a href="/user/@Group.CreatorId"
-                                   class="text-(--color-action-ink) hover:underline">@Group.CreatorDisplayName</a>
-                            </span>
+                            <span>@Group.DateCreated.ToString("MMM d, yyyy")</span>
+                        </div>
+                    </div>
+
+                    @* ── Membership controls ──────────────────────────────────────────── *@
+                    <div class="flex items-center gap-3">
+                        @if (_currentUserId is not null)
+                        {
+                            @if (_currentUserRole is null)
+                            {
+                                <button type="button" @onclick="HandleJoinAsync"
+                                        class="rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover)">
+                                    Join Group
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="text-sm text-(--color-text-muted)">
+                                    @(_currentUserRole == GroupRole.Admin ? "Admin" : "Member")
+                                </span>
+                                <button type="button" @onclick="HandleLeaveClickedAsync"
+                                        class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
+                                    Leave
+                                </button>
+                            }
+                            @if (_currentUserRole == GroupRole.Admin)
+                            {
+                                <a href="/group/@Group.GroupId/edit"
+                                   class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
+                                    Edit Group
+                                </a>
+                            }
                         }
-                        <span>·</span>
-                        <span>@Group.DateCreated.ToString("MMM d, yyyy")</span>
                     </div>
                 </div>
 
-                @* ── Membership controls ──────────────────────────────────────────── *@
-                <div class="flex items-center gap-3">
-                    @if (_currentUserId is not null)
-                    {
-                        @if (_currentUserRole is null)
-                        {
-                            <button type="button" @onclick="HandleJoinAsync"
-                                    class="rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover)">
-                                Join Group
-                            </button>
-                        }
-                        else
-                        {
-                            <span class="text-sm text-(--color-text-muted)">
-                                @(_currentUserRole == GroupRole.Admin ? "Admin" : "Member")
-                            </span>
-                            <button type="button" @onclick="HandleLeaveClickedAsync"
-                                    class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
-                                Leave
-                            </button>
-                        }
-                        @if (_currentUserRole == GroupRole.Admin)
-                        {
-                            <a href="/group/@Group.GroupId/edit"
-                               class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
-                                Edit Group
-                            </a>
-                        }
-                    }
-                </div>
+                @* Join/leave refusals, beside the controls that caused them (error-handling.md: a refusal is
+                   never a toast). Self-hides when empty. *@
+                @Alert(Place.Membership, _membershipError, _membershipErrorIsSessionExpired)
+
+                @if (!string.IsNullOrWhiteSpace(Group.Description))
+                {
+                    <p class="text-sm text-(--color-text) leading-relaxed whitespace-pre-line max-w-2xl">@Group.Description</p>
+                }
+
+                @* Owner ruling: an admin-less group waits for a site moderator. Affordance only —
+                   AssignGroupAdminAsync's guards are the control. A refusal reloads the group and keeps its
+                   message here, beside the panel, or in a notice where the reload hides it. *@
+                @Alert(Place.Rescue, _rescueRefusal, isSessionExpired: false)
+                @if (_viewerIsModerator && Group.AdminCount == 0)
+                {
+                    @* The panel is gone once the page moves on, but its assignment still answers: the group goes with it.
+                       Its boundary goes too, so its members' read that fails after that never replaces the page. *@
+                    int groupId = Group.GroupId;
+                    <CanalaveErrorBoundary Label="group-rescue" Compact="true">
+                        <GroupAdminRescuePanel @ref="_rescuePanel"
+                                               GroupId="@groupId"
+                                               Group="@Group"
+                                               OnAssigning="@(() => _rescueRefusal = null)"
+                                               OnAssigned="@(name => HandleAdminAssignedAsync(name, groupId))"
+                                               OnStale="@(r => HandleRescueStaleAsync(r.Panel, r.Refusal, groupId))"
+                                               OnFailedOnceGone="@(f => GiveBackRescueNotes(f.Panel, f.Failure, groupId))" />
+                    </CanalaveErrorBoundary>
+                }
             </div>
-
-            @* Join/leave refusals, beside the controls that caused them (error-handling.md: a refusal is
-               never a toast). Self-hides when empty. *@
-            @Alert(Place.Membership, _membershipError, _membershipErrorIsSessionExpired)
-
-            @if (!string.IsNullOrWhiteSpace(Group.Description))
-            {
-                <p class="text-sm text-(--color-text) leading-relaxed whitespace-pre-line max-w-2xl">@Group.Description</p>
-            }
-
-            @* Owner ruling: an admin-less group waits for a site moderator. Affordance only —
-               AssignGroupAdminAsync's guards are the control. A refusal reloads the group and keeps its
-               message here, beside the panel, or in a notice where the reload hides it. *@
-            @Alert(Place.Rescue, _rescueRefusal, isSessionExpired: false)
-            @if (_viewerIsModerator && Group.AdminCount == 0)
-            {
-                @* The panel is gone once the page moves on, but its assignment still answers: the group goes with it.
-                   Its boundary goes too, so its members' read that fails after that never replaces the page. *@
-                int groupId = Group.GroupId;
-                <CanalaveErrorBoundary Label="group-rescue" Compact="true">
-                    <GroupAdminRescuePanel @ref="_rescuePanel"
-                                           GroupId="@groupId"
-                                           Group="@Group"
-                                           OnAssigning="@(() => _rescueRefusal = null)"
-                                           OnAssigned="@(name => HandleAdminAssignedAsync(name, groupId))"
-                                           OnStale="@(r => HandleRescueStaleAsync(r.Panel, r.Refusal, groupId))"
-                                           OnFailedOnceGone="@(f => GiveBackRescueNotes(f.Panel, f.Failure, groupId))" />
-                </CanalaveErrorBoundary>
-            }
-        </div>
+        }
 
         @* One ReportDialog host per page, at page level so the stories and the blog section both reach it
            (the WU34 one-host rule). *@
-        <ReportDialog @ref="_reportDialog" />
+        <ReportDialog @ref="_reportDialog" OnGone="@(() => ReloadAsync(Place.Stories, refused: true))" />
 
         @* The sole admin's Leave confirms first (the owner ruling's recommended rider: warn rather than cure). *@
         <ConfirmDialog @bind-IsOpen="_confirmLastAdminLeaveOpen" Title="Leave as the only admin?" IsDestructive="true"
@@ -162,100 +177,108 @@ else
             @* ── Left column: stories + blog posts + comments ─────────────────────── *@
             <div class="flex min-w-0 flex-col gap-8">
 
-                @* Stories ─────────────────────────────────────────────────────────── *@
-                <section class="flex flex-col gap-4">
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-lg font-semibold text-(--color-text)">Stories</h2>
-                        @if (_currentUserRole is not null)
-                        {
-                            <button type="button" @onclick="ToggleAddStory"
-                                    class="text-sm text-(--color-action-ink) hover:underline">
-                                @(_showAddStory ? "Cancel" : "+ Add Story")
-                            </button>
-                        }
-                    </div>
-
-                    @* Add/remove/file refusals for the stories below. *@
-                    @Alert(Place.Stories, _storyError, _storyErrorIsSessionExpired)
-                    <ErrorAlert Message="@_pickError" ShowSignIn="@_pickErrorIsSessionExpired" />
-
-                    @* ── Inline add-story form (members only) — WU42: title typeahead replaces the
-                       old raw numeric Story ID input. *@
-                    @if (_showAddStory && _currentUserRole is not null)
-                    {
-                        <div class="rounded-lg border border-(--color-border) bg-(--color-surface) p-4 flex flex-col gap-3" role="group" aria-labelledby="group-add-story-label"
-                             @oninput="() => _pickerUses++">
-                            <span id="group-add-story-label" class="text-sm font-semibold text-(--color-text)">Add a story to this group</span>
-                            <StoryTitlePicker OnStorySelected="HandleAddStoryAsync"
-                                              Placeholder="Type to search for a story..." />
-                            <div class="flex gap-2">
-                                <button type="button" @onclick="ToggleAddStory"
-                                        class="rounded-md border border-(--color-border) px-3 py-1.5 text-sm text-(--color-text) hover:bg-(--color-surface-hover)">
-                                    Cancel
-                                </button>
-                            </div>
-                        </div>
-                    }
-
-                    <MatureDisclosureLine Items="@_gatedItems" />
-                    <StoryDeck @ref="_storyDeck" OnMenusClosed="LeaveGoneGroup"
-                               Stories="@(Stories ?? [])"
-                               UserStoryInteractionStates="_interactionStates"
-                               CurrentUserId="_currentUserId"
-                               EmptyMessage="No stories in this group yet."
-                               OnReport="@(_currentUserId is not null
-                                   ? EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.Story, id))
-                                   : default)"
-                               CardOverlay="@AdminStoryOverlay" />
-                    <ConfirmDialog @bind-IsOpen="_confirmRemoveOpen" Title="Remove story?" IsDestructive="true"
-                                   ConfirmText="Remove" CancelText="Cancel" OnConfirm="HandleRemoveConfirmedAsync">
-                        <p class="text-(--color-text)">
-                            Remove "@_pendingRemoveStoryTitle" from this group? This can't be undone &mdash;
-                            the story itself is not deleted.
-                        </p>
-                    </ConfirmDialog>
-                </section>
-
-                @* Blog posts ─────────────────────────────────────────────────────── *@
-                <section class="flex flex-col gap-4">
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-lg font-semibold text-(--color-text)">Blog Posts</h2>
-                        @if (_currentUserRole is not null)
-                        {
-                            <a href="/group/@Group.GroupId/blog/new"
-                               class="text-sm text-(--color-action-ink) hover:underline">+ New Post</a>
-                        }
-                    </div>
-                    @if (BlogPosts is null || BlogPosts.Length == 0)
-                    {
-                        <p class="text-sm text-(--color-text-muted)">No blog posts yet.</p>
-                    }
-                    else
-                    {
-                        <div class="flex flex-col gap-3">
-                            @foreach (BlogPostListingDto post in BlogPosts)
+                @if (!_gone)
+                {
+                    @* Stories ─────────────────────────────────────────────────────────── *@
+                    <section class="flex flex-col gap-4">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-lg font-semibold text-(--color-text)">Stories</h2>
+                            @if (_currentUserRole is not null)
                             {
-                                @* Report: signed-in viewers only; IsOwner hides it on
-                                   the viewer's own post. No EditHref. *@
-                                <BlogPostCard Post="post"
-                                              IsOwner="@(_currentUserId is not null && post.AuthorId == _currentUserId)"
-                                              OnReport="@(_currentUserId is not null
-                                                  ? EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.BlogPost, id))
-                                                  : default)" />
+                                <button type="button" @onclick="ToggleAddStory"
+                                        class="text-sm text-(--color-action-ink) hover:underline">
+                                    @(_showAddStory ? "Cancel" : "+ Add Story")
+                                </button>
                             }
                         </div>
-                        @if (TotalBlogPosts > BlogPosts.Length)
+
+                        @* Add/remove/file refusals for the stories below. *@
+                        @Alert(Place.Stories, _storyError, _storyErrorIsSessionExpired)
+                        <ErrorAlert Message="@_pickError" ShowSignIn="@_pickErrorIsSessionExpired" />
+
+                        @* ── Inline add-story form (members only) — WU42: title typeahead replaces the
+                           old raw numeric Story ID input. *@
+                        @if (_showAddStory && _currentUserRole is not null)
                         {
-                            <p class="text-sm text-(--color-text-muted)">Showing @BlogPosts.Length of @TotalBlogPosts posts.</p>
+                            <div class="rounded-lg border border-(--color-border) bg-(--color-surface) p-4 flex flex-col gap-3" role="group" aria-labelledby="group-add-story-label"
+                                 @oninput="() => _pickerUses++">
+                                <span id="group-add-story-label" class="text-sm font-semibold text-(--color-text)">Add a story to this group</span>
+                                <StoryTitlePicker OnStorySelected="HandleAddStoryAsync"
+                                                  Placeholder="Type to search for a story..." />
+                                <div class="flex gap-2">
+                                    <button type="button" @onclick="ToggleAddStory"
+                                            class="rounded-md border border-(--color-border) px-3 py-1.5 text-sm text-(--color-text) hover:bg-(--color-surface-hover)">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
                         }
-                    }
-                </section>
+
+                        <MatureDisclosureLine Items="@_gatedItems" />
+                        <StoryDeck @ref="_storyDeck" OnMenusClosed="LeaveGoneGroup"
+                                   Stories="@(Stories ?? [])"
+                                   UserStoryInteractionStates="_interactionStates"
+                                   CurrentUserId="_currentUserId"
+                                   EmptyMessage="No stories in this group yet."
+                                   OnReport="@(_currentUserId is not null
+                                       ? EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.Story, id))
+                                       : default)"
+                                   CardOverlay="@AdminStoryOverlay" />
+                        <ConfirmDialog @bind-IsOpen="_confirmRemoveOpen" Title="Remove story?" IsDestructive="true"
+                                       ConfirmText="Remove" CancelText="Cancel" OnConfirm="HandleRemoveConfirmedAsync">
+                            <p class="text-(--color-text)">
+                                Remove "@_pendingRemoveStoryTitle" from this group? This can't be undone &mdash;
+                                the story itself is not deleted.
+                            </p>
+                        </ConfirmDialog>
+                    </section>
+
+                    @* Blog posts ─────────────────────────────────────────────────────── *@
+                    <section class="flex flex-col gap-4">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-lg font-semibold text-(--color-text)">Blog Posts</h2>
+                            @if (_currentUserRole is not null)
+                            {
+                                <a href="/group/@Group.GroupId/blog/new"
+                                   class="text-sm text-(--color-action-ink) hover:underline">+ New Post</a>
+                            }
+                        </div>
+                        @if (BlogPosts is null || BlogPosts.Length == 0)
+                        {
+                            <p class="text-sm text-(--color-text-muted)">No blog posts yet.</p>
+                        }
+                        else
+                        {
+                            <div class="flex flex-col gap-3">
+                                @foreach (BlogPostListingDto post in BlogPosts)
+                                {
+                                    @* Report: signed-in viewers only; IsOwner hides it on
+                                       the viewer's own post. No EditHref. *@
+                                    <BlogPostCard Post="post"
+                                                  IsOwner="@(_currentUserId is not null && post.AuthorId == _currentUserId)"
+                                                  OnReport="@(_currentUserId is not null
+                                                      ? EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.BlogPost, id))
+                                                      : default)" />
+                                }
+                            </div>
+                            @if (TotalBlogPosts > BlogPosts.Length)
+                            {
+                                <p class="text-sm text-(--color-text-muted)">Showing @BlogPosts.Length of @TotalBlogPosts posts.</p>
+                            }
+                        }
+                    </section>
+                }
 
                 @* Comments ──────────────────────────────────────────────────────────── *@
                 <section class="flex flex-col gap-3">
-                    <h2 class="text-lg font-semibold text-(--color-text)">Comments</h2>
+                    @if (!_gone)
+                    {
+                        <h2 class="text-lg font-semibold text-(--color-text)">Comments</h2>
+                    }
+                    @Alert(Place.Comments, refusal: null, isSessionExpired: false)
                     <CanalaveErrorBoundary Label="comments" Compact="true">
-                        <CommentSection GroupId="@((int?)Group.GroupId)" CurrentUserId="_currentUserId" />
+                        <CommentSection GroupId="@((int?)Group.GroupId)" CurrentUserId="_currentUserId"
+                                        Gone="_gone" OnStale="@(() => ReloadAsync(Place.Comments, refused: true))" />
                     </CanalaveErrorBoundary>
                 </section>
 
@@ -263,7 +286,7 @@ else
 
             @* ── Right column: folder tree ────────────────────────────────────────── *@
             <aside class="flex flex-col gap-4">
-                @if (Group.FolderTree.Count > 0 || _currentUserRole == GroupRole.Admin)
+                @if (!_gone && (Group.FolderTree.Count > 0 || _currentUserRole == GroupRole.Admin))
                 {
                     <div class="rounded-lg border border-(--color-border) bg-(--color-surface) p-4 flex flex-col gap-3">
                         <div class="flex items-center justify-between">
@@ -342,7 +365,7 @@ else
 
     // That the page is out of date is said where the last action accepted since the group was read was taken, which it
     // confirms, or where one was refused if none was.
-    private enum Place { Membership, Rescue, Stories, Folders }
+    private enum Place { Membership, Rescue, Stories, Folders, Comments }
     private Place? _acceptedAt;
     private Place _refusedAt;
 
@@ -359,11 +382,20 @@ else
     // The read after an action has found the group gone, or no longer the viewer's to see, while a story card's menu was
     // open. The page stays as it was until the menu closes: what is typed there is about the story.
     private bool _goneBehindMenu;
+
+    // The same with no menu open: the page says so in place, with the refusal, and the comments stay for what is typed there.
+    private bool _gone;
     private StoryDeck? _storyDeck;
 
     private void LeaveGoneGroup()
     {
-        if (_goneBehindMenu) (Group, _goneBehindMenu) = (null, false);
+        if (_goneBehindMenu) ShowGone();
+    }
+
+    private void ShowGone()
+    {
+        GiveBackUnsentRescueNotes("This group is no longer here.");
+        (_gone, _goneBehindMenu) = (true, false);
     }
 
     // Mature count-line disclosure items for the member-story section (WU-AccessGate) —
@@ -461,6 +493,7 @@ else
         _confirmRemoveOpen = false;
         // Also for a group gone back to before the next was read: the framework gives Group its restored snapshot once more.
         _shownGroupId = int.MinValue;
+        _gone = false;
         await Loader.ShowAsync(ReadGroupAsync);
     }
 
@@ -478,9 +511,14 @@ else
             GatedMetadataDto? gate = await GroupService.GetGroupGateAsync(groupId);
             return () =>
             {
-                _goneBehindMenu = groupId == _shownGroupId && _storyDeck is { HasOpenMenu: true };
+                bool shown = groupId == _shownGroupId && Group is not null;
                 (_shownGroupId, _gate) = (groupId, gate);
-                if (_goneBehindMenu) return;
+                if (shown)
+                {
+                    _goneBehindMenu = !_gone && _storyDeck is { HasOpenMenu: true };
+                    if (!_goneBehindMenu) ShowGone();
+                    return;
+                }
                 Group = null;
                 if (gate is null)
                     Nav.NotFound();
@@ -516,14 +554,12 @@ else
             : _interactionStates;
         return () =>
         {
-            // Another moderator has given the group an admin, so the rescue panel goes. Notes on their way are given back by
-            // their own refusal.
-            if (_shownGroupId == groupId && Group?.AdminCount == 0 && group.AdminCount > 0
-                && _rescuePanel is { IsAssigning: false } rescue && !string.IsNullOrWhiteSpace(rescue.Notes))
-                _notice.Show("This group has been given an admin meanwhile.", isSessionExpired: false, text: rescue.Notes);
+            // By another moderator, so the rescue panel goes.
+            if (_shownGroupId == groupId && group.AdminCount > 0) GiveBackUnsentRescueNotes("This group has been given an admin meanwhile.");
             _shownGroupId      = groupId;
             _acceptedAt        = null;
             _goneBehindMenu    = false;
+            _gone              = false;
             Group              = group;
             _currentUserRole   = role;
             Stories            = stories;
@@ -563,8 +599,15 @@ else
     {
         if (groupId == GroupId) await ReloadAsync(Place.Rescue, refused: true);
         // Another panel stands here once the page was left and come back to.
-        if (groupId == GroupId && panel == _rescuePanel && Group?.AdminCount == 0) _rescueRefusal = ExceptionPresenter.GetUserMessage(refusal);
+        if (groupId == GroupId && panel == _rescuePanel && Group?.AdminCount == 0 && !_gone) _rescueRefusal = ExceptionPresenter.GetUserMessage(refusal);
         else GiveBackRescueNotes(panel, refusal, groupId);
+    }
+
+    // Before the panel goes with what a read has found. Notes on their way are given back by their own refusal.
+    private void GiveBackUnsentRescueNotes(string why)
+    {
+        if (!_gone && Group?.AdminCount == 0 && _rescuePanel is { IsAssigning: false } rescue && !string.IsNullOrWhiteSpace(rescue.Notes))
+            _notice.Show(why, isSessionExpired: false, text: rescue.Notes);
     }
 
     private void GiveBackRescueNotes(GroupAdminRescuePanel panel, Exception ex, int groupId)
@@ -598,7 +641,9 @@ else
         catch (Exception ex) when (groupId != GroupId) { LogLeftBehind(ex, "Joining"); }
         catch (Exception ex)
         {
-            (_membershipError, _membershipErrorIsSessionExpired) = Present(ex, "Joining");
+            (_membershipError, _membershipErrorIsSessionExpired) = ex is KeyNotFoundException
+                ? await PresentAfterReloadAsync(ex, "Joining", Place.Membership)
+                : Present(ex, "Joining");
         }
         finally { _inFlight.Remove((groupId, "membership")); }
     }

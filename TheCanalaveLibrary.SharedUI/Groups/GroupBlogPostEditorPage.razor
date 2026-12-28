@@ -169,14 +169,16 @@
         {
             Logger.LogUnshown(ex, "Creating a blog post for group {GroupId} failed after its page was left", groupId);
         }
-        catch (UnauthorizedAccessException)
-        {
-            _forbidden = true;
-        }
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Creating a group blog post failed unexpectedly for group {GroupId}", groupId);
             _viewModel.ShowServerError(ex);
+            _viewModel.Gone = ex switch
+            {
+                UnauthorizedAccessException => "You are no longer a member of this group, so nothing can be posted to it. What you wrote is still here to copy.",
+                KeyNotFoundException => "This group is gone, or you can no longer see it, so nothing can be posted to it. What you wrote is still here to copy.",
+                _ => null,
+            };
             _viewModel.IsLoading = false; // not once saved: a press before the page has gone would save it again
         }
     }

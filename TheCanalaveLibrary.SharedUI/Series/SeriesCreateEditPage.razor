@@ -36,6 +36,10 @@
                 </h1>
 
                 <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
+                @if (_gone)
+                {
+                    <ErrorAlert Messages="@([_memberError ?? "", _deleteError ?? ""])" />
+                }
 
                 @* ── Name / Description form ─────────────────────────────────────── *@
                 <div class="flex flex-col gap-6 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
@@ -59,13 +63,22 @@
                         </div>
                     </SaveHold>
 
+                    @if (_gone)
+                    {
+                        <p class="text-sm text-(--color-text)">
+                            This series is gone, or no longer yours to change, so it can't be saved. What you typed is still here to copy.
+                        </p>
+                    }
                     <div class="flex gap-3">
-                        <button type="button" data-saves @onclick="HandleSubmitAsync"
-                                disabled="@_busy"
-                                class="rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
-                            @(_busy ? "Saving…" : (SeriesId.HasValue ? "Save Changes" : "Create Series"))
-                        </button>
-                        <a href="@(SeriesId.HasValue ? $"/series/{SeriesId.Value}" : "/series")"
+                        @if (!_gone)
+                        {
+                            <button type="button" data-saves @onclick="HandleSubmitAsync"
+                                    disabled="@_busy"
+                                    class="rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
+                                @(_busy ? "Saving…" : (SeriesId.HasValue ? "Save Changes" : "Create Series"))
+                            </button>
+                        }
+                        <a href="@(SeriesId.HasValue && !_gone ? $"/series/{SeriesId.Value}" : "/series")"
                            class="rounded-md border border-(--color-border) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
                             Cancel
                         </a>
@@ -75,7 +88,7 @@
                 </div>
 
                 @* ── Story membership management — edit mode only ───────────────── *@
-                @if (SeriesId.HasValue)
+                @if (SeriesId.HasValue && !_gone)
                 {
                     List<StoryListingDto> members = Members ?? [];
                     List<StoryListingDto> addableStories = AddableStories ?? [];
@@ -192,6 +205,7 @@
 
     private bool _isLoading = true;
     private bool _forbidden;
+    private bool _gone; // so an action was refused, and any other would be
     private bool _busy;
     private List<string> _errors = [];
     private bool _errorsIsSessionExpired;
@@ -247,6 +261,7 @@
 
         _isLoading = true;
         _forbidden = false;
+        _gone = false;
         _errors.Clear();
         _errorsIsSessionExpired = false;
         _savedMessage = null;
@@ -335,11 +350,10 @@
         return (members, addable);
     }
 
-    // After a change to the stories: the name and the description being typed stay. So do the lists of a series deleted
-    // meanwhile, which are then said to be out of date.
+    // After a change to the stories: the name and the description being typed stay, also where the series is gone.
     private async Task<Action> ReadStoriesAsync()
     {
-        SeriesDetailDto series = await SeriesService.GetSeriesByIdAsync(SeriesId!.Value) ?? throw new KeyNotFoundException();
+        if (await SeriesService.GetSeriesByIdAsync(SeriesId!.Value) is not { } series) return () => _gone = true;
         (List<StoryListingDto> members, List<StoryListingDto> addable) = await ReadMembersAsync(series.OrderedStoryIds);
         return () =>
         {
@@ -393,10 +407,6 @@
         {
             _errors.AddRange(ex.Errors);
         }
-        catch (UnauthorizedAccessException)
-        {
-            _forbidden = true;
-        }
         catch (Exception ex)
         {
             // The ExceptionPresenter catch-site pattern: a typed refusal shows its own message —
@@ -406,6 +416,7 @@
             Logger.LogUnexpected(ex, "Saving series {SeriesId} failed unexpectedly", SeriesId);
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
+            _gone |= seriesId.HasValue && ex is KeyNotFoundException or UnauthorizedAccessException; // another action may have found it so
         }
         finally
         {
@@ -531,6 +542,7 @@
         {
             _deleteError = Logger.UserMessageFor(ex, "Deleting series {SeriesId} failed unexpectedly", SeriesId);
             _deleteErrorIsSessionExpired = ex is SessionExpiredException;
+            _gone |= ex is KeyNotFoundException;
         }
     }
 }

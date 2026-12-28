@@ -243,6 +243,10 @@
     /// holds <see cref="Change.From"/>, reads once more.</summary>
     [Parameter] public EventCallback<Change> OnPollChanged { get; set; }
 
+    /// <summary>Raised with the refusal's message where a refusal's read finds the poll gone, for a host whose own post may be
+    /// gone with it. The message stays here, unless the host takes this block away, and shows it itself.</summary>
+    [Parameter] public EventCallback<string> OnGone { get; set; }
+
     /// <summary>What became of a poll.</summary>
     /// <param name="From">The poll as it was shown when the action was pressed.</param>
     /// <param name="To">The poll now: null after a delete, or where an accepted action's read finds it gone or no longer the
@@ -444,7 +448,11 @@
         try
         {
             PollDto? current = await PollService.GetPollAsync(Poll.PollId);
-            if (refused && current?.IsArchived != Poll.IsArchived) _gone = true;
+            if (refused && current?.IsArchived != Poll.IsArchived)
+            {
+                _gone = true;
+                if (current is null) await OnGone.InvokeAsync(_error);
+            }
             else if (current is not null) await ApplyUpdatedAsync(current, pressed);
             else await RaiseAsync(null);
         }

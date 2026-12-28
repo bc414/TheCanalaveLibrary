@@ -57,8 +57,8 @@
     [Parameter] public bool ReceiveAlerts { get; set; }
 
     /// <summary>
-    /// Raised once a press is accepted, and when a refusal says the follow is gone, with what that makes of the
-    /// relationship. The host holds it, so that whatever it draws next, this button again included, shows it.
+    /// Raised once a press is accepted, and when a refusal says that the follow or the profile is gone, with what that makes
+    /// of the relationship. The host holds it, so that whatever it draws next, this button again included, shows it.
     /// </summary>
     [Parameter] public EventCallback<RelationshipChange> OnChanged { get; set; }
 
@@ -98,6 +98,7 @@
         catch (Exception ex)
         {
             ShowError(ex, "Follow toggle");
+            if (ex is KeyNotFoundException) await RaiseChangedAsync();
         }
         finally
         {
@@ -127,6 +128,7 @@
         catch (Exception ex)
         {
             ShowError(ex, "Alert toggle");
+            if (ex is KeyNotFoundException) await RaiseChangedAsync();
         }
         finally
         {

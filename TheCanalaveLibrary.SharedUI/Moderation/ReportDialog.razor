@@ -81,9 +81,9 @@
             <button type="button"
                     class="rounded-md border border-(--color-border) bg-surface px-3 py-1 text-text transition-colors hover:bg-(--color-surface-hover)"
                     @onclick="Cancel">
-                @(_submitted ? "Close" : "Cancel")
+                @(_submitted || _gone ? "Close" : "Cancel")
             </button>
-            @if (!_submitted)
+            @if (!_submitted && !_gone)
             {
                 <button type="button" data-saves
                         class="rounded-md bg-(--color-action) px-3 py-1 text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
@@ -99,6 +99,10 @@
 <NoticeDialog @ref="_notice" Title="Your report" />
 
 @code {
+    /// <summary>Raised once a report is refused because what it is about is gone, so that the host reads that again and no
+    /// longer offers it. The dialog stays, with the notes typed in it, and offers no other try.</summary>
+    [Parameter] public EventCallback OnGone { get; set; }
+
     private bool _isOpen;
     private ReportedEntityType _entityType;
     private long _entityId;
@@ -107,6 +111,7 @@
     private string? _notes;
     private bool _submitting;
     private bool _submitted;
+    private bool _gone;
     private string? _errorMessage;
     private bool _errorIsSessionExpired;
     private NoticeDialog _notice = null!;
@@ -125,6 +130,7 @@
         _notes = null;
         _submitting = false;
         _submitted = false;
+        _gone = false;
         _errorMessage = null;
         _errorIsSessionExpired = false;
         _isOpen = true;
@@ -165,6 +171,7 @@
         if (_submitting || _submitted || _selectedReasonId == 0) return;
 
         (int open, string? notes) = (_opens, _notes);
+        bool gone = false;
         _submitting = true;
         _errorMessage = null;
         _errorIsSessionExpired = false;
@@ -180,17 +187,20 @@
         {
             _notice.Show($"Your earlier report {ExceptionPresenter.WasNot(ex, "sent")}. {Logger.UserMessageFor(ex, "Submitting a report failed unexpectedly after its dialog was closed")}",
                 ex is SessionExpiredException, text: notes);
+            gone = ex is KeyNotFoundException;
         }
         catch (Exception ex)
         {
             _errorMessage = Logger.UserMessageFor(ex, "Submitting a report for {EntityType} {EntityId} failed unexpectedly",
                 _entityType, _entityId);
             _errorIsSessionExpired = ex is SessionExpiredException;
+            _gone = gone = ex is KeyNotFoundException;
         }
         finally
         {
             if (open == _opens) _submitting = false;
             StateHasChanged();
         }
+        if (gone) await OnGone.InvokeAsync();
     }
 }

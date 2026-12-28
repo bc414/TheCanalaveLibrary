@@ -42,7 +42,7 @@
         <div class="absolute right-4 top-12 z-(--z-dropdown) min-w-44 rounded-xl border border-(--color-border) bg-(--color-surface-raised) py-1 shadow-medium">
             <a href="@StoryHref" class="block px-3 py-1.5 text-sm hover:bg-surface-hover"
                @onclick="CloseMenu">View Story</a>
-            @if (!IsOwnStory && OnReport.HasDelegate)
+            @if (!IsOwnStory && OnReport.HasDelegate && !_storyGone)
             {
                 <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
                         @onclick="() => InvokeAndClose(OnReport)">Report</button>
@@ -50,24 +50,27 @@
             @* Add-to-custom-list expander (WU-CustomLists) — self-contained composite
                that owns its own write (AuthorizeView-gated inside; anonymous viewers see nothing).
                Keeps the menu open, same discipline as Download/StoryViewStats below. *@
-            <AddToCustomListMenu StoryId="@Story.StoryId" />
-            @* Download section (WU38c) — expands to per-format anchor links.
-               Anchors, not an EventCallback: downloads must bypass the circuit
-               (layer2-services.md "File Downloads Bypass the Circuit"). Keeps the menu open,
-               same discipline as StoryViewStats below. *@
-            <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
-                    @onclick="ToggleDownload" aria-expanded="@_downloadOpen">
-                Download @(_downloadOpen ? "▴" : "▾")
-            </button>
-            @if (_downloadOpen)
+            <AddToCustomListMenu StoryId="@Story.StoryId" StoryGone="@_storyGone" OnStoryGone="HandleStoryGone" />
+            @if (!_storyGone)
             {
-                <StoryDownloadLinks StoryId="@Story.StoryId" ShowLabel="false" Class="px-3 py-1.5" />
+                @* Download section (WU38c) — expands to per-format anchor links.
+                   Anchors, not an EventCallback: downloads must bypass the circuit
+                   (layer2-services.md "File Downloads Bypass the Circuit"). Keeps the menu open,
+                   same discipline as StoryViewStats below. *@
+                <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-surface-hover"
+                        @onclick="ToggleDownload" aria-expanded="@_downloadOpen">
+                    Download @(_downloadOpen ? "▴" : "▾")
+                </button>
+                @if (_downloadOpen)
+                {
+                    <StoryDownloadLinks StoryId="@Story.StoryId" ShowLabel="false" Class="px-3 py-1.5" />
+                }
+                @* On-demand view-stats reveal — non-sortable informational metric,
+                   available to anyone, fetched only when asked (keeps the menu open to show it).
+                   Self-contained composite that owns its own read — same discipline as the
+                   interaction panel below (this card stays injection-free). *@
+                <StoryViewStats StoryId="@Story.StoryId" />
             }
-            @* On-demand view-stats reveal — non-sortable informational metric,
-               available to anyone, fetched only when asked (keeps the menu open to show it).
-               Self-contained composite that owns its own read — same discipline as the
-               interaction panel below (this card stays injection-free). *@
-            <StoryViewStats StoryId="@Story.StoryId" />
         </div>
     }
 
@@ -114,7 +117,9 @@
                                State="@UserStoryInteractionState"
                                Context="UserStoryInteractionDisplayContext.Listing"
                                IsOwnStory="@IsOwnStory"
-                               OnStateSaved="@OnUserStoryInteractionStateSaved" />
+                               OnStateSaved="@OnUserStoryInteractionStateSaved"
+                               StoryGone="@_storyGone"
+                               OnStoryGone="HandleStoryGone" />
 
 </div>
 
@@ -150,6 +155,11 @@
     private bool _menuOpen;
     private bool _downloadOpen;
     private bool _coverArtFailed;
+
+    // A mark or Add to list was refused because the story is gone: every other one would be too.
+    private bool _storyGone;
+
+    private void HandleStoryGone() => _storyGone = true;
 
     private string StoryHref => $"/story/{Story.StoryId}";
     private string AuthorHref => $"/user/{Story.AuthorId}";

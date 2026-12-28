@@ -44,7 +44,7 @@ else
         {
             <section>
                 <h2 class="text-base font-semibold text-(--color-text) mb-3">Also Favorited</h2>
-                <StoryDeck @ref="_favoritedDeck" OnMenusClosed="StateHasChanged"
+                <StoryDeck @ref="_favoritedDeck" OnMenusClosed="HandleMenusClosedAsync"
                            Stories="FavoritedStories"
                            UserStoryInteractionStates="@_states"
                            OnUserStoryInteractionStateSaved="HandleStoryStateSaved"
@@ -57,7 +57,7 @@ else
         {
             <section>
                 <h2 class="text-base font-semibold text-(--color-text) mb-3">Also Recommended</h2>
-                <StoryDeck @ref="_recommendedDeck" OnMenusClosed="StateHasChanged"
+                <StoryDeck @ref="_recommendedDeck" OnMenusClosed="HandleMenusClosedAsync"
                            Stories="RecommendedStories"
                            UserStoryInteractionStates="@_states"
                            OnUserStoryInteractionStateSaved="HandleStoryStateSaved"
@@ -73,6 +73,14 @@ else
 
     /// <summary>Null = anonymous viewer — hides the interaction filter (exclusions are inert).</summary>
     [Parameter] public int? CurrentUserId { get; set; }
+
+    /// <summary>A host that would take the section away keeps it while this holds, and until <see cref="OnMenusClosed"/>.</summary>
+    public bool HasOpenMenu => _favoritedDeck is { HasOpenMenu: true } || _recommendedDeck is { HasOpenMenu: true };
+
+    /// <summary>The last open menu of a card here has closed.</summary>
+    [Parameter] public EventCallback OnMenusClosed { get; set; }
+
+    private Task HandleMenusClosedAsync() => HasOpenMenu ? Task.CompletedTask : OnMenusClosed.InvokeAsync();
 
     private const int Take = 6;
 

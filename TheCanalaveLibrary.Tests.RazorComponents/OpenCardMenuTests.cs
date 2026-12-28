@@ -227,6 +227,31 @@ public class OpenCardMenuTests
         desk.NotFounds.Should().Be(0);
     }
 
+    [Fact]
+    public async Task AStoryThatIsGone_IsLeftOnceTheMenuOfARelatedStoryIsClosed()
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IStoryReadService.GetStoryByIdAsync)] = new StoryDetailsDTO { StoryId = Entity, StoryTitle = "Title 7", AuthorId = 5 };
+        desk.Answers[nameof(IChapterReadService.GetChapterListAsync)] = new List<ChapterListEntryDto> { new(71, 1, "One", 1, true, null, false, 0f, []) };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(StoryPage), new Route { ["StoryId"] = Entity });
+        await desk.SettleAsync();
+        desk.HoldNext("SetAllChaptersReadAsync", new KeyNotFoundException());
+        Press("Mark all read")(cut);
+        StoryCard card = await TypeInTheFirstCardsMenuAsync(desk, cut);
+        desk.Answers[nameof(IStoryReadService.GetStoryByIdAsync)] = null;
+
+        await desk.ReleaseAsync();
+
+        AssertStaysOpen(cut, card);
+        cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        cut.Markup.Should().NotContain("This story has been removed");
+        await CloseMenuAsync(cut);
+
+        cut.FindComponents<StoryCard>().Should().BeEmpty();
+        cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
+        cut.Markup.Should().Contain("This story has been removed");
+    }
+
     private static Route Profile(string tab) => new() { ["UserId"] = Entity, ["Tab"] = tab };
 
     private static async Task<IRenderedComponent<DynamicComponent>> OpenAuthoredWithUnfollowHeldAsync(AnswerDesk desk)
@@ -267,6 +292,34 @@ public class OpenCardMenuTests
         await CloseMenuAsync(cut);
 
         AssertSaidToBeGone(cut);
+    }
+
+    /// <summary>The menu closes before it calls back, and the page gives way at that.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReportInTheMenuOfACard_OpensItsDialog_ThoughItsGroupOrProfileIsGone(bool profile)
+    {
+        await using AnswerDesk desk = new();
+        desk.Answers[nameof(IStoryReadService.GetListingsByIdsAsync)] = new[] { StoryListingTestSupport.MakeStory(Entity) };
+        IRenderedComponent<DynamicComponent> cut;
+        if (profile) cut = await OpenAuthoredWithUnfollowHeldAsync(desk);
+        else
+        {
+            cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = Entity });
+            await desk.SettleAsync();
+            desk.HoldNext(nameof(IGroupWriteService.LeaveAsync));
+            Press("Leave")(cut);
+        }
+        await cut.Find("[aria-label='Story options']").ClickAsync(new());
+        desk.NothingThere = true;
+        await desk.ReleaseAsync();
+
+        Press("Report")(cut);
+        await desk.SettleAsync();
+
+        cut.FindComponents<StoryCard>().Should().BeEmpty();
+        cut.Find("[role=dialog]").TextContent.Should().Contain("Report Content");
     }
 
     /// <summary>The menu goes with its tab, and what waited for it to close, or would, waits no longer.</summary>

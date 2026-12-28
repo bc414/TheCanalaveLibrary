@@ -9,14 +9,24 @@
    (layer3-logic.md "Deferring DI Behind AuthorizeView"; SavedTagSelectionLoadFlyoutInner is
    the reference pair). Behavior notes live on the wrapper. *@
 
-<button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-(--color-surface-hover)"
-        aria-label="Add to list" aria-expanded="@_open" @onclick="ToggleAsync">
-    Add to list @(_open ? "▴" : "▾")
-</button>
+@if (!StoryGone)
+{
+    <button type="button" class="block w-full px-3 py-1.5 text-left text-sm hover:bg-(--color-surface-hover)"
+            aria-label="Add to list" aria-expanded="@_open" @onclick="ToggleAsync">
+        Add to list @(_open ? "▴" : "▾")
+    </button>
+}
 @if (_open)
 {
     <div class="flex flex-col gap-1 px-3 py-1.5">
-        @if (_memberships is null && _errors is null)
+        @if (StoryGone)
+        {
+            @if (_creating && !string.IsNullOrWhiteSpace(_newListName))
+            {
+                <span class="text-xs text-(--color-text-muted)">Not created: @_newListName</span>
+            }
+        }
+        else if (_memberships is null && _errors is null)
         {
             <span class="text-xs text-(--color-text-muted)">Loading…</span>
         }
@@ -66,6 +76,8 @@
 
 @code {
     [Parameter, EditorRequired] public int StoryId { get; set; }
+    [Parameter] public bool StoryGone { get; set; }
+    [Parameter] public EventCallback OnStoryGone { get; set; }
 
     private bool _open;
     private bool _creating;
@@ -188,7 +200,9 @@
         {
             ShowFailure(ex, "Putting story {StoryId} on list {ListId}, or taking it off, failed unexpectedly", StoryId, list.CustomListId);
             _refused = (list.CustomListId, onList);
-            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+            if (ex is KeyNotFoundException && await ReloadAfterRefusalAsync() && onList
+                && _memberships!.Exists(l => l.CustomListId == list.CustomListId)) // so it is the story that is gone
+                await OnStoryGone.InvokeAsync();
         }
         finally
         {
@@ -198,17 +212,19 @@
     }
 
     // The list is gone since the flyout loaded: reload, so its row goes. A failed reload is added after the
-    // refusal, never instead of it.
-    private async Task ReloadAfterRefusalAsync()
+    // refusal, never instead of it. True once the lists are read.
+    private async Task<bool> ReloadAfterRefusalAsync()
     {
         try
         {
             await ReadMembershipsAsync().UnlessOvertaken(() => _reads, Logger);
+            return true;
         }
         catch (Exception ex)
         {
             _errors = [.. _errors ?? [], Logger.UserMessageFor(ex, "Reloading the lists for story {StoryId} after a refusal failed unexpectedly", StoryId)];
             _errorsIsSessionExpired = ex is SessionExpiredException;
+            return false;
         }
     }
 

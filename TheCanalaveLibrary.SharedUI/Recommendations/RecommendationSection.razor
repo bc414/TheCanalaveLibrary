@@ -9,139 +9,143 @@
    (gated on auth + not-already-recommended), optimistic like with rollback, Hidden-Gem toggle,
    author spotlight toggle, delete-confirm dialog, and its own ReportDialog. Injects IRecommendationWriteService
    (which :IRecommendationReadService) — one injection gives read + write. All writes resolve
-   here; nothing bubbles to the page dispatcher except OnReadItLaterSaved, which lets the page
+   here; nothing bubbles to the page dispatcher except OnStale and OnReadItLaterSaved, which lets the page
    re-read the viewer's interaction state after a card's Read It Later (owner ruling — the
    card writes the story's IsReadItLater bit, which the page's interaction panel also owns).
    WU25 (story detail page) embeds this surface. *@
 
-@* ── Section header ───────────────────────────────────────────────────────────── *@
-<div class="flex items-center gap-2 mb-4">
-    <svg viewBox="0 0 24 24" class="size-5 shrink-0" aria-hidden="true" fill="var(--color-rec)">
-        <path d="@RecommendationIcons.RecommendationIconPath" />
-    </svg>
-    <h2 class="text-base font-semibold text-(--color-text)">
-        Recommendations <span class="text-(--color-text-muted) font-normal text-sm">(@(Recs?.Count ?? 0))</span>
-    </h2>
-</div>
+@if (!StoryGone)
+{
+    @* ── Section header ───────────────────────────────────────────────────────────── *@
+    <div class="flex items-center gap-2 mb-4">
+        <svg viewBox="0 0 24 24" class="size-5 shrink-0" aria-hidden="true" fill="var(--color-rec)">
+            <path d="@RecommendationIcons.RecommendationIconPath" />
+        </svg>
+        <h2 class="text-base font-semibold text-(--color-text)">
+            Recommendations <span class="text-(--color-text-muted) font-normal text-sm">(@(Recs?.Count ?? 0))</span>
+        </h2>
+    </div>
 
-@if (_loading)
-{
-    <p class="text-sm text-(--color-text-muted)">Loading recommendations…</p>
-}
-else if (Recs is null)
-{
-    <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadFirstAsync" />
-}
-else if (Recs.Count == 0 && !_composing)
-{
-    <p class="text-sm text-(--color-text-muted)">No recommendations yet. Be the first!</p>
-}
-else
-{
-    <div class="flex flex-col gap-4">
-        @foreach (var r in Recs)
-        {
-            var rec = r;
-            int box = _boxes;
-            bool viewerIsStoryAuthor = CurrentUserId is not null && CurrentUserId == StoryAuthorId;
-            bool isLive = rec.Status == RecommendationStatusEnum.Approved;
-            bool isRejected = rec.Status == RecommendationStatusEnum.Rejected;
-            <RecommendationCard @key="rec.RecommendationId"
-                                Rec="rec"
-                                OnLike="@(CurrentUserId is not null && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleLike) : default)"
-                                OnEdit="@(rec.IsOwnRecommendation && !isRejected ? EventCallback.Factory.Create<int>(this, HandleEditClick) : default)"
-                                OnDelete="@(rec.IsOwnRecommendation && !isRejected ? EventCallback.Factory.Create<int>(this, HandleDeleteClick) : default)"
-                                OnToggleHiddenGem="@(rec.IsOwnRecommendation && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleToggleHiddenGem) : default)"
-                                OnToggleHighlight="@(viewerIsStoryAuthor && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleToggleHighlight) : default)"
-                                OnRequestRevision="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<RecommendationDto>(this, HandleRequestRevisionClick) : default)"
-                                OnRemove="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<RecommendationDto>(this, HandleRemoveClick) : default)"
-                                OnUnblock="@(viewerIsStoryAuthor && isRejected ? EventCallback.Factory.Create<int>(this, HandleUnblockAsync) : default)"
-                                OnReadItLater="@(isLive ? EventCallback.Factory.Create<int>(this, HandleReadItLaterAsync) : default)"
-                                IsReadItLaterSaved="@StoryIsReadItLater"
-                                ShowReadNow="@isLive"
-                                OnReport="@(CurrentUserId is not null && !rec.IsOwnRecommendation
-                                    ? EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.Recommendation, id))
-                                    : default)" />
-
-            @* Inline editor for this card (edit-in-place) *@
-            @if (_editingId == rec.RecommendationId)
+    @if (_loading)
+    {
+        <p class="text-sm text-(--color-text-muted)">Loading recommendations…</p>
+    }
+    else if (Recs is null)
+    {
+        <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadFirstAsync" />
+    }
+    else if (Recs.Count == 0 && !_composing)
+    {
+        <p class="text-sm text-(--color-text-muted)">No recommendations yet. Be the first!</p>
+    }
+    else
+    {
+        <div class="flex flex-col gap-4">
+            @foreach (var r in Recs)
             {
-                string? note = _editNote; // beside the button, as the revision panel's text below
-                <div @key="@($"edit-{rec.RecommendationId}")" class="ml-4 mt-1">
-                    <RecommendationEditor @ref="_editBox"
-                                          SaveLabel="Save Changes"
-                                          Html="@rec.BodyHtml"
-                                          Busy="@_busy"
-                                          OnSave="html => HandleEditSaveAsync(rec.RecommendationId, box, note, html)"
-                                          OnCancel="HandleEditCancel" />
-                </div>
-            }
+                var rec = r;
+                int box = _boxes;
+                bool viewerIsStoryAuthor = CurrentUserId is not null && CurrentUserId == StoryAuthorId;
+                bool isLive = rec.Status == RecommendationStatusEnum.Approved;
+                bool isRejected = rec.Status == RecommendationStatusEnum.Rejected;
+                <RecommendationCard @key="rec.RecommendationId"
+                                    Rec="rec"
+                                    OnLike="@(CurrentUserId is not null && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleLike) : default)"
+                                    OnEdit="@(rec.IsOwnRecommendation && !isRejected ? EventCallback.Factory.Create<int>(this, HandleEditClick) : default)"
+                                    OnDelete="@(rec.IsOwnRecommendation && !isRejected ? EventCallback.Factory.Create<int>(this, HandleDeleteClick) : default)"
+                                    OnToggleHiddenGem="@(rec.IsOwnRecommendation && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleToggleHiddenGem) : default)"
+                                    OnToggleHighlight="@(viewerIsStoryAuthor && isLive ? EventCallback.Factory.Create<(int, bool)>(this, HandleToggleHighlight) : default)"
+                                    OnRequestRevision="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<RecommendationDto>(this, HandleRequestRevisionClick) : default)"
+                                    OnRemove="@(viewerIsStoryAuthor && !isRejected && !rec.IsOwnRecommendation ? EventCallback.Factory.Create<RecommendationDto>(this, HandleRemoveClick) : default)"
+                                    OnUnblock="@(viewerIsStoryAuthor && isRejected ? EventCallback.Factory.Create<int>(this, HandleUnblockAsync) : default)"
+                                    OnReadItLater="@(isLive ? EventCallback.Factory.Create<int>(this, HandleReadItLaterAsync) : default)"
+                                    IsReadItLaterSaved="@StoryIsReadItLater"
+                                    ShowReadNow="@isLive"
+                                    OnReport="@(CurrentUserId is not null && !rec.IsOwnRecommendation
+                                        ? EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.Recommendation, id))
+                                        : default)" />
 
-            @* Inline revision-note panel (WU-RecLifecycle — the ModSubmissionsPage reject-panel pattern) *@
-            @if (_revisionRequestId == rec.RecommendationId)
-            {
-                string body = _revisionBody; // beside this button: on a circuit, a press on it can come after a refusal has brought another
-                <div class="ml-4 mt-1 rounded-md border border-(--color-border) bg-(--color-surface-raised) p-3">
-                    <label class="mb-1 block text-sm font-semibold text-(--color-text)" for="revision-note-@rec.RecommendationId">
-                        What should the recommender fix?
-                    </label>
-                    <textarea id="revision-note-@rec.RecommendationId"
-                              class="w-full rounded-md border border-(--color-border) bg-(--color-surface) p-2 text-sm text-(--color-text)"
-                              rows="3" maxlength="500"
-                              placeholder="e.g. This mentions the chapter 12 twist — could you reword to avoid the spoiler?"
-                              @bind="_revisionNote" @bind:event="oninput"></textarea>
-                    <p class="mt-1 text-xs text-(--color-text-muted)">
-                        The recommendation is hidden from readers until they edit it — editing brings it right back.
-                    </p>
-                    <div class="mt-2 flex gap-2">
-                        <button type="button" data-single-click
-                                class="rounded-md border border-(--color-mission) px-3 py-1.5 text-sm text-(--color-mission) transition-colors hover:bg-(--color-mission)/10 disabled:opacity-50"
-                                disabled="@(_busy || string.IsNullOrWhiteSpace(_revisionNote))"
-                                @onclick="() => HandleRequestRevisionConfirmAsync(body)">
-                            Send revision request
-                        </button>
-                        <button type="button"
-                                class="rounded-md border border-(--color-border) px-3 py-1.5 text-sm text-(--color-text-muted) transition-colors hover:text-(--color-text)"
-                                @onclick="HandleRequestRevisionCancel">
-                            Cancel
-                        </button>
+                @* Inline editor for this card (edit-in-place) *@
+                @if (_editingId == rec.RecommendationId)
+                {
+                    string? note = _editNote; // beside the button, as the revision panel's text below
+                    <div @key="@($"edit-{rec.RecommendationId}")" class="ml-4 mt-1">
+                        <RecommendationEditor @ref="_editBox"
+                                              SaveLabel="Save Changes"
+                                              Html="@rec.BodyHtml"
+                                              Busy="@_busy"
+                                              OnSave="html => HandleEditSaveAsync(rec.RecommendationId, box, note, html)"
+                                              OnCancel="HandleEditCancel" />
                     </div>
-                </div>
-            }
-        }
-    </div>
-}
+                }
 
-@* ── New-recommendation composer (auth + not-yet-recommended + not own story) ──── *@
-@* Self-rec is blocked server-side (WU-RecLifecycle — a recommendation is a peer endorsement);
-   don't offer the author an affordance that can only fail. Open, the composer stays with what is typed in it, also
-   once a reload has brought the viewer's own recommendation. *@
-@if (CurrentUserId is not null && (_composing || !_alreadyRecommended) && CurrentUserId != StoryAuthorId)
-{
-    <div class="mt-6">
-        @if (!_composing)
-        {
-            <button type="button"
-                    class="flex items-center gap-2 rounded-md border border-(--color-mission) px-4 py-2 text-sm text-(--color-mission) transition-colors hover:bg-(--color-mission)/10"
-                    aria-label="Write a recommendation for this story"
-                    @onclick="HandleComposeClick">
-                <svg viewBox="0 0 24 24" class="size-4" aria-hidden="true" fill="var(--color-rec)">
-                    <path d="@RecommendationIcons.RecommendationIconPath" />
-                </svg>
-                Recommend this story
-            </button>
-        }
-        else
-        {
-            int box = _boxes;
-            <h3 class="mb-2 text-sm font-semibold text-(--color-text)">Write a recommendation</h3>
-            <RecommendationEditor SaveLabel="Submit Recommendation"
-                                   Busy="@_busy"
-                                   OnSave="html => HandleSubmitAsync(box, html)"
-                                   OnUnread="unread => ShowSaveRefusal(NotSubmitted, unread.Why, false, unread.Html, editorOpen: false)"
-                                   OnCancel="HandleComposeCancel" />
-        }
-    </div>
+                @* Inline revision-note panel (WU-RecLifecycle — the ModSubmissionsPage reject-panel pattern) *@
+                @if (_revisionRequestId == rec.RecommendationId)
+                {
+                    string body = _revisionBody; // beside this button: on a circuit, a press on it can come after a refusal has brought another
+                    <div class="ml-4 mt-1 rounded-md border border-(--color-border) bg-(--color-surface-raised) p-3">
+                        <label class="mb-1 block text-sm font-semibold text-(--color-text)" for="revision-note-@rec.RecommendationId">
+                            What should the recommender fix?
+                        </label>
+                        <textarea id="revision-note-@rec.RecommendationId"
+                                  class="w-full rounded-md border border-(--color-border) bg-(--color-surface) p-2 text-sm text-(--color-text)"
+                                  rows="3" maxlength="500"
+                                  placeholder="e.g. This mentions the chapter 12 twist — could you reword to avoid the spoiler?"
+                                  @bind="_revisionNote" @bind:event="oninput"></textarea>
+                        <p class="mt-1 text-xs text-(--color-text-muted)">
+                            The recommendation is hidden from readers until they edit it — editing brings it right back.
+                        </p>
+                        <div class="mt-2 flex gap-2">
+                            <button type="button" data-single-click
+                                    class="rounded-md border border-(--color-mission) px-3 py-1.5 text-sm text-(--color-mission) transition-colors hover:bg-(--color-mission)/10 disabled:opacity-50"
+                                    disabled="@(_busy || string.IsNullOrWhiteSpace(_revisionNote))"
+                                    @onclick="() => HandleRequestRevisionConfirmAsync(body)">
+                                Send revision request
+                            </button>
+                            <button type="button"
+                                    class="rounded-md border border-(--color-border) px-3 py-1.5 text-sm text-(--color-text-muted) transition-colors hover:text-(--color-text)"
+                                    @onclick="HandleRequestRevisionCancel">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    }
+
+    @* ── New-recommendation composer (auth + not-yet-recommended + not own story) ──── *@
+    @* Self-rec is blocked server-side (WU-RecLifecycle — a recommendation is a peer endorsement);
+       don't offer the author an affordance that can only fail. Open, the composer stays with what is typed in it, also
+       once a reload has brought the viewer's own recommendation. *@
+    @if (CurrentUserId is not null && (_composing || !_alreadyRecommended) && CurrentUserId != StoryAuthorId)
+    {
+        <div class="mt-6">
+            @if (!_composing)
+            {
+                <button type="button"
+                        class="flex items-center gap-2 rounded-md border border-(--color-mission) px-4 py-2 text-sm text-(--color-mission) transition-colors hover:bg-(--color-mission)/10"
+                        aria-label="Write a recommendation for this story"
+                        @onclick="HandleComposeClick">
+                    <svg viewBox="0 0 24 24" class="size-4" aria-hidden="true" fill="var(--color-rec)">
+                        <path d="@RecommendationIcons.RecommendationIconPath" />
+                    </svg>
+                    Recommend this story
+                </button>
+            }
+            else
+            {
+                int box = _boxes;
+                <h3 class="mb-2 text-sm font-semibold text-(--color-text)">Write a recommendation</h3>
+                <RecommendationEditor @ref="_composeBox"
+                                       SaveLabel="Submit Recommendation"
+                                       Busy="@_busy"
+                                       OnSave="html => HandleSubmitAsync(box, html)"
+                                       OnUnread="unread => ShowSaveRefusal(NotSubmitted, unread.Why, false, unread.Html, editorOpen: false)"
+                                       OnCancel="HandleComposeCancel" />
+            }
+        </div>
+    }
 }
 
 @* ── Delete confirmation dialog ───────────────────────────────────────────────── *@
@@ -163,7 +167,7 @@ else
                OnConfirm="HandleRemoveConfirmAsync" />
 
 @* ── Report dialog — the section hosts its own, the CommentSection pattern ── *@
-<ReportDialog @ref="_reportDialog" />
+<ReportDialog @ref="_reportDialog" OnGone="ReloadAfterRefusalAsync" />
 
 <NoticeDialog @ref="_notice" Title="Recommendation" />
 
@@ -202,6 +206,14 @@ else
     /// </summary>
     [Parameter] public EventCallback OnReadItLaterSaved { get; set; }
 
+    /// <summary>Raised when a refusal may mean that the story is gone, or no longer the viewer's to see: the host reads it
+    /// again, and passes <see cref="StoryGone"/> if it is.</summary>
+    [Parameter] public EventCallback OnStale { get; set; }
+
+    /// <summary>The section then offers nothing, keeps the refusal's message and gives back what was typed in it. The host
+    /// says that the story is gone.</summary>
+    [Parameter] public bool StoryGone { get; set; }
+
     // ── Load state ────────────────────────────────────────────────────────────────
     private bool _loading = true;
     private string? _loadError; // the first read's, shown where the recommendations would be
@@ -224,8 +236,9 @@ else
     // Counts what SetBox has opened and closed: a composer or an edit's box opened anew is another one, without the text
     // that was typed in the first.
     private int _boxes;
-    private int? _sentBox; // the edit's box whose text is being saved, which a refusal of that save gives back
+    private int? _sentBox; // the box whose text is being saved, which a refusal of that save gives back
     private RecommendationEditor _editBox = default!;
+    private RecommendationEditor _composeBox = default!;
     private bool _showDeleteConfirm;
     private int _pendingDeleteId;
     // The editors' and the revision panel's buttons wait while it is set. A second press that came before they did is
@@ -267,6 +280,7 @@ else
     // out of date, no longer holds.
     protected override void OnParametersSet()
     {
+        if (StoryGone) GiveBackAll();
         if (!StoryIsReadItLater) return;
         (_readItLaterError, _readItLaterErrorIsSessionExpired) = (null, false);
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
@@ -310,19 +324,41 @@ else
                 if (_sentBox != _boxes) _ = GiveBackEditAsync();
                 SetBox(composing: false, editing: null);
             }
-            if (_revisionRequestId is int asked && !IsListed(asked))
-            {
-                if (_revisionNote != _sentNote && !string.IsNullOrWhiteSpace(_revisionNote))
-                    _notice.Show("The recommendation whose revision you were requesting is no longer here.", isSessionExpired: false, text: _revisionNote);
-                _revisionRequestId = null;
-            }
+            if (_revisionRequestId is int asked && !IsListed(asked)) GiveBackRevisionNote();
         };
+    }
+
+    // The same of the panel that asks for a revision.
+    private void GiveBackRevisionNote()
+    {
+        if (_revisionNote != _sentNote && !string.IsNullOrWhiteSpace(_revisionNote))
+            _notice.Show("The recommendation whose revision you were requesting is no longer here.", isSessionExpired: false, text: _revisionNote);
+        _revisionRequestId = null;
     }
 
     // The recommendation being edited is gone, and its box goes with it. The text is asked for while the box is still there,
     // and not waited for: a circuit's browser may take a minute to answer.
     private async Task GiveBackEditAsync() =>
         _notice.Show("The recommendation you were editing is no longer here.", isSessionExpired: false, await _editBox.TakeTextAsync());
+
+    // The story is gone, and every box and panel goes with it. What is being sent is given back by its own refusal.
+    private void GiveBackAll()
+    {
+        if (_sentBox != _boxes)
+        {
+            if (_editingId is not null) _ = GiveBackEditAsync();
+            if (_composing) _ = GiveBackComposedAsync();
+        }
+        if (_revisionRequestId is not null) GiveBackRevisionNote();
+        _showDeleteConfirm = _showRemoveConfirm = false;
+        SetBox(composing: false, editing: null);
+    }
+
+    private async Task GiveBackComposedAsync()
+    {
+        string? html = await _composeBox.TakeTextAsync();
+        if (!RichTextContent.IsBlank(html)) _notice.Show($"{NotSubmitted} The story is no longer here.", isSessionExpired: false, html);
+    }
 
     // The composer or one card's edit is open, or neither. Asked for as it stands, it stays, with what is typed in it.
     private void SetBox(bool composing, int? editing)
@@ -351,6 +387,7 @@ else
         }
         if (_busy) return;
         _busy = true;
+        _sentBox = box;
         ClearErrors();
         try
         {
@@ -374,6 +411,7 @@ else
         finally
         {
             _busy = false;
+            _sentBox = null;
         }
     }
 
@@ -737,10 +775,11 @@ else
 
     // Keep the refusal's message and reload, so the section stops offering the refused action
     // (the list pages' shape). A failed reload is reported after the refusal, never instead of it.
-    private Task ReloadAfterRefusalAsync()
+    private async Task ReloadAfterRefusalAsync()
     {
         _errorIsSessionExpired = false; // no such refusal reloads; an earlier one's flag may still be set
-        return Loader.ReloadAsync(ReadRecommendationsAsync, refused: true);
+        await OnStale.InvokeAsync();
+        if (!StoryGone) await Loader.ReloadAsync(ReadRecommendationsAsync, refused: true);
     }
 
     // ── Read It Later from a card (owner ruling) ────────────────────

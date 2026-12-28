@@ -17,10 +17,16 @@
 
 <AuthorizeView>
     <Authorized>
-        <AddToCustomListMenuInner StoryId="@StoryId" />
+        <AddToCustomListMenuInner StoryId="@StoryId" StoryGone="@StoryGone" OnStoryGone="OnStoryGone" />
     </Authorized>
 </AuthorizeView>
 
 @code {
     [Parameter, EditorRequired] public int StoryId { get; set; }
+
+    /// <summary>Offers nothing, and keeps the refusal's message and a new list's name being typed.</summary>
+    [Parameter] public bool StoryGone { get; set; }
+
+    /// <summary>Raised once an add is refused because the story is gone, or no longer the viewer's to see.</summary>
+    [Parameter] public EventCallback OnStoryGone { get; set; }
 }

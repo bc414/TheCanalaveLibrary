@@ -21,7 +21,11 @@
 
 <div class="flex flex-col gap-2">
     <div class="flex items-center gap-2">
-        @if (IsOwnStory)
+        @if (StoryGone)
+        {
+            @* The refusal below says it. *@
+        }
+        else if (IsOwnStory)
         {
             <a href="/story/@StoryId/edit">Edit Story</a>
         }
@@ -61,6 +65,13 @@
     /// and passes it back as <see cref="State"/>, which this panel adopts.
     /// </summary>
     [Parameter] public EventCallback<UserStoryInteractionStateDto> OnStateSaved { get; set; }
+
+    /// <summary>Raised with the refusal's message once a mark is refused because the story is gone, or no longer the viewer's
+    /// to see. The host then passes <see cref="StoryGone"/>, or takes the panel away and shows the message itself.</summary>
+    [Parameter] public EventCallback<string> OnStoryGone { get; set; }
+
+    /// <summary>Offers nothing, and keeps the refusal's message.</summary>
+    [Parameter] public bool StoryGone { get; set; }
 
     private UserStoryInteractionStateDto? _lastStateParameter;
     // The last state the server accepted (or the parent supplied) — what a refused flush rolls back to.
@@ -169,6 +180,7 @@
         }
 
         UserStoryInteractionStateDto? accepted = null;
+        string? gone = null;
         Dictionary<UserStoryInteractionTypeEnum, bool> sent = new(_unsaved);
         try
         {
@@ -199,6 +211,7 @@
                 _refused = sent;
                 _error = Logger.UserMessageFor(ex, "Saving interaction state for story {StoryId} failed unexpectedly", StoryId);
                 _errorIsSessionExpired = ex is SessionExpiredException;
+                if (ex is KeyNotFoundException) gone = _error;
             }
         }
         finally
@@ -209,6 +222,7 @@
         // Report outside the flush's try: a host handler's failure is not a refused write to roll back.
         if (accepted is not null && OnStateSaved.HasDelegate)
             await OnStateSaved.InvokeAsync(accepted);
+        if (gone is not null) await OnStoryGone.InvokeAsync(gone);
     }
 
     /// <summary>Writes the unsaved toggles alone: this panel's copy of the other bits may be old.</summary>

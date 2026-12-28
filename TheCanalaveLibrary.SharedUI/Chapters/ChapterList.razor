@@ -125,9 +125,10 @@
     /// </summary>
     [Parameter] public bool CanMarkRead { get; set; }
 
-    /// <summary>Raised when a mark is refused because its chapter is gone, so the host reloads <see cref="Chapters"/>
-    /// (a deleted chapter renumbers the rest). The refusal stays here.</summary>
-    [Parameter] public EventCallback OnStale { get; set; }
+    /// <summary>Raised with the refusal's message when a mark is refused because its chapter or the story is gone, so the
+    /// host reloads <see cref="Chapters"/> (a deleted chapter renumbers the rest). The refusal stays here, unless the host
+    /// takes the list away with the story, and shows it itself.</summary>
+    [Parameter] public EventCallback<string> OnStale { get; set; }
 
     /// <summary>Raised once a mark as read is accepted, which may have stored the story as completed too, so the host
     /// reads the viewer's state of it again. A failure of that is told here, beside the mark.</summary>
@@ -207,13 +208,13 @@
         }
     }
 
-    // The chapter was unpublished or deleted since the page loaded, so its row goes. A failed reload is added
+    // The chapter was unpublished or deleted since the page loaded, so its row goes, or the whole story was. A failed reload is added
     // after the refusal, never instead of it.
     private async Task ReloadAfterRefusalAsync()
     {
         try
         {
-            await OnStale.InvokeAsync();
+            await OnStale.InvokeAsync(_errorMessage);
         }
         catch (Exception ex)
         {
@@ -239,6 +240,7 @@
         {
             _errorMessage = Logger.UserMessageFor(ex, "Marking every chapter of story {StoryId} read={IsRead} failed unexpectedly", StoryId, isRead);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
+            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
             return;
         }
         finally

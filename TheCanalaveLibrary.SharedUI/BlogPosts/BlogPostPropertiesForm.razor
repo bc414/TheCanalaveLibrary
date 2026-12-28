@@ -85,12 +85,19 @@
     }
 
     @* ── Submit ──────────────────────────────────────────────────────────────── *@
-    <button type="submit" data-single-click
-            disabled="@ViewModel.IsLoading"
-            aria-label="@SubmitLabel"
-            class="self-start rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
-        @(ViewModel.IsLoading ? "Saving…" : SubmitLabel)
-    </button>
+    @if (ViewModel.Gone is not null)
+    {
+        <p class="text-sm text-(--color-text)">@ViewModel.Gone</p>
+    }
+    else
+    {
+        <button type="submit" data-single-click
+                disabled="@ViewModel.IsLoading"
+                aria-label="@SubmitLabel"
+                class="self-start rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
+            @(ViewModel.IsLoading ? "Saving…" : SubmitLabel)
+        </button>
+    }
     <SavedNotice Message="@ViewModel.SavedMessage" Href="@ReaderUrl" LinkText="View the post" />
 </EditForm>
 
@@ -131,5 +138,9 @@
         if (_editor is not null) await _editor.SetHtmlAsync(html);
     }
 
-    private async Task HandleValidSubmit() => await OnValidSubmit.InvokeAsync();
+    // Enter in the title submits without the button too.
+    private async Task HandleValidSubmit()
+    {
+        if (ViewModel.Gone is null) await OnValidSubmit.InvokeAsync();
+    }
 }

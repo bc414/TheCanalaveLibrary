@@ -71,14 +71,17 @@
                         }
                         else
                         {
-                            @foreach (PollDto poll in _polls)
+                            @if (_viewModel.Gone is null)
                             {
-                                <PollView @key="poll.PollId"
-                                          Poll="poll"
-                                          CurrentUserId="@ResolvedUserId"
-                                          CanManage="true"
-                                          OnPollChanged="ShowPollChangeAsync"
-                                          OnEditRequested="StartPollEdit" />
+                                @foreach (PollDto poll in _polls)
+                                {
+                                    <PollView @key="poll.PollId"
+                                              Poll="poll"
+                                              CurrentUserId="@ResolvedUserId"
+                                              CanManage="true"
+                                              OnPollChanged="ShowPollChangeAsync"
+                                              OnEditRequested="StartPollEdit" />
+                                }
                             }
 
                             <ErrorAlert Messages="@PollsLoader.OutOfDate" ShowSignIn="@PollsLoader.OutOfDateIsSessionExpired" />
@@ -93,6 +96,7 @@
                                     <PollEditorForm @key="_pollEditing" Model="_pollEditing"
                                                     Stored="@_polls.FirstOrDefault(p => p.PollId == _pollEditingId)"
                                                     ConfigLocked="@_pollEditingConfigLocked"
+                                                    Gone="@(_viewModel.Gone is null ? PollEditorForm.GoneFrom(_polls, _pollEditingId) : "This post is gone.")"
                                                     SubmitLabel="@(_pollEditingId is null ? "Create Poll" : "Save Changes")"
                                                     IsBusy="@_pollSaving"
                                                     Errors="@_pollErrors"
@@ -101,7 +105,7 @@
                                                     OnCancel="CancelPollEditor" />
                                 </div>
                             }
-                            else
+                            else if (_viewModel.Gone is null)
                             {
                                 <button type="button" @onclick="StartPollCreate"
                                         class="self-start rounded-md bg-(--color-mission) px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover)">
@@ -293,7 +297,8 @@
                 _pollEditingId, BlogPostId);
             _pollErrors = ExceptionPresenter.GetUserMessages(ex);
             _pollErrorsIsSessionExpired = ex is SessionExpiredException;
-            if (_pollEditingId is not null && ex is PollValidationException or KeyNotFoundException)
+            if (ex is KeyNotFoundException && _pollEditingId is null) _viewModel.Gone = PostGone;
+            else if (_pollEditingId is not null && ex is PollValidationException or KeyNotFoundException)
                 await ReloadPollsAsync(refused: true);
         }
         finally
@@ -370,6 +375,8 @@
         _stored = (dto.StoryId, dto.IsPublished);
     }
 
+    private const string PostGone = "This post is gone, or no longer yours to change, so it can't be saved. What you wrote is still here to copy.";
+
     private async Task HandleValidSubmit()
     {
         if (_viewModel.IsLoading) return;
@@ -425,16 +432,11 @@
         {
             Logger.LogUnshown(ex, "Saving blog post {BlogPostId} failed after its page was left", blogPostId);
         }
-        // Never in place of a new post's form: the message would stay when "New Blog Post" is followed, since the address
-        // is the same.
-        catch (UnauthorizedAccessException) when (blogPostId.HasValue)
-        {
-            _forbidden = true;
-        }
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Saving blog post {BlogPostId} failed unexpectedly", blogPostId);
             _viewModel.ShowServerError(ex);
+            if (blogPostId.HasValue && ex is KeyNotFoundException or UnauthorizedAccessException) _viewModel.Gone = PostGone;
             if (ex is BlogPostValidationException { Errors: [BlogPostValidations.LinkedStoryRefusal] }) await LetLinkedStoryGoAsync(ex);
             _viewModel.IsLoading = false; // not once created: a press before the page has gone would create another
         }

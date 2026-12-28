@@ -47,37 +47,11 @@
 }
 else if (Header is null)
 {
-    @* Honest hidden states (WU-AccessGate Phase 1). A page opened on, or moved to, a missing user is the styled 404
-       page (LoadRouteAsync), so the last of these stays only where the account went while its profile was shown. *@
-    @if (_pressOutcome is not null)
-    {
-        <div class="px-4 pt-4"><ErrorAlert Message="@_pressOutcome" /></div>
-    }
-    @if (_accessState == ProfileAccessState.SignInRequired)
-    {
-        <PageTitle>Sign in to view this profile</PageTitle>
-        <div class="flex flex-col gap-2 p-4">
-            <p class="text-(--color-text-muted)">This profile is visible to signed-in members only.</p>
-            @* Link ink is --color-action-ink (the ratified links/active-text token) — the
-               once-referenced --color-link never existed in @theme. *@
-            <p><a class="underline text-(--color-action-ink)" href="@Nav.SignInHref()">Sign in to view this profile</a></p>
-        </div>
-    }
-    else if (_accessState == ProfileAccessState.Private)
-    {
-        <PageTitle>Private profile</PageTitle>
-        <p class="p-4 text-(--color-text-muted)">This profile is private.</p>
-    }
-    else
-    {
-        <PageTitle>Not Found</PageTitle>
-        <p class="p-4 text-(--color-text-muted)">This profile doesn't exist.</p>
-    }
+    @HiddenProfile
 }
 else
 {
     int bannersUserId = Header.UserId; // a Follow pressed on this banner may be answered once another profile is shown
-    <PageTitle>@Header.Username &mdash; Profile</PageTitle>
     <SocialMetaTags Title="@OgTitle" Description="@OgDescription" ImageUrl="@OgImageUrl" Url="@OgUrl" OgType="profile"/>
 
     @* Former ProfileDesktop composite, folded in 2026-07-18 (WU-ResponsiveMerge — single
@@ -93,7 +67,7 @@ else
         @* One ReportDialog host per page (WU34 settled constraint). Page-level, not inside the
            Stories tab where it used to live — the banner's "Report user" control is on every tab,
            and a @ref inside a tab branch is null on the others. *@
-        <ReportDialog @ref="_reportDialog" />
+        <ReportDialog @ref="_reportDialog" OnGone="CheckProfileAsync" />
 
         <ConfirmDialog IsOpen="@(_notedVouch is not null)"
                        IsOpenChanged="@(open => { if (!open) _notedVouch = null; })"
@@ -103,51 +77,60 @@ else
                        IsDestructive="true"
                        OnConfirm="() => HandleRemoveVouchAsync(_notedVouch!.User.UserId, withNote: true)" />
 
-        @* ── Persistent banner ───────────────────────────────────────────────────── *@
-        <div class="border-b border-(--color-border) bg-(--color-surface)">
-            <div class="mx-auto max-w-6xl">
-                <ProfileBanner Header="@Header"
-                               IsOwner="@_isOwner"
-                               CurrentUserId="@_currentUserId"
-                               RelationshipState="@_relationship"
-                               OnRelationshipChanged="@(change => HandleRelationshipChangedAsync(bannersUserId, change))"
-                               OnRemoveVouch="@(id => HandleRemoveVouchAsync(id, withNote: false))"
-                               RemoveVouchError="@_removeVouchError"
-                               OutOfDate="@(BannerLoader.OutOfDateAs("what is shown above the tabs is"))"
-                               OffersSignIn="@(_removeVouchErrorIsSessionExpired || BannerLoader.OutOfDateIsSessionExpired)"
-                               OnReportUser="@(_currentUserId is null ? default : EventCallback.Factory.Create<int>(this, HandleReportUser))" />
+        @if (_gone)
+        {
+            @HiddenProfile
+        }
+        else
+        {
+            <PageTitle>@Header.Username &mdash; Profile</PageTitle>
 
-                @* Reporting a user was unreachable until WU-UserModeration: ReportedEntityType.User
-                   was in the service's allow-set and drove /mod/users, but nothing anywhere opened
-                   the dialog with it, so the moderator queue could never contain a user. *@
-                @if (_currentUserId is not null && !_isOwner)
-                {
-                    <div class="flex justify-end px-4 pb-3 md:px-6">
-                        <button type="button"
-                                class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
-                                @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.User, Header.UserId)">
-                            Report user
-                        </button>
-                    </div>
-                }
-            </div>
-        </div>
+            @* ── Persistent banner ───────────────────────────────────────────────────── *@
+            <div class="border-b border-(--color-border) bg-(--color-surface)">
+                <div class="mx-auto max-w-6xl">
+                    <ProfileBanner Header="@Header"
+                                   IsOwner="@_isOwner"
+                                   CurrentUserId="@_currentUserId"
+                                   RelationshipState="@_relationship"
+                                   OnRelationshipChanged="@(change => HandleRelationshipChangedAsync(bannersUserId, change))"
+                                   OnRemoveVouch="@(id => HandleRemoveVouchAsync(id, withNote: false))"
+                                   RemoveVouchError="@_removeVouchError"
+                                   OutOfDate="@(BannerLoader.OutOfDateAs("what is shown above the tabs is"))"
+                                   OffersSignIn="@(_removeVouchErrorIsSessionExpired || BannerLoader.OutOfDateIsSessionExpired)"
+                                   OnReportUser="@(_currentUserId is null ? default : EventCallback.Factory.Create<int>(this, HandleReportUser))" />
 
-        @* ── Tab bar ──────────────────────────────────────────────────────────────── *@
-        <nav class="border-b border-(--color-border) bg-(--color-surface-raised)"
-             aria-label="Profile tabs">
-            <div class="mx-auto flex flex-wrap max-w-6xl gap-1 px-4 md:px-6">
-                @foreach (ProfileTab tab in Enum.GetValues<ProfileTab>())
-                {
-                    bool isActive = tab == _tab;
-                    <a href="/user/@Header.UserId/@ProfileTabSlug.For(tab)"
-                       class="@TabClasses(isActive)"
-                       aria-current="@(isActive ? "page" : null)">
-                        @TabLabel(tab)
-                    </a>
-                }
+                    @* Reporting a user was unreachable until WU-UserModeration: ReportedEntityType.User
+                       was in the service's allow-set and drove /mod/users, but nothing anywhere opened
+                       the dialog with it, so the moderator queue could never contain a user. *@
+                    @if (_currentUserId is not null && !_isOwner)
+                    {
+                        <div class="flex justify-end px-4 pb-3 md:px-6">
+                            <button type="button"
+                                    class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
+                                    @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.User, Header.UserId)">
+                                Report user
+                            </button>
+                        </div>
+                    }
+                </div>
             </div>
-        </nav>
+
+            @* ── Tab bar ──────────────────────────────────────────────────────────────── *@
+            <nav class="border-b border-(--color-border) bg-(--color-surface-raised)"
+                 aria-label="Profile tabs">
+                <div class="mx-auto flex flex-wrap max-w-6xl gap-1 px-4 md:px-6">
+                    @foreach (ProfileTab tab in Enum.GetValues<ProfileTab>())
+                    {
+                        bool isActive = tab == _tab;
+                        <a href="/user/@Header.UserId/@ProfileTabSlug.For(tab)"
+                           class="@TabClasses(isActive)"
+                           aria-current="@(isActive ? "page" : null)">
+                            @TabLabel(tab)
+                        </a>
+                    }
+                </div>
+            </nav>
+        }
 
         @* ── Tab body ─────────────────────────────────────────────────────────────── *@
         <div class="mx-auto w-full max-w-6xl px-4 py-6 md:px-6">
@@ -156,7 +139,7 @@ else
             {
                 @* Bio text + comment wall — no filter sidebar *@
                 <div class="flex flex-col gap-8">
-                    @if (!string.IsNullOrEmpty(BioHtml))
+                    @if (!_gone && !string.IsNullOrEmpty(BioHtml))
                     {
                         <section>
                             <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-(--color-text-muted)">About</h2>
@@ -167,19 +150,28 @@ else
                     }
 
                     @if (Header.AllowProfileComments != SocialInteractionPermission.Nobody ||
-                         _isOwner)
+                         _isOwner || _wallClosed)
                     {
                         <section>
-                            <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-(--color-text-muted)">Comments</h2>
-                            @if (Header.AllowProfileComments == SocialInteractionPermission.Nobody)
+                            @if (!_gone)
                             {
-                                <p class="mb-3 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text)">
-                                    Your comment wall is off: nobody else sees it, or what you post on it.
-                                </p>
+                                <h2 class="mb-3 text-sm font-bold uppercase tracking-wide text-(--color-text-muted)">Comments</h2>
+                                @if (_wallClosed)
+                                {
+                                    <p class="text-sm text-(--color-text-muted)">@Header.Username has turned off comments on their profile.</p>
+                                }
+                                else if (Header.AllowProfileComments == SocialInteractionPermission.Nobody)
+                                {
+                                    <p class="mb-3 rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text)">
+                                        Your comment wall is off: nobody else sees it, or what you post on it.
+                                    </p>
+                                }
                             }
                             <CanalaveErrorBoundary Label="comments" Compact="true">
                                 <CommentSection ProfileUserId="@Header.UserId"
-                                                CurrentUserId="@_currentUserId" />
+                                                CurrentUserId="@_currentUserId"
+                                                Gone="@(_gone || _wallClosed)"
+                                                OnStale="CheckProfileAsync" />
                             </CanalaveErrorBoundary>
                         </section>
                     }
@@ -188,13 +180,17 @@ else
                        gated by profile privacy; shown to everyone including anonymous visitors, so
                        anyone can cross-check it against an external profile carrying the same
                        text. Doubles as a "find me on TCL" discovery nudge. *@
-                    @if (Header.VerificationCode is { Length: > 0 } verificationCode)
+                    @if (!_gone && Header.VerificationCode is { Length: > 0 } verificationCode)
                     {
                         <p class="text-xs text-(--color-text-muted)">
                             Verify me elsewhere: <code class="rounded border border-(--color-border) bg-(--color-surface) px-1.5 py-0.5">@verificationCode</code>
                         </p>
                     }
                 </div>
+            }
+            else if (_gone)
+            {
+                @* Said above. *@
             }
             else if (_tab == ProfileTab.Blog)
             {
@@ -392,6 +388,8 @@ else
     </div>
 }
 
+<NoticeDialog @ref="_notice" Title="Your vouch" />
+
 @code {
     [Parameter] public int UserId { get; set; }
     [Parameter] public string? Tab { get; set; }
@@ -462,6 +460,9 @@ else
     // profile gone, and the banner with it, whose buttons say it otherwise.
     private string? _pressOutcome;
     private const string WentThrough = "Your action went through, but this profile can no longer be shown.";
+    private NoticeDialog _notice = null!; // for a vouch's note, whose dialog goes with the banner
+    // The owner has turned the comments off since they were shown here. They stay for what is typed there, until the tab is left.
+    private bool _wallClosed;
     private int? _copyErrorSelectionId;
     private string? _copyError;
     private bool _copyErrorIsSessionExpired;
@@ -476,19 +477,52 @@ else
     // re-fetch is flicker-free; not persisted (same treatment as StoryPage's _usiState).
     private UserRelationshipStateDto? _relationship; // null = anonymous or owner
 
-    // Why the header is null (honest hidden states, WU-AccessGate Phase 1) — loaded only on the
-    // null path; deterministic per viewer, so not persisted.
+    // Why the profile is not shown (honest hidden states, WU-AccessGate Phase 1) — loaded only where its
+    // header reads null; deterministic per viewer, so not persisted.
     private ProfileAccessState _accessState = ProfileAccessState.Visible;
 
     // The read after a press has found the profile gone while a story card's menu was open. The page stays as it was until
     // the menu closes: what is typed there is about the story.
     private bool _goneBehindMenu;
+
+    // The same with no menu open: the page says so in place, and the comments stay for what is typed there.
+    private bool _gone;
     private StoryDeck? _storyDeck;
 
     private void LeaveGoneProfile()
     {
-        if (_goneBehindMenu) (_header, _goneBehindMenu) = (null, false);
+        if (_goneBehindMenu) (_gone, _goneBehindMenu) = (true, false);
     }
+
+    // Honest hidden states (WU-AccessGate Phase 1). A page opened on, or moved to, a missing user is the styled 404
+    // page (LoadRouteAsync), so the last of these stays only where the account went while its profile was shown.
+    private RenderFragment HiddenProfile =>
+        @<text>
+            @if (_pressOutcome is not null)
+            {
+                <div class="px-4 pt-4"><ErrorAlert Message="@_pressOutcome" /></div>
+            }
+            @if (_accessState == ProfileAccessState.SignInRequired)
+            {
+                <PageTitle>Sign in to view this profile</PageTitle>
+                <div class="flex flex-col gap-2 p-4">
+                    <p class="text-(--color-text-muted)">This profile is visible to signed-in members only.</p>
+                    @* Link ink is --color-action-ink (the ratified links/active-text token) — the
+                       once-referenced --color-link never existed in @theme. *@
+                    <p><a class="underline text-(--color-action-ink)" href="@Nav.SignInHref()">Sign in to view this profile</a></p>
+                </div>
+            }
+            else if (_accessState == ProfileAccessState.Private)
+            {
+                <PageTitle>Private profile</PageTitle>
+                <p class="p-4 text-(--color-text-muted)">This profile is private.</p>
+            }
+            else
+            {
+                <PageTitle>Not Found</PageTitle>
+                <p class="p-4 text-(--color-text-muted)">This profile doesn't exist.</p>
+            }
+        </text>;
 
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto>? _interactionStates;
 
@@ -601,6 +635,7 @@ else
         _removeVouchError = null;
         _removeVouchErrorIsSessionExpired = false;
         _notedVouch = null;
+        _wallClosed = false;
         ClearCopyRefusal();
         _storyFilter = new StoryFilterDto { PageSize = _storyPageSize };
         _blogPage = 1;
@@ -614,7 +649,7 @@ else
         // reloads the payload only. Header stays until the plain fetch replaces it: a PageTitle render queued
         // earlier in this batch still reads Header.Username after this method yields.
         if (UserId != _loadedUserId) (_loadedUserId, _pressOutcome) = (int.MinValue, null); // a move back before this banner is here reads the other one again
-        if (_goneBehindMenu) _loadedUserId = int.MinValue; // the menu went with its tab: read again, the profile is said to be gone
+        if (_gone || _goneBehindMenu) _loadedUserId = int.MinValue; // the menu went with its tab: read again, the profile is said to be gone
         while (UserId != _loadedUserId) // twice only where the read after a removal overtook this one and failed
         {
             await BannerLoader.ShowAsync(() => ReadBannerAsync(restore));
@@ -661,9 +696,15 @@ else
 
         return () =>
         {
+            bool shown = userId == _loadedUserId && _header is not null;
             _accessState = accessState;
-            _goneBehindMenu = header is null && userId == _loadedUserId && _storyDeck is { HasOpenMenu: true };
-            if (!_goneBehindMenu) (_header, _relationship, _loadedUserId) = (header, relationship, userId);
+            if (header is not null) _pressOutcome = null; // the banner's buttons say it
+            _goneBehindMenu = shown && !_gone && header is null && _storyDeck is { HasOpenMenu: true };
+            _gone = shown && header is null && !_goneBehindMenu;
+            if (shown && header is null) return;
+            _wallClosed = shown && !isOwner && header!.AllowProfileComments == SocialInteractionPermission.Nobody
+                && (_wallClosed || _header!.AllowProfileComments != SocialInteractionPermission.Nobody);
+            (_header, _relationship, _loadedUserId) = (header, relationship, userId);
         };
     }
 
@@ -861,8 +902,12 @@ else
         if (userId != UserId) return; // read anew when the page comes back to it
         if (_relationship is not null) _relationship = change.Apply(_relationship);
         _pressOutcome = change.Refusal ?? WentThrough;
-        await BannerLoader.ReloadAsync(() => ReadBannerAsync(restore: false), refused: true);
+        await CheckProfileAsync();
+        if (_gone && !RichTextContent.IsBlank(change.Note)) _notice.Show($"Your vouch was not given. {change.Refusal}", isSessionExpired: false, change.Note);
     }
+
+    // Also after a refusal in the comments or of a report, which can be about one comment or its text alone.
+    private Task CheckProfileAsync() => BannerLoader.ReloadAsync(() => ReadBannerAsync(restore: false), refused: true);
 
     // ── Remove vouch (owner action — bubbled from VouchList) ──────────────────────
 

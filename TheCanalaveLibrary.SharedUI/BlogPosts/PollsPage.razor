@@ -35,6 +35,7 @@
             <PollEditorForm @key="_editing" Model="_editing"
                             Stored="@Polls?.FirstOrDefault(p => p.PollId == _editingPollId)"
                             ConfigLocked="@_editingConfigLocked"
+                            Gone="@PollEditorForm.GoneFrom(Polls, _editingPollId)"
                             SubmitLabel="@(_editingPollId is null ? "Create Poll" : "Save Changes")"
                             IsBusy="@_saving"
                             Errors="@_editorErrors"

@@ -971,7 +971,7 @@ public class AcceptedActionReloadTests
 
     [Theory]
     [InlineData(typeof(GroupFolderManagementPage), "GroupId", "↓", "This group doesn't exist or isn't visible to you.")]
-    [InlineData(typeof(SeriesCreateEditPage), "SeriesId", "Remove", "What this page shows is out of date")]
+    [InlineData(typeof(SeriesCreateEditPage), "SeriesId", "Remove", "This series is gone")]
     public async Task APageWhoseSubjectIsGoneAfterARefusal_SaysSo_BesideTheRefusal(Type page, string id, string button, string said)
     {
         await using AnswerDesk desk = new();

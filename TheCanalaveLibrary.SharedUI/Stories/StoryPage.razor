@@ -43,7 +43,7 @@ else if (_notFound || Story is null)
 }
 else
 {
-    <PageTitle>@Story.StoryTitle</PageTitle>
+    <PageTitle>@(_gone ? "Story not found" : Story.StoryTitle)</PageTitle>
     <SocialMetaTags Title="@OgTitle" Description="@OgDescription" ImageUrl="@OgImageUrl" Url="@OgUrl" OgType="article"/>
     @* Canonical link — pairs with the server-side 301 for stale slugs; OgUrl is
        already the canonical absolute URL via IPublicUrlProvider. *@
@@ -62,166 +62,176 @@ else
        Author-conditional affordances gated by _isAuthor; the server gate is the real authority. *@
     <article class="mx-auto max-w-3xl px-3 py-5 md:px-4 md:py-8 flex flex-col gap-6 md:gap-8">
 
-        @* ── Title + author-only Edit link ───────────────────────────────────────── *@
-        <div class="flex items-start justify-between gap-4">
-            <h1 class="min-w-0 text-3xl font-bold text-(--color-text) leading-snug">@Story.StoryTitle</h1>
-            @if (_isAuthor)
-            {
-                <a href="/story/@Story.StoryId/edit"
-                   class="shrink-0 text-sm text-(--color-action-ink) hover:underline">Edit Story</a>
-            }
-        </div>
-
-        @* ── Metadata row ─────────────────────────────────────────────────────────── *@
-        <div class="flex flex-col gap-3">
-            @* Author + dates *@
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-(--color-text-muted)">
-                @if (Story.AuthorId is not null)
+        @if (_gone)
+        {
+            <ErrorAlert Message="@_goneRefusal" />
+            <p class="text-(--color-text-muted)">This story has been removed, or you can no longer see it.</p>
+        }
+        else
+        {
+            @* ── Title + author-only Edit link ───────────────────────────────────────── *@
+            <div class="flex items-start justify-between gap-4">
+                <h1 class="min-w-0 text-3xl font-bold text-(--color-text) leading-snug">@Story.StoryTitle</h1>
+                @if (_isAuthor)
                 {
-                    <a href="/user/@Story.AuthorId"
-                       class="text-(--color-action-ink) hover:underline font-medium">@(Story.AuthorName ?? "Unknown")</a>
+                    <a href="/story/@Story.StoryId/edit"
+                       class="shrink-0 text-sm text-(--color-action-ink) hover:underline">Edit Story</a>
                 }
-                else
+            </div>
+
+            @* ── Metadata row ─────────────────────────────────────────────────────────── *@
+            <div class="flex flex-col gap-3">
+                @* Author + dates *@
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-(--color-text-muted)">
+                    @if (Story.AuthorId is not null)
+                    {
+                        <a href="/user/@Story.AuthorId"
+                           class="text-(--color-action-ink) hover:underline font-medium">@(Story.AuthorName ?? "Unknown")</a>
+                    }
+                    else
+                    {
+                        <span class="font-medium">@(Story.AuthorName ?? "Unknown")</span>
+                    }
+                    <span>·</span>
+                    @* Null = never published on this site (owner ruling) — only the author can see such a story. *@
+                    <span>@(Story.PublishDate is DateTime published ? $"Published {published:MMM d, yyyy}" : "Not yet published")</span>
+                    <span>·</span>
+                    <span>Updated @Story.LastUpdatedDate.ToString("MMM d, yyyy")</span>
+                </div>
+
+                @* Status, rating, word count badges *@
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="@StatusBadgeClass px-2 py-0.5 rounded-full text-xs font-medium">@StatusLabel</span>
+                    <span class="@RatingBadgeClass px-2 py-0.5 rounded-full text-xs font-medium">@RatingLabel</span>
+                    <span class="text-xs text-(--color-text-muted)">@WordCountDisplay</span>
+                </div>
+
+                @* Per-format download links (WU38c) — plain anchors, bypass the circuit *@
+                <StoryDownloadLinks StoryId="@Story.StoryId" />
+
+                @* Interaction panel — Detail context (all six buttons; own-story renders Edit link).
+                   Mounted in the L4.5 browser pass (2026-07-01): the Detail context existed and was
+                   bUnit-tested but no page consumed it, leaving Favorite/Follow/Complete unreachable.
+                   Auth-gated: anonymous viewers get no buttons (the write service would throw). *@
+                @if (_currentUserId is not null)
                 {
-                    <span class="font-medium">@(Story.AuthorName ?? "Unknown")</span>
+                    int storyId = Story.StoryId; // a mark still on its way when the page moves on is refused for this one
+                    <UserStoryInteractionPanel StoryId="@Story.StoryId"
+                                               State="@_usiState"
+                                               Context="UserStoryInteractionDisplayContext.Detail"
+                                               IsOwnStory="@_isAuthor"
+                                               OnStateSaved="HandleInteractionStateSaved"
+                                               OnStoryGone="@(refusal => { if (storyId == StoryId) ShowGone(refusal); })" />
                 }
-                <span>·</span>
-                @* Null = never published on this site (owner ruling) — only the author can see such a story. *@
-                <span>@(Story.PublishDate is DateTime published ? $"Published {published:MMM d, yyyy}" : "Not yet published")</span>
-                <span>·</span>
-                <span>Updated @Story.LastUpdatedDate.ToString("MMM d, yyyy")</span>
+
+                @* Tag chips — raw SpriteIdentifier resolved by TagChip at render time, read-only (no OnRemove); includes character chips *@
+                @if (Story.Tags.Count > 0)
+                {
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach (var tag in Story.Tags)
+                        {
+                            <TagChip Tag="@tag" />
+                        }
+                    </div>
+                }
+
+                @* Character overlay line (WU-TagFanon 4.1) — custom-named characters, unnamed OCs, and
+                   canon/fanon characters carrying a portrayal note. The * reveals the note on
+                   hover/tap (title) — the intended "OC Bulbasaur *" affordance, finally built. *@
+                @{ var overlayChars = Story.Characters.Where(c => c.IsOc || c.CustomName != null || c.Nuance != null).ToList(); }
+                @if (overlayChars.Count > 0)
+                {
+                    <div class="text-sm text-(--color-text-muted)">
+                        @foreach (var ch in overlayChars)
+                        {
+                            <span class="mr-3" title="@ch.Nuance">
+                                <span class="font-medium text-(--color-text)">@(ch.CustomName ?? (ch.IsOc ? $"OC {ch.Chip.TagName}" : ch.Chip.TagName))</span>
+                                @if (ch.CustomName is not null)
+                                {
+                                    <span class="text-xs"> (@ch.Chip.TagName@(ch.IsOc ? " OC" : ""))</span>
+                                }
+                                @if (ch.Nuance is not null)
+                                {
+                                    <span aria-hidden="true"> *</span>
+                                    <span class="sr-only">has a story note: @ch.Nuance</span>
+                                }
+                            </span>
+                        }
+                    </div>
+                }
+
+                @* Ships *@
+                @if (Story.Pairings.Count > 0)
+                {
+                    <div class="flex flex-wrap gap-2 text-sm">
+                        @foreach (var pairing in Story.Pairings)
+                        {
+                            <span class="px-2 py-0.5 rounded-full bg-(--color-text-muted)/15 text-(--color-text-muted) ring-1 ring-(--color-text-muted)/30">
+                                @pairing.DisplayNames
+                            </span>
+                        }
+                    </div>
+                }
+
+                @* Series membership box(es) — a story may be in more than one series (WU41) *@
+                @if (_seriesMemberships.Count > 0)
+                {
+                    <div class="flex flex-col gap-2">
+                        @foreach (var membership in _seriesMemberships)
+                        {
+                            <SeriesMembershipBox Membership="membership" />
+                        }
+                    </div>
+                }
+
+                @* Story lineage — Approved outgoing links only (WU42) *@
+                <StoryLineageBox Links="_lineageLinks" />
+
+                @* Acknowledgments — Accepted credits only (WU-StatBadgeProducers) *@
+                <StoryAcknowledgmentsBox Credits="_acknowledgments" />
             </div>
 
-            @* Status, rating, word count badges *@
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="@StatusBadgeClass px-2 py-0.5 rounded-full text-xs font-medium">@StatusLabel</span>
-                <span class="@RatingBadgeClass px-2 py-0.5 rounded-full text-xs font-medium">@RatingLabel</span>
-                <span class="text-xs text-(--color-text-muted)">@WordCountDisplay</span>
-            </div>
-
-            @* Per-format download links (WU38c) — plain anchors, bypass the circuit *@
-            <StoryDownloadLinks StoryId="@Story.StoryId" />
-
-            @* Interaction panel — Detail context (all six buttons; own-story renders Edit link).
-               Mounted in the L4.5 browser pass (2026-07-01): the Detail context existed and was
-               bUnit-tested but no page consumed it, leaving Favorite/Follow/Complete unreachable.
-               Auth-gated: anonymous viewers get no buttons (the write service would throw). *@
-            @if (_currentUserId is not null)
+            @* ── Cover art ────────────────────────────────────────────────────────────── *@
+            @if (Story.CoverArtRelativeUrl is not null && !_coverArtFailed)
             {
-                <UserStoryInteractionPanel StoryId="@Story.StoryId"
-                                           State="@_usiState"
-                                           Context="UserStoryInteractionDisplayContext.Detail"
-                                           IsOwnStory="@_isAuthor"
-                                           OnStateSaved="HandleInteractionStateSaved" />
+                <img src="@Story.CoverArtRelativeUrl" alt=""
+                     class="w-full max-h-80 rounded-xl object-cover object-top"
+                     loading="lazy" @onerror="HandleCoverArtError" />
             }
-
-            @* Tag chips — raw SpriteIdentifier resolved by TagChip at render time, read-only (no OnRemove); includes character chips *@
-            @if (Story.Tags.Count > 0)
+            else if (Story.CoverArtRelativeUrl is not null && _coverArtFailed)
             {
-                <div class="flex flex-wrap gap-1.5">
-                    @foreach (var tag in Story.Tags)
-                    {
-                        <TagChip Tag="@tag" />
-                    }
+                <div class="w-full h-40 rounded-xl bg-(--color-surface-raised) ring-1 ring-(--color-border) flex items-center justify-center">
+                    <span class="text-5xl text-(--color-text-muted) select-none">
+                        @(Story.StoryTitle?.Length > 0 ? Story.StoryTitle[0] : '?')
+                    </span>
                 </div>
             }
 
-            @* Character overlay line (WU-TagFanon 4.1) — custom-named characters, unnamed OCs, and
-               canon/fanon characters carrying a portrayal note. The * reveals the note on
-               hover/tap (title) — the intended "OC Bulbasaur *" affordance, finally built. *@
-            @{ var overlayChars = Story.Characters.Where(c => c.IsOc || c.CustomName != null || c.Nuance != null).ToList(); }
-            @if (overlayChars.Count > 0)
+            @* ── Long description ─────────────────────────────────────────────────────── *@
+            @if (!string.IsNullOrWhiteSpace(Story.LongDescription))
             {
-                <div class="text-sm text-(--color-text-muted)">
-                    @foreach (var ch in overlayChars)
-                    {
-                        <span class="mr-3" title="@ch.Nuance">
-                            <span class="font-medium text-(--color-text)">@(ch.CustomName ?? (ch.IsOc ? $"OC {ch.Chip.TagName}" : ch.Chip.TagName))</span>
-                            @if (ch.CustomName is not null)
-                            {
-                                <span class="text-xs"> (@ch.Chip.TagName@(ch.IsOc ? " OC" : ""))</span>
-                            }
-                            @if (ch.Nuance is not null)
-                            {
-                                <span aria-hidden="true"> *</span>
-                                <span class="sr-only">has a story note: @ch.Nuance</span>
-                            }
-                        </span>
-                    }
-                </div>
+                <ContentSurface Variant="ContentSurfaceVariant.Inline">
+                    <RichTextView HtmlContent="@Story.LongDescription" />
+                </ContentSurface>
             }
 
-            @* Ships *@
-            @if (Story.Pairings.Count > 0)
+            @* ── Chapter selection ────────────────────────────────────────────────────── *@
+            @if ((Chapters?.Length ?? 0) > 0 || _isAuthor || _chaptersReloaded)
             {
-                <div class="flex flex-wrap gap-2 text-sm">
-                    @foreach (var pairing in Story.Pairings)
-                    {
-                        <span class="px-2 py-0.5 rounded-full bg-(--color-text-muted)/15 text-(--color-text-muted) ring-1 ring-(--color-text-muted)/30">
-                            @pairing.DisplayNames
-                        </span>
-                    }
-                </div>
+                <section>
+                    <h2 class="text-lg font-semibold text-(--color-text) mb-2">Chapters</h2>
+                    <div class="rounded-xl border border-(--color-border) bg-(--color-surface) overflow-hidden">
+                        <ChapterList Chapters="@(Chapters ?? [])" StoryId="Story.StoryId" ShowDrafts="_isAuthor"
+                                     Arcs="_arcs" ViewerWatermarkUtc="_viewerWatermarkUtc"
+                                     CanMarkRead="_currentUserId is not null" OnStale="ReloadChaptersAsync"
+                                     OnMarkedRead="@(() => ReloadInteractionStateAsync())" />
+                    </div>
+                </section>
             }
 
-            @* Series membership box(es) — a story may be in more than one series (WU41) *@
-            @if (_seriesMemberships.Count > 0)
-            {
-                <div class="flex flex-col gap-2">
-                    @foreach (var membership in _seriesMemberships)
-                    {
-                        <SeriesMembershipBox Membership="membership" />
-                    }
-                </div>
-            }
-
-            @* Story lineage — Approved outgoing links only (WU42) *@
-            <StoryLineageBox Links="_lineageLinks" />
-
-            @* Acknowledgments — Accepted credits only (WU-StatBadgeProducers) *@
-            <StoryAcknowledgmentsBox Credits="_acknowledgments" />
-        </div>
-
-        @* ── Cover art ────────────────────────────────────────────────────────────── *@
-        @if (Story.CoverArtRelativeUrl is not null && !_coverArtFailed)
-        {
-            <img src="@Story.CoverArtRelativeUrl" alt=""
-                 class="w-full max-h-80 rounded-xl object-cover object-top"
-                 loading="lazy" @onerror="HandleCoverArtError" />
+            @* ── "Also posted on" (WU38d) — settled placement: after chapters, before recs *@
+            <StoryExternalLinksRow Links="@Story.ExternalLinks" />
         }
-        else if (Story.CoverArtRelativeUrl is not null && _coverArtFailed)
-        {
-            <div class="w-full h-40 rounded-xl bg-(--color-surface-raised) ring-1 ring-(--color-border) flex items-center justify-center">
-                <span class="text-5xl text-(--color-text-muted) select-none">
-                    @(Story.StoryTitle?.Length > 0 ? Story.StoryTitle[0] : '?')
-                </span>
-            </div>
-        }
-
-        @* ── Long description ─────────────────────────────────────────────────────── *@
-        @if (!string.IsNullOrWhiteSpace(Story.LongDescription))
-        {
-            <ContentSurface Variant="ContentSurfaceVariant.Inline">
-                <RichTextView HtmlContent="@Story.LongDescription" />
-            </ContentSurface>
-        }
-
-        @* ── Chapter selection ────────────────────────────────────────────────────── *@
-        @if ((Chapters?.Length ?? 0) > 0 || _isAuthor || _chaptersReloaded)
-        {
-            <section>
-                <h2 class="text-lg font-semibold text-(--color-text) mb-2">Chapters</h2>
-                <div class="rounded-xl border border-(--color-border) bg-(--color-surface) overflow-hidden">
-                    <ChapterList Chapters="@(Chapters ?? [])" StoryId="Story.StoryId" ShowDrafts="_isAuthor"
-                                 Arcs="_arcs" ViewerWatermarkUtc="_viewerWatermarkUtc"
-                                 CanMarkRead="_currentUserId is not null" OnStale="ReloadChaptersAsync"
-                                 OnMarkedRead="@(() => ReloadInteractionStateAsync())" />
-                </div>
-            </section>
-        }
-
-        @* ── "Also posted on" (WU38d) — settled placement: after chapters, before recs *@
-        <StoryExternalLinksRow Links="@Story.ExternalLinks" />
 
         @* ── Recommendations ──────────────────────────────────────────────────────── *@
         <section>
@@ -231,6 +241,8 @@ else
                 @* A card's Read It Later writes the same IsReadItLater bit the interaction panel above owns,
                    so the page re-reads the viewer's state afterwards and the panel adopts it (owner ruling). *@
                 <RecommendationSection StoryId="Story.StoryId"
+                                       StoryGone="_gone"
+                                       OnStale="CheckStoryAsync"
                                        StoryAuthorId="Story.AuthorId"
                                        CurrentUserId="_currentUserId"
                                        StoryIsReadItLater="@(_usiState?.IsReadItLater ?? false)"
@@ -239,9 +251,13 @@ else
         </section>
 
         @* ── Also Favorited / Also Recommended ───────────────────────── *@
-        <CanalaveErrorBoundary Label="related-stories" Compact="true">
-            <RelatedStoriesSection StoryId="Story.StoryId" CurrentUserId="_currentUserId" />
-        </CanalaveErrorBoundary>
+        @if (!_gone)
+        {
+            <CanalaveErrorBoundary Label="related-stories" Compact="true">
+                <RelatedStoriesSection @ref="_related" OnMenusClosed="LeaveGoneStory"
+                                       StoryId="Story.StoryId" CurrentUserId="_currentUserId" />
+            </CanalaveErrorBoundary>
+        }
 
     </article>
 }
@@ -262,6 +278,21 @@ else
 
     private bool _isLoading = true;
     private bool _notFound;
+
+    // A refusal found the story gone, or no longer the viewer's to see, while it was shown: the page says so in place, with
+    // the refusal where what it was shown in goes. The recommendations stay for what is typed there.
+    private bool _gone;
+    private string? _goneRefusal;
+
+    // The same while the menu of a related story's card is open. The page stays as it was until the menu closes: what is typed
+    // there is about that story.
+    private bool _goneBehindMenu;
+    private RelatedStoriesSection? _related;
+
+    private void LeaveGoneStory()
+    {
+        if (_goneBehindMenu) (_gone, _goneBehindMenu) = (true, false);
+    }
 
     // Interstitial metadata when the story exists but the viewer hasn't consented
     // (WU-AccessGate). Deterministic per viewer — not persisted; consent actions force a
@@ -343,6 +374,7 @@ else
         _chapterReads++; // one still on its way is of the story left
         _isLoading = true;
         _notFound = false;
+        (_gone, _goneBehindMenu, _goneRefusal) = (false, false, null);
         _loadedStoryId = StoryId;
         _gate = null;
         _chaptersReloaded = false;
@@ -414,14 +446,40 @@ else
     // on the list stays even with no chapter left, since it holds the refusal.
     private bool _chaptersReloaded;
 
+    private void ShowGone(string? refusal)
+    {
+        _goneRefusal ??= refusal;
+        _goneBehindMenu = !_gone && _related is { HasOpenMenu: true };
+        _gone = !_goneBehindMenu;
+    }
+
+    // After a recommendation's refusal, which its section shows, and which can be about the recommendation alone.
+    private async Task CheckStoryAsync()
+    {
+        int load = _loads;
+        try
+        {
+            if (await StoryReadService.GetStoryByIdAsync(StoryId) is null && load == _loads) ShowGone(null);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogUnshown(ex, "Reading story {StoryId} again after a refusal failed", StoryId);
+        }
+    }
+
     private int _chapterReads; // a second mark can be refused while the read after the first is on its way: only the last is shown
 
-    private Task ReloadChaptersAsync() => ReadChaptersAgainAsync().UnlessOvertaken(() => _chapterReads, Logger);
+    private Task ReloadChaptersAsync(string refusal) => ReadChaptersAgainAsync(refusal).UnlessOvertaken(() => _chapterReads, Logger);
 
-    private async Task ReadChaptersAgainAsync()
+    private async Task ReadChaptersAgainAsync(string refusal)
     {
         int read = ++_chapterReads;
         _chaptersReloaded = true;
+        if (await StoryReadService.GetStoryByIdAsync(StoryId) is null)
+        {
+            if (read == _chapterReads) ShowGone(refusal);
+            return;
+        }
         IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
         if (read != _chapterReads) return;
         Chapters = chapters.ToArray();

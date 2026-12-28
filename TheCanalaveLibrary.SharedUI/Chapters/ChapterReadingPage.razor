@@ -30,7 +30,7 @@
 
 @if (_gate is null)
 {
-    <PageTitle>@(Chapter is not null ? $"{Chapter.Title} – Chapter {ChapterNumber}" : "Chapter")</PageTitle>
+    <PageTitle>@(_gone ? "Chapter not found" : Chapter is not null ? $"{Chapter.Title} – Chapter {ChapterNumber}" : "Chapter")</PageTitle>
 }
 @if (Chapter is not null)
 {
@@ -60,90 +60,97 @@ else
 {
     <div class="mx-auto max-w-2xl px-4 py-6">
 
-        <h1 class="mb-1 text-xl font-bold text-(--color-text)">@Chapter.Title</h1>
-        @* Current-arc landmark (WU45 settled): directly under the chapter title, "Arc X — name";
-           nothing rendered for gap chapters (no arc contains this chapter number). *@
-        @if (CurrentArcLabel is string arcLabel)
+        @if (_gone)
         {
-            <p class="mb-1 text-sm font-medium text-(--color-text-muted)">@arcLabel</p>
+            <p class="mb-4 text-(--color-text-muted)">This chapter has been removed, or you can no longer see it.</p>
         }
-        <p class="mb-4 text-sm text-(--color-text-muted)">
-            Chapter @Chapter.ChapterNumber
-            @if (Chapter.VersionName is not null)
+        else
+        {
+            <h1 class="mb-1 text-xl font-bold text-(--color-text)">@Chapter.Title</h1>
+            @* Current-arc landmark (WU45 settled): directly under the chapter title, "Arc X — name";
+               nothing rendered for gap chapters (no arc contains this chapter number). *@
+            @if (CurrentArcLabel is string arcLabel)
             {
-                <span> — @Chapter.VersionName</span>
+                <p class="mb-1 text-sm font-medium text-(--color-text-muted)">@arcLabel</p>
             }
-        </p>
-
-        @* Exceeds-story-rating heads-up: mature reader on an alternate that exceeds the story's
-           floor rating. The primary invariant guarantees the primary never triggers this. *@
-        @if (Chapter.Rating > Chapter.StoryRating)
-        {
-            <div class="mb-4 rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-3 text-sm text-(--color-text-muted)">
-                This version is rated @Chapter.Rating and exceeds the story's @Chapter.StoryRating rating.
-                @if (Chapter.NextChapterNumber.HasValue)
+            <p class="mb-4 text-sm text-(--color-text-muted)">
+                Chapter @Chapter.ChapterNumber
+                @if (Chapter.VersionName is not null)
                 {
-                    <a href="/story/@StoryId/@Chapter.NextChapterNumber.Value" class="ml-1 text-(--color-action-ink) hover:underline">Skip to the next chapter</a>
+                    <span> — @Chapter.VersionName</span>
                 }
-            </div>
-        }
+            </p>
 
-        @* Top navigation *@
-        <div class="mb-6">
-            <ChapterNavigation StoryId="@StoryId"
-                               CurrentChapterNumber="@Chapter.ChapterNumber"
-                               CurrentVersionOrder="@Chapter.VersionOrder"
-                               PreviousChapterNumber="@Chapter.PreviousChapterNumber"
-                               NextChapterNumber="@Chapter.NextChapterNumber"
-                               Toc="@(Toc ?? [])"
-                               Versions="@(Versions ?? [])"
-                               NavLabel="Chapter navigation, top" />
-        </div>
+            @* Exceeds-story-rating heads-up: mature reader on an alternate that exceeds the story's
+               floor rating. The primary invariant guarantees the primary never triggers this. *@
+            @if (Chapter.Rating > Chapter.StoryRating)
+            {
+                <div class="mb-4 rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-3 text-sm text-(--color-text-muted)">
+                    This version is rated @Chapter.Rating and exceeds the story's @Chapter.StoryRating rating.
+                    @if (Chapter.NextChapterNumber.HasValue)
+                    {
+                        <a href="/story/@StoryId/@Chapter.NextChapterNumber.Value" class="ml-1 text-(--color-action-ink) hover:underline">Skip to the next chapter</a>
+                    }
+                </div>
+            }
 
-        @* Chapter body — chapter-body id is the scroll-tracking anchor for reading-progress.js *@
-        @if (Chapter.TopAuthorsNote is not null)
-        {
-            <div class="mb-4">
-                <ContentSurface Variant="ContentSurfaceVariant.Inline">
-                    <RichTextView HtmlContent="@Chapter.TopAuthorsNote" />
-                </ContentSurface>
-            </div>
-        }
-
-        <article id="chapter-body" class="mb-6">
-            <ContentSurface Variant="ContentSurfaceVariant.Reading">
-                <RichTextView HtmlContent="@Chapter.ChapterText" />
-            </ContentSurface>
-        </article>
-
-        @if (Chapter.BottomAuthorsNote is not null)
-        {
+            @* Top navigation *@
             <div class="mb-6">
-                <ContentSurface Variant="ContentSurfaceVariant.Inline">
-                    <RichTextView HtmlContent="@Chapter.BottomAuthorsNote" />
+                <ChapterNavigation StoryId="@StoryId"
+                                   CurrentChapterNumber="@Chapter.ChapterNumber"
+                                   CurrentVersionOrder="@Chapter.VersionOrder"
+                                   PreviousChapterNumber="@Chapter.PreviousChapterNumber"
+                                   NextChapterNumber="@Chapter.NextChapterNumber"
+                                   Toc="@(Toc ?? [])"
+                                   Versions="@(Versions ?? [])"
+                                   NavLabel="Chapter navigation, top" />
+            </div>
+
+            @* Chapter body — chapter-body id is the scroll-tracking anchor for reading-progress.js *@
+            @if (Chapter.TopAuthorsNote is not null)
+            {
+                <div class="mb-4">
+                    <ContentSurface Variant="ContentSurfaceVariant.Inline">
+                        <RichTextView HtmlContent="@Chapter.TopAuthorsNote" />
+                    </ContentSurface>
+                </div>
+            }
+
+            <article id="chapter-body" class="mb-6">
+                <ContentSurface Variant="ContentSurfaceVariant.Reading">
+                    <RichTextView HtmlContent="@Chapter.ChapterText" />
                 </ContentSurface>
-            </div>
-        }
+            </article>
 
-        @* Bottom navigation *@
-        <div class="mb-8">
-            <ChapterNavigation StoryId="@StoryId"
-                               CurrentChapterNumber="@Chapter.ChapterNumber"
-                               CurrentVersionOrder="@Chapter.VersionOrder"
-                               PreviousChapterNumber="@Chapter.PreviousChapterNumber"
-                               NextChapterNumber="@Chapter.NextChapterNumber"
-                               Toc="@(Toc ?? [])"
-                               Versions="@(Versions ?? [])"
-                               NavLabel="Chapter navigation, bottom" />
-        </div>
+            @if (Chapter.BottomAuthorsNote is not null)
+            {
+                <div class="mb-6">
+                    <ContentSurface Variant="ContentSurfaceVariant.Inline">
+                        <RichTextView HtmlContent="@Chapter.BottomAuthorsNote" />
+                    </ContentSurface>
+                </div>
+            }
 
-        @* Author-only edit link — visibility only; the write service is the real gate. It names the version read here
-           though that is the default: without a number the editor opens whichever version is the default by then. *@
-        @if (_isAuthor)
-        {
-            <div class="mb-6 text-sm">
-                <a href="/story/@StoryId/chapter/@ChapterNumber/@Chapter.VersionOrder/edit" class="text-(--color-action-ink) hover:underline">Edit this chapter</a>
+            @* Bottom navigation *@
+            <div class="mb-8">
+                <ChapterNavigation StoryId="@StoryId"
+                                   CurrentChapterNumber="@Chapter.ChapterNumber"
+                                   CurrentVersionOrder="@Chapter.VersionOrder"
+                                   PreviousChapterNumber="@Chapter.PreviousChapterNumber"
+                                   NextChapterNumber="@Chapter.NextChapterNumber"
+                                   Toc="@(Toc ?? [])"
+                                   Versions="@(Versions ?? [])"
+                                   NavLabel="Chapter navigation, bottom" />
             </div>
+
+            @* Author-only edit link — visibility only; the write service is the real gate. It names the version read here
+               though that is the default: without a number the editor opens whichever version is the default by then. *@
+            @if (_isAuthor)
+            {
+                <div class="mb-6 text-sm">
+                    <a href="/story/@StoryId/chapter/@ChapterNumber/@Chapter.VersionOrder/edit" class="text-(--color-action-ink) hover:underline">Edit this chapter</a>
+                </div>
+            }
         }
 
         @* Comments *@
@@ -152,7 +159,9 @@ else
                 <CommentSection ChapterId="@Chapter.ChapterId"
                                 CurrentUserId="@_currentUserId"
                                 ViewerIsStoryAuthor="@_isAuthor"
-                                UserHasCompletedStory="@Chapter.ViewerHasCompletedStory" />
+                                UserHasCompletedStory="@Chapter.ViewerHasCompletedStory"
+                                Gone="_gone"
+                                OnStale="CheckChapterAsync" />
             </CanalaveErrorBoundary>
         </section>
 
@@ -160,7 +169,7 @@ else
            MarkStartedAsync has had the chance to record a ?rec= direct-link attribution. Non-null only
            when the reader holds an attribution for this story, the rec is still visible, its
            recommender is named, and no success is recorded. *@
-        @if (_prompt is not null)
+        @if (_prompt is not null && !_gone)
         {
             <RecommendationHelpfulPrompt Recommendation="@_prompt"
                                          OnHelpful="HandlePromptHelpfulAsync"
@@ -231,6 +240,10 @@ else
     private VisitMarks _marks = new();
     private bool _isLoading = true;
 
+    // A refusal in the comments found the chapter gone, or no longer the viewer's to see, while it was shown: the page says so
+    // in place. The comments stay for what is typed there.
+    private bool _gone;
+
     // Interstitial metadata when the parent story exists but the viewer hasn't consented
     // (WU-AccessGate; replaced the old _gatedByRating VersionOrder heuristic). Deterministic per
     // viewer — not persisted; consent forces a full-document navigation.
@@ -295,6 +308,7 @@ else
         _prompt = null;
         _marks = new();
         _gate = null;
+        _gone = false;
 
         _loadedStoryId       = StoryId;
         _loadedChapterNumber = ChapterNumber;
@@ -364,6 +378,24 @@ else
         }
 
         _isLoading = false;
+    }
+
+    // After a refusal in the comments, which can be about one comment alone. Looked for by its id: a deleted chapter's number
+    // is the next one's.
+    private async Task CheckChapterAsync()
+    {
+        int load = _loads;
+        try
+        {
+            IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
+            if (load != _loads || chapters.Any(c => c.ChapterId == Chapter?.ChapterId && c.IsPublished)) return;
+            _gone = true;
+            _tracked = false; // no scroll of what is left is progress in the chapter
+        }
+        catch (Exception ex)
+        {
+            Logger.LogUnshown(ex, "Reading the chapters of story {StoryId} again after a refusal failed", StoryId);
+        }
     }
 
     // _jsRegistered is the sole gate (no firstRender check) so that re-registration works after

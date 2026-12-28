@@ -39,6 +39,11 @@ public abstract class EditorFormViewModel
     /// next press that saves, or that calls <see cref="ClearServerErrors"/>.</summary>
     public string? SavedMessage { get; set; }
 
+    /// <summary>What the form says in place of its save button once what it edits, or posts to, is gone or no longer the
+    /// user's to change: every save would be refused. What is typed stays, to be copied. <see cref="BlogPostPropertiesForm"/>
+    /// is the form that says it.</summary>
+    public string? Gone { get; set; }
+
     /// <summary>Clears what the form says of the last action: the messages with the session flag, and
     /// <see cref="SavedMessage"/> (a handler calls it before it tries).</summary>
     public void ClearServerErrors()

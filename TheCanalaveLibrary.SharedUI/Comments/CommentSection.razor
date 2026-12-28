@@ -10,10 +10,14 @@
    WU32 group; WU30 user profile).
    UserHasCompletedStory and the spoiler toggle on the composer are chapter-only — ignored in the
    blog-post, group, and profile contexts. No like/edit/delete callback bubbles above this
-   composite; all writes resolve here. Injects ICommentWriteService (which :ICommentReadService) —
+   composite but OnStale; all writes resolve here. Injects ICommentWriteService (which :ICommentReadService) —
    one injection gives both read and write (layer3-logic.md §"Service Injection Principle"). *@
 
-@if (Page is null && _loadError is not null)
+@if (Gone)
+{
+    @* The host says so. What is left here is the last refusal, below. *@
+}
+else if (Page is null && _loadError is not null)
 {
     <ErrorAlert Message="@_loadError" ShowSignIn="@_loadErrorIsSessionExpired" OnRetry="LoadFirstAsync" />
 }
@@ -103,7 +107,7 @@ else
 }
 
 @* ── New-comment composer (authenticated viewers only) ───────────────────────── *@
-@if (CurrentUserId is not null)
+@if (CurrentUserId is not null && !Gone)
 {
     <div class="mt-6">
         <h3 class="mb-2 text-sm font-semibold text-(--color-text)">Leave a comment</h3>
@@ -113,7 +117,8 @@ else
                        @bind-Spoiler="_composeSpoiler"
                        SaveLabel="Post Comment"
                        Busy="@_busy"
-                       OnSave="HandlePostAsync" />
+                       OnSave="HandlePostAsync"
+                       OnUnread="unread => ShowSaveRefusal(NotPostedComment, unread.Why, false, unread.Html, editorOpen: false)" />
         @* OnCancel intentionally not wired — persistent composer has nothing to cancel back to *@
     </div>
 }
@@ -127,7 +132,7 @@ else
                IsDestructive="true"
                OnConfirm="HandleDeleteConfirmAsync" />
 
-<ReportDialog @ref="_reportDialog" />
+<ReportDialog @ref="_reportDialog" OnGone="ReloadAfterRefusalAsync" />
 
 <NoticeDialog @ref="_notice" Title="Your comment" />
 
@@ -178,6 +183,14 @@ else
     [Parameter] public bool ViewerIsStoryAuthor { get; set; }
 
     [Parameter] public int PageSize { get; set; } = 20;
+
+    /// <summary>Raised when a refusal, or comments that are all gone, may mean that what the comments are on is gone, no longer
+    /// the viewer's to see or closed to comments: the host reads it again, and passes <see cref="Gone"/> if it is so.</summary>
+    [Parameter] public EventCallback OnStale { get; set; }
+
+    /// <summary>The section then offers nothing, keeps the refusal's message and gives back what was typed in it. The host
+    /// says what is gone.</summary>
+    [Parameter] public bool Gone { get; set; }
 
     // ── Private dispatch enum ─────────────────────────────────────────────────────
     private enum CommentTarget { Chapter, BlogPost, Group, UserProfile }
@@ -278,6 +291,33 @@ else
         }
     }
 
+    private bool _wasGone;
+
+    protected override void OnParametersSet()
+    {
+        if (Gone && !_wasGone) GiveBackAll();
+        _wasGone = Gone;
+    }
+
+    // The boxes go with what the comments are on. What is being sent is given back by its own refusal.
+    private void GiveBackAll()
+    {
+        if (_comments.Find(c => c.CommentId == (_replyingToId ?? _editingId)) is { } boxed) _ = GiveBackAsync(boxed, NothingToCommentOn);
+        SetBox(null, null);
+        _showDeleteConfirm = false;
+        (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
+        if (_composer is not null) _ = GiveBackComposedAsync(_composer);
+    }
+
+    private async Task GiveBackComposedAsync(CommentEditor composer)
+    {
+        string? html = await composer.TakeTextAsync();
+        if (!RichTextContent.IsBlank(html)) _notice.Show($"{NotPostedComment} {NothingToCommentOn}", isSessionExpired: false, html);
+    }
+
+    private const string NotPostedComment = "Your comment was not posted.";
+    private const string NothingToCommentOn = "Comments can no longer be made here.";
+
     // Caught here and not by the section's boundary: a comment may be typed below by the time this fails.
     private async Task LoadFirstAsync()
     {
@@ -328,6 +368,11 @@ else
             };
             if (load != _loads) return;
         } while (likes != _likesSaved); // the answer may be older than one saved meanwhile
+        if (_totalRootCount > 0 && page.TotalRootCount == 0)
+        {
+            await OnStale.InvokeAsync(); // what is gone answers as what nobody has commented on
+            if (Gone || load != _loads) return;
+        }
         bool turned = asked != _shownPage;
         _shownPage = asked;
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
@@ -351,8 +396,9 @@ else
             ShowSaveRefusal(reply ? NotPosted(comment) : NotSaved(comment), why, isSessionExpired: false, html, editorOpen: false);
     }
 
-    // The comment is gone, deleted or removed since this section loaded: keep the refusal and reload, so its
-    // row stops offering what was refused. A failed reload is added after the refusal, never instead of it.
+    // The comment is gone, deleted or removed since this section loaded, or all it was on is, which the read finds: keep the
+    // refusal and reload, so its row stops offering what was refused. A failed reload is added after the refusal, never
+    // instead of it.
     private async Task ReloadAfterRefusalAsync()
     {
         try
@@ -544,7 +590,9 @@ else
         }
         catch (Exception ex)
         {
-            // No reload even when the comment is gone: it would take the typed reply with it.
+            // Where the comment is gone, its row goes, and the box with it: the notice then has what was typed.
+            if (ex is KeyNotFoundException) await ReloadAfterRefusalAsync();
+            else if (IsClosedWall(ex)) await OnStale.InvokeAsync();
             ShowSaveRefusal(NotPosted(root, ExceptionPresenter.WasNot(ex, "posted")),
                 Logger.UserMessageFor(ex, "Posting a reply to comment {CommentId} failed unexpectedly", parentId),
                 ex is SessionExpiredException, html, editorOpen: IsOpen(box, root));
@@ -634,7 +682,7 @@ else
     // ── Post new comment ──────────────────────────────────────────────────────────
     private async Task HandlePostAsync(string html)
     {
-        if (_busy) return;
+        if (TurnsAway(NotPostedComment, html, editorOpen: !Gone)) return;
         _busy  = true;
         ClearErrors();
         try
@@ -677,6 +725,8 @@ else
         {
             _error = Logger.UserMessageFor(ex, "Posting a comment failed unexpectedly (target {TargetId})", TargetId());
             _errorIsSessionExpired = ex is SessionExpiredException;
+            if (ex is KeyNotFoundException || IsClosedWall(ex)) await OnStale.InvokeAsync();
+            if (Gone) _notice.Show($"Your comment {ExceptionPresenter.WasNot(ex, "posted")}. {_error}", _errorIsSessionExpired, html);
         }
         finally
         {
@@ -684,11 +734,14 @@ else
         }
     }
 
+    // A profile's owner may have closed the wall, or a text may be refused: the host's read tells.
+    private bool IsClosedWall(Exception ex) => _target == CommentTarget.UserProfile && ex is CommentValidationException;
+
     // Reset the persistent composer — Quill retains its content across renders, so without this the just-posted text
     // lingers and invites an accidental double-post. A failure is the box's, never the refusal of the post before it.
     private async Task ClearComposerAfterPostAsync()
     {
-        if (_composer is null) return;
+        if (_composer is null || Gone) return;
         try
         {
             await _composer.ClearAsync();

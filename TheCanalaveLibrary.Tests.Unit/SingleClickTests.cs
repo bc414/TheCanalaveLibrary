@@ -38,6 +38,7 @@ public class SingleClickTests
     {
         ["CustomListPage.razor CloneAsync"] = "asks for the same copy again, or finds the list gone",
         ["CustomListPage.razor SaveRenameAsync"] = "sends the same name again, or finds the list gone",
+        ["GroupPage.razor HandleJoinAsync"] = "finds the group gone",
         ["ModReportsPage.razor ResolveNoActionAsync"] = "sends the same again, or nothing where the report's panel has closed",
         ["ModReportsPage.razor SoftRemoveAsync"] = "sends the same again, or nothing where the report's panel has closed",
         ["ModSpotlightPage.razor GrantAsync"] = "asks for the same slot again",

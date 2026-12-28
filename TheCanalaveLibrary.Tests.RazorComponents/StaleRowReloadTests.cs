@@ -779,8 +779,9 @@ public class StaleRowReloadTests : BunitContext
     }
 
     [Fact]
-    public async Task AReplyToACommentDeletedMeanwhile_KeepsItsEditor()
+    public async Task AReplyToACommentDeletedMeanwhile_IsGivenBack_AndTheCommentGoes()
     {
+        JSInterop.Setup<string>("canalaveEditor.getHtml", _ => true).SetResult("<p>Typed reply</p>");
         CommentPageDto page = new([Comment(1)], 1);
         Script<ICommentWriteService>()
             .On(nameof(ICommentReadService.GetChapterCommentsAsync), Read(() => page))
@@ -793,7 +794,8 @@ public class StaleRowReloadTests : BunitContext
         await cut.Find("[aria-label='Reply']").ClickAsync(new());
 
         AssertShown(cut, Gone, reloadFails: false);
-        cut.FindAll("[aria-label='Reply']").Should().ContainSingle("a reload would take the typed reply with its comment");
+        cut.FindAll("[aria-label='Reply to comment']").Should().BeEmpty("the comment is gone");
+        cut.Find("[role=dialog]").TextContent.Should().Contain("Typed reply", "it goes with its comment, so it is given back");
     }
 
     private static PollDto Poll(PollStatus status) => new(

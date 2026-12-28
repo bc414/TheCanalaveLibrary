@@ -105,11 +105,18 @@
         </div>
     </SaveHold>
 
+    @if (Gone is not null)
+    {
+        <p class="text-sm text-(--color-text)">@Gone What you typed is still here to copy.</p>
+    }
     <div class="flex items-center gap-3">
-        <button type="button" data-single-click data-saves disabled="@IsBusy" @onclick="SubmitAsync"
-                class="rounded-md bg-(--color-mission) px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50">
-            @SubmitLabel
-        </button>
+        @if (Gone is null)
+        {
+            <button type="button" data-single-click data-saves disabled="@IsBusy" @onclick="SubmitAsync"
+                    class="rounded-md bg-(--color-mission) px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50">
+                @SubmitLabel
+            </button>
+        }
         <button type="button" disabled="@IsBusy" @onclick="CancelAsync"
                 class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50">
             Cancel
@@ -136,6 +143,9 @@
     [Parameter] public bool ConfigLocked { get; set; }
 
     [Parameter] public string SubmitLabel { get; set; } = "Save";
+
+    /// <summary>Why no save can be accepted any more, said in the save button's place.</summary>
+    [Parameter] public string? Gone { get; set; }
     [Parameter] public bool IsBusy { get; set; }
     [Parameter] public IReadOnlyList<string>? Errors { get; set; }
 
@@ -144,6 +154,18 @@
     [Parameter] public bool ErrorsIsSessionExpired { get; set; }
     [Parameter] public EventCallback OnSubmit { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    /// <summary><see cref="Gone"/> for the editor of poll <paramref name="pollId"/>, null for a new one, by the polls as the page last read them.</summary>
+    public static string? GoneFrom(IReadOnlyList<PollDto>? polls, int? pollId)
+    {
+        if (pollId is null || polls is null) return null;
+        return polls.FirstOrDefault(p => p.PollId == pollId) switch
+        {
+            null => "This poll has been deleted.",
+            { Status: PollStatus.Closed } => "This poll has been closed, so it can no longer be changed.",
+            _ => null,
+        };
+    }
 
     /// <summary>A new poll's model: two blank options, the fewest a poll accepts.</summary>
     public static PollEditDto NewModel() => new()
