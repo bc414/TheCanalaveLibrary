@@ -242,6 +242,25 @@ test('bugs come from one running list: one found meanwhile comes after those in 
   assert.equal(free.result.next.phase, 'consolidate-2');
 });
 
+test('small fixes on the same pages are one item, each told apart from the others, and a mender may take out one of them', async () => {
+  const entries = ['TA-0001', 'TA-0002', 'TA-0003', 'TA-0004'].map((id) => ({ id, kind: 'bug', title: id, blocked: false }));
+  const priority = [{ cause: 'On the story page: TA-0001 is cut off; TA-0002 is not told.', ids: ['TA-0001', 'TA-0002'], sites: [], bundle: true },
+    { cause: 'One cause.', ids: ['TA-0003', 'TA-0004'], sites: [], bundle: false }];
+  let done = [];
+  const l = await launch({ phase: 'expand', pairs: false, hold: true, priority, sorted: entries.map((e) => e.id) }, (label) => {
+    if (label === 'queue') return { entries: entries.filter((e) => !done.includes(e.id)), skipped: '' };
+    if (label.startsWith('finish:')) done.push(...(label.endsWith('0001') ? ['TA-0001', 'TA-0002'] : ['TA-0003', 'TA-0004']));
+    if (label.startsWith('second:')) return { pass: false, mustFix: [{ file: 'A', finding: 'f', evidence: 'e' }], outside: [], skipped: '' };
+    return healthy(label);
+  });
+  assert.match(l.prompt('build:TA-0001'), /worked in one item with TA-0002, a bundle .*TA-0002 is not told/);
+  assert.doesNotMatch(l.prompt('build:TA-0001'), /shares a root cause/);
+  assert.match(l.prompt('review:lean:TA-0001'), /a bundle as the expansion skill describes it/);
+  assert.match(l.prompt('mend:TA-0001'), /take it out, put its entry back/);
+  assert.match(l.prompt('build:TA-0003'), /shares a root cause with TA-0004: One cause\./);
+  assert.doesNotMatch(l.prompt('mend:TA-0003'), /bundle/);
+});
+
 test('a bug found while the rulings are built comes before the next of them', async () => {
   let entries = [{ id: 'TA-0002', kind: 'ruling', title: 'r', blocked: false }, { id: 'TA-0003', kind: 'feature', title: 'f', blocked: false }];
   const answer = (label) => {

@@ -41,6 +41,11 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   throughout, the order until then, the usage that is doubled until 2027-01-03 would end with what every visitor
   meets still unfixed. Of two groups alike within a step, the one people meet in normal use goes ahead
   (chosen 2026-12-27).
+- **Small bugs on the same pages are worked in one item, the expansion skill's bundles:** a bug fixed alone costs
+  about twice what one costs in an item that settles three or more, since every agent reads the rules and the
+  code anew. One sweep over many bugs was weighed and not taken, as reviewers miss more in a large mixed change
+  and one bad fix holds up the rest; nor is a reviewer dropped, and what can lose or expose something is never
+  bundled (chosen 2026-12-28).
 - **What puts itself right within a day and loses nothing is an improvement and is worked last,** however many places
   show it: a deleted story still counted on a profile until the nightly recount was fixed among the bugs that lose what
   people type (typed 2026-12-27: "it's an already built improvement. It just had the wrong priority.").

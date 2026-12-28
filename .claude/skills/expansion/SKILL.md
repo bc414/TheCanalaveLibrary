@@ -33,6 +33,15 @@ built; this file adds how TCL runs the pass.
   missed are corrected only when they add no more than about five product files, and otherwise all go
   in that entry, for a builder and three reviewers of their own: one second look alone reads what a
   finisher adds (TA-0207's nine files brought a way to lose a draft, and the item was undone).
+- **Small fixes on the same pages are worked as one item, a bundle.** The triage puts together two to four
+  fixes that the same agent would read the same pages for, none of the order's first step, each small: one to
+  three product files, the right answer plain from the entry, its mistake in no other place, and nothing of
+  stored data, sign-in, permissions, who sees what, the safety of links, a migration or a control that other
+  pages rest on. They share the reading, the reviews, the check and the commit, never their code: each is
+  corrected in its own terms and has the tests it would have alone, the commit's message says of each what was
+  wrong and what was done, and a reviewer judges each by itself and names the entry a finding is about. A fix
+  that turns out larger, or fails, is taken out of the change and its entry stays, with what was found; the
+  others go on without it.
 - **A bug is left unfixed only where all three hold:** only someone deliberately doing something odd
   can cause it, never an ordinary person, however rarely (two tabs, a slow connection, a double
   click, a delete at that moment, an ordinary copy and paste); only they are affected, and nothing is
