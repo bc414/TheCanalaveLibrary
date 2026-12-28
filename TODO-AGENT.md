@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0567
+next id: TA-0568
 
 ## Entries
 
@@ -1491,4 +1491,10 @@ next id: TA-0567
 - do: where a profile takes comments only from the people its owner follows, a member who is not one of them is told so in place of the comment box and of Reply, while the comments stay
 - why: the page knows only whether the wall is off, so the box is offered and every comment typed in it refused; by reading, met by TA-0323's builder
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs
+- added: 2026-12-28
+
+### TA-0567 · bug · A moderator can warn, suspend or ban their own account from a report about them
+- do: a warning, a suspension and a ban of the moderator's own account are refused from a report as they are from the account's page, and the report's panel offers none of them and says why
+- why: `ApplyAccountActionAsync` does not ask whether the account is the caller's own, as the three actions of the account's page do, so a slip on a report about one's own story shuts the moderator out until a colleague reinstates them; the correctness reviewer of TA-0422 warned the moderator's own account that way in the running app on 2026-12-28; `AReportDrivenAccountActionOnTheActingModerator_SendsThemNothing` expects the action to land and changes with it
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.Core/Moderation/ModerationDtos.cs, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Tests.Integration/ModerationServiceTests.cs
 - added: 2026-12-28
