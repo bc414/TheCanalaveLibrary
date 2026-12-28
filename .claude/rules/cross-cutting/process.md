@@ -14,8 +14,8 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   finding cap (chosen 2026-11-28).
 - **Expansion works by root cause, not by the plugin's kind order:** entries that share a root cause are
   fixed once, in the code all of them go through, and within each step of the bugs' order the foundations
-  come first; with no users and no real data, engineering soundness is what the pass is for,
-  not a date (typed 2026-12-08: "The site isn't ready for any usage. I want the best path to
+  come first; with no users and no real data, engineering soundness is what the pass is
+  for (typed 2026-12-08: "The site isn't ready for any usage. I want the best path to
   engineering soundness. There isn't any real data yet.").
 - **The run's expansion works two items in one step wherever two can share it, to put the usage
   that is doubled until 2027-01-03 into real bugs sooner:** each is built, reviewed and fixed in a git
@@ -39,7 +39,8 @@ What the units and skills cannot say because it is a rejection or a reason, and 
 - **The bugs are worked in the expansion skill's four steps, what people meet in normal use second, right after
   what can lose or expose something:** the run finds about as many bugs as it fixes, so with foundations first
   throughout, the order until then, the usage that is doubled until 2027-01-03 would end with what every visitor
-  meets still unfixed (chosen 2026-12-27).
+  meets still unfixed. Of two groups alike within a step, the one people meet in normal use goes ahead
+  (chosen 2026-12-27).
 - **What puts itself right within a day and loses nothing is an improvement and is worked last,** however many places
   show it: a deleted story still counted on a profile until the nightly recount was fixed among the bugs that lose what
   people type (typed 2026-12-27: "it's an already built improvement. It just had the wrong priority.").
