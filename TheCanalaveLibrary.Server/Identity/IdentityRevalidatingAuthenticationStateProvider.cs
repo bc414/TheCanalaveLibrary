@@ -1,11 +1,14 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.SharedUI;
 
 namespace TheCanalaveLibrary.Server;
 
@@ -21,13 +24,14 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     IJSRuntime browser,
     IOptions<IdentityOptions> options,
     IOptions<SecurityStampValidatorOptions> stampCheck,
-    IMemoryCache sessions)
+    IMemoryCache sessions,
+    IDataProtectionProvider dataProtection)
     : RevalidatingServerAuthenticationStateProvider(loggerFactory)
 {
     // Longer waits are the database's own: it tries for about a minute before it gives up.
     private static readonly TimeSpan UntilAskedAgain = TimeSpan.FromSeconds(10);
 
-    // The sign-in that has had its first check. A connection made anew brings another.
+    // The sign-in that has had its first check. A connection made anew brings another, as does TakeUpAsync.
     private ClaimsPrincipal? _checked;
 
     protected override TimeSpan RevalidationInterval
@@ -95,7 +99,43 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     /// browser can show it, by its cookie: nothing tells the site that this was cleared or has run out. Where the stamp is
     /// new, the session that a new password was set in has it, and a copy of the old cookie, which has pages open too, has not.
     /// </summary>
-    private async Task<bool?> BrowserHoldsAsync(string stamp, CancellationToken cancellationToken)
+    private Task<bool?> BrowserHoldsAsync(string stamp, CancellationToken cancellationToken) =>
+        BrowserAnswersAsync(SessionStampPath, answer => Task.FromResult(answer == stamp), cancellationToken);
+
+    /// <summary>
+    /// Has a page whose session has ended go on with the sign-in that its browser holds by now, where that is the same
+    /// member's. The browser gives back that sign-in itself, sealed by the site for this one question: the stamp alone, which
+    /// a log-out leaves as it was, is known to whoever has the page, and what was sealed for an earlier question may be of a
+    /// session that has gone since.
+    /// </summary>
+    public async Task TakeUpAsync(int userId, CancellationToken closed)
+    {
+        if (!await HasEndedAsync()) return;
+
+        string question = Guid.NewGuid().ToString("N");
+        ClaimsPrincipal? held = null;
+        await BrowserAnswersAsync($"{SessionStampPath}?question={question}", async answer =>
+        {
+            if (SealedAnswers(dataProtection).Unprotect(answer, question)?.Principal is not { } session
+                || session.GetUserId() != userId
+                || await StampAsync(session, closed) is not { } stamp
+                || session.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType) != stamp) return false;
+            held = session;
+            return true;
+        }, closed);
+
+        // A connection made anew meanwhile has brought another.
+        if (held is not null && await HasEndedAsync() && !closed.IsCancellationRequested)
+            SetAuthenticationState(Task.FromResult(new AuthenticationState(held)));
+    }
+
+    private async Task<bool> HasEndedAsync() =>
+        (await GetAuthenticationStateAsync()).User is var signIn
+        && (signIn.Identity?.IsAuthenticated is not true || sessions.HasEnded(signIn));
+
+    /// <summary>Whether what the browser is given at <paramref name="path"/> is <paramref name="right"/>, or null where it
+    /// cannot say.</summary>
+    private async Task<bool?> BrowserAnswersAsync(string path, Func<string, Task<bool>> right, CancellationToken cancellationToken)
     {
         // Answered twice, since the new cookie can still be on its way to the browser. A question is lost when the connection
         // drops, and given up after a minute: by the fourth the circuit is gone, or connected again, which gives it the
@@ -106,9 +146,9 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
             try
             {
                 await using IJSObjectReference answer = await browser.InvokeAsync<IJSObjectReference>(
-                    "fetch", SessionStampPath, new { cache = "no-store" });
+                    "fetch", path, new { cache = "no-store" });
                 if (!await answer.GetValueAsync<bool>("ok")) continue; // an error's text, not the browser's session
-                if (await answer.InvokeAsync<string>("text") == stamp) return true;
+                if (await right(await answer.InvokeAsync<string>("text"))) return true;
                 if (++answered == 2) return false;
             }
             catch (Exception)
@@ -120,6 +160,11 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
         return null;
     }
 
-    /// <summary>Where a browser is told which stamp the session cookie it holds has.</summary>
+    /// <summary>Where a browser is told which stamp the session cookie it holds has, or, for a page's `question`, given the
+    /// sign-in in it, sealed.</summary>
     public const string SessionStampPath = "/Account/SessionStamp";
+
+    /// <summary>Its purpose is not the cookie's own, so what a page's script can read here never passes for a cookie.</summary>
+    public static TicketDataFormat SealedAnswers(IDataProtectionProvider dataProtection) =>
+        new(dataProtection.CreateProtector(typeof(IdentityRevalidatingAuthenticationStateProvider).FullName!));
 }

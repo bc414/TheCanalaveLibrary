@@ -47,7 +47,8 @@ public class CanalaveSignInManager(
     IUserConfirmation<User> confirmation,
     IUserStore<User> store,
     IOptions<AntiforgeryOptions> antiforgery,
-    IMemoryCache memory)
+    IMemoryCache memory,
+    SignInsMade signIns)
     : SignInManager<User>(userManager, contextAccessor, claimsFactory, optionsAccessor, logger, schemes, confirmation)
 {
     public override async Task<bool> CanSignInAsync(User user) =>
@@ -188,6 +189,7 @@ public class CanalaveSignInManager(
         // method ends it after the commit.
         if (!goesOn && Store.Context.Database.CurrentTransaction is null) memory.End(held);
         Store.Leave(user);
+        signIns.Tell(Context.Response, user.Id);
     }
 
     /// <summary>

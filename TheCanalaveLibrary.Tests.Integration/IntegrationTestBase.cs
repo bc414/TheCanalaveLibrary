@@ -87,6 +87,7 @@ public abstract class IntegrationTestBase(PostgresFixture postgres) : IAsyncLife
         // renewed a session, and the sessions that have ended.
         ((MemoryCache)Factory.Services.GetRequiredService<IMemoryCache>()).Clear();
         Factory.Services.GetRequiredService<SavedClaims>().Clear();
+        Factory.Services.GetRequiredService<SignInsMade>().Clear();
     }
 
     // ── Seeding helpers ───────────────────────────────────────────────────────────

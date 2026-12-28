@@ -191,9 +191,9 @@ public sealed class SentAgainTests(PostgresFixture postgres, EndedSessionTests.C
     }
 
     /// <summary>Sends the one page's form as it is filled in then.</summary>
-    private delegate Task<HttpResponseMessage> Press(HttpClient by);
+    internal delegate Task<HttpResponseMessage> Press(HttpClient by);
 
-    private static async Task<Press> FillAsync(
+    internal static async Task<Press> FillAsync(
         SessionRenewalTests.Browser browser, string page, string? form, Dictionary<string, string> fields, string? sendTo = null)
     {
         string token = Regex.Match(await browser.Client.GetStringAsync(page),

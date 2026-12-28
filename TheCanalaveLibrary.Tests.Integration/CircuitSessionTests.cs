@@ -21,7 +21,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// A page that runs on the server ends with the session's cookie, though its circuit never sees that: within the half hour
 /// of the change that ends the session, however late in it the page was opened, or of the browser losing it, and not where the
-/// session has changed the password itself; and at once where its browser has logged out. The circuit is stood in for by what
+/// session has changed the password itself; and at once where its browser has logged out. It goes on once that browser is
+/// signed in as the same member again. The circuit is stood in for by what
 /// it has of the sign-in.
 /// Tier: Integration.
 /// </summary>
@@ -246,7 +247,7 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         pages.Should().AllSatisfy(page => page.Member.RequireUserId().Should().Be(userId));
 
         if (bySomeoneElsesLogin) await SessionRenewalTests.LogInAsync(own, nextId);
-        else (await RefusedAccountChangeTests.SubmitAsync(own.Client, "/Account/Manage", null, new() { ["returnUrl"] = "" }, sendTo: "/Account/Logout")).Dispose();
+        else await LogOutAsync(own);
 
         foreach (Page page in pages)
         {
@@ -268,6 +269,124 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
 
         (await givenUp.Client.GetStringAsync("/Account/SessionStamp")).Should().BeEmpty("the cookie is still sent where the answer was dropped");
         (await other.Client.GetStringAsync("/Account/SessionStamp")).Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public async Task APageWhoseSessionHasEnded_GoesOnOnceItsBrowserIsSignedInAsTheSameMemberAgain_AndNoOthersPageDoes()
+    {
+        int userId = await SeedUserAsync("returning");
+        int nextId = await SeedUserAsync("next");
+        using SessionRenewalTests.Browser own = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        using SessionRenewalTests.Browser away = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        using SessionRenewalTests.Browser copy = SessionRenewalTests.Open(host.Factory);
+        copy.Cookies.Container.Add(own.Client.BaseAddress!, own.Cookies.Container.GetCookies(own.Client.BaseAddress!));
+        string stamp = await own.Client.GetStringAsync("/Account/SessionStamp"),
+            anEarlierAnswer = await away.Client.GetStringAsync("/Account/SessionStamp?question=earlier");
+        anEarlierAnswer.Should().NotBeEmpty();
+        using Page open = Open(own.Session(), own, secondsUntilDue: 600), left = Open(own.Session(), own, secondsUntilDue: 600),
+            copys = Open(own.Session(), copy, secondsUntilDue: 600),
+            // Whoever has a page can have its browser answer with whatever they know.
+            forging = Open(own.Session(), copy, secondsUntilDue: 600, failures:
+                [() => new() { Content = new StringContent(stamp) }, () => new() { Content = new StringContent(anEarlierAnswer) }]);
+        await LogOutAsync(own);
+        left.GoOn();
+        left.IsSignedOut.Should().BeTrue();
+
+        await SessionRenewalTests.LogInAsync(own, nextId);
+        await Task.Delay(500);
+        open.Answers.Should().Be(0, "nothing is asked for another member's sign-in");
+        open.Member.SessionEnded.Should().BeTrue();
+
+        await SessionRenewalTests.LogInAsync(own, userId);
+        foreach (Page page in new[] { open, left })
+        {
+            await page.SignedInAgainAsync();
+            page.Member.RequireUserId().Should().Be(userId);
+            page.Member.SessionEnded.Should().BeFalse();
+            page.ReadForAtTheLastSignIn.Should().Be(userId, "the page reads as it hears of the sign-in");
+        }
+        open.IsSignedOut.Should().BeFalse("what is typed in it would have gone with it");
+        await AskedAsync(copys, times: 2);
+        await AskedAsync(forging, times: 2);
+        await Task.Delay(500);
+        copys.Member.SessionEnded.Should().BeTrue();
+        forging.Member.SessionEnded.Should().BeTrue();
+
+        // The page is of the new session now.
+        await LogOutAsync(own);
+        open.Member.SessionEnded.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task APageThatANewPasswordElsewhereHasEnded_GoesOnOnceItsBrowserIsSignedInAgain_AndNotByASessionFromBeforeIt()
+    {
+        int userId = await SeedUserAsync("renewed");
+        using SessionRenewalTests.Browser own = await SessionRenewalTests.SignInAsync(host.Factory, userId),
+            old = await SessionRenewalTests.SignInAsync(host.Factory, userId),
+            slow = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        using (IServiceScope scope = host.Factory.Services.CreateScope())
+        {
+            UserManager<User> users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            (await users.UpdateSecurityStampAsync((await users.FindByIdAsync(userId.ToString()))!)).Succeeded.Should().BeTrue();
+        }
+        using Page page = Open(own.Session(), own), oldPage = Open(old.Session(), old), slowPage = Open(slow.Session(), slow);
+        foreach (Page each in new[] { page, oldPage, slowPage }) await each.EndedAsync();
+        int asked = oldPage.Answers, slowAsked = slowPage.Answers;
+
+        foreach (Cookie cookie in own.Cookies.Container.GetCookies(own.Client.BaseAddress!)) cookie.Expired = true;
+        await SessionRenewalTests.LogInAsync(own, userId);
+
+        await page.SignedInAgainAsync();
+        page.Member.RequireUserId().Should().Be(userId);
+
+        // The new cookie can still be on its way at the first question.
+        await AskedAsync(slowPage, slowAsked + 1);
+        slow.Cookies.Container.Add(own.Client.BaseAddress!, own.Cookies.Container.GetCookies(own.Client.BaseAddress!));
+        await slowPage.SignedInAgainAsync();
+        slowPage.Member.RequireUserId().Should().Be(userId);
+
+        await AskedAsync(oldPage, asked + 2);
+        await Task.Delay(500);
+        oldPage.Member.SessionEnded.Should().BeTrue("its browser still sends a session from before the new password");
+    }
+
+    [Fact]
+    public async Task APage_GoesOnOnceTheLoginWhoseAnswerWasLostIsSentAgain()
+    {
+        int userId = await SeedUserAsync("unanswered");
+        using SessionRenewalTests.Browser own = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        using Page page = Open(own.Session(), own, secondsUntilDue: 600);
+        await LogOutAsync(own);
+        string email;
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            email = (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Users.FindAsync(userId))!.Email!;
+        SentAgainTests.Press logIn = await SentAgainTests.FillAsync(own, "/Account/Login", "login",
+            new() { ["Input.Email"] = email, ["Input.Password"] = SessionRenewalTests.Password });
+        using (SessionRenewalTests.Browser givenUp = SessionRenewalTests.Open(host.Factory))
+        {
+            givenUp.Cookies.Container.Add(own.Client.BaseAddress!, own.Cookies.Container.GetCookies(own.Client.BaseAddress!));
+            (await logIn(givenUp.Client)).Dispose();
+        }
+        await AskedAsync(page, times: 2);
+        page.Member.SessionEnded.Should().BeTrue("the browser has no session yet");
+
+        (await logIn(own.Client)).Dispose();
+
+        await page.SignedInAgainAsync();
+        page.Member.RequireUserId().Should().Be(userId);
+    }
+
+    [Fact]
+    public async Task APageOpenedSignedOut_ReadsForTheMemberOnceItsBrowserConnectsAgainSignedIn()
+    {
+        int userId = await SeedUserAsync("arriving");
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        using Page page = new(host.Factory.Services.CreateScope(), new(new ClaimsIdentity()), new(browser.Client, new()), new());
+        page.Member.IsAuthenticated.Should().BeFalse();
+
+        page.ConnectAnew(browser.Session());
+
+        page.ReadForAtTheLastSignIn.Should().Be(userId);
     }
 
     [Fact]
@@ -353,6 +472,13 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         (await profiles.GetProfileHeaderAsync(userId, includePrivate: true)).Should().BeNull();
     }
 
+    /// <summary>Waits for the second question too, which comes five seconds after the first.</summary>
+    private static async Task AskedAsync(Page page, int times) =>
+        (await WaitUntilAsync(() => Task.FromResult(page.Answers == times))).Should().BeTrue("the browser is asked {0} times, not {1}", times, page.Answers);
+
+    private static async Task LogOutAsync(SessionRenewalTests.Browser browser) =>
+        (await RefusedAccountChangeTests.SubmitAsync(browser.Client, "/Account/Manage", null, new() { ["returnUrl"] = "" }, sendTo: "/Account/Logout")).Dispose();
+
     /// <summary>Has the site check the browser's cookie, as it does half an hour after the last time.</summary>
     private static async Task PassTheStampCheckAsync(SessionRenewalTests.Browser browser)
     {
@@ -397,7 +523,9 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         private readonly AuthenticationStateProvider _signIn;
         private readonly BrowserCalls _browser;
         private readonly TaskCompletionSource _ended = new();
+        private readonly TaskCompletionSource _signedInAgain = new();
         private readonly Address _address = new();
+        private readonly CircuitHandler _handler;
 
         public Page(IServiceScope circuit, ClaimsPrincipal session, BrowserCalls browser, Queue<Action> databaseFailures)
         {
@@ -407,6 +535,8 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
             _signIn = (AuthenticationStateProvider)ActivatorUtilities.CreateInstance(
                 services, services.GetRequiredService<AuthenticationStateProvider>().GetType(), browser,
                 new Scopes(services.GetRequiredService<IServiceScopeFactory>(), databaseFailures));
+            // The page's components follow the sign-in from before its services are made.
+            _signIn.AuthenticationStateChanged += _ => ReadForAtTheLastSignIn = Member?.UserId;
             // The request a circuit is connected by stays with it for as long as the connection does.
             HttpContextAccessor connection = new() { HttpContext = new DefaultHttpContext { User = session } };
             Member = new ServerActiveUserContext(
@@ -415,19 +545,26 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
             _signIn.AuthenticationStateChanged += state =>
             {
                 if (state.Result.User.Identity?.IsAuthenticated is not true) _ended.SetResult();
+                else _signedInAgain.TrySetResult();
             };
             Type following = services.GetServices<CircuitHandler>().OfType<EndedSessionCircuitHandler>().Single().GetType();
-            ((CircuitHandler)ActivatorUtilities.CreateInstance(services, following, _signIn, _address)).OnCircuitOpenedAsync(null!, default);
+            _handler = (CircuitHandler)ActivatorUtilities.CreateInstance(services, following, _signIn, Member, _address);
+            _handler.OnCircuitOpenedAsync(null!, default);
         }
 
         /// <summary>Whom the page's services save for.</summary>
         public IActiveUserContext Member { get; }
+
+        /// <summary>Whom what the page read as it heard of its last sign-in was read for.</summary>
+        public int? ReadForAtTheLastSignIn { get; private set; }
 
         /// <summary>Gives the circuit the sign-in of a connection.</summary>
         public void ConnectAnew(ClaimsPrincipal session) =>
             ((IHostEnvironmentAuthenticationStateProvider)_signIn).SetAuthenticationState(Task.FromResult(new AuthenticationState(session)));
 
         public Task EndedAsync() => _ended.Task.WaitAsync(Limit);
+
+        public Task SignedInAgainAsync() => _signedInAgain.Task.WaitAsync(Limit);
 
         public bool IsSignedOut => _ended.Task.IsCompleted;
 
@@ -441,6 +578,7 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
 
         public void Dispose()
         {
+            _handler.OnCircuitClosedAsync(null!, default);
             ((IDisposable)_signIn).Dispose();
             _circuit.Dispose();
         }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -53,11 +54,17 @@ internal static class IdentityComponentsEndpointRouteBuilderExtensions
         });
 
         // A page's circuit asks this through its browser, since the session's cookie never reaches it. The stamp is no news to
-        // the browser: every page it is given signed in holds the sign-in's claims (SerializeAllClaims).
+        // the browser: every page it is given signed in holds the sign-in's claims (SerializeAllClaims). A page whose session
+        // has ended asks a question of its own, and is given the sign-in back.
         endpoints.MapGet(IdentityRevalidatingAuthenticationStateProvider.SessionStampPath, (
             ClaimsPrincipal user,
+            string? question,
+            [FromServices] IDataProtectionProvider dataProtection,
             [FromServices] IOptions<IdentityOptions> options) =>
-            user.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType) ?? "");
+            user.FindFirstValue(options.Value.ClaimsIdentity.SecurityStampClaimType) is not { } stamp ? ""
+            : question is null ? stamp
+            : IdentityRevalidatingAuthenticationStateProvider.SealedAnswers(dataProtection)
+                .Protect(new(user, IdentityConstants.ApplicationScheme), question));
 
         accountGroup.MapPost("/PasskeyCreationOptions", async (
             HttpContext context,

@@ -1347,12 +1347,6 @@ next id: TA-0568
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Core/Identity/ActiveUserContextExtensions.cs
 - added: 2026-12-27
 
-### TA-0540 · bug · A page on the server whose browser has logged out goes on refusing once the same member has logged in again
-- do: a page that runs on the server and whose session has ended works again once its browser is signed in as the same member again, as the page in WebAssembly does, with what is typed in it kept; where another member is signed in by then it goes on refusing
-- why: the page's circuit keeps the sign-in it was opened with and is given another only when its connection is made anew, so after a log-out by mistake and a new log-in every save in another open tab is refused until that is loaded again, which takes a short form's text with it; since TA-0538, before which such a page went on as the member through both; seen by that item's builder and its correctness reviewer on 2026-12-27 on the running app: with /story/5 open on a circuit, logged out and in again as the same member, Private Favorite and Mark all read answered that the session has expired; a page that a new password elsewhere has ended is the same, by reading
-- code: TheCanalaveLibrary.Server/Identity/ServerActiveUserContext.cs, TheCanalaveLibrary.Server/Identity/EndedSessions.cs, TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs
-- added: 2026-12-27
-
 ### TA-0544 · bug · An open page that nobody uses keeps its session going as its connection drops and comes back
 - do: a page that runs on the server and that nobody uses does not make its session last longer when its connection comes back by itself, whether it connects again or loads itself anew; a page that somebody opens, loads or comes back to still does, and a connection with an old stamp is still refused
 - why: Blazor connects again by itself with a request that carries the session's cookie, and where the server has dropped the circuit by then the page reloads itself; either renews the session, so on a computer left on, a page that nobody touches keeps the member signed in there for as long as its connection drops now and then; the connection seen on 2026-12-27 by TA-0541's correctness reviewer on the running app and by its finisher in a test, the reload by reading; older than that item, which has the page's own half-hourly question not make the session last longer

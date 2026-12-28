@@ -297,6 +297,7 @@ builder.Services.Configure<SecurityStampValidatorOptions>(options => options.OnR
 });
 builder.Services.AddMemoryCache(); // CanalaveSignInManager.RefreshSignInAsync, SentAgainMiddleware, EndedSessions
 builder.Services.AddSingleton<SavedClaims>();
+builder.Services.AddSingleton<SignInsMade>();
 
 // Override the default IUserClaimsPrincipalFactory<User> (registered above via AddRoles, TryAddScoped)
 // with one that also bakes ShowMatureContent/Theme/PrefersAnimatedSprites into the auth cookie's claims

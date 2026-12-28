@@ -29,7 +29,8 @@ namespace TheCanalaveLibrary.Server;
 /// newer cookies than its page was drawn for, which its token does not fit. The rate limit on account forms comes
 /// after this too: it does not count a form given its answer again, which stores nothing and sends no mail.</para>
 /// </summary>
-public sealed class SentAgainMiddleware(RequestDelegate next, IMemoryCache answers, IOptions<AntiforgeryOptions> antiforgery)
+public sealed class SentAgainMiddleware(
+    RequestDelegate next, IMemoryCache answers, IOptions<AntiforgeryOptions> antiforgery, SignInsMade signIns)
 {
     private readonly ConcurrentDictionary<string, Task> _running = new();
 
@@ -57,6 +58,7 @@ public sealed class SentAgainMiddleware(RequestDelegate next, IMemoryCache answe
             {
                 http.Response.Redirect(answer.Location);
                 http.Response.Headers.SetCookie = answer.Cookies;
+                signIns.Tell(http.Response, answer.UserId);
                 return;
             }
 

@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0093
+next id: DF-0094
 
 ## Entries
 
@@ -479,10 +479,10 @@ next id: DF-0093
 - taken: 2026-12-27
 
 ### DF-0082 · unseen · What ends when a member logs out, and what stays on the screen of a page left open
-- default: that one session ends, never the member's sessions in other browsers, and another member's sign-in in the same browser ends it too; from then on nothing is saved or read in the member's name, for a page opened with it or for whoever sends its cookie, but a page left open goes on showing what it showed, the member's name and private content included, until it is left, loaded anew or comes to its half-hourly check
+- default: that one session ends, never the member's sessions in other browsers, and another member's sign-in in the same browser ends it too; from then on nothing is saved or read in the member's name for whoever sends its cookie, nor for a page opened with it until that page's browser is signed in as the same member again (DF-0093), but a page left open goes on showing what it showed, the member's name and private content included, until it is left, loaded anew or comes to its half-hourly check
 - why: a page on the server learns only at its half-hourly check that the browser has dropped the cookie, and a copy of the cookie never does, so on a shared computer the next person went on as the member; signed out at the log-out itself, an open page would lose what was being typed in it to a log-out in another tab, and the page in WebAssembly stays on screen as well
 - code: TheCanalaveLibrary.Server/Identity/EndedSessions.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Identity/ServerActiveUserContext.cs, TheCanalaveLibrary.Server/Identity/EndedSessionCircuitHandler.cs, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
-- taken: 2026-12-27
+- taken: 2026-12-28
 
 ### DF-0083 · unseen · Whether a log-out still holds for a copy of the cookie once the site has been restarted
 - default: it does not: which sessions have ended is kept in the site's memory alone, so after a restart a copy of a logged-out cookie signs its holder in again, and for as long as they keep using it, until the account has a new password
@@ -542,4 +542,10 @@ next id: DF-0093
 - default: a page that runs on the server stays signed in, with what is typed in it, and the account is asked for again every few seconds, however long that takes; only once it has been read does the check end the page or keep it, so the page of a member who was banned, and one of a session that a new password has ended, stay until then; that holds for the account's read alone, never for a browser that gives no answer, for which DF-0081 and DF-0084 stand
 - why: ended for want of an answer, every page whose check fell into a restart of the database lost its sign-in and the text typed in it, while a page kept gains whoever has it little, since what it reads and saves comes from the database that does not answer; the browser is in the hands of whoever has the page, so waiting for its answer without end would let a thief's page outlast a new password
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
+- taken: 2026-12-28
+
+### DF-0093 · unseen · Whether a page left open goes on as the member once their session has ended and they sign in again
+- default: a page that runs on the server does, keeping what is typed in it where the page has not been signed out yet, only where its own browser gives back the sign-in it holds by then, sealed by the site for that one question, and that is the same member's, not ended, and has the account's present stamp; another member's sign-in, one made in another browser, the stamp alone and an answer to an earlier question leave it refusing
+- why: without it a log-out by mistake costs what is typed in every other open tab, while whoever kept a page of an ended session, on a shared computer or with a stolen cookie, knows the stamp and can have the page's browser answer anything, so only what the site has sealed for a live session's cookie shows whose browser it is
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/EndedSessionCircuitHandler.cs, TheCanalaveLibrary.Server/Identity/SignInsMade.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-28

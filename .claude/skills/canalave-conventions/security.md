@@ -249,6 +249,11 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   same browser. The stamp stays, so what tells the session is a claim: `SignInWithClaimsAsync` gives it, and whatever
   makes the session's claims anew passes it on. An open page on a circuit is itself signed out only later
   (`EndedSessionCircuitHandler`).
+- **A page on a circuit whose session has ended goes on once its browser is signed in as the same member again,** as the
+  page in WebAssembly does. Whatever signs a browser in, a login form answered again included, calls `SignInsMade.Tell`,
+  which has the member's ended pages ask their browsers, and the answer is the browser's own sign-in, sealed by the site for
+  that one question (`IdentityRevalidatingAuthenticationStateProvider.TakeUpAsync`). Neither the stamp, which every page
+  holds, nor a sign-in made in some other browser is enough.
 - **An account form sent again is answered as it was the first time,** also when both presses come at once
   (`SentAgainMiddleware`), until the account changes or its member signs out, so its page never looks for its own
   second press. That holds for a page that makes its change through `UserManager` and answers it with a redirect;

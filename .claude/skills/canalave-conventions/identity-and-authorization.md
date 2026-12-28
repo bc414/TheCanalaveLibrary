@@ -28,8 +28,8 @@ The two fanon adoption reads, both self-scoped "My" reads, answer an anonymous c
 compares the owner with the guard's id, never with `UserId`: an anonymous caller would pass it where the owner is gone.
 
 **A circuit's viewer can change while its page is open:** the page's stamp check ends the sign-in, a log-out in
-another tab ends it at once, and a browser that connects again brings the one it holds by then (`security.md`
-"Account-Status Enforcement"). `ServerActiveUserContext` follows all three, and its `SessionEnded` tells such a viewer
+another tab ends it at once, the same member's next sign-in in that browser takes its place, and a browser that connects
+again brings the one it holds by then (`security.md` "Account-Status Enforcement"). `ServerActiveUserContext` follows them all, and its `SessionEnded` tells such a viewer
 from one who never signed in. So a service that lives as long as the circuit asks it at each call and keeps no viewer's
 id in a field. After a log-out the page itself still takes its viewer for the member until it is left, so a flag that a
 page passes, such as `includePrivate`, never decides alone what a service reads, and a read of the viewer's own data

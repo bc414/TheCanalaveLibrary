@@ -25,8 +25,8 @@ namespace TheCanalaveLibrary.Server;
 /// safe, already populated by the auth middleware for any real HTTP request — minimal-API calls and a
 /// Blazor circuit's own initial/prerender request both have one); <c>AuthenticationStateProvider</c> is
 /// asked only as a fallback for genuine SignalR-only postbacks after the initiating HTTP request has
-/// completed, where no <c>HttpContext</c> exists but the circuit's auth state is already established. What it
-/// announces does replace the principal, wherever that was read from: only a circuit's sign-in changes.
+/// completed, where no <c>HttpContext</c> exists but the circuit's auth state is already established. An open circuit
+/// goes by it alone (<see cref="FollowCircuit"/>): only a circuit's sign-in changes.
 ///
 /// <b>Resolution is lazy, not eager in the constructor (found verifying WU12).</b> ASP.NET Core Identity's own <c>SecurityStampValidator</c> runs as part of the
 /// authentication middleware itself and resolves a scoped <c>ApplicationDbContext</c> (hence
@@ -44,6 +44,7 @@ public class ServerActiveUserContext : IActiveUserContext
     private readonly SavedClaims _savedClaims;
     private readonly IMemoryCache _sessions;
     private ClaimsPrincipal? _principal;
+    private bool _followsCircuit;
     private bool _wasSignedIn;
     private AnonPrefs? _anonPrefs;
 
@@ -57,23 +58,30 @@ public class ServerActiveUserContext : IActiveUserContext
         _authenticationStateProvider = authenticationStateProvider;
         _savedClaims = savedClaims;
         _sessions = sessions;
-        // A circuit's sign-in changes while it is open: it ends with the session, and a browser that connects again brings
-        // the one it has by then. Left on the first, the services would go on saving for a member the page has signed out.
-        authenticationStateProvider.AuthenticationStateChanged += state =>
-        {
-            if (IsAuthenticated) _wasSignedIn = true;
-            _principal = state.GetAwaiter().GetResult().User;
-        };
+    }
+
+    /// <summary>
+    /// Has the services of a circuit that has opened go by the sign-in it holds at each call. That changes while the circuit
+    /// is open: it ends with the session, the same member's next one takes its place, and a browser that connects again brings
+    /// the one it has by then. Left on the first, they would go on saving for a member the page has signed out. Asked for each
+    /// time, never followed by its event: the page hears that first, and what it then reads at once would be the last one's.
+    /// </summary>
+    public void FollowCircuit()
+    {
+        _followsCircuit = true;
+        _ = IsAuthenticated; // it was signed in, though nothing else may ask before it no longer is
     }
 
     private ClaimsPrincipal Principal
     {
         get
         {
-            _principal ??= ResolvePrincipal(_httpContextAccessor, _authenticationStateProvider);
+            ClaimsPrincipal signIn = _followsCircuit
+                ? _authenticationStateProvider.GetAuthenticationStateAsync().GetAwaiter().GetResult().User
+                : _principal ??= ResolvePrincipal(_httpContextAccessor, _authenticationStateProvider);
+            _wasSignedIn |= signIn.Identity?.IsAuthenticated is true;
             // Asked every time: a log-out in another tab changes nothing on the circuit of this one, which announces it later.
-            if (_sessions.HasEnded(_principal)) (_principal, _wasSignedIn) = (new(new ClaimsIdentity()), true);
-            return _principal;
+            return _sessions.HasEnded(signIn) ? new(new ClaimsIdentity()) : signIn;
         }
     }
 

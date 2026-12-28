@@ -25,7 +25,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 [Collection("Postgres")]
 public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
 {
-    private const string Password = "Password123!";
+    internal const string Password = "Password123!";
 
     private static readonly string[] StampChanges =
     [
