@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0569
+next id: TA-0572
 
 ## Entries
 
@@ -1479,4 +1479,22 @@ next id: TA-0569
 - do: a page that runs on the server, needs no sign-in and was opened while its browser was signed out shows the member what it shows a member, such as Follow, the comment box and Edit and Delete on their own comments, once its circuit is given their sign-in, whether they sign in again after a log-out or its connection comes back with a sign-in, and what was typed or picked on it since is kept; where the document itself was loaded signed out, the header's link to the profile, the theme and the reader's text settings are the member's as well
 - why: each of these reads its viewer once, as it is made, so its header shows the member signed in over a page for a visitor until they go on to another or load it again; seen by TA-0540's correctness reviewer on the circuit on 2026-12-28, where /user/3, opened by a link after a log-out, had no button and no comment box after the new sign-in; the other places, and the connection that comes back, are by reading; the page in WebAssembly keeps its member through a log-out, by reading; TA-0540 left it, being more than five files, and making the page anew in the layout instead would lose the filter picked on Discover
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Home/HomePage.razor, TheCanalaveLibrary.SharedUI/Spotlight/CommunitySpotlightDisplay.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/RichText/ReaderDisplayProvider.razor, TheCanalaveLibrary.SharedUI/Sprites/ThemeContextProvider.razor
+- added: 2026-12-28
+
+### TA-0569 · bug · A page that turns out not to be there says so over the page opened since
+- do: a story, series, group, folder page, list, post or profile that is found not to be there once the reader has opened another page of the site leaves that page as it is; while its own page is still open it answers not found as now
+- why: a page's read outlives it and still calls `NotFound()`, which puts Page not found in place of whatever is shown; seen in the browser on 2026-12-28 in WebAssembly by TA-0209's builder and its correctness reviewer, where /series/999999, /series/999999/edit and /lists/999999, answered 3 to 4 seconds late, each replaced /groups, opened meanwhile; the other pages are by reading. The series editor and the list's page mark themselves as left since TA-0209, but their reads never ask that mark; the story, series, post and profile pages ask a count of their loads that leaving the page does not raise; and the group's two pages ask nothing but their `PageLoader`, which knows only of later reads, as it does for the series editor and the list
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor
+- added: 2026-12-28
+
+### TA-0570 · polish · A save refused once its page has been left leaves no trace in the log
+- do: a refusal that comes once the reader has opened another page of the site is logged by `LogUnshown`, as DF-0032 says, for every write of a list's page, a notification marked read from /notifications, a story's deletion, a chapter's new version and the start of a conversation, as it is on the pages whose handlers ask a mark that leaving them sets; the pages that no late navigation has touched are looked through for the same
+- why: these handlers ask at most whether their page moved to another entity, so the refusal goes to the page that is gone, where `LogUnexpected` leaves a typed refusal to a message that no one sees; only the log misses it; found by TA-0209's fidelity reviewer on 2026-12-28 by reading; older than that item
+- code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
+- added: 2026-12-28
+
+### TA-0571 · bug · A notification pressed while a story or a chapter is being created or a story deleted is marked read and never opens
+- do: a notification pressed in the bell after Create Story, a story's Delete, a new chapter's save or Add alternate version, and before that is answered, opens once it is marked, as it does after any other save (TA-0209)
+- why: these four go on to their result by loading the whole document, which takes the bell and its waiting press with it where they are answered first, so the reader finds the notification among the read ones; by reading, by TA-0209's finisher on 2026-12-28; older than that item
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor
 - added: 2026-12-28
