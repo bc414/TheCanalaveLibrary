@@ -3,6 +3,7 @@
 @page "/story/{StoryId:int}/chapter/{ChapterNumber:int}/edit"
 @page "/story/{StoryId:int}/chapter/{ChapterNumber:int}/{VersionOrder:int}/edit"
 @attribute [Authorize]
+@implements IDisposable
 @using Microsoft.AspNetCore.Authorization
 @inject IChapterWriteService ChapterService
 @inject IStoryReadService StoryReadService
@@ -217,6 +218,8 @@ else
     private (int StoryId, int? ChapterNumber, int? VersionOrder) _loadedRoute;
     private bool _reloading;
 
+    public void Dispose() => _reloading = true; // left for another page: a save answered from now on takes the author nowhere either
+
     protected override void OnParametersSet()
     {
         if ((StoryId, ChapterNumber, VersionOrder) == _loadedRoute) return;
@@ -391,7 +394,7 @@ else
                 if (StaysForARefusal("The chapter was saved.")) return;
                 // A draft leaves though the read failed: the story's editor always opens.
                 left = read || (!IsPublished && !_reloading);
-                if (left) NavigationManager.NavigateTo(ReturnUrl);
+                if (left) NavigationManager.GoOnTo(ReturnUrl);
             }
         }
         catch (Exception ex) when (_reloading)

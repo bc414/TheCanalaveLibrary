@@ -533,6 +533,7 @@ else
     // Disposes the JS scroll-progress registration and the DotNetObjectReference.
     public async ValueTask DisposeAsync()
     {
+        _loads++; // a mark answered once the page is left takes no ?rec= off the address of the next one
         if (_dotnetRef is not { } dotnetRef) return;
         _dotnetRef = null; // first, so that a registration lost on its way is not made again after the dispose
         // Typed teardown states only (circuit gone / JS gone / teardown cancellation) —

@@ -393,7 +393,7 @@ else
         try
         {
             await CustomListService.DeleteListAsync(listId);
-            if (listId == ListId) Nav.NavigateTo("/my-lists");
+            if (!_left && listId == ListId) Nav.GoOnTo("/my-lists");
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex)
@@ -462,7 +462,13 @@ else
         await InvokeAsync(StateHasChanged);
     }
 
-    public void Dispose() => Saves?.Saved -= OnSavedAsync;
+    private bool _left; // for another page: a delete or a copy answered then takes the reader nowhere
+
+    public void Dispose()
+    {
+        Saves?.Saved -= OnSavedAsync;
+        _left = true;
+    }
 
     // A write whose page has moved on to another list has nowhere left to show its refusal.
     private void LogLeftBehind(Exception ex, int listId) =>
@@ -510,9 +516,9 @@ else
         {
             int newListId = await CustomListService.CloneListAsync(listId);
             Toasts.Show("List cloned — it's yours now, private until you publish it.", ToastLevel.Success);
-            if (listId != ListId) return;
+            if (_left || listId != ListId) return;
             _cloned = true;
-            Nav.NavigateTo($"/lists/{newListId}");
+            Nav.GoOnTo($"/lists/{newListId}");
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex)

@@ -8,7 +8,8 @@ namespace TheCanalaveLibrary.SharedUI;
 /// </summary>
 public sealed class SaveBroadcast
 {
-    /// <summary>Raised after an accepted write, with the component that made it and one of the records below.</summary>
+    /// <summary>Raised after an accepted write, or as a notification is pressed, with the component where it was and one of
+    /// the records below.</summary>
     public event EventHandler<object>? Saved;
 
     public void Announce(object sender, object save) => Saved?.Invoke(sender, save);
@@ -20,6 +21,9 @@ public sealed record NotificationRead(long NotificationId, bool AndOlder = false
     /// <summary>Whether what <paramref name="other"/> marks is read once this one is accepted.</summary>
     public bool Covers(NotificationRead other) => AndOlder ? other.NotificationId <= NotificationId : other == this;
 }
+
+/// <summary>A notification was pressed: one pressed before it, in the bell or on the page, no longer opens once it is marked.</summary>
+public sealed record NotificationPressed;
 
 /// <summary>One of the viewer's conversations was read, or the list of them read again after a reply.</summary>
 public sealed record ConversationRead;

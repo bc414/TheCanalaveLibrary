@@ -29,6 +29,7 @@ public class SavedInPlaceTests
 
     [Theory]
     [InlineData("await Things.UpdateAsync(1); Nav.NavigateTo($\"/things/{id.Value}/edit\");", true)]
+    [InlineData("await Things.UpdateAsync(1); Nav.GoOnTo($\"/things/{id.Value}/edit\");", true)]
     [InlineData("await SaveAsync(); if (!_left) Nav.NavigateTo($\"/things/{id}/edit\", forceLoad: true);", true)]
     [InlineData("if (a) { await SaveAsync(); } else { id = await Things.CreateAsync(1); } Nav.NavigateTo($\"/things/{id}/edit\");", true)]
     [InlineData("if (await RunAsync(() => Things.UpdateAsync(1))) Nav.NavigateTo(\"/renew?returnUrl=%2Fthings\", forceLoad: true);", true)]
@@ -45,6 +46,7 @@ public class SavedInPlaceTests
     [InlineData("await SaveAsync();", true)]
     [InlineData("if (a) { await SaveAsync(); } else { Nav.NavigateTo(\"/things\"); }", true)]
     [InlineData("await SaveAsync(); Nav.NavigateTo(_returnUrl);", false)]
+    [InlineData("await SaveAsync(); Nav.GoOnTo(_returnUrl);", false)]
     [InlineData("await SaveAsync(); _said = SavedNotice.Saved;", false)]
     [InlineData("await Things.CreateAsync(1);", false)]
     public void TheScanSeesAnEditorThatSaysNothing(string body, bool found)
@@ -80,17 +82,19 @@ public class SavedInPlaceTests
         }
         """;
 
+    private const string GoesTo = @"\b(?:NavigateTo|GoOnTo)\(";
+
     /// <summary>The methods of a component that load a document, or go to a route of its own, after a save.</summary>
     private static IEnumerable<string> LoadingAnew(string source)
     {
         IEnumerable<string> own = Regex.Matches(source, @"(?m)^@page ""([^""]+)""")
             .Select(route => string.Join(@"[^/""]+", Regex.Split(route.Groups[1].Value, @"\{[^}]*\}").Select(Regex.Escape))).Append("(?!)");
-        return AfterASave(source, $@"\bNavigateTo\((?:\$?""(?:{string.Join('|', own)})""|[^;]*\bforceLoad: true)|\.Refresh\(");
+        return AfterASave(source, $@"{GoesTo}(?:\$?""(?:{string.Join('|', own)})""|[^;]*\bforceLoad: true)|\.Refresh\(");
     }
 
     private static bool StaysSilent(string source) =>
         Regex.IsMatch(source, @"(?m)^@page ""[^""]*\}/edit""") && !source.Contains("SavedNotice")
-        && AfterASave(source, "").Any() && !AfterASave(source, @"\bNavigateTo\(").Any();
+        && AfterASave(source, "").Any() && !AfterASave(source, GoesTo).Any();
 
     /// <summary>The methods of a component in which <paramref name="then"/>, their own or a helper's, follows a save.</summary>
     private static IEnumerable<string> AfterASave(string source, string then)

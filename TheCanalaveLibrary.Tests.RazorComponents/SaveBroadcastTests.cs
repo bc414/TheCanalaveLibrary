@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Bunit;
+using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,7 @@ public class SaveBroadcastTests : BunitContext
     // What the server holds.
     private readonly bool[] _read = new bool[14]; // by notification id: 12 is the newest at first, and the bell previews 5 to 12
     private int _newest = 12;
+    private bool _notificationsOpen; // something, once pressed
     private readonly List<int> _onList = [1, 2, 3];
     private int _unreadConversations = 2;
 
@@ -68,7 +70,7 @@ public class SaveBroadcastTests : BunitContext
     {
         NotificationDto[] rows(int size) => [.. Enumerable.Range(1, _newest).Reverse().Take(size)
             .Select(id => new NotificationDto(id, NotificationTypeEnum.NewFollowerOnYou, NotificationCategoryEnum.YourProfile,
-                3, $"Follower{id}.", null, null, 3, _read[id], DateTime.UtcNow, Collapsed: false))];
+                3, $"Follower{id}.", null, _notificationsOpen ? $"/user/{id}" : null, 3, _read[id], DateTime.UtcNow, Collapsed: false))];
         Script<INotificationWriteService>()
             .On(nameof(INotificationReadService.GetUnreadCountAsync), _ => CountAsync(rows(_newest).Count(n => !n.IsRead)))
             .On(nameof(INotificationReadService.GetFeedAsync), args => Task.FromResult(new NotificationFeedDto(rows((int)args[1]!), _newest, _newest)))
@@ -113,6 +115,32 @@ public class SaveBroadcastTests : BunitContext
         MarkRead(bell, id);
 
         Unread(page).Should().Be(unreadOnThePage);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, false, false)]
+    public async Task OfTwoNotificationsPressed_OnlyTheLastOpens(bool firstInTheBell, bool lastInTheBell, bool lastAnsweredFirst)
+    {
+        _notificationsOpen = true;
+        (IRenderedComponent<NotificationBell> bell, IRenderedComponent<NotificationsPage> page) = RenderNotifications();
+        TaskCompletionSource first = new(), last = new();
+        _writes.Enqueue(first.Task);
+        _writes.Enqueue(last.Task);
+
+        MarkRead(firstInTheBell ? bell : page, 12);
+        MarkRead(lastInTheBell ? bell : page, 11);
+        await bell.InvokeAsync((lastAnsweredFirst ? last : first).SetResult);
+        await bell.InvokeAsync((lastAnsweredFirst ? first : last).SetResult);
+
+        _read[11..13].Should().Equal(true, true);
+        Services.GetRequiredService<BunitNavigationManager>().History.Should().ContainSingle().Which.Uri.Should().Be("/user/11");
     }
 
     [Theory]

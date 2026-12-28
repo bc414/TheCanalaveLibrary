@@ -2,6 +2,7 @@
 @page "/blog/{BlogPostId:int}/edit"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@implements IDisposable
 @inject IBlogPostWriteService BlogPostService
 @inject IPollWriteService PollService
 @inject IStoryReadService StoryService
@@ -170,6 +171,8 @@
     // these routes reloads the document, showing Loading… until it unloads, as StoryEditorPage's twin does.
     private int? _loadedBlogPostId;
     private bool _reloading;
+
+    public void Dispose() => _reloading = true; // left for another page: a save answered from now on takes the author nowhere either
 
     protected override void OnParametersSet()
     {
@@ -425,7 +428,7 @@
                 });
                 if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
                 // Navigate to the view page after creation; slug is cosmetic (derived from title at link time).
-                if (!_reloading) NavigationManager.NavigateTo($"/blog/{newId}");
+                if (!_reloading) NavigationManager.GoOnTo($"/blog/{newId}");
             }
         }
         catch (Exception ex) when (_reloading)

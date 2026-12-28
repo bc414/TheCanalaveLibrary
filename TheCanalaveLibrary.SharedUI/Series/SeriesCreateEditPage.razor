@@ -2,6 +2,7 @@
 @page "/series/{SeriesId:int}/edit"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@implements IDisposable
 @inject ISeriesWriteService SeriesService
 @inject IStoryReadService StoryService
 @inject NavigationManager Nav
@@ -280,6 +281,8 @@
     // answered to nothing here.
     private int _loads;
 
+    public void Dispose() => _loads++; // a save or a delete answered once the page is left takes the author nowhere
+
     private PageLoader Loader => field ??= new(Logger, "series {SeriesId}", () => [SeriesId]);
 
     private Task LoadForRouteAsync(bool initialLoad)
@@ -396,7 +399,7 @@
                     Name        = _name,
                     Description = _description
                 });
-                if (load == _loads) Nav.NavigateTo($"/series/{seriesId.Value}/edit");
+                if (load == _loads) Nav.GoOnTo($"/series/{seriesId.Value}/edit");
             }
         }
         catch (Exception ex) when (load != _loads)
@@ -532,7 +535,7 @@
         try
         {
             await SeriesService.DeleteSeriesAsync(SeriesId.Value);
-            if (load == _loads) Nav.NavigateTo("/series");
+            if (load == _loads) Nav.GoOnTo("/series");
         }
         catch (Exception ex) when (load != _loads)
         {

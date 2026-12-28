@@ -143,6 +143,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _path = new Uri(Nav.Uri).AbsolutePath;
         Nav.LocationChanged += OnLocationChangedAsync;
         Saves?.Saved += OnSavedAsync;
 
@@ -172,13 +173,24 @@
     // InvokeAsync marshals the re-render back to the sync context.
     private async void OnLocationChangedAsync(object? sender, LocationChangedEventArgs e)
     {
+        // Not the reader's own move: a page that goes on to what a save led to (GoOnTo), though Back to it later is one, or
+        // that only rewrites its own address, as for a ?rec= used up.
+        string path = new Uri(e.Location).AbsolutePath;
+        bool result = e.HistoryEntryState is { } state && _results.Add(state);
+        if (e.IsNavigationIntercepted || (path != _path && !result)) _pressed = null;
+        _path = path;
         await RefreshAsync();
         await InvokeAsync(StateHasChanged);
     }
 
+    private long? _pressed; // the notification to open once it is marked: the last one pressed, until the reader goes elsewhere
+    private readonly HashSet<string> _results = [];
+    private string _path = "";
+
     // The notifications page has marked one read, or all it knew of.
     private async void OnSavedAsync(object? sender, object save)
     {
+        if (sender != this && save is NotificationPressed) _pressed = null;
         if (sender == this || save is not NotificationRead read) return;
         _marksInFlight.RemoveWhere(read.Covers);
         if (_refused is not null && read.Covers(_refused)) ClearError();
@@ -260,6 +272,8 @@
     private async Task ActivateAsync(NotificationDto n)
     {
         ClearError();
+        _pressed = n.NotificationId;
+        Saves?.Announce(this, new NotificationPressed());
         if (!n.IsRead)
         {
             NotificationRead read = new(n.NotificationId);
@@ -286,9 +300,10 @@
             ShowRead(read);
             Saves?.Announce(this, read);
         }
+        if (_pressed != n.NotificationId) return; // and the flyout, which may be open anew, stays as it is
         _open = false;
         if (n.TargetUrl is not null)
-            Nav.NavigateTo(n.TargetUrl);
+            Nav.GoOnTo(n.TargetUrl);
     }
 
     private async Task MarkAllReadAsync()
@@ -339,6 +354,7 @@
     {
         Nav.LocationChanged -= OnLocationChangedAsync;
         Saves?.Saved -= OnSavedAsync;
+        _pressed = null;
         _persistSub.Dispose();
     }
 }

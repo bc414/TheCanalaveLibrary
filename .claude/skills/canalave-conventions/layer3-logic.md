@@ -388,6 +388,14 @@ private async Task LoadDataAsync()
   page shows something else and has no place for it, log it (`LogUnshown`, which logs
   a typed refusal too, since no one is shown it) in a first `catch (Exception ex) when (…)` clause. The busy
   flag is reset by the move and cleared by a write only for its own entity.
+- **A write that ends in a navigation asks too whether its page is still there**: a handler outlives its page, and would
+  take the reader off the page they have opened since. `Dispose` marks the page as left in what the handler asks
+  already: it counts `_loads` once more (`SeriesCreateEditPage`), or sets `_reloading` in an editor that reloads the
+  document for a move (`BlogPostEditorPage`); where the handler asks only for the entity's id, a `_left` of its own
+  (`CustomListPage`). It goes on by `Nav.GoOnTo`, not `NavigateTo`, unless it loads the whole document: the header's bell
+  tells the site's moves from the reader's by it, and a notification pressed since the save still opens. Of two
+  notifications only the last one pressed opens (`NotificationPressed`). `LateNavigationTests` of the unit tests finds a
+  navigation that asks nothing or is not a `GoOnTo`; each page gets its case in the one of the RazorComponents tier.
 - **An accepted save closes or clears its box only as it was sent**: compare what the box holds with what was sent
   (`MyListsPage`'s new name), and where Cancel or another row's button stays open to a click meanwhile, count the
   box's openings too, for the refusal as well (`ModUsersPage`'s auto-approve form). What was typed or picked since

@@ -1,6 +1,7 @@
 @page "/messages/{ConversationId:int?}"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@implements IDisposable
 @using Microsoft.AspNetCore.Authorization
 @inject IMessagingWriteService WriteService
 @inject NavigationManager Nav
@@ -269,6 +270,14 @@ else
     // Counts the conversations this page has opened, so that a load, a reply or an older page asked for in one
     // it has since left changes nothing in the one open by then; a reply's refusal is told in the notice.
     private int _loads;
+
+    private bool _left; // for another page: a conversation started or archived takes the viewer nowhere then
+
+    public void Dispose()
+    {
+        _left = true;
+        _loads++;
+    }
 
     private async Task LoadThreadAsync()
     {
@@ -548,6 +557,7 @@ else
     /// </summary>
     private async Task<bool> LeaveConversationAsync(string address, string done)
     {
+        if (_left) return false;
         int load = _loads;
         bool stays = !_isLoading && _threadHeader is not null && await _thread!.HoldsUnsentReplyAsync();
         if (load != _loads) return false;
@@ -561,7 +571,7 @@ else
         // Closed from here on, not only once the address has changed: a reply still being sent is then answered as one left.
         _loads++;
         _threadHeader = null;
-        Nav.NavigateTo(address);
+        Nav.GoOnTo(address);
         return true;
     }
 

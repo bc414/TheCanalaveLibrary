@@ -200,6 +200,7 @@ else
     // The bell has marked one read, or all it knew of.
     private void OnSaved(object? sender, object save)
     {
+        if (sender != this && save is NotificationPressed) _pressed = null;
         if (sender == this || save is not NotificationRead read) return;
         _marksInFlight.RemoveWhere(read.Covers);
         if (_refused is not null && read.Covers(_refused)) ClearError();
@@ -262,9 +263,14 @@ else
         _isLoading = false;
     }
 
+    // The notification to open once it is marked: the last one pressed, here or in the bell, until the page is left.
+    private long? _pressed;
+
     private async Task ActivateAsync(NotificationDto n)
     {
         ClearError();
+        _pressed = n.NotificationId;
+        Saves?.Announce(this, new NotificationPressed());
         if (!n.IsRead)
         {
             NotificationRead read = new(n.NotificationId);
@@ -291,8 +297,8 @@ else
             ShowRead(read);
             Saves?.Announce(this, read);
         }
-        if (n.TargetUrl is not null)
-            Nav.NavigateTo(n.TargetUrl);
+        if (n.TargetUrl is not null && _pressed == n.NotificationId)
+            Nav.GoOnTo(n.TargetUrl);
     }
 
     private async Task MarkAllReadAsync()
@@ -322,7 +328,11 @@ else
         }
     }
 
-    public void Dispose() => Saves?.Saved -= OnSaved;
+    public void Dispose()
+    {
+        Saves?.Saved -= OnSaved;
+        _pressed = null;
+    }
 
     private void ShowError(NotificationRead? refused, Exception ex, string unexpectedTemplate, params object?[] args)
     {

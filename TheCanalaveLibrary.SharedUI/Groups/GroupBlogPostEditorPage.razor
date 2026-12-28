@@ -1,6 +1,7 @@
 @page "/group/{GroupId:int}/blog/new"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@implements IDisposable
 @inject IBlogPostWriteService BlogPostService
 @inject IGroupWriteService GroupService
 @inject NavigationManager Nav
@@ -94,6 +95,8 @@
     private int _loadedGroupId;
     private bool _reloading;
 
+    public void Dispose() => _reloading = true; // left for another page: a save answered from now on takes the writer nowhere either
+
     protected override void OnParametersSet()
     {
         if (GroupId == _loadedGroupId) return;
@@ -163,7 +166,7 @@
             });
 
             if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-            if (!_reloading) Nav.NavigateTo($"/blog/{newId}");
+            if (!_reloading) Nav.GoOnTo($"/blog/{newId}");
         }
         catch (Exception ex) when (_reloading)
         {

@@ -326,7 +326,11 @@ else
         NavigationManager.Refresh(forceReload: true);
     }
 
-    public void Dispose() => NavigationManager.LocationChanged -= HandleLocationChanged;
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= HandleLocationChanged;
+        _reloading = true; // left for another page: a save or a delete answered from now on takes the author nowhere either
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -812,7 +816,8 @@ else
         }
 
         if (_autosave is not null) await _autosave.ClearAsync(offersToo: true);
-        NavigationManager.NavigateTo(await AfterDeleteTargetAsync(), forceLoad: true);
+        string target = await AfterDeleteTargetAsync();
+        if (!_reloading) NavigationManager.NavigateTo(target, forceLoad: true);
     }
 
     /// <summary>The author's own Authored tab, where the story is now gone; the home page if the identity

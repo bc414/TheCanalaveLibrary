@@ -2,6 +2,7 @@
 @page "/news/{BlogPostId:int}/edit"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize(Roles = "Moderator,Admin")]
+@implements IDisposable
 @inject IBlogPostWriteService BlogPostService
 @inject NavigationManager NavigationManager
 @inject ILogger<SiteAnnouncementEditorPage> Logger
@@ -94,6 +95,8 @@
     // these routes reloads the document, showing Loading… until it unloads, as StoryEditorPage's twin does.
     private int? _loadedBlogPostId;
     private bool _reloading;
+
+    public void Dispose() => _reloading = true; // left for another page: a save answered from now on takes the moderator nowhere either
 
     protected override void OnParametersSet()
     {
@@ -195,7 +198,7 @@
                 // Navigate to the public feed after creation — there is no per-post view route
                 // dedicated to announcements; /blog/{id} (BlogPostPage) also renders it, but /news
                 // is the natural landing spot for a moderator who just posted one.
-                if (!_reloading) NavigationManager.NavigateTo("/news");
+                if (!_reloading) NavigationManager.GoOnTo("/news");
             }
         }
         catch (Exception ex) when (_reloading)

@@ -2,6 +2,7 @@
 @page "/group/{GroupId:int}/edit"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@implements IDisposable
 @inject IGroupWriteService GroupService
 @inject NavigationManager Nav
 @inject ILogger<GroupCreateEditPage> Logger
@@ -143,6 +144,8 @@
     // left is answered to nothing here.
     private int _loads;
 
+    public void Dispose() => _loads++; // a save answered once the page is left takes the admin nowhere
+
     protected override async Task OnParametersSetAsync()
     {
         if (GroupId == _loadedGroupId) return;
@@ -234,7 +237,7 @@
                 });
                 saved = $"/group/{newId}/{StorySlug.Slugify(_name)}";
             }
-            if (load == _loads) Nav.NavigateTo(saved);
+            if (load == _loads) Nav.GoOnTo(saved);
         }
         catch (Exception ex) when (load != _loads)
         {
