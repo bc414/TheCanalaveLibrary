@@ -11,7 +11,7 @@ const workflow = new AsyncFunction('agent', 'parallel', 'phase', 'args', source)
 async function launch(args, answer) {
   const calls = [];
   const agent = async (prompt, opts) => {
-    calls.push({ label: opts.label, prompt, type: opts.agentType });
+    calls.push({ label: opts.label, prompt, type: opts.agentType, effort: opts.effort });
     return answer(opts.label, prompt);
   };
   const parallel = (thunks) => Promise.all(thunks.map((t) => t().catch(() => null)));
@@ -257,8 +257,68 @@ test('small fixes on the same pages are one item, each told apart from the other
   assert.doesNotMatch(l.prompt('build:TA-0001'), /shares a root cause/);
   assert.match(l.prompt('review:lean:TA-0001'), /a bundle as the expansion skill describes it/);
   assert.match(l.prompt('mend:TA-0001'), /take it out, put its entry back/);
+  assert.match(l.prompt('second:TA-0001'), /this entry's own included, leaves its entry in the list/);
   assert.match(l.prompt('build:TA-0003'), /shares a root cause with TA-0004: One cause\./);
   assert.doesNotMatch(l.prompt('mend:TA-0003'), /bundle/);
+});
+
+/** Works a bundle of three, with `answer` before the healthy one; `open` is the list as the queue reads it. */
+async function bundle(open, answer, args = {}) {
+  const priority = [{ cause: 'On one page.', ids: ['TA-0001', 'TA-0002', 'TA-0003'], sites: [], bundle: true, effort: 'medium' }];
+  const l = await launch({ phase: 'expand', pairs: false, hold: true, fixedPassDone: true, priority, sorted: [...open], ...args }, (label, prompt) =>
+    answer(label, prompt) ?? (label === 'queue' ? { entries: [...open].map((id) => ({ id, kind: 'bug', title: id, blocked: false })), skipped: '' } : healthy(label)));
+  return { ...l, builds: l.calls.filter((c) => c.label.startsWith('build:')).map((c) => `${c.label.slice(6)} ${c.effort}`) };
+}
+
+test('a fix taken out of a bundle, its first one too, is worked by itself afterwards and no other is', async () => {
+  for (const out of ['TA-0001', 'TA-0003']) {
+    const open = new Set(['TA-0001', 'TA-0002', 'TA-0003']);
+    let commits = 0;
+    const l = await bundle(open, (label) => {
+      if (label.startsWith('finish:')) for (const id of [...open]) if (++commits && (id !== out || label.endsWith(out) && commits > 3)) open.delete(id);
+    });
+    assert.deepEqual(l.builds, ['TA-0001 medium', `${out} xhigh`]);
+    assert.match(l.calls.filter((c) => c.label.startsWith('build:')).at(-1).prompt, /The commit c1 settled other fixes of the bundle/);
+    assert.equal(l.result.status, 'stopped', 'and nothing is left');
+  }
+});
+
+test('a bundle that fails is worked apart, each fix with two attempts of its own and what was found', async () => {
+  const open = new Set(['TA-0001', 'TA-0002', 'TA-0003']);
+  let n = 0;
+  const l = await bundle(open, (label) => {
+    if (label.startsWith('build:') && ++n === 1) return { outcome: 'failed', note: 'too much', commit: '', tree: '', skipped: '' };
+    if (label.startsWith('finish:')) open.delete(label.slice(7));
+  });
+  assert.deepEqual(l.builds, ['TA-0001 medium', 'TA-0001 xhigh', 'TA-0002 xhigh', 'TA-0003 xhigh']);
+  assert.match(l.calls.filter((c) => c.label === 'build:TA-0001')[1].prompt, /attempt 1 of 2/);
+  assert.deepEqual(l.result.next.attempts, {});
+});
+
+test('a bundle that three launches died on is worked apart', async () => {
+  const open = new Set(['TA-0001', 'TA-0002', 'TA-0003']);
+  const l = await bundle(open, (label) => { if (label.startsWith('finish:')) open.delete(label.slice(7)); }, { deaths: { 'TA-0001': 3 } });
+  assert.deepEqual(l.builds, ['TA-0001 xhigh', 'TA-0002 xhigh', 'TA-0003 xhigh']);
+  assert.deepEqual(l.result.accounted.map((a) => a.outcome), ['committed', 'committed', 'committed'], 'none is blocked for it');
+});
+
+test('a bundle is offered first beside an item that is none, and the lander may take one fix out of it', async () => {
+  const ids = ['TA-0001', 'TA-0002', 'TA-0003', 'TA-0004'], open = new Set(ids);
+  const priority = [{ cause: 'c', ids: ['TA-0001'], sites: [], bundle: false, effort: 'xhigh' }, { cause: 'c', ids: ['TA-0002'], sites: [], bundle: false, effort: 'medium' },
+    { cause: 'On one page.', ids: ['TA-0003', 'TA-0004'], sites: [], bundle: true, effort: 'medium' }];
+  const l = await launch({ phase: 'expand', pairs: true, hold: true, fixedPassDone: true, priority, sorted: ids }, (label, prompt) => {
+    if (label === 'queue') return { entries: [...open].map((id) => ({ id, kind: 'bug', title: id, blocked: false })), skipped: '' };
+    if (label.startsWith('pair:')) return { stop: false, beside: 'TA-0003', why: '', skipped: '' };
+    if (label.startsWith('finish:') && !/lanes\//.test(prompt)) open.delete(label.slice(7));
+    if (label.startsWith('land:')) { ['TA-0001', 'TA-0004'].forEach((id) => open.delete(id)); return { items: ['TA-0001', 'TA-0003'].map((id) => ({ id, outcome: 'committed', commit: `m-${id}`, note: '' })), added: [], outside: [], note: '', skipped: '' }; }
+    return healthy(label);
+  });
+  const p = l.prompt('pair:TA-0001');
+  assert.ok(p.indexOf('entry TA-0003 ') < p.indexOf('entry TA-0002 '), 'the bundle comes first');
+  assert.match(p, /take the earliest bundle, and where no bundle does one of about the same size/);
+  assert.match(l.prompt('land:TA-0001+TA-0003'), /But TA-0003 is a bundle/);
+  assert.deepEqual(l.calls.filter((c) => c.label.startsWith('build:')).map((c) => `${c.label.slice(6)} ${c.effort}`), ['TA-0001 xhigh', 'TA-0003 medium', 'TA-0002 medium', 'TA-0003 xhigh']);
+  assert.equal(l.labels.filter((x) => x.startsWith('land:')).length, 1, 'the fix taken out is never landed beside another, where its bundle\'s commit would be taken for its own');
 });
 
 test('a bug found while the rulings are built comes before the next of them', async () => {

@@ -119,6 +119,7 @@ const AUDIT = report({ findings: { type: 'array', items: obj({ kind: oneOf('cons
 const QUEUE = report({ entries: { type: 'array', items: obj({ id: S, kind: S, title: S, blocked: B }) } })
 const TRIAGE = report({ groups: { type: 'array', items: obj({ cause: S, ids: L,
   bundle: { type: 'boolean', description: 'true for small fixes put together for the pages they share, false for one cause' },
+  effort: { ...oneOf('medium', 'xhigh'), description: "its builder's" },
   sites: { type: 'array', items: S, description: 'every other place with the same mistake that no entry names: its file and method' } }) } })
 const TREE = { type: 'string', description: 'for built: the id `git stash create` printed, the tree the reviewers read; otherwise empty' }
 const FAULTS = { type: 'array', items: obj({ finding: S, entry: { type: 'string', description: 'the TA- id of the TODO-AGENT.md entry that covers it, or the NEW- number of its draft in lists.md' } }) }
@@ -156,11 +157,12 @@ const common = (w = MAIN) => `
 `
 const COMMON = common()
 const groupOf = id => (next.priority ?? []).find(g => g.ids.includes(id))
+const isBundle = id => !!groupOf(id)?.bundle && groupOf(id).ids.length > 1
 const describe = (item, mode) => {
   if (mode === 'consolidation') return `consolidation finding ${item.id} (slice ${item.slice}, kind ${item.kind}): ${item.finding}\nFiles: ${item.files.join(', ')}\nThe audit's evidence: ${item.evidence}`
   const g = groupOf(item.id), mates = g ? g.ids.filter(x => x !== item.id) : []
-  return `TODO-AGENT.md entry ${item.id} (${item.kind}): ${item.title}; its full text is in TODO-AGENT.md${g?.bundle && mates.length ? `
-It is worked in one item with ${mates.join(', ')}, a bundle as the expansion skill describes it: small fixes on the same pages, each with a cause of its own. ${g.cause} The item's commit removes each of those entries that it settles; one that is no longer in TODO-AGENT.md is done.` : mates.length ? `
+  return `TODO-AGENT.md entry ${item.id} (${item.kind}): ${item.title}; its full text is in TODO-AGENT.md${isBundle(item.id) ? `
+It is worked in one item with ${mates.join(', ')}, a bundle as the expansion skill describes it: small fixes on the same pages, each with a cause of its own. ${g.cause} The item's commit removes each of these entries that it settles. A fix that is taken out, this entry's own included, leaves its entry in the list with what was found, and that is no fault of the item; one that needs more than about three product files, every place with its mistake counted, is taken out so.` : mates.length ? `
 By the triage, it shares a root cause with ${mates.join(', ')}: ${g.cause} The cause is fixed once, as the expansion skill says, and the item's commit removes each of those entries the fix settles.` : ''}${g?.sites?.length ? `
 The triage found the same mistake in these places, which no entry names; the item fixes them too: ${g.sites.join('; ')}.` : ''}`
 }
@@ -182,7 +184,7 @@ Read ${skill('consolidation')} whole: its audit section is your brief.${next.rou
 ${JSON.stringify(next.reported.filter(f => f.slice === slice).map(({ finding, outcome }) => ({ finding, outcome })), null, 1)}` : ''}`
 
 const TRIAGE_PROMPT = `You are the read-only triage of the expansion phase's queue, at its start or once enough has been added to it, in a fresh context; edit nothing, and run no build, test or app. ${COMMON}
-Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the open bugs, and any polish entry with the same cause, by root cause: a defect or a missing control that one fix would settle, in code all of them go through or by the same correction in each place. Read the code each entry names to confirm the cause is shared, and keep apart an entry that only looks like the others. For each cause, search the whole codebase for every other place with the same mistake, and confirm each by reading it: the same correction must apply there. Leave out every ruling, every feature and every entry with a \`blocked:\` line. Order the groups in these steps, each group where its most pressing entry stands: first what can lose or corrupt stored data or what a person typed, show someone what they may not see, or undo what another person decided; then what people meet in normal use, members, moderators and those who use the site by the keyboard or a screen reader alike; then what a page says wrongly, or does not say, once something has failed, been refused or ended; then what needs odd input, such as invisible characters, or bad timing, such as two tabs or two people at one moment, and tests that fail now and then; and last of all what puts itself right within a day and loses nothing. Within a step foundations first: how a write is committed and what a failed one leaves behind; validation at the API boundary and the value domains the database enforces; the path a refusal or a fault takes to the user; who may see and do what; concurrent writes and paging; then any other group, larger groups first, and of two alike the one people meet in normal use, and otherwise the older. An entry is in at most one group, and a bug that shares its cause with none is a group of its own. Then put small groups together into bundles, \`bundle\` true, wherever the expansion skill's test for a bundle holds, and never to reach a number; a bundle's cause names the pages its fixes share and says in a few words what is wrong for each entry. For each group give its cause in one sentence, its entries' ids, the most foundational first, and the other places you confirmed.`
+Read ${R}/TODO-AGENT.md whole and ${skill('expansion')}. Group the open bugs, and any polish entry with the same cause, by root cause: a defect or a missing control that one fix would settle, in code all of them go through or by the same correction in each place. Read the code each entry names to confirm the cause is shared, and keep apart an entry that only looks like the others. For each cause, search the whole codebase for every other place with the same mistake, and confirm each by reading it: the same correction must apply there. Leave out every ruling, every feature and every entry with a \`blocked:\` line. Order the groups in these steps, each group where its most pressing entry stands: first what can lose or corrupt stored data or what a person typed, show someone what they may not see, or undo what another person decided; then what people meet in normal use, members, moderators and those who use the site by the keyboard or a screen reader alike; then what a page says wrongly, or does not say, once something has failed, been refused or ended; then what needs odd input, such as invisible characters, or bad timing, such as two tabs or two people at one moment, and tests that fail now and then; and last of all what puts itself right within a day and loses nothing. Within a step foundations first: how a write is committed and what a failed one leaves behind; validation at the API boundary and the value domains the database enforces; the path a refusal or a fault takes to the user; who may see and do what; concurrent writes and paging; then any other group, larger groups first, and of two alike the one people meet in normal use, and otherwise the older. An entry is in at most one group, and a bug that shares its cause with none is a group of its own. Then put small groups together into bundles, \`bundle\` true, wherever the expansion skill's test for a bundle holds, and never to reach a number; a bundle's cause names the pages its fixes share and says in a few words what is wrong for each entry, and a bundle stands where its most pressing entry does, its size not counted. Give each group its builder's effort: xhigh for every group of the first step, and for a fix that is large, by your reading more than about 200 changed lines or eight files of product code, or whose right correction is hard to find; medium for the rest and for every bundle. For each group give its cause in one sentence, its entries' ids, the most foundational first, and the other places you confirmed.`
 
 const QUEUE_PROMPT = `Read ${R}/TODO-AGENT.md's entry headings and \`blocked:\` lines (\`grep -n -e '^### TA-' -e '^- blocked:' TODO-AGENT.md\`) and return every entry: its id, its kind (the heading's second field), its title, and whether it has a \`blocked:\` line. Edit nothing.`
 
@@ -190,14 +192,14 @@ const pairPrompt = (item, others) => `You choose what is worked beside ${item.id
 If ${STATE}/stop exists, return stop true and nothing else.
 ${item.id} is next. It and one of the candidates below can be built at the same time, each in its own copy of master, neither seeing the other, and then land together. Read ${R}/TODO-AGENT.md's entries for them and the code they name, and grep for what else each fix will reach.
 The next item: ${describe(item, 'expansion')}
-The candidates, in the order they would be worked:
+The candidates, in the order in which to take them:
 ${others.map(e => `- ${describe(e, 'expansion')}`).join('\n')}
 A candidate qualifies when all of these hold:
 - No source or test file is likely to be changed by both. The conventions under .claude/skills/ do not count, nor do TODO-AGENT.md and DEFAULTS.md.
 - It builds on nothing that comes before it in this list and is still to be done.
 - They answer no common question, and neither changes behaviour, shared code or a convention that the other builds on or must follow.
 - At most one of them needs a database migration, and at most one touches packages, project files, the app's startup (Program.cs) or set-up that tests share.
-Of those that qualify take one of about the same size as ${item.id}, since the quicker of the two waits for the slower, and otherwise the earliest. Return its id as \`beside\`; empty when none qualifies or you cannot tell.`
+Of those that qualify take ${!isBundle(item.id) && others.some(e => isBundle(e.id)) ? 'the earliest bundle, and where no bundle does ' : ''}one of about the same size as ${item.id}, since the quicker of the two waits for the slower, and otherwise the earliest. Return its id as \`beside\`; empty when none qualifies or you cannot tell.`
 
 const draftLists = item => `TODO-AGENT.md, TODO-OWNER.md and DEFAULTS.md stay as they are in your copy, since both copies would take the same next id. What the item changes in them is drafted in ${STATE}/scratch/${item.id}/lists.md, for the lander: the ids of the entries it removes; each line to add or change, whole; a new entry's or line's id written NEW-1, NEW-2 and so on.`
 // Three of launch 41's four pairs ended in a conflict (2026-12-22): each fix had spread, as the skill has it, into files
@@ -256,12 +258,12 @@ const RANDOM = 'One that is random is run again, and never left untracked: its c
 
 const landPrompt = parts => `You are the LANDER of ${parts.map(p => p.item.id).join(' and ')}: you alone write to master in this step. ${COMMON}
 ## What is ready
-${parts.map(p => p.removed ? `- ${p.item.id} needs no change (${p.removed}): ${p.note} It is committed by removing its entry.` : `- ${p.item.id}: ${p.item.title}. Its change is the commit \`${p.fixed}\`, built, reviewed and fixed in a copy of its own on \`${p.fixed}^\`; its message is ${STATE}/scratch/${p.item.id}/message.txt, and what it changes in the lists ${STATE}/scratch/${p.item.id}/lists.md, new ids written NEW-1 and so on.`).join('\n')}
+${parts.map(p => p.removed ? `- ${p.item.id} needs no change (${p.removed}): ${p.note} It is committed by removing ${isBundle(p.item.id) ? `its entries, ${groupOf(p.item.id).ids.join(', ')}, those still there` : 'its entry'}.` : `- ${p.item.id}: ${p.item.title}. Its change is the commit \`${p.fixed}\`, built, reviewed and fixed in a copy of its own on \`${p.fixed}^\`; its message is ${STATE}/scratch/${p.item.id}/message.txt, and what it changes in the lists ${STATE}/scratch/${p.item.id}/lists.md, new ids written NEW-1 and so on.`).join('\n')}
 ## Do
 To set the tree aside, here and below: \`git -C ${R} add -A\`, without which a stash is refused after a conflict, then \`git -C ${R} stash push -m "tcl-run lander ${parts.map(p => p.item.id).join('+')}, ${D}"\`.
 1. \`git -C ${R} status --short\` is empty. Anything there strayed from a copy, or is an earlier lander's half: set it aside and say so in your note. If \`git -C ${R} log --oneline -12\` already shows an item's commit, an earlier lander made it: leave that item out of steps 2 to 5, but report it committed, and do step 6 for it unless its follow-up is there too.
 2. Bring each change into the tree without committing it, in the order above: \`git -C ${R} cherry-pick --no-commit <its commit>\`. After the first, keep the id that \`git -C ${R} write-tree\` prints: that tree holds the first item's change alone. Then read both diffs together. Where both changed a conventions file under .claude/skills/, keep both. Where both changed one source or test file and git merged them, read that file's two changes together: both land when neither undoes the other nor relies on what it changed. Where git stopped on one, where they give two answers to one question, or where one relies on what the other changed, they cannot share a step: the first lands and the second's outcome is conflict.
-3. Run the full check once on what the tree now holds: \`node scripts/check.mjs\`. A failure may be either change's, or come only of the two together: read it before calling it random. ${RANDOM} Mend a small fault yourself, for the item it belongs to, say so in that item's message, and run the full check again. Where an item's change is at fault beyond that, its outcome is failed.
+3. Run the full check once on what the tree now holds: \`node scripts/check.mjs\`. A failure may be either change's, or come only of the two together: read it before calling it random. ${RANDOM} Mend a small fault yourself, for the item it belongs to, say so in that item's message, and run the full check again. Where an item's change is at fault beyond that, its outcome is failed.${parts.some(p => isBundle(p.item.id)) ? ` But ${parts.filter(p => isBundle(p.item.id)).map(p => p.item.id).join(' and ')} is a bundle, small fixes with causes of their own: take out the one at fault, keep its entry with what was found, and land the others.` : ''}
 4. To leave an item out, set the tree aside, bring back the item that stays as in 2, its mends with it, and run the full check on that alone.
 5. Commit the items one after the other, in the order above. For the first of two, \`git -C ${R} read-tree <the id from 2>\`, or \`git -C ${R} read-tree HEAD\` when that item needs no change, makes the index hold its change alone and leaves the files as they are; then stage what you mended for it: by path a file that it alone changed, and in one that both changed the mend alone, its \`git diff -- <file>\` saved to a patch before the read-tree and brought in with \`git apply --cached\`, since by path that file would take the other item's lines along. For the last, or the only one, stage everything with \`git -C ${R} add -A\`. Before each commit make that item's own changes to TODO-AGENT.md, TODO-OWNER.md and DEFAULTS.md, with real ids from each file's \`next id:\`, stage those files, and run the list check. Each commit is from the item's message file, to whose verification you add that the full check passed on ${parts.length > 1 ? 'both items together, naming the other, or on it alone if the other was left out' : 'it'}. An item that needs no change has no message file: write its message afresh, saying why its entry goes.
 6. Commit the new TODO-AGENT.md entries that lists.md drafts for faults outside the item, each item's in one commit, its subject starting "<the item's id> follow-up:". Leave out one that an entry already covers, and report that entry's id as the draft's.
@@ -286,7 +288,7 @@ Its reviewers had found this before, which its finisher answered:
 ${JSON.stringify(p.findings, null, 1)}
 If \`git -C ${R} log --oneline ${p.commit}..HEAD --grep "^${item.id} mend:"\` shows a commit, an earlier mender made it: report it as yours.
 1. Read the change, \`git -C ${R} show ${p.commit}\`, and confirm each thing the second look found against the tree and, where it shows there, on the running app: it can be wrong. Name one that does not hold in the commit's message, with why; where none holds, change nothing: your outcome is refuted.
-2. Correct what was found where it stands, by the smallest change that does it without bringing back what the item corrected, with a test that fails without it wherever a tier can see it. Change nothing else. Where the item's approach itself is what fails, or the correction reaches more than about three product files, change nothing: your outcome is failed, and the item is undone and built afresh.${groupOf(item.id)?.bundle ? ' In a bundle that holds for the one fix alone: take it out, put its entry back in TODO-AGENT.md with what was found, and let the others stand.' : ''}
+2. Correct what was found where it stands, by the smallest change that does it without bringing back what the item corrected, with a test that fails without it wherever a tier can see it. Change nothing else. Where the item's approach itself is what fails, or the correction reaches more than about three product files, change nothing: your outcome is failed, and the item is undone and built afresh.${isBundle(item.id) ? ' In a bundle that holds for the one fix alone: take it out, put its entry back in TODO-AGENT.md with what was found, and let the others stand.' : ''}
 3. Drive what was found, as its evidence describes it, on the running app, and see that it no longer happens; then stop the app and run every check, \`node scripts/check.mjs\` without \`--full\`. ${RANDOM}
 4. Commit in one commit, its subject starting with "${item.id} mend:".
 Your outcome: committed, with the commit; refuted, your note saying why each finding does not hold; or failed, your note saying why for the next builder. The tree is clean when you return. A fault outside the finding goes in \`outside\` with the id of the entry that covers it, or none.`
@@ -329,8 +331,20 @@ ${visitors(stage).filter(v => !next.visits[v.key]).map(v => `The ${v.key} died b
 // What the run keeps of one item: its outcome, its attempts and deaths, and the findings its next attempt starts from.
 const tracker = item => {
   const id = item.id, attempt = (next.attempts[id] ?? 0) + 1
+  // A bundle is worked as one item once. After that each entry still in the list, its first one included, is an item of
+  // its own: one taken out, or all of them where the item failed. So the first one gets no outcome, which would hide it.
+  const split = findings => {
+    if (!isBundle(id)) return false
+    const g = groupOf(id)
+    next.priority.splice(next.priority.indexOf(g), 1, ...g.ids.map(x => ({ cause: g.cause, ids: [x], sites: [], bundle: false, effort: 'xhigh' })))
+    // Alone, since a lander would take the bundle's commit, which bears the first one's id, for the item's own.
+    next.alone.push(...g.ids)
+    for (const x of g.ids) if (findings.length) next.earlier[x] = [...(next.earlier[x] ?? []), ...findings]
+    delete next.deaths[id]
+    return true
+  }
   const account = (outcome, note, commit) => {
-    next.outcomes[id] = outcome
+    if (!split(commit ? [{ severity: 'note', reviewer: 'the run', file: 'the whole change', finding: `The commit ${commit} settled other fixes of the bundle this one was in. An entry still in TODO-AGENT.md was taken out of it, and says why.`, evidence: '' }] : [])) next.outcomes[id] = outcome
     accounted.push({ id, outcome, note, commit })
     if (outcome !== 'blocked') next.blocksInARow = 0
   }
@@ -345,6 +359,7 @@ const tracker = item => {
   const setApart = (note, findings) => { next.alone.push(id); carry(findings); accounted.push({ id, outcome: 'to be worked alone', note }) }
   const died = (who, findings) => { next.deaths[id] = (next.deaths[id] ?? 0) + 1; carry(findings); return end('halted', `dead agent: ${who}, on ${id}`) }
   const failed = (note, findings) => {
+    if (split(findings)) { accounted.push({ id, outcome: 'failed, its fixes to be worked apart', note }); return null }
     next.attempts[id] = attempt
     if (next.earlier[id]) next.earlier[id] = next.earlier[id].filter(e => e.reviewer !== LANDER)
     carry(findings)
@@ -352,7 +367,7 @@ const tracker = item => {
     account('blocked', note)
     return block()
   }
-  return { id, attempt, account, block, setApart, died, failed }
+  return { id, attempt, account, block, setApart, died, failed, split }
 }
 
 // A commit counts once its second look passes. What one finds is mended on master, once, and looked at again; when that
@@ -417,16 +432,17 @@ async function review(item, mode, w, mate) {
 const hasEntry = o => /^\W*TA-\d{4}\b/.test(o.entry ?? '')
 const flagLoose = (id, faults) => { if (faults.length) steps.push(`finish ${id}: outside the item, not queued: ${faults.map(o => o.finding).join(' | ')}`) }
 const queueUrgent = ids => { next.urgent = [...new Set([...next.urgent, ...ids])] }
-// Medium, on trial (owner ruling, 2026-12-27): on Opus 5.5 it took about 37% less usage per ordinary bug than xhigh. On
-// Opus 5.6 launches 57, 60, 62 and 63 ran at xhigh; he rules again once medium has been measured against them.
-const BUILDER_EFFORT = 'medium'
+// The triage picks it by group (owner ruling, 2026-12-28). On Opus 5.6 medium built fixes below 200 changed lines for a
+// fifth less than xhigh with nearly as few faults; above that it saved nothing, and its reviewers found twice as many.
+const builderEffort = id => groupOf(id)?.effort ?? 'xhigh'
 
 async function workItem(item, mode) {
-  const { id, attempt, account, block, died, failed } = tracker(item)
+  const { id, attempt, account, block, died, failed, split } = tracker(item)
   if (!next.pending[id]) {
+    if (next.deaths[id] >= 3 && split([])) return null
     if (next.deaths[id] >= 3) { account('blocked', 'three launches died on it'); return block() }
     phase('Build')
-    const b = await call(`build:${id}`, buildPrompt(item, mode, attempt), { phase: 'Build', schema: BUILD, effort: BUILDER_EFFORT })
+    const b = await call(`build:${id}`, buildPrompt(item, mode, attempt), { phase: 'Build', schema: BUILD, effort: builderEffort(id) })
     steps.push(`build ${id}#${attempt}: ${b ? b.outcome : 'no result'}`)
     if (!b) return died('the builder', [])
     if (b.outcome === 'stop-requested') return end('stopped', 'a stop request')
@@ -455,7 +471,7 @@ async function workItem(item, mode) {
 // One item of a pair, from its build to a finished commit in its own copy.
 async function prepare(item, w, mate) {
   const mode = 'expansion', { id, attempt } = tracker(item)
-  const b = await call(`build:${id}`, buildPrompt(item, mode, attempt, w, mate), { phase: 'Build', schema: LANE_BUILD, effort: BUILDER_EFFORT, agentType: w.type })
+  const b = await call(`build:${id}`, buildPrompt(item, mode, attempt, w, mate), { phase: 'Build', schema: LANE_BUILD, effort: builderEffort(id), agentType: w.type })
   steps.push(`build ${id}#${attempt} in copy ${w.lane}: ${b ? b.outcome : 'no result'}`)
   if (!b) return { died: 'the builder', findings: [] }
   if (b.outcome === 'alone' || b.outcome === 'failed') return { [b.outcome]: b.note || b.outcome, findings: [] }
@@ -550,7 +566,9 @@ async function work(item, mode) {
 const canPair = e => next.pairs && !next.attempts[e.id] && (next.deaths[e.id] ?? 0) < 2 && !next.alone.includes(e.id)
 async function step(item, rest) {
   const mates = groupOf(item.id)?.ids ?? []
-  const others = canPair(item) ? rest.filter(e => canPair(e) && !mates.includes(e.id)).slice(0, 20) : []
+  // What can lose something and the small fixes that people meet move on side by side (owner ruling, 2026-12-28).
+  const early = e => isBundle(e.id) && !isBundle(item.id)
+  const others = canPair(item) ? rest.filter(e => canPair(e) && !mates.includes(e.id)).sort((a, b) => early(b) - early(a)).slice(0, 20) : []
   if (!others.length) return work(item, 'expansion')
   phase('Queue')
   const c = await call(`pair:${item.id}`, pairPrompt(item, others), { phase: 'Queue', schema: PAIR, model: 'fable', effort: 'medium' })
