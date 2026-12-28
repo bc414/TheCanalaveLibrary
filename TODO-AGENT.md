@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0562
+next id: TA-0564
 
 ## Entries
 
@@ -1478,4 +1478,16 @@ next id: TA-0562
 - do: from the press on, the news and the groups show that a page is being read, by the pager's number as on the other pages or in words, while the rows shown stay as they are until the answer
 - why: with the read held for 1.2 s the pager stood on page 1 with the old rows and no other sign, so on a slow connection the press looks lost: seen by TA-0300's mender on 2026-12-28 in WebAssembly on /groups, the news by reading; brought in by that item, before which `Loading…` took the rows' place
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor
+- added: 2026-12-28
+
+### TA-0562 · bug · An editor's Preview shows as a link what the save leaves out as one
+- do: in an editor's Preview, which shows what readers will see, a link that the save leaves out is its text alone, such as a pasted `#_ftn1` or `example.com/page`, a typed `chapter2.html`, or one with a scheme other than http, https and mailto
+- why: Preview is given the editor's own markup, which the save has not read yet, so it holds a link to a page of this site that does not exist where the saved text has none, and the writer hears nothing of it, where an import warns; TA-0359's correctness reviewer saw a typed `chapter2.html` as a link in the editor on 2026-12-28 in WebAssembly and as plain text in the comment stored from it, the Preview by reading; one with a scheme that is not allowed was so before that item; a link looks like its text there until TA-0441, and can be followed
+- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
+- added: 2026-12-28
+
+### TA-0563 · bug · An import takes the links, the emphasis and the line breaks out of a table or preformatted text without saying so
+- do: an import keeps in a table's cell and in preformatted text what it keeps elsewhere: emphasis, a link that names its site, the space between two paragraphs of a cell and the line breaks of preformatted text; a link or an image it leaves out there is counted in its warning; and the text of a table inside a cell is imported once
+- why: the normalizer takes the bare text of both; TA-0359's correctness reviewer imported an HTML file with an https link in a cell on 2026-12-28 on the running app, and it came back as text, with only the warning that a table was flattened; in a throwaway test of its finisher an image in a cell was not counted, two paragraphs of a cell came out as `onetwo`, an inner table's text came out twice, and a `<pre>` lost its link and its emphasis with no warning at all and kept its line breaks as characters that a browser shows as spaces
+- code: TheCanalaveLibrary.Server/Import/ImportHtmlNormalizer.cs
 - added: 2026-12-28
