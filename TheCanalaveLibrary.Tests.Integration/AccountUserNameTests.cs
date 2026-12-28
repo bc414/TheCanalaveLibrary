@@ -6,6 +6,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -80,7 +81,7 @@ public sealed class AccountUserNameTests(PostgresFixture postgres) : Integration
 
     /// <summary>A browser holding the cookie an outside provider's callback leaves, begun by the member
     /// <paramref name="linkingUserId"/> to add the outside account to their own; no provider is configured to drive.</summary>
-    internal static HttpClient OutsideSignInClient(TestAppFactory factory, string email, int? linkingUserId = null)
+    internal static HttpClient OutsideSignInClient(WebApplicationFactory<Program> factory, string email, int? linkingUserId = null)
     {
         CookieAuthenticationOptions options = factory.Services
             .GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(IdentityConstants.ExternalScheme);

@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0089
+next id: DF-0090
 
 ## Entries
 
@@ -518,4 +518,10 @@ next id: DF-0089
 - default: only where the same member sends the same again, with nothing in it changed, to the same address, within a day and from the page it was first sent from, and nothing of its kind has been deleted from that page since; it is then answered as the first was and stores nothing, while one that differs in anything is stored as a create of its own
 - why: what is taken for a repeat is told as saved and is not stored, so a thing meant anew would be lost without a word, as one sent once the page was opened again or once what the first had made was deleted; one that differs may be meant for somebody else, as a reply to another member, so it is not refused, and where it was the same text corrected both are seen and one can be deleted
 - code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Tests.Integration/CreateOnceTests.cs, TheCanalaveLibrary.Tests.Unit/ServerFaultHandlerTests.cs
+- taken: 2026-12-28
+
+### DF-0089 · convention · Where an account page leads when its change is stored but the session could not be renewed after it
+- default: to the sign-in page, which says that the change is stored and that the member has to sign in again, and leads back to where the page would have gone; a page that answers in place says both itself; and a page that leads to the sign-in anyway, as the one for a new password by an emailed link, says nothing of the session
+- why: the account pages refuse that session at once and ask to sign in without showing the message, so the change would again be taken for refused; `UnrenewedSessionTests` of the unit tests finds a page that does not renew by `TryRefreshSignInAsync`, not one that drops its answer
+- code: TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, TheCanalaveLibrary.Server/Identity/IdentityRedirectManager.cs, TheCanalaveLibrary.Tests.Unit/UnrenewedSessionTests.cs, .claude/skills/canalave-conventions/security.md
 - taken: 2026-12-28

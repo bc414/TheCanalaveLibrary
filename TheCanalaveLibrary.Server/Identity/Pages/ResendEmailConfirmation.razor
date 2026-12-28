@@ -11,6 +11,7 @@
 @inject IEmailSender<User> EmailSender
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
+@inject ILogger<ResendEmailConfirmation> Logger
 
 <PageTitle>Resend email confirmation</PageTitle>
 
@@ -82,8 +83,24 @@
                 message = $"Error: {string.Join(",", corrected.Errors.Select(error => error.Description))}";
                 return;
             }
+
+            try
+            {
+                await SendAsync();
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "The confirmation email of user {UserId} could not be sent after a stored correction of its address", unconfirmed.Id);
+                message = "Error: The address below is saved as your account's, but the email to it could not be sent. Please try again.";
+            }
+            return;
         }
 
+        await SendAsync();
+    }
+
+    private async Task SendAsync()
+    {
         var user = await UserManager.FindByEmailAsync(Input.Email!);
         if (user is null)
         {

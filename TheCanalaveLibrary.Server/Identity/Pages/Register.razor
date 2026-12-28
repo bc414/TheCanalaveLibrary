@@ -57,6 +57,8 @@
 @code {
     private IEnumerable<IdentityError>? identityErrors;
 
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
     [SupplyParameterFromForm] private InputModel Input { get; set; } = default!;
 
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
@@ -94,7 +96,18 @@
             NavigationManager.ToAbsoluteUri("Account/ConfirmEmail").AbsoluteUri,
             new Dictionary<string, object?> { ["userId"] = userId, ["code"] = code, ["returnUrl"] = ReturnUrl });
 
-        await EmailSender.SendConfirmationLinkAsync(user, Input.Email, HtmlEncoder.Default.Encode(callbackUrl));
+        try
+        {
+            await EmailSender.SendConfirmationLinkAsync(user, Input.Email, HtmlEncoder.Default.Encode(callbackUrl));
+        }
+        catch (Exception ex)
+        {
+            // The account is stored: registered again, it would be refused its own name.
+            Logger.LogWarning(ex, "The confirmation email of new user {UserId} could not be sent", user.Id);
+            RedirectManager.RedirectToWithStatus("Account/ResendEmailConfirmation",
+                "Error: Your account was created, but the email to confirm its address could not be sent. Have it sent again here.", HttpContext);
+            return;
+        }
 
         if (UserManager.Options.SignIn.RequireConfirmedAccount)
         {

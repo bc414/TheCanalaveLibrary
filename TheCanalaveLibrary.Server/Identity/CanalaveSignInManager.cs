@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
 
@@ -67,17 +68,43 @@ public class CanalaveSignInManager(
     /// <summary>
     /// The framework takes the code in one write and clears the count of wrong passwords in a second, whose failure
     /// refused the sign-in with the code spent. Cleared before it, the count is saved by the code's own write; a wrong
-    /// code saves nothing.
+    /// code saves nothing. One transaction with the reads that the session is made of, so a code whose sign-in fails at
+    /// one of them is not spent. The cookies of the sign-in go back with it, since the page that then says that something went
+    /// wrong is answered with them: the end of the password's own among them, without which the code cannot be sent again.
+    /// So they do where the transaction starts over, whose next attempt can refuse the sign-in that the last one made.
     /// </summary>
     public override async Task<SignInResult> TwoFactorRecoveryCodeSignInAsync(string recoveryCode)
     {
-        if (await GetTwoFactorAuthenticationUserAsync() is { } user)
+        StringValues cookies = Context.Response.Headers.SetCookie;
+        ClaimsPrincipal held = Context.User;
+        void TakeBack() => (Context.Response.Headers.SetCookie, Context.User) = (cookies, held);
+
+        User? user = await GetTwoFactorAuthenticationUserAsync();
+        SignInResult result;
+        try
         {
-            if (!await CanSignInAsync(user)) return SignInResult.NotAllowed;
-            user.AccessFailedCount = 0;
+            result = await WriteTransaction.RunAsync(Store.Context, async () =>
+            {
+                TakeBack();
+                if (user is not null)
+                {
+                    // The page's copy, by which it tells of a refusal: each start of the transaction lets go of it.
+                    await Store.Context.Entry(user).ReloadAsync();
+                    if (!await CanSignInAsync(user)) return SignInResult.NotAllowed;
+                    user.AccessFailedCount = 0;
+                }
+
+                return await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+            });
+        }
+        catch
+        {
+            TakeBack();
+            throw;
         }
 
-        return await base.TwoFactorRecoveryCodeSignInAsync(recoveryCode);
+        if (Context.User.GetUserId() != held.GetUserId()) memory.End(held);
+        return result;
     }
 
     /// <summary>
@@ -115,6 +142,25 @@ public class CanalaveSignInManager(
         await base.RefreshSignInAsync(user);
     }
 
+    /// <summary>
+    /// <see cref="RefreshSignInAsync"/> after a change that is stored, which a failed renewal must not have answered as
+    /// refused: it is logged. False where the member then has to sign in again, the change having given the account a new
+    /// stamp that their session lacks.
+    /// </summary>
+    public async Task<bool> TryRefreshSignInAsync(User user)
+    {
+        try
+        {
+            await RefreshSignInAsync(user);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "The session of user {UserId} could not be renewed after a stored change", user.Id);
+            return user.SecurityStamp == StampBeforeChanges(user);
+        }
+    }
+
     private CanalaveUserStore Store => (CanalaveUserStore)store;
 
     private string? StampBeforeChanges(User user) => Store.StampBeforeChanges(user);
@@ -138,7 +184,9 @@ public class CanalaveSignInManager(
         bool goesOn = held.GetUserId() == user.Id;
         await base.SignInWithClaimsAsync(user, authenticationProperties,
             [.. additionalClaims, EndedSessions.IdOf(goesOn ? held : null)]);
-        if (!goesOn) memory.End(held);
+        // In its transaction the recovery code's sign-in can still fail, and an ended session cannot be given back, so that
+        // method ends it after the commit.
+        if (!goesOn && Store.Context.Database.CurrentTransaction is null) memory.End(held);
         Store.Leave(user);
     }
 
@@ -150,6 +198,13 @@ public class CanalaveSignInManager(
     public override async Task SignOutAsync()
     {
         if (await UserManager.GetUserAsync(Context.User) is { } user) await Store.UpdateAsync(user);
+        await EndSessionAsync();
+    }
+
+    /// <summary>Signs out without a look at the account, for one that is deleted: it has no row for a form to be answered
+    /// by, and a read that failed would leave the browser its session.</summary>
+    public async Task EndSessionAsync()
+    {
         await base.SignOutAsync();
         memory.End(Context.User);
     }

@@ -4,7 +4,7 @@
 @using Microsoft.AspNetCore.Authentication
 
 @inject UserManager<User> UserManager
-@inject SignInManager<User> SignInManager
+@inject CanalaveSignInManager SignInManager
 @inject IUserStore<User> UserStore
 @inject IdentityRedirectManager RedirectManager
 
@@ -124,8 +124,7 @@
         }
         else
         {
-            await SignInManager.RefreshSignInAsync(user);
-            RedirectManager.RedirectToCurrentPageWithStatus("The external login was removed.", HttpContext);
+            RedirectManager.RedirectAfterChange(await SignInManager.TryRefreshSignInAsync(user), "Account/Manage/ExternalLogins", "The external login was removed.", HttpContext);
         }
     }
 

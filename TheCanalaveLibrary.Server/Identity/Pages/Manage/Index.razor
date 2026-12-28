@@ -4,7 +4,7 @@
 @using System.ComponentModel.DataAnnotations
 
 @inject UserManager<User> UserManager
-@inject SignInManager<User> SignInManager
+@inject CanalaveSignInManager SignInManager
 @inject IdentityRedirectManager RedirectManager
 
 <PageTitle>Profile</PageTitle>
@@ -75,8 +75,7 @@
             }
         }
 
-        await SignInManager.RefreshSignInAsync(user);
-        RedirectManager.RedirectToCurrentPageWithStatus("Your profile has been updated", HttpContext);
+        RedirectManager.RedirectAfterChange(await SignInManager.TryRefreshSignInAsync(user), "Account/Manage", "Your profile has been updated.", HttpContext);
     }
 
     private sealed class InputModel

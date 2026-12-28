@@ -4,7 +4,7 @@
 @using System.Text
 
 @inject UserManager<User> UserManager
-@inject SignInManager<User> SignInManager
+@inject CanalaveSignInManager SignInManager
 
 <PageTitle>Confirm email change</PageTitle>
 
@@ -43,8 +43,8 @@
 
         if ((await UserManager.ChangeEmailAsync(user, Email, code)).Succeeded)
         {
-            await SignInManager.RefreshSignInAsync(user);
             message = "Thank you for confirming your email change.";
+            if (!await SignInManager.TryRefreshSignInAsync(user)) message += IdentityRedirectManager.SignInAgain;
         }
     }
 

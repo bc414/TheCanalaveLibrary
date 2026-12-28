@@ -80,7 +80,8 @@ public static class RenewedSignIns
     /// <summary>
     /// Renews a session whose member has saved one of those settings since. After UseAuthentication: the renewal sets the
     /// request's own user too, so the page asked for goes by it already. One that may not be renewed, a suspended member's
-    /// or one a new password has ended, stays as it is (<see cref="CanalaveSignInManager.RefreshSignInAsync"/>).
+    /// or one a new password has ended, stays as it is (<see cref="CanalaveSignInManager.RefreshSignInAsync"/>), and so does
+    /// one whose renewal fails: the page asked for is answered with the session it came with.
     /// </summary>
     public static IApplicationBuilder UseRenewedSignIns(this IApplicationBuilder app) => app.Use(async (http, next) =>
     {
@@ -88,12 +89,21 @@ public static class RenewedSignIns
         ClaimsPrincipal session = http.User;
         if (saved.Outdates(session))
         {
-            SignInManager<User> signIn = http.RequestServices.GetRequiredService<SignInManager<User>>();
-            if (await signIn.UserManager.GetUserAsync(session) is { } user)
+            try
             {
-                // It can be the session that is right: another node has stored a later save.
-                await saved.KeepAsync(http.RequestServices.GetRequiredService<ApplicationDbContext>(), user.Id);
-                await signIn.RefreshSignInAsync(user);
+                SignInManager<User> signIn = http.RequestServices.GetRequiredService<SignInManager<User>>();
+                if (await signIn.UserManager.GetUserAsync(session) is { } user)
+                {
+                    // It can be the session that is right: another node has stored a later save.
+                    await saved.KeepAsync(http.RequestServices.GetRequiredService<ApplicationDbContext>(), user.Id);
+                    await signIn.RefreshSignInAsync(user);
+                }
+            }
+            // The save is stored, and the next request tries again.
+            catch (Exception ex)
+            {
+                http.RequestServices.GetRequiredService<ILogger<SavedClaims>>().LogWarning(
+                    ex, "The session of user {UserId} could not be renewed after a save of a setting it carries", session.GetUserId());
             }
 
             // The new cookie forbids caches to store the answer, and an endpoint's own cache header would replace that.

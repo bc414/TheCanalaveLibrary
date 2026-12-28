@@ -2,7 +2,7 @@
 @namespace TheCanalaveLibrary.Server
 
 @inject UserManager<User> UserManager
-@inject SignInManager<User> SignInManager
+@inject CanalaveSignInManager SignInManager
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<Disable2fa> Logger
 
@@ -68,12 +68,13 @@
             return;
         }
 
-        await SignInManager.RefreshSignInAsync(user);
+        bool renewed = await SignInManager.TryRefreshSignInAsync(user);
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has disabled 2fa.", userId);
-        RedirectManager.RedirectToWithStatus(
+        RedirectManager.RedirectAfterChange(
+            renewed,
             "Account/Manage/TwoFactorAuthentication",
-            "2fa has been disabled. You can reenable 2fa when you setup an authenticator app",
+            "2fa has been disabled. You can reenable 2fa when you setup an authenticator app.",
             HttpContext);
     }
 

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Identity;
 using TheCanalaveLibrary.Core;
+using TheCanalaveLibrary.SharedUI;
 
 namespace TheCanalaveLibrary.Server;
 
@@ -47,6 +48,20 @@ public sealed class IdentityRedirectManager(NavigationManager navigationManager)
         PassOn(message, context);
         RedirectTo(uri);
     }
+
+    /// <summary>
+    /// Answers a stored change of the account, whose message ends in a full stop, by going to <paramref name="uri"/>, or,
+    /// where the session was not renewed after it, to the sign-in page, which leads on there: the account pages no longer
+    /// take that session.
+    /// </summary>
+    public void RedirectAfterChange(bool renewed, string uri, string message, HttpContext context)
+    {
+        if (renewed) RedirectToWithStatus(uri, message, context);
+        else RedirectToWithStatus(SignInLink.Href("/" + uri), message + SignInAgain, context);
+    }
+
+    /// <summary>Follows what says that a change is stored where the session was not renewed after it.</summary>
+    public const string SignInAgain = " Please sign in again to go on.";
 
     /// <summary>Has the next page's <c>StatusMessage</c> show the message, which repeats nothing the request's address
     /// carries: a link on another site would choose it.</summary>

@@ -48,7 +48,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         using Browser own = await SignInAsync(Factory, userId);
         using Browser other = await SignInAsync(Factory, userId);
 
-        await DoAsync(change, own.Client, userId);
+        (await DoAsync(change, own.Client, userId)).Dispose();
 
         (await own.PassesTheStampCheckAsync()).Should().BeTrue();
         (await other.PassesTheStampCheckAsync()).Should().BeFalse();
@@ -67,8 +67,8 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         PressedTwice button = new() { InnerHandler = cookies.InnerHandler! };
         cookies.InnerHandler = button;
 
-        await DoAsync(change, pressing, userId, twice: true);
-        await DoAsync("mature content", copy.Client, userId);
+        (await DoAsync(change, pressing, userId, twice: true)).Dispose();
+        (await DoAsync("mature content", copy.Client, userId)).Dispose();
 
         // The one first answer that showed something is told of instead.
         if (change is "two-factor on") button.Answers[1].Should().Contain("Your%20recovery%20codes");
@@ -84,7 +84,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         using Browser own = await SignInAsync(Factory, userId);
         using Browser other = await SignInAsync(Factory, userId);
 
-        await DoAsync("two-factor setup opened", own.Client, userId);
+        (await DoAsync("two-factor setup opened", own.Client, userId)).Dispose();
 
         (await own.PassesTheStampCheckAsync()).Should().BeTrue();
         (await other.PassesTheStampCheckAsync()).Should().BeTrue();
@@ -102,7 +102,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
             (await users.UpdateSecurityStampAsync((await users.FindByIdAsync(userId.ToString()))!)).Succeeded.Should().BeTrue();
         }
 
-        await DoAsync(renewal, ended.Client, userId);
+        (await DoAsync(renewal, ended.Client, userId)).Dispose();
 
         (await ended.PassesTheStampCheckAsync()).Should().BeFalse();
     }
@@ -118,7 +118,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         forms.TryGetValue("form", out _).Should().BeFalse();
     }
 
-    private async Task<int> SeedForAsync(string change)
+    internal async Task<int> SeedForAsync(string change)
     {
         int userId = await SeedUserAsync("renewing");
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -133,8 +133,9 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         return userId;
     }
 
-    /// <summary>Does in <paramref name="client"/>'s session what a member does on the account pages or the consent routes.</summary>
-    private async Task DoAsync(string action, HttpClient client, int userId, bool twice = false)
+    /// <summary>Does in <paramref name="client"/>'s session what a member does on the account pages or the consent routes.
+    /// It is answered as made, whatever fails after it (<see cref="StoredAccountChangeTests"/>).</summary>
+    internal async Task<HttpResponseMessage> DoAsync(string action, HttpClient client, int userId, bool twice = false)
     {
         SetActiveUser(userId);
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -145,7 +146,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         if (action is "first password") await stored.ExecuteUpdateAsync(set => set.SetProperty(u => u.PasswordHash, (string?)null));
         if (action is "two-factor off") await stored.ExecuteUpdateAsync(set => set.SetProperty(u => u.TwoFactorEnabled, true));
 
-        using HttpResponseMessage response = action switch
+        HttpResponseMessage response = action switch
         {
             "new password" => await SubmitAsync("/Account/Manage/ChangePassword", "change-password", new()
             {
@@ -180,6 +181,7 @@ public sealed class SessionRenewalTests(PostgresFixture postgres) : IntegrationT
         // A second press of Verify is not shown the codes, which the first answer held.
         response.StatusCode.Should().Be(action is "address" or "two-factor setup opened" or "setting saved" || (action is "two-factor on" && !twice)
             ? HttpStatusCode.OK : HttpStatusCode.Redirect);
+        return response;
 
         Task<HttpResponseMessage> SubmitAsync(string page, string handler, Dictionary<string, string> fields) =>
             RefusedAccountChangeTests.SubmitAsync(client, page, handler, fields);

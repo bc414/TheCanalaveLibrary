@@ -4,7 +4,7 @@
 @using System.ComponentModel.DataAnnotations
 
 @inject UserManager<User> UserManager
-@inject SignInManager<User> SignInManager
+@inject CanalaveSignInManager SignInManager
 @inject UserDeletionService DeletionService
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<DeletePersonalData> Logger
@@ -174,7 +174,7 @@
         if (await DeletionService.DeleteUserAsync(user.Id))
             Logger.LogInformation("User with ID '{UserId}' deleted themselves.", user.Id);
 
-        await SignInManager.SignOutAsync();
+        await SignInManager.EndSessionAsync();
 
         // Not RedirectToCurrentPage(): this page is under the [Authorize] Manage section, and the
         // user is already signed out by this point — redirecting back here produced a bare 401

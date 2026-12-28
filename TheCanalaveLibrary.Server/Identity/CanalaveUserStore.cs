@@ -9,7 +9,8 @@ using TheCanalaveLibrary.Core;
 namespace TheCanalaveLibrary.Server;
 
 /// <summary>The Identity user store, where the base's own ways do not fit the site's accounts.</summary>
-public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescriber? describer = null)
+public class CanalaveUserStore(
+    ApplicationDbContext context, ILogger<CanalaveUserStore> logger, IdentityErrorDescriber? describer = null)
     : UserStore<User, ApplicationRole, ApplicationDbContext, int>(context, describer)
 {
     private readonly Dictionary<int, string?> _stampsBeforeChanges = [];
@@ -86,7 +87,16 @@ public class CanalaveUserStore(ApplicationDbContext context, IdentityErrorDescri
         Leave(user);
         // A sign-in made or renewed after this is made from this copy, so it takes what others stored meanwhile. Not
         // where one of them, a ban say, ended the account's sessions: with the new stamp this one would outlive it.
-        PropertyValues? stored = await account.GetDatabaseValuesAsync(cancellationToken);
+        PropertyValues? stored = null;
+        try
+        {
+            stored = await account.GetDatabaseValuesAsync(cancellationToken);
+        }
+        // The change is stored, so it is not answered as refused; in a transaction it is not yet, and the failure undoes it.
+        catch (Exception ex) when (Context.Database.CurrentTransaction is null)
+        {
+            logger.LogWarning(ex, "The account of user {UserId} could not be read again after a stored change", user.Id);
+        }
         if (stored is not null && stored.GetValue<string?>(nameof(User.SecurityStamp)) == user.SecurityStamp)
         {
             account.CurrentValues.SetValues(stored);

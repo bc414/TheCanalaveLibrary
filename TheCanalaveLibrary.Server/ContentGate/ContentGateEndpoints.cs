@@ -60,14 +60,14 @@ public static class ContentGateEndpoints
         });
 
         // "Always show mature content": flips the global
-        // Discovery-plane setting. Signed-in → DB write + RefreshSignInAsync so the claim is
+        // Discovery-plane setting. Signed-in → DB write + TryRefreshSignInAsync so the claim is
         // reissued IMMEDIATELY (no more works-at-next-login), except a suspended or banned member's,
         // whose session is never renewed; anonymous → the prefs-cookie mature flag.
         group.MapPost("/mature", async (
             HttpContext http,
             IActiveUserContext activeUser,
             [FromServices] UserManager<User> userManager,
-            [FromServices] SignInManager<User> signInManager,
+            [FromServices] CanalaveSignInManager signInManager,
             ApplicationDbContext writeDb,
             SavedClaims savedClaims,
             [FromForm] bool enable,
@@ -82,7 +82,7 @@ public static class ContentGateEndpoints
                     await writeDb.Users.Where(u => u.Id == user.Id)
                         .ExecuteUpdateAsync(set => set.SetProperty(u => u.ShowMatureContent, enable));
                     await savedClaims.KeepAsync(writeDb, user.Id); // for every session of the member and every open circuit
-                    await signInManager.RefreshSignInAsync(user);
+                    await signInManager.TryRefreshSignInAsync(user); // where it fails, the next request renews it by what is kept
                 }
             }
             else

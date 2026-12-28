@@ -235,9 +235,12 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   `RequireModerator()`/owner checks and the blocked cookie).
 - **A new stamp ends every session of the account but the one the change was made in.** Most of Identity's
   own changes to an account (its password, address, phone number, authenticator key, two-factor sign-in, a
-  removed outside sign-in) give it a new stamp, so a page that makes one calls `RefreshSignInAsync` after it,
-  or the session it was made in ends too (`UnrenewedSessionTests`). Called in a session that a change
-  elsewhere has ended, it does nothing and does not say so (`CanalaveSignInManager`). At each of its checks a
+  removed outside sign-in) give it a new stamp, so a page that makes one calls `TryRefreshSignInAsync` after it,
+  or the session it was made in ends too (`UnrenewedSessionTests`). In a session that a change elsewhere has ended, and in
+  a suspended or banned member's, that call renews nothing and still answers true (`CanalaveSignInManager`). It answers
+  false where the renewal failed and the session is no longer good: the change is stored all the same, so the page goes to
+  the sign-in page, which says so and leads back (`IdentityRedirectManager.RedirectAfterChange`), or, where it answers in
+  place, says both itself (`SignInAgain`). At each of its checks a
   page open on a circuit asks its browser which stamp the cookie it holds by then has (`/Account/SessionStamp`): it stays
   where that is the account's present one, and ends where it is an older one or the browser holds no session of the member's
   any more. Only the browser can tell: a copy of the old cookie, a thief's say, has pages open in the same session, and

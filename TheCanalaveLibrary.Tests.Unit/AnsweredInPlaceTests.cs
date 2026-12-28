@@ -43,5 +43,5 @@ public class AnsweredInPlaceTests
 
     private static bool AnswersInPlace(string source) =>
         UncaughtRefusalTests.Component("@inject INothing Nothing\n" + source).Methods
-            .Any(method => AccountChangePlaceTests.ChangesAnAccount(method.Body[(method.Body.LastIndexOf(".RedirectTo", StringComparison.Ordinal) + 1)..]));
+            .Any(method => AccountChangePlaceTests.ChangesAnAccount(method.Body[(method.Body.LastIndexOf(".Redirect", StringComparison.Ordinal) + 1)..]));
 }

@@ -9,7 +9,7 @@
 
 @inject UserManager<User> UserManager
 @inject IUserStore<User> UserStore
-@inject SignInManager<User> SignInManager
+@inject CanalaveSignInManager SignInManager
 @inject UrlEncoder UrlEncoder
 @inject IdentityRedirectManager RedirectManager
 @inject ILogger<EnableAuthenticator> Logger
@@ -72,7 +72,7 @@ else
     // When Verify is pressed again before its answer comes, the browser drops that answer, the only view of the codes.
     private const string VerifiedCodesNotShown = Verified
         + " Your recovery codes, which let you sign in without it, are shown only when they are made:"
-        + " if you have not seen and saved them, make new ones with \"Reset recovery codes\" below.";
+        + " if you have not seen and saved them, make new ones with \"Reset recovery codes\" on the two-factor authentication page.";
 
     private string? message;
     private User? user;
@@ -140,13 +140,13 @@ else
             return;
         }
 
-        await SignInManager.RefreshSignInAsync(user);
+        bool renewed = await SignInManager.TryRefreshSignInAsync(user);
         var userId = await UserManager.GetUserIdAsync(user);
         Logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
 
-        message = Verified;
+        message = renewed ? Verified : Verified + IdentityRedirectManager.SignInAgain;
 
-        if (hasCodes) RedirectManager.RedirectToWithStatus("Account/Manage/TwoFactorAuthentication", VerifiedCodesNotShown, HttpContext);
+        if (hasCodes) RedirectManager.RedirectAfterChange(renewed, "Account/Manage/TwoFactorAuthentication", VerifiedCodesNotShown, HttpContext);
     }
 
     private async ValueTask LoadSharedKeyAndQrCodeUriAsync(User user)
