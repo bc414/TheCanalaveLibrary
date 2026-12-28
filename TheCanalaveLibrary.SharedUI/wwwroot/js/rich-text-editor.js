@@ -7,7 +7,21 @@
         if (box.__quill) return;
         createQuill(box, ...options);
         box.loadedHtml = box.__quill.root.innerHTML; // nothing can be typed yet
+        const tooltip = box.__quill.theme.tooltip;
+        const save = tooltip.save;
+        tooltip.save = function () {
+            this.textbox.value = withScheme(this.textbox.value.trim());
+            save.call(this);
+        };
     };
+
+    // Completes what was typed in the link box as example.com/page or name@example.com, which the browser would look for
+    // on this site. The save keeps a path of this site that begins with a slash, and leaves out any other link that names
+    // no site, such as one to chapter2.html.
+    const withScheme = typed =>
+        /^[^\s\/?#:@]+@[^\s\/?#:@]+\.[^\s\/?#:@]+(\?|$)/.test(typed) ? `mailto:${typed}`
+        : /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*\.(?!x?html?(?![\p{L}\p{N}-]))\p{L}[\p{L}\p{M}\p{N}-]+|\d+(\.\d+){3})\.?(:\d+)?([\/?#]|$)/iu.test(typed) ? `https://${typed}`
+        : typed;
 }
 
 window.canalaveEditor = {

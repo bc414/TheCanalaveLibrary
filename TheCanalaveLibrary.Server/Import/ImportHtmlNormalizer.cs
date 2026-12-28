@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Server;
 /// children</em> — running raw reader HTML straight through it would silently delete text inside
 /// <c>h4</c>/<c>div</c>/<c>span</c> etc. This normalizer maps known equivalents
 /// (<c>b→strong</c>, <c>h1→h2</c>, <c>h4+→h3</c>, containers unwrapped, tables flattened) and
-/// counts what's genuinely lost (images), so the sanitizer's final pass — still always run, the
+/// counts what's genuinely lost (images, links), so the sanitizer's final pass — still always run, the
 /// trust boundary — has almost nothing left to remove. <c>&lt;hr&gt;</c> survives normalization
 /// deliberately: it's the page-break split marker (mode 4); per-segment sanitization strips it.
 /// </summary>
@@ -44,6 +44,11 @@ public static class ImportHtmlNormalizer
             warnings.Add(new ImportWarning(ImportWarningKind.ImagesDropped,
                 $"{counters.ImagesDropped} image{(counters.ImagesDropped == 1 ? "" : "s")} dropped — chapters don't support embedded images."));
         }
+        if (counters.LinksDropped > 0)
+        {
+            warnings.Add(new ImportWarning(ImportWarningKind.LinksDropped,
+                $"{counters.LinksDropped} link{(counters.LinksDropped == 1 ? "" : "s")} left out, with the text kept — only links to a full web or email address are imported."));
+        }
         if (counters.DeepHeadingsDemoted > 0)
         {
             warnings.Add(new ImportWarning(ImportWarningKind.UnsupportedFormatting,
@@ -61,6 +66,7 @@ public static class ImportHtmlNormalizer
     private sealed class Counters
     {
         public int ImagesDropped;
+        public int LinksDropped;
         public int DeepHeadingsDemoted;
         public int TablesFlattened;
     }
@@ -96,14 +102,16 @@ public static class ImportHtmlNormalizer
             case "IMG":
                 counters.ImagesDropped++;
                 return;
-            case "A":
-            {
-                string? href = element.GetAttribute("href");
-                sb.Append(href is null ? "<a>" : $"<a href=\"{WebUtility.HtmlEncode(href)}\">");
+            case "A" when element.GetAttribute("href") is { } href:
+                if (!ServerHtmlSanitizationService.NamesItsSite(href))
+                {
+                    counters.LinksDropped++;
+                    break; // unwrapped below, as an <a> without an address is
+                }
+                sb.Append($"<a href=\"{WebUtility.HtmlEncode(href)}\">");
                 EmitChildren(sb, element, counters);
                 sb.Append("</a>");
                 return;
-            }
             case "B":
                 EmitWrapped(sb, "strong", element, counters);
                 return;

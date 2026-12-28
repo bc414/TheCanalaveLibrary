@@ -104,7 +104,6 @@ public class HtmlSanitizationServiceTests
     [Fact]
     public void Sanitize_AnchorWithHttpsHref_GetsTargetBlankAndNoopenerNoreferrer()
     {
-        // PostProcessNode hook normalizes all anchors for safe external link behavior.
         var input = "<a href=\"https://example.com\">link</a>";
         var result = _sut.Sanitize(input);
         result.Should().Contain("target=\"_blank\"", "all anchors must get target=_blank");
@@ -131,6 +130,36 @@ public class HtmlSanitizationServiceTests
         var input = $"<a href=\"{allowedHref}\">link</a>";
         var result = _sut.Sanitize(input);
         result.Should().Contain(allowedHref, $"{allowedHref.Split(':')[0]}: is an allowed scheme");
+    }
+
+    [Theory]
+    [InlineData("HTTPS://example.com/a")]
+    [InlineData(@"https:\\example.com\a")]
+    [InlineData("//example.com/page")]
+    [InlineData(@"\\example.com\page")]
+    [InlineData("/story/1")]
+    public void Sanitize_AnchorThatNamesItsSiteOrAPathOfThisOne_IsStoredAsItIs(string href)
+    {
+        _sut.Sanitize($"<p><a href=\"{href}\">x</a></p>").Should()
+            .Be($"<p><a href=\"{href}\" target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>");
+    }
+
+    /// <summary>The link box completes what is typed there as <c>example.com/page</c>, whose link the save would leave out.</summary>
+    [Fact]
+    public Task TheLinkBoxCompletesAnAddressTypedWithoutItsScheme() => SingleClickTests.ScriptTestPasses("rich-text-editor.test.mjs");
+
+    [Theory]
+    [InlineData("href=\"#_ftn1\"")]
+    [InlineData("href=\"chapter2.html\"")]
+    [InlineData("href=\"example.com/page\"")]
+    [InlineData("href=\"https:page.html\"")]
+    [InlineData("href=\"\"")]
+    [InlineData("href=\"about:blank\"")]
+    [InlineData("href=\"javascript:alert(1)\"")]
+    [InlineData("")]
+    public void Sanitize_AnchorThatNamesNoSite_LeavesItsText(string attribute)
+    {
+        _sut.Sanitize($"<p>a <a {attribute}>b <em>c</em></a><a {attribute}></a> d</p>").Should().Be("<p>a b <em>c</em> d</p>");
     }
 
     // ── CSS / class attributes are stripped ────────────────────────────────────

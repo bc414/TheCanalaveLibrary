@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Ganss.Xss;
 using TheCanalaveLibrary.Core;
@@ -11,7 +12,7 @@ namespace TheCanalaveLibrary.Server;
 /// <see cref="HtmlSanitizer"/>.Sanitize is thread-safe thereafter provided properties aren't mutated
 /// concurrently, so this is registered <c>AddSingleton</c> in Program.cs.
 /// </summary>
-public class ServerHtmlSanitizationService : IHtmlSanitizationService
+public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
 {
     private readonly HtmlSanitizer _sanitizer;
 
@@ -38,25 +39,38 @@ public class ServerHtmlSanitizationService : IHtmlSanitizationService
         _sanitizer.AllowedCssProperties.Clear();
         _sanitizer.AllowedClasses.Clear();
 
-        // Quill's link button only ever sets href — rel/target are normalized here rather than
-        // trusted from client-supplied markup.
-        _sanitizer.PostProcessNode += (_, args) =>
-        {
-            if (args.Node is IElement { TagName: "A" } anchor && anchor.HasAttribute("href"))
-            {
-                anchor.SetAttribute("target", "_blank");
-                anchor.SetAttribute("rel", "noopener noreferrer");
-            }
-        };
-
         _sanitizer.PostProcessDom += (_, args) =>
         {
+            foreach (IElement anchor in args.Document.QuerySelectorAll("a").ToList())
+            {
+                // Any other address was written for another page or file, and the browser would look for it on this site.
+                if (anchor.GetAttribute("href") is { } href && (NamesItsSite(href) || href.StartsWith('/')))
+                {
+                    // Quill's link button only ever sets href — rel/target are normalized here rather than
+                    // trusted from client-supplied markup.
+                    anchor.SetAttribute("target", "_blank");
+                    anchor.SetAttribute("rel", "noopener noreferrer");
+                }
+                else
+                {
+                    anchor.Replace(anchor.ChildNodes.ToArray());
+                }
+            }
             foreach (IElement list in args.Document.QuerySelectorAll("ol, ul").ToList())
                 SplitListByItemKind(list);
             foreach (IElement item in args.Document.QuerySelectorAll("[data-list]").ToList())
                 item.RemoveAttribute("data-list");
         };
     }
+
+    /// <summary>
+    /// Whether a link to <paramref name="href"/> leads to the same place from every page, a browser taking a backslash
+    /// for a slash. <c>https:page.html</c> does not: on an https site it is read as a page of that site.
+    /// </summary>
+    public static bool NamesItsSite(string href) => SiteAddress().IsMatch(href);
+
+    [GeneratedRegex(@"^\s*((https?:)?[/\\]{2}|mailto:)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SiteAddress();
 
     /// <summary>
     /// Replaces <paramref name="list"/> with one list per run of items of the same kind, each item's

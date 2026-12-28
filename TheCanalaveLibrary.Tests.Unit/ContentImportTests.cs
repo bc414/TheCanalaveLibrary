@@ -266,6 +266,20 @@ public class ContentImportTests
     }
 
     [Fact]
+    public void Normalizer_KeepsOnlyLinksThatNameTheirSite_AndWarnsOfTheRest()
+    {
+        const string kept = "<p><a href=\"https://example.com/a\">a</a><a href=\"mailto:b@example.com\">b</a><a href=\"//example.com/c\">c</a></p>";
+
+        ImportHtmlNormalizer.Result result = ImportHtmlNormalizer.Normalize(kept +
+            "<p><a id=\"note\">0</a><a href=\"#endnotes1\">1</a><a href=\"chapter2.html\"><b>2</b></a>" +
+            "<a href=\"file:///C:/notes.html\">3</a><a href=\"/page\">4</a></p>");
+
+        result.Html.Should().Be(kept + "<p>01<strong>2</strong>34</p>");
+        result.Warnings.Should().ContainSingle().Which.Should().Match<ImportWarning>(w =>
+            w.Kind == ImportWarningKind.LinksDropped && w.Message.StartsWith("4 links left out"));
+    }
+
+    [Fact]
     public void Normalizer_FlattensTables_WithWarning()
     {
         ImportHtmlNormalizer.Result result = ImportHtmlNormalizer.Normalize(
