@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0558
+next id: TA-0560
 
 ## Entries
 
@@ -1478,4 +1478,16 @@ next id: TA-0558
 - do: the page that sends the confirmation mail again, the one for a forgotten password and both forms of the account's email page say in place that the mail could not be sent and to try again later, with the address still in the form
 - why: none of them catches the failed send, but for the correction of an address on the first; a new member whose confirmation mail could not be sent is led to that first page, and pressing `Resend` while mail is still down shows `Something went wrong displaying this page.`; an address that no account has is answered as sent, so while mail is down the answers also differ by whether an account has the address, which the registration form tells anyway; the first seen by TA-0553's correctness reviewer on 2026-12-28 on the running site, the others by its finisher the same day by reading; older than that item, and nothing is stored or lost
 - code: TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Email.razor
+- added: 2026-12-28
+
+### TA-0558 · bug · Hide content on something that is already taken down replaces that takedown's reason and date, and tells the author of a removal again
+- do: Hide content on a report about content that is taken down by then answers the report by the takedown that stands: it keeps its reason and its date, the report and the others on the same content are resolved as action taken and their reporters told, and the author is not told a second time
+- why: the removal writes the flag, the reason and the date whatever stands, so a moderator's reason gives way to that of a colleague who need not know of it, since the queue does not show that the content is hidden, and is left only in the report that gave it, while the author gets a second notice of one removal; such a report can be filed on purpose, reporting being allowed on what only a takedown hides; seen on the running app through the API on 2026-12-28 by TA-0543's correctness reviewer for a story, and by reading for a comment, a blog post and a recommendation, since they go through the same code; older than that item
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- added: 2026-12-28
+
+### TA-0559 · bug · Approve or Reject of a story on a page read earlier answers a submission made since
+- do: Approve and Reject on /mod/submissions hold only for the submission the queue showed, which its date names; where the story has been submitted anew since, nothing is stored or sent, the moderator is told so, and the queue is read again with a typed reason kept
+- why: both name the story by id and ask only that it waits for approval, so once another moderator has rejected it and its author has sent it again, an Approve on a page read before that publishes the new submission, and has the author's next stories published without a review, though that moderator has seen neither the rejection nor the new submission; found by reading on 2026-12-28 by TA-0543's correctness reviewer and its finisher, not run; older than that item
+- code: TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
 - added: 2026-12-28
