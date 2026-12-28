@@ -34,7 +34,10 @@ public record ReportQueueItemDto(
     /// <summary>ActiveReportCount on the target entity — used for triage ordering.</summary>
     int TargetActiveReportCount,
     /// <summary>How the account an action on this report lands on stands now; null when there is none.</summary>
-    AccountStatusDto? AccountStanding = null);
+    AccountStatusDto? AccountStanding = null,
+    /// <summary>That account is an administrator's and the viewer is none: of the account actions only a Ban that
+    /// answers the report with a standing ban is open to them.</summary>
+    bool AccountOnlyForAdmins = false);
 
 /// <summary>
 /// One user's moderation record for <c>/mod/users/{UserId}</c> — current account standing plus every
@@ -60,7 +63,11 @@ public record UserModerationHistoryDto(
     /// author. Monotonic.</summary>
     int ApprovedStorySubmissions = 0,
     /// <summary>Whether the trust waiver is in force (a moderator may revoke/restore it).</summary>
-    bool CanAutoApprove = true);
+    bool CanAutoApprove = true,
+    /// <summary>The viewer's own account: every action of this page is refused on it.</summary>
+    bool IsOwnAccount = false,
+    /// <summary>The account is an administrator's and the viewer is none: Warn, Suspend and Ban are refused.</summary>
+    bool OnlyForAdmins = false);
 
 /// <summary>Pending-approval story row for the /mod/submissions queue.</summary>
 public record StorySubmissionQueueItemDto(

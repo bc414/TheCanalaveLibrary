@@ -136,6 +136,12 @@
                 Act on: @_activeReport.TargetLabel
             </h2>
 
+            @{ bool isBanned = _activeReport.AccountStanding?.Status == AccountStatusEnum.Banned; }
+            @if (_activeReport.AccountOnlyForAdmins)
+            {
+                <p class="mb-3 text-sm text-(--color-text-muted)">The account behind this report is an administrator's. Only an administrator can warn, suspend or ban it.@(isBanned ? " It is banned already, so \"Ban user\" only closes this report." : "")</p>
+            }
+
             <SaveHold Held="@_acting">
                 <div class="mb-3">
                     <label class="mb-1 block text-sm font-medium text-text" for="action-notes">Notes / reason</label>
@@ -171,24 +177,30 @@
                 }
                 @* Account actions land on the person behind the report — the reported user, or the
                    reported content's author (resolved server-side, WU-UserModeration). *@
-                <button type="button"
-                        class="rounded-md bg-(--color-warning)/15 px-3 py-1 text-sm text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
-                        disabled="@_acting"
-                        @onclick="() => OpenAccountAction(ModeratorActionType.WarnUser)">
-                    Warn user
-                </button>
-                <button type="button"
-                        class="rounded-md bg-(--color-danger)/15 px-3 py-1 text-sm text-(--color-danger) ring-1 ring-(--color-danger)/30 transition-colors hover:bg-(--color-danger)/25"
-                        disabled="@_acting"
-                        @onclick="() => OpenAccountAction(ModeratorActionType.SuspendUser)">
-                    Suspend user
-                </button>
-                <button type="button"
-                        class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong)"
-                        disabled="@_acting"
-                        @onclick="() => OpenAccountAction(ModeratorActionType.BanUser)">
-                    Ban user
-                </button>
+                @if (!_activeReport.AccountOnlyForAdmins)
+                {
+                    <button type="button"
+                            class="rounded-md bg-(--color-warning)/15 px-3 py-1 text-sm text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
+                            disabled="@_acting"
+                            @onclick="() => OpenAccountAction(ModeratorActionType.WarnUser)">
+                        Warn user
+                    </button>
+                    <button type="button"
+                            class="rounded-md bg-(--color-danger)/15 px-3 py-1 text-sm text-(--color-danger) ring-1 ring-(--color-danger)/30 transition-colors hover:bg-(--color-danger)/25"
+                            disabled="@_acting"
+                            @onclick="() => OpenAccountAction(ModeratorActionType.SuspendUser)">
+                        Suspend user
+                    </button>
+                }
+                @if (!_activeReport.AccountOnlyForAdmins || isBanned)
+                {
+                    <button type="button"
+                            class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong)"
+                            disabled="@_acting"
+                            @onclick="() => OpenAccountAction(ModeratorActionType.BanUser)">
+                        Ban user
+                    </button>
+                }
                 <button type="button"
                         class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text hover:bg-(--color-surface-hover)"
                         @onclick="CloseActionPanel">

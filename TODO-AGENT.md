@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0565
+next id: TA-0566
 
 ## Entries
 
@@ -951,12 +951,6 @@ next id: TA-0565
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs
 - added: 2026-12-24
 
-### TA-0422 · bug · A moderator can ban the site's administrator
-- do: a warning, a suspension, a ban and a change of auto-approve on an account that is an Admin are refused to a moderator who is none, from the account's page and from a report alike, and the page of such an account, and the moderator's own, offers none of them
-- why: the actions ask only whether the caller is a moderator and whether the account is their own, so any moderator can lock the administrator out; seen by the moderator of the use pass of 2026-12-24, who banned AdminUser and then reinstated it; one's own page offers buttons that the service refuses, by reading
-- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
-- added: 2026-12-24
-
 ### TA-0423 · bug · A member's moderation history does not say what was done
 - do: each row of a member's report history says which action was taken, a warning, a suspension with its end, a ban, a reinstatement, a removal or a change of auto-approve, beside the moderator's note, and it is stored with the report; and `Reported users` on the look-up lists each member once
 - why: `Action taken` holds the note alone, so the only record of an account's sanctions cannot tell a warning from a ban, and what is stored now can never say it later; seen by the moderator of the use pass of 2026-12-24, for whom one member stood three times under `Reported users`, once for a report and twice for the moderator's own reinstatement and suspension; TA-0341 is about that list too
@@ -1484,4 +1478,11 @@ next id: TA-0565
 - do: once a save is refused because what it edits or needs is gone, or no longer the member's, the editors of a story, its imported chapters and its arcs, of a chapter, a site announcement and a tag keep what is typed, say so beside the refusal and no longer offer the save, nor any other action that needs the same thing, as the blog post's editor does by `EditorFormViewModel.Gone`; the forms that ask for a credit or a lineage link let go of a picked member, or a picked story of somebody else's, that is gone, as they do of one's own, and the tag form of its deleted parent tag; and a card in Discover, on the shelves, in the tree search or on a profile, whose Report is refused because its story or member is gone, is no longer offered as if it were there, by `ReportDialog.OnGone`
 - why: each only shows the message, so the same press is offered and refused every time, and the story's and the chapter's editor put the permission message in place of the form; what TA-0323 left for the number of its files, seen by reading
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchPage.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.Tests.RazorComponents/GoneSubjectTests.cs
+- added: 2026-12-28
+
+### TA-0565 · bug · A moderator can change the auto-approve of the site's administrator
+- do: a change of auto-approve on an account that is an Admin is refused to a moderator who is none, and the account's page does not offer it to them
+- why: a warning, a suspension and a ban of such an account are refused to them since TA-0422, whose text asked for this too; it was left out, since the choice below makes no exception for an administrator's account, and whether there is one is Brian's to say; a revoke only sends the administrator's next story to the approval queue, and any moderator can restore it
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
+- blocked: goes against Brian's choice of 2026-08-04 that any moderator may revoke auto-approve, on record in `.claude/rules/features/stories.md` under `Is the F48 approval queue mandatory?`, 2026-12-28
 - added: 2026-12-28

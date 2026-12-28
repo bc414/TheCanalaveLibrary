@@ -394,6 +394,7 @@ public class ServerModerationWriteService(
             DateTime now = DateTime.UtcNow;
             if (!alreadyBanned)
             {
+                await EnsureMaySanctionAsync(targetId);
                 EnsureLegalAccountTransition(targetUser, action, suspendedUntilUtc, now);
                 EnsureStandingShown(targetUser, shown);
             }
@@ -442,6 +443,7 @@ public class ServerModerationWriteService(
         {
             User targetUser = await LockTargetUserAsync(targetUserId)
                 ?? throw new KeyNotFoundException($"User {targetUserId} was not found.");
+            await EnsureMaySanctionAsync(targetUserId);
 
             if (!await writeDb.ReportReasons.AnyAsync(rr => rr.ReportReasonId == reasonId))
                 throw new ModerationValidationException(["Choose a reason for this action."]);
@@ -877,6 +879,17 @@ public class ServerModerationWriteService(
                     throw new ModerationValidationException(["This account is already banned."]);
                 break;
         }
+    }
+
+    /// <summary>Refuses a warning, a suspension or a ban of an administrator's account to a moderator who is none.
+    /// <see cref="ReinstateUserAsync"/> does not ask: it takes nothing from the account. Nor does
+    /// <see cref="SetCanAutoApproveAsync"/>, which is any moderator's (owner ruling).</summary>
+    private async Task EnsureMaySanctionAsync(int targetUserId)
+    {
+        if (!ActiveUser.IsAdmin
+            && await writeDb.UserRoles.AnyAsync(ur => ur.UserId == targetUserId && ur.RoleId == (int)SiteRoles.Admin))
+            throw new ModerationValidationException(
+                ["This account is an administrator's. Only an administrator can warn, suspend or ban it."]);
     }
 
     /// <summary>

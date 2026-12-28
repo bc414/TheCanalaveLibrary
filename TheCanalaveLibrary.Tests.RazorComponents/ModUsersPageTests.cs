@@ -150,6 +150,24 @@ public class ModUsersPageTests : BunitContext
             "an Active account has nothing to reinstate");
     }
 
+    [Theory]
+    [InlineData(true, false, new string[0])]
+    [InlineData(false, true, new[] { "Reinstate", "Revoke auto-approve" })]
+    public void OnesOwnAndAnAdministratorsAccount_OfferOnlyWhatIsTheViewersToDo(bool own, bool onlyForAdmins, string[] offered)
+    {
+        Arrange(new UserModerationHistoryDto(
+            UserId: 42, Username: "SomeUser", AvatarUrl: null, AccountStatus: AccountStatusEnum.Warned,
+            SuspendedUntilUtc: null, ActiveReportCount: 0, Reports: [], IsOwnAccount: own, OnlyForAdmins: onlyForAdmins));
+
+        IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Account action"));
+
+        string[] actions = ["Warn", "Suspend", "Ban", "Reinstate", "Revoke auto-approve"];
+        cut.FindAll("button").Select(b => b.TextContent.Trim()).Intersect(actions).Should().Equal(offered);
+        cut.Markup.Should().Contain(own ? "This is your own account" : "This account is an administrator's");
+        cut.FindAll("#mod-action-reason-kind").Should().HaveCount(own ? 0 : 1, "a change of auto-approve asks for a category");
+    }
+
     [Fact]
     public async Task WithUserId_Banned_ReinstateSubmitsReinstateUserAsync()
     {

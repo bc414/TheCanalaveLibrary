@@ -888,6 +888,82 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         await act.Should().ThrowAsync<ModerationValidationException>().WithMessage("*yourself*");
     }
 
+    // ── An administrator's account ────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AnAdministratorsAccount_IsSanctionedByAnAdministratorOnly_FromItsPageAndFromAReport()
+    {
+        int adminId = await SeedAdminAsync("Admin");
+        int storyId = await SeedStoryAsync(adminId);
+        long reportId = await SeedReportAsync(ReportedEntityType.Story, storyId, _reporterId, reportedUserId: adminId);
+        long secondReportId = await SeedReportAsync(ReportedEntityType.User, adminId, _reporterId, reportedUserId: adminId);
+        short reasonId = await GetFirstReasonIdAsync();
+        DateTime until = DateTime.UtcNow.AddDays(3);
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        foreach (ModeratorActionType action in new[] { ModeratorActionType.WarnUser, ModeratorActionType.SuspendUser, ModeratorActionType.BanUser })
+        {
+            await FluentActions.Awaiting(() => GetMod().ApplyAccountActionToUserAsync(adminId, reasonId, action, "No.", until))
+                .Should().ThrowAsync<ModerationValidationException>().WithMessage("*Only an administrator*");
+            await FluentActions.Awaiting(() => GetMod().ApplyAccountActionAsync(reportId, action, "No.", until))
+                .Should().ThrowAsync<ModerationValidationException>().WithMessage("*Only an administrator*");
+        }
+
+        UserModerationHistoryDto unchanged = (await GetMod().GetUserModerationHistoryAsync(adminId))!;
+        unchanged.AccountStatus.Should().Be(AccountStatusEnum.Active);
+        unchanged.Reports.Should().HaveCount(2, "a refused action files nothing").And.OnlyContain(r => r.Status == ReportStatusEnum.Open);
+
+        SetActiveUser(new FakeActiveUserContext { UserId = await SeedAdminAsync("OtherAdmin"), IsAuthenticated = true, IsAdmin = true });
+        await GetMod().ApplyAccountActionAsync(reportId, ModeratorActionType.WarnUser, "Yes.");
+        await GetMod().ApplyAccountActionToUserAsync(adminId, reasonId, ModeratorActionType.BanUser, "Yes.");
+        (await GetMod().GetUserModerationHistoryAsync(adminId))!.AccountStatus.Should().Be(AccountStatusEnum.Banned);
+
+        // What takes nothing from the account stays any moderator's.
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await GetMod().ApplyAccountActionAsync(secondReportId, ModeratorActionType.BanUser, "The standing ban.");
+        await GetMod().ReinstateUserAsync(adminId, "Appeal upheld.");
+        UserModerationHistoryDto reinstated = (await GetMod().GetUserModerationHistoryAsync(adminId))!;
+        reinstated.AccountStatus.Should().Be(AccountStatusEnum.Active);
+        reinstated.Reports.Single(r => r.ReportId == secondReportId).Status.Should().Be(ReportStatusEnum.ResolvedActionTaken);
+    }
+
+    [Fact]
+    public async Task AnAdministratorsAutoApprove_IsAnyModeratorsToRevoke()
+    {
+        // Owner ruling: any moderator may revoke the flag.
+        int adminId = await SeedAdminAsync("Admin");
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+
+        await GetMod().SetCanAutoApproveAsync(adminId, false, await GetFirstReasonIdAsync(), "Spam.");
+
+        (await GetMod().GetUserModerationHistoryAsync(adminId))!.CanAutoApprove.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TheReads_SayWhichAccountsTheViewerMayNotActOn()
+    {
+        int adminId = await SeedAdminAsync("Admin");
+        int memberId = await SeedUserAsync("Member");
+        long onAdmin = await SeedReportAsync(ReportedEntityType.User, adminId, _reporterId, reportedUserId: adminId);
+        long onMember = await SeedReportAsync(ReportedEntityType.User, memberId, _reporterId, reportedUserId: memberId);
+
+        async Task<(bool Own, bool OnlyForAdmins)> PageOfAsync(int userId) =>
+            await GetMod().GetUserModerationHistoryAsync(userId) is { } h ? (h.IsOwnAccount, h.OnlyForAdmins) : default;
+        async Task<bool> OnlyForAdminsAsync(long reportId) =>
+            (await GetMod().GetReportQueueAsync()).Single(r => r.ReportId == reportId).AccountOnlyForAdmins;
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        (await PageOfAsync(adminId)).Should().Be((false, true));
+        (await PageOfAsync(memberId)).Should().Be((false, false));
+        (await PageOfAsync(_modId)).Should().Be((true, false));
+        (await OnlyForAdminsAsync(onAdmin)).Should().BeTrue();
+        (await OnlyForAdminsAsync(onMember)).Should().BeFalse();
+
+        SetActiveUser(new FakeActiveUserContext { UserId = await SeedAdminAsync("OtherAdmin"), IsAuthenticated = true, IsAdmin = true });
+        (await PageOfAsync(adminId)).Should().Be((false, false));
+        (await OnlyForAdminsAsync(onAdmin)).Should().BeFalse();
+    }
+
     // ── GetUserModerationHistoryAsync (WU-UserModeration) ─────────────────────────
 
     [Fact]
@@ -1426,6 +1502,16 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────────
+
+    private async Task<int> SeedAdminAsync(string name)
+    {
+        int userId = await SeedUserAsync(name);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.UserRoles.Add(new IdentityUserRole<int> { UserId = userId, RoleId = (int)SiteRoles.Admin });
+        await db.SaveChangesAsync();
+        return userId;
+    }
 
     private IModerationWriteService GetMod()
     {

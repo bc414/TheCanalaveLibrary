@@ -61,6 +61,34 @@ public class ModReportsPageTests : BunitContext
     }
 
     [Fact]
+    public void AReportOnAnAdministratorsStory_OffersAModeratorNoAccountAction()
+    {
+        IRenderedComponent<ModReportsPage> cut = RenderWithQueue(
+            Claimed(2, ReportedEntityType.Story, "A Story") with { AccountOnlyForAdmins = true });
+
+        cut.FindButton("Act").Click();
+
+        ButtonTexts(cut).Should().Contain(["No action", "Hide content"])
+            .And.NotContain(["Warn user", "Suspend user", "Ban user"]);
+        cut.Markup.Should().Contain("is an administrator's");
+    }
+
+    [Fact]
+    public void AReportOnABannedAdministrator_IsAnsweredByTheStandingBan()
+    {
+        IRenderedComponent<ModReportsPage> cut = RenderWithQueue(Claimed(2, ReportedEntityType.User, "An Admin") with
+        {
+            AccountOnlyForAdmins = true, AccountStanding = new(AccountStatusEnum.Banned, null)
+        });
+
+        cut.FindButton("Act").Click();
+
+        ButtonTexts(cut).Should().Contain("Ban user", "\"No action\" alone would tell the reporter something false")
+            .And.NotContain(["Warn user", "Suspend user"]);
+        cut.Markup.Should().Contain("It is banned already");
+    }
+
+    [Fact]
     public void StoryReport_OffersHideContent()
     {
         IRenderedComponent<ModReportsPage> cut = RenderWithQueue(Claimed(2, ReportedEntityType.Story, "A Story"));

@@ -2079,6 +2079,9 @@ entry points before any mutation. A *live* suspension is `Suspended` with `Suspe
 
 - **Banned is leavable only via Reinstate:** `.claude/rules/features/moderation.md` §"Account-Status
   Enforcement".
+- **An administrator's account is warned, suspended or banned by an administrator only**
+  (`EnsureMaySanctionAsync`), from a report too; any moderator may still reinstate one, and answer a report
+  about one with a standing ban.
 - **An action holds only for the standing the page showed,** the status and a suspension's end, which it
   names; another decision made since is refused after the table's own refusals (`DEFAULTS.md` DF-0069).
   A suspension that has only run out since is no decision.

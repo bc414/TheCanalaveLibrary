@@ -157,37 +157,51 @@
         <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
             <h2 class="mb-2 text-sm font-bold uppercase tracking-wide text-(--color-text-muted)">Account action</h2>
 
-            <div class="mb-3 w-72 max-w-full">
-                <label class="mb-1 block text-sm font-medium text-text" for="mod-action-reason-kind">Reason category</label>
-                <select id="mod-action-reason-kind"
-                        class="w-full rounded border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text"
-                        @bind="_reasonId">
-                    @foreach (var reason in _reasons)
-                    {
-                        <option @key="reason.ReasonId" value="@reason.ReasonId">@reason.ReasonName</option>
-                    }
-                </select>
-            </div>
+            @if (_history.IsOwnAccount)
+            {
+                <p class="text-sm text-(--color-text-muted)">This is your own account, and you can't act on it yourself.</p>
+            }
+            else
+            {
+                @if (_history.OnlyForAdmins)
+                {
+                    <p class="mb-3 text-sm text-(--color-text-muted)">This account is an administrator's. Only an administrator can warn, suspend or ban it.</p>
+                }
+                <div class="mb-3 w-72 max-w-full">
+                    <label class="mb-1 block text-sm font-medium text-text" for="mod-action-reason-kind">Reason category</label>
+                    <select id="mod-action-reason-kind"
+                            class="w-full rounded border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text"
+                            @bind="_reasonId">
+                        @foreach (var reason in _reasons)
+                        {
+                            <option @key="reason.ReasonId" value="@reason.ReasonId">@reason.ReasonName</option>
+                        }
+                    </select>
+                </div>
+            }
 
             <div class="flex gap-2">
-                <button type="button"
-                        class="rounded-md bg-(--color-warning)/15 px-2 py-0.5 text-xs text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
-                        @onclick="() => OpenAccountAction(ModeratorActionType.WarnUser)">
-                    Warn
-                </button>
-                <button type="button"
-                        class="rounded-md bg-(--color-danger)/15 px-2 py-0.5 text-xs text-(--color-danger) ring-1 ring-(--color-danger)/30 transition-colors hover:bg-(--color-danger)/25"
-                        @onclick="() => OpenAccountAction(ModeratorActionType.SuspendUser)">
-                    Suspend
-                </button>
-                <button type="button"
-                        class="rounded-md bg-danger px-2 py-0.5 text-xs text-white transition-colors hover:bg-(--color-danger-strong)"
-                        @onclick="() => OpenAccountAction(ModeratorActionType.BanUser)">
-                    Ban
-                </button>
+                @if (_history is { IsOwnAccount: false, OnlyForAdmins: false })
+                {
+                    <button type="button"
+                            class="rounded-md bg-(--color-warning)/15 px-2 py-0.5 text-xs text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
+                            @onclick="() => OpenAccountAction(ModeratorActionType.WarnUser)">
+                        Warn
+                    </button>
+                    <button type="button"
+                            class="rounded-md bg-(--color-danger)/15 px-2 py-0.5 text-xs text-(--color-danger) ring-1 ring-(--color-danger)/30 transition-colors hover:bg-(--color-danger)/25"
+                            @onclick="() => OpenAccountAction(ModeratorActionType.SuspendUser)">
+                        Suspend
+                    </button>
+                    <button type="button"
+                            class="rounded-md bg-danger px-2 py-0.5 text-xs text-white transition-colors hover:bg-(--color-danger-strong)"
+                            @onclick="() => OpenAccountAction(ModeratorActionType.BanUser)">
+                        Ban
+                    </button>
+                }
                 @* Reinstate (WU-ModerationIntegrity): the only way back to Active, and the
                    only way out of a ban — offered only when there is something to reinstate. *@
-                @if (_history.AccountStatus != AccountStatusEnum.Active)
+                @if (_history.AccountStatus != AccountStatusEnum.Active && !_history.IsOwnAccount)
                 {
                     <button type="button"
                             class="rounded-md bg-(--color-success)/15 px-2 py-0.5 text-xs text-(--color-success) ring-1 ring-(--color-success)/30 transition-colors hover:bg-(--color-success)/25"
@@ -197,11 +211,14 @@
                 }
                 @* Revoke/restore the story-approval trust waiver (WU-StoryLifecycle, owner ruling). Reuses the
                    reason category above; the reason text is asked for in the confirm row below. *@
-                <button type="button"
-                        class="rounded-md bg-(--color-warning)/15 px-2 py-0.5 text-xs text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
-                        @onclick="OpenAutoApproveChange">
-                    @(_history.CanAutoApprove ? "Revoke auto-approve" : "Restore auto-approve")
-                </button>
+                @if (!_history.IsOwnAccount)
+                {
+                    <button type="button"
+                            class="rounded-md bg-(--color-warning)/15 px-2 py-0.5 text-xs text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
+                            @onclick="OpenAutoApproveChange">
+                        @(_history.CanAutoApprove ? "Revoke auto-approve" : "Restore auto-approve")
+                    </button>
+                }
             </div>
 
             @if (_autoApproveTo is { } enable)

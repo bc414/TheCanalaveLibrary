@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0091
+next id: DF-0092
 
 ## Entries
 
@@ -530,4 +530,10 @@ next id: DF-0091
 - default: what it showed before stays, or comes back where the read fails, with the page and the filter it came in, and what was typed or ticked stays too; the failure is said at the control that was pressed, by a `ReadFailure` that control holds; where nothing was shown yet, or what was shown belongs to something else, as another node of the tree search does, it is said once, with Try again
 - why: a page that drops its rows before the answer is there has nothing to go back to, and a page turned on from the filter that failed would be of stories nobody sees; `UncaughtRefusalTests` finds a handler whose read nothing catches, not a host that has dropped its rows or kept the failed page or filter
 - code: TheCanalaveLibrary.SharedUI/Errors/ReadFailure.razor, TheCanalaveLibrary.SharedUI/Pagination/PaginationControls.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/Discovery/TreeSearchControls.razor, TheCanalaveLibrary.Tests.Unit/UncaughtRefusalTests.cs, TheCanalaveLibrary.Tests.RazorComponents/FailedReadTests.cs, .claude/skills/canalave-conventions/error-handling.md
+- taken: 2026-12-28
+
+### DF-0091 · convention · Which moderator's actions an administrator's account is closed to
+- default: an action that takes something from an Admin's account, as a warning, a suspension and a ban do, is refused to a moderator who is no Admin, from a report as from the account's page; one that takes nothing stays any moderator's, as a reinstatement does, and a Ban that only answers a report about an account banned by then. Auto-approve is outside this line: `.claude/rules/features/stories.md`
+- why: any moderator could otherwise lock out the site's administrator; each action asks for itself, through `EnsureMaySanctionAsync`, and nothing fails when a new one forgets to
+- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor
 - taken: 2026-12-28

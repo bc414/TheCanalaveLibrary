@@ -129,7 +129,7 @@ public class ServerModerationReadService(
 
     public async Task<UserModerationHistoryDto?> GetUserModerationHistoryAsync(int userId)
     {
-        ActiveUser.RequireModerator();
+        int viewerId = ActiveUser.RequireModerator();
 
         await using ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync();
 
@@ -147,6 +147,7 @@ public class ServerModerationReadService(
                 u.ActiveReportCount,
                 u.ApprovedStorySubmissions,
                 u.CanAutoApprove,
+                IsAdmin = readDb.UserRoles.Any(ur => ur.UserId == u.Id && ur.RoleId == (int)SiteRoles.Admin),
             })
             .SingleOrDefaultAsync();
 
@@ -182,7 +183,9 @@ public class ServerModerationReadService(
             user.ActiveReportCount,
             reports,
             user.ApprovedStorySubmissions,
-            user.CanAutoApprove);
+            user.CanAutoApprove,
+            IsOwnAccount: user.Id == viewerId,
+            OnlyForAdmins: user.IsAdmin && !ActiveUser.IsAdmin);
     }
 
     // ── Private: the report row both lists build from ─────────────────────────────
@@ -203,6 +206,7 @@ public class ServerModerationReadService(
         public string? ReporterUserName { get; init; }
         public AccountStatusEnum? AccountStatus { get; init; } // of ReportedUserId
         public DateTime? SuspendedUntilUtc { get; init; }
+        public bool AccountIsAdmin { get; init; }
     }
 
     private static IQueryable<ReportRow> ProjectReportRows(ReadOnlyApplicationDbContext readDb, IQueryable<Report> reports) =>
@@ -227,9 +231,10 @@ public class ServerModerationReadService(
             ReporterUserName = (string?)rep.UserName,
             AccountStatus = (AccountStatusEnum?)ans.AccountStatus,
             SuspendedUntilUtc = ans.SuspendedUntilUtc,
+            AccountIsAdmin = readDb.UserRoles.Any(ur => ur.UserId == r.ReportedUserId && ur.RoleId == (int)SiteRoles.Admin),
         };
 
-    private static ReportQueueItemDto ToItem(ReportRow r, (string Label, string? Url, int Count) target) =>
+    private ReportQueueItemDto ToItem(ReportRow r, (string Label, string? Url, int Count) target) =>
         new(r.ReportId,
             r.ReportedEntityType,
             r.ReportedEntityId,
@@ -244,7 +249,8 @@ public class ServerModerationReadService(
             r.DateReported,
             r.DateResolved,
             target.Count,
-            r.AccountStatus is { } status ? AccountStatusDto.Now(status, r.SuspendedUntilUtc) : null);
+            r.AccountStatus is { } status ? AccountStatusDto.Now(status, r.SuspendedUntilUtc) : null,
+            r.AccountIsAdmin && !ActiveUser.IsAdmin);
 
     // ── Private: two-pass batch target resolution ─────────────────────────────────
 

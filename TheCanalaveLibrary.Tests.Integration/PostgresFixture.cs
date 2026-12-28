@@ -82,7 +82,7 @@ public sealed class PostgresFixture : IAsyncLifetime
                 // Data Protection keyring — wiping it between tests would churn the key ring on
                 // every reset (and deleting keys is forbidden in general; see security.md).
                 "data_protection_keys",
-                "asp_net_roles",
+                "AspNetRoles",
                 "badges",
                 "notification_categories",
                 "notification_types",

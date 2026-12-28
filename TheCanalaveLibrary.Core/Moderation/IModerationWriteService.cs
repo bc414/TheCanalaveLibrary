@@ -64,6 +64,9 @@ public interface IModerationWriteService : IModerationReadService
     /// <para>The action holds only for <paramref name="shown"/>, the standing the moderator's page showed: where the
     /// account's is another by now, nothing is stored (<see cref="ModerationValidationException"/>, saying what it is).
     /// A standing ban still answers the report, whatever was shown.</para>
+    /// <para>On an administrator's account it is refused to a moderator who is none
+    /// (<see cref="ModerationValidationException"/>), as <see cref="ApplyAccountActionToUserAsync"/> is; a standing ban
+    /// still answers the report.</para>
     /// </summary>
     Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
         string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null);
