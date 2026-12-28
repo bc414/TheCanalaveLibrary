@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0557
+next id: TA-0558
 
 ## Entries
 
@@ -1509,4 +1509,10 @@ next id: TA-0557
 - do: a create whose answer was lost, sent again unchanged from its page after the server was started anew, is stored once and answered as the first was, as it is without a restart
 - why: the answers of the last day are kept in the server's memory alone, so after a restart, as at each deploy, the next press stores the thing a second time, though the page has said that it does not; both have to happen within one visit of the page, and the second thing is seen and can be deleted; left by TA-0457, whose fidelity reviewer found it on 2026-12-28 by reading; it needs a table for the answers, which TA-0457 did not add
 - code: TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Core/Errors/UnansweredCreateException.cs, .claude/skills/canalave-conventions/horizontal-scaling.md
+- added: 2026-12-28
+
+### TA-0557 · bug · A page that sends a mail when asked ends in the error page while the mail server does not answer
+- do: the page that sends the confirmation mail again, the one for a forgotten password and both forms of the account's email page say in place that the mail could not be sent and to try again later, with the address still in the form
+- why: none of them catches the failed send, but for the correction of an address on the first; a new member whose confirmation mail could not be sent is led to that first page, and pressing `Resend` while mail is still down shows `Something went wrong displaying this page.`; an address that no account has is answered as sent, so while mail is down the answers also differ by whether an account has the address, which the registration form tells anyway; the first seen by TA-0553's correctness reviewer on 2026-12-28 on the running site, the others by its finisher the same day by reading; older than that item, and nothing is stored or lost
+- code: TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Email.razor
 - added: 2026-12-28
