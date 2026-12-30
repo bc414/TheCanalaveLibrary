@@ -260,6 +260,9 @@ test('small fixes on the same pages are one item, each told apart from the other
   assert.match(l.prompt('second:TA-0001'), /this entry's own included, leaves its entry in the list/);
   assert.match(l.prompt('build:TA-0003'), /shares a root cause with TA-0004: One cause\./);
   assert.doesNotMatch(l.prompt('mend:TA-0003'), /bundle/);
+  const side = await launch({ phase: 'expand', pairs: false, hold: true, priority, sorted: entries.map((e) => e.id) }, (label) => (label === 'queue' ? { entries, skipped: '' }
+    : label.startsWith('second:') ? { pass: true, mustFix: [], sideEffects: [{ file: 'A', finding: 'f', evidence: 'e' }], outside: [], skipped: '' } : healthy(label)));
+  assert.doesNotMatch(side.prompt('mend:TA-0001'), /take it out/, 'a fix that passed is not taken out for a side effect');
 });
 
 /** Works a bundle of three, with `answer` before the healthy one; `open` is the list as the queue reads it. */
@@ -302,6 +305,16 @@ test('a smaller fault that the item brought in is mended at once, and nothing th
   assert.doesNotMatch(worse.prompt('revert:TA-0001'), /built afresh/);
   assert.deepEqual([worse.result.accounted[0].outcome, worse.result.accounted[0].commit], ['committed', 'c1']);
   assert.deepEqual(worse.result.next.attempts, {});
+  assert.match(worse.result.steps.find((x) => /not queued/.test(x)), /not queued: no sign that it loads$/, 'what the undone mend brought in went with it');
+
+  const refuted = await run([pass(small)], mendOf('refuted', ''));
+  assert.deepEqual([of(refuted), loose(refuted)], [['build', 'second', 'mend'], 0]);
+  assert.ok(refuted.result.steps.includes('mend TA-0001, side effects refuted: no sign that it loads: n'));
+
+  const unread = await run([pass(small), null], mendOf('committed', 'm1'));
+  assert.equal(unread.result.reason, 'dead agent: the second look, on TA-0001');
+  const third = await launch({ ...unread.result.next, deaths: { 'TA-0001': 3 } }, (label) => (label === 'queue' ? { entries: [], skipped: '' } : healthy(label)));
+  assert.deepEqual([third.result.accounted[0].outcome, third.result.next.blocksInARow, loose(third)], ['committed', 0, 1], 'an item that had passed is not blocked for its mend');
 
   const dead = await run([pass(small)], null);
   assert.equal(dead.result.reason, 'dead agent: the mender, on TA-0001');
