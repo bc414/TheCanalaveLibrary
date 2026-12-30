@@ -470,7 +470,9 @@ const flagLoose = (id, faults) => { if (faults.length) steps.push(`finish ${id}:
 const queueUrgent = ids => { next.urgent = [...new Set([...next.urgent, ...ids])] }
 // The triage picks it by group (owner ruling, 2026-12-28). On Opus 5.6 medium built fixes below 200 changed lines for a
 // fifth less than xhigh with nearly as few faults; above that it saved nothing, and its reviewers found twice as many.
-const builderEffort = id => groupOf(id)?.effort ?? 'xhigh'
+// Until the doubled usage ends every builder has xhigh (owner ruling, 2026-12-29): it would go unused otherwise, and what
+// bundles save is measured by itself.
+const builderEffort = id => (D >= '2027-01-04' && groupOf(id)?.effort) || 'xhigh'
 
 async function workItem(item, mode) {
   const { id, attempt, account, block, died, failed, split } = tracker(item)

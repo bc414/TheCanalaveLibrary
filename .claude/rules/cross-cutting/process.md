@@ -46,9 +46,10 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   pages can share. A bundle takes nothing marked for the batch outside the run. One sweep over many bugs was weighed and not taken, as reviewers miss more in a large mixed change
   and one bad fix holds up the rest; nor is a reviewer dropped, and what can lose or expose something is never
   bundled, though a bundle may be worked beside it (chosen 2026-12-28).
-- **The triage picks the builder's effort by group:** extra high for what can lose or expose something and for a
+- **From 2027-01-04 the triage picks the builder's effort by group, and until then every builder has extra high,**
+  since the doubled usage would go unused and what bundles save is then measured by itself: extra high for what can lose or expose something and for a
   large fix, medium for a small one and for a bundle, since on Opus 5.6 medium was cheaper on small fixes alone
-  and left about twice the faults in large ones (chosen 2026-12-28).
+  and left about twice the faults in large ones (chosen 2026-12-29).
 - **A fault seen while an item is worked is corrected on the spot only where the item brought it in, or where it
   is small, plain and in files already open;** the expansion skill has the test. A repair at the second look
   costs about a quarter of a fix by itself, but what is added after the reviews is read by that one look alone. Correcting all of them on the spot was

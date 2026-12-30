@@ -268,7 +268,7 @@ test('small fixes on the same pages are one item, each told apart from the other
 /** Works a bundle of three, with `answer` before the healthy one; `open` is the list as the queue reads it. */
 async function bundle(open, answer, args = {}) {
   const priority = [{ cause: 'On one page.', ids: ['TA-0001', 'TA-0002', 'TA-0003'], sites: [], bundle: true, effort: 'medium' }];
-  const l = await launch({ phase: 'expand', pairs: false, hold: true, fixedPassDone: true, priority, sorted: [...open], ...args }, (label, prompt) =>
+  const l = await launch({ date: '2027-01-04', phase: 'expand', pairs: false, hold: true, fixedPassDone: true, priority, sorted: [...open], ...args }, (label, prompt) =>
     answer(label, prompt) ?? (label === 'queue' ? { entries: [...open].map((id) => ({ id, kind: 'bug', title: id, blocked: false })), skipped: '' } : healthy(label)));
   return { ...l, builds: l.calls.filter((c) => c.label.startsWith('build:')).map((c) => `${c.label.slice(6)} ${c.effort}`) };
 }
@@ -379,6 +379,8 @@ test('a bundle has no last attempt, though its first entry had one by itself bef
   const l = await bundle(open, (label) => { if (label.startsWith('finish:')) open.clear(); }, { attempts: { 'TA-0001': 1 } });
   assert.match(l.prompt('build:TA-0001'), /attempt 1 of 2/);
   assert.doesNotMatch(l.prompt('build:TA-0001'), /being the last attempt/);
+  const before = await bundle(new Set(['TA-0001']), () => undefined, { date: '2027-01-03' });
+  assert.equal(before.builds[0], 'TA-0001 xhigh', 'every builder has xhigh until the doubled usage ends');
 });
 
 test('a bundle that three launches died on is worked apart', async () => {
@@ -392,7 +394,7 @@ test('a bundle is offered first beside an item that is none, and the lander may 
   const ids = ['TA-0001', 'TA-0002', 'TA-0003', 'TA-0004'], open = new Set(ids);
   const priority = [{ cause: 'c', ids: ['TA-0001'], sites: [], bundle: false, effort: 'xhigh' }, { cause: 'c', ids: ['TA-0002'], sites: [], bundle: false, effort: 'medium' },
     { cause: 'On one page.', ids: ['TA-0003', 'TA-0004'], sites: [], bundle: true, effort: 'medium' }];
-  const l = await launch({ phase: 'expand', pairs: true, hold: true, fixedPassDone: true, priority, sorted: ids }, (label, prompt) => {
+  const l = await launch({ date: '2027-01-04', phase: 'expand', pairs: true, hold: true, fixedPassDone: true, priority, sorted: ids }, (label, prompt) => {
     if (label === 'queue') return { entries: [...open].map((id) => ({ id, kind: 'bug', title: id, blocked: false })), skipped: '' };
     if (label.startsWith('pair:')) return { stop: false, beside: 'TA-0003', why: '', skipped: '' };
     if (label.startsWith('finish:') && !/lanes\//.test(prompt)) open.delete(label.slice(7));
