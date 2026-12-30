@@ -189,9 +189,11 @@ body {
 
 /* The space between blocks, none before a list inside an item. In the text editor too, where Quill has none, and 5px
    about a quote by a rule that only this longer selector outranks: an empty line typed to make the space would double it
-   for readers. */
+   for readers. Quill holds a bulleted and a numbered list that follow each other in one <ol>, which the save splits. */
 :is(.rich-text, .ql-container.ql-snow .ql-editor) {
-    & :is(p, h2, h3, blockquote, ol, ul):not(:first-child, blockquote + blockquote, li > ol, li > ul) {
+    & :is(p, h2, h3, blockquote, ol, ul):not(:first-child, blockquote + blockquote, li > ol, li > ul),
+    & [data-list=bullet] + [data-list=ordered],
+    & [data-list=ordered] + [data-list=bullet] {
         margin-top: 1em;
     }
 

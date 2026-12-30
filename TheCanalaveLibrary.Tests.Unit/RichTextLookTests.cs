@@ -42,4 +42,14 @@ public class RichTextLookTests
         KeptOf(Blocks).Should().Contain(["p", "h2", "h3", "blockquote", "ol", "ul"])
             .And.OnlyContain(tag => spaced.Contains(tag), "any other runs on from the block before it");
     }
+
+    // Before the save the two are one list, in the editor and in its Preview.
+    [Theory]
+    [InlineData("bullet", "ordered")]
+    [InlineData("ordered", "bullet")]
+    public void ListsThatTheSaveSplitsHaveTheirSpaceBeforeIt(string above, string below)
+    {
+        Regex.Match(Css, @"\n:is\(\.rich-text, [^{]*\{([^{]*)\{\s*margin-top: ").Groups[1].Value
+            .Should().Contain($"& [data-list={above}] + [data-list={below}]");
+    }
 }
