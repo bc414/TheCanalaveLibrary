@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0583
+next id: TA-0584
 
 ## Entries
 
@@ -1438,3 +1438,9 @@ next id: TA-0583
 - why: `CheckStoryAsync`, `CheckPostAsync` and `CheckChapterAsync` ask only whether the page has moved on, so with the story hidden at the first refusal and back by the second, the first read's answer coming last turns the page to `has been removed` until it is loaded again; found by TA-0575's fidelity reviewer on 2026-12-29 by reading, for the story's page, and by its finisher for the other two, older than that item; rare, and nothing is lost
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor
 - added: 2026-12-29
+
+### TA-0583 · bug · A story's link to a site the list of platforms does not have reads only Other
+- do: in a story's `Also posted on` row, a link stored as Other is named by the site its address leads to, as `example.com`, and not by the word `Other`
+- why: the design has the Other row show the address's site, and the comment on its seed row in StoryConfigurations.cs says the page does, but the read hands over the platform's name and the row prints it, so a reader is not told where the link leads, and two such links of one story read alike; seen by TA-0398's correctness reviewer on 2026-12-30 by reading
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryExternalLinksRow.razor, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Core/Stories/StoryExternalLinkDtos.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs
+- added: 2026-12-30
