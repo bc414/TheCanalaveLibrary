@@ -270,6 +270,48 @@ async function bundle(open, answer, args = {}) {
   return { ...l, builds: l.calls.filter((c) => c.label.startsWith('build:')).map((c) => `${c.label.slice(6)} ${c.effort}`) };
 }
 
+test('a smaller fault that the item brought in is mended at once, and nothing that comes of it undoes the item', async () => {
+  const small = [{ file: 'A.razor', finding: 'no sign that it loads', evidence: 'e' }];
+  const run = (looks, mend) => {
+    let done = false;
+    return launch({ phase: 'expand', pairs: false, hold: true, fixedPassDone: true, priority: [], sorted: ['TA-0001'] }, (label) => {
+      if (label === 'queue') return { entries: done ? [] : [{ id: 'TA-0001', kind: 'bug', title: 't', blocked: false }], skipped: '' };
+      if (label.startsWith('finish:')) done = true;
+      if (label.startsWith('mend:')) return mend;
+      return label.startsWith('second:') && looks.length ? looks.shift() : healthy(label);
+    });
+  };
+  const pass = (side) => ({ pass: true, mustFix: [], sideEffects: side, outside: [], skipped: '' });
+  const mendOf = (outcome, commit) => ({ outcome, note: 'n', commit, outside: [], urgent: [], skipped: '' });
+  const of = (l) => l.labels.filter((x) => /^(build|mend|second|revert):/.test(x)).map((x) => x.split(':')[0]);
+  const loose = (l) => l.result.steps.filter((x) => /not queued/.test(x)).length;
+
+  const mended = await run([pass(small), pass(small)], mendOf('committed', 'm1'));
+  assert.deepEqual(of(mended), ['build', 'second', 'mend', 'second'], 'once, whatever the second of them sees');
+  assert.match(mended.prompt('mend:TA-0001'), /passed it, and saw these smaller faults[^]*no sign that it loads[^]*the item stands as it is/);
+  assert.doesNotMatch(mended.prompt('mend:TA-0001'), /undone and built afresh/);
+  assert.deepEqual([mended.result.accounted[0].outcome, mended.result.accounted[0].commit, loose(mended)], ['committed', 'm1', 1]);
+
+  const left = await run([pass(small)], mendOf('failed', ''));
+  assert.deepEqual(of(left), ['build', 'second', 'mend']);
+  assert.deepEqual([left.result.accounted[0].outcome, left.result.accounted[0].commit, loose(left)], ['committed', 'c1', 1], 'it is left to the list');
+
+  const worse = await run([pass(small), { pass: false, mustFix: [{ file: 'A.razor', finding: 'now it never ends', evidence: 'e' }], sideEffects: [], outside: [], skipped: '' }], mendOf('committed', 'm1'));
+  assert.deepEqual(of(worse), ['build', 'second', 'mend', 'second', 'revert']);
+  assert.match(worse.prompt('revert:TA-0001'), /`c1` passed its second look; the mend `m1`[^]*Undo the mend alone/);
+  assert.doesNotMatch(worse.prompt('revert:TA-0001'), /built afresh/);
+  assert.deepEqual([worse.result.accounted[0].outcome, worse.result.accounted[0].commit], ['committed', 'c1']);
+  assert.deepEqual(worse.result.next.attempts, {});
+
+  const dead = await run([pass(small)], null);
+  assert.equal(dead.result.reason, 'dead agent: the mender, on TA-0001');
+  const resumed = await launch({ ...dead.result.next }, (label) => (label === 'queue' ? { entries: [], skipped: '' } : label.startsWith('mend:') ? mendOf('committed', 'm1') : healthy(label)));
+  assert.deepEqual(of(resumed), ['mend', 'second'], 'a dead mender is followed by another');
+
+  const both = await run([{ pass: false, mustFix: [{ file: 'A.razor', finding: 'it loses text', evidence: 'e' }], sideEffects: small, outside: [], skipped: '' }], mendOf('committed', 'm1'));
+  assert.match(both.prompt('mend:TA-0001'), /it loses text[^]*no sign that it loads[^]*marked `side effect` never makes it so/);
+});
+
 test('a fix taken out of a bundle, its first one too, is worked by itself afterwards and no other is', async () => {
   for (const out of ['TA-0001', 'TA-0003']) {
     const open = new Set(['TA-0001', 'TA-0002', 'TA-0003']);

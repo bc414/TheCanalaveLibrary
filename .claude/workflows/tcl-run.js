@@ -128,7 +128,8 @@ const REVIEW = report({ findings: { type: 'array', items: obj({ severity: oneOf(
 const URGENT = { type: 'array', items: S, description: 'of the entries you wrote, the ids of the bugs that can lose or corrupt stored data or show private content to someone who may not see it' }
 const FINISH = report({ outcome: oneOf('committed', 'failed'), note: S, commit: S, outside: FAULTS, urgent: URGENT })
 const MEND = report({ ...FINISH.properties, outcome: oneOf('committed', 'refuted', 'failed') })
-const SECOND = report({ pass: B, mustFix: { type: 'array', items: obj({ file: S, finding: S, evidence: S }) }, outside: FAULTS })
+const FOUND = { type: 'array', items: obj({ file: S, finding: S, evidence: S }) }
+const SECOND = report({ pass: B, mustFix: FOUND, sideEffects: { ...FOUND, description: "smaller faults that the item's own change brought in, each with a plain, small correction" }, outside: FAULTS })
 const PAIR = report({ stop: B, beside: { type: 'string', description: 'the id of the item to work beside it, or empty' }, why: S })
 const LANE_BUILD = report({ outcome: oneOf('built', 'not-real', 'already-done', 'alone', 'failed'), note: S,
   tree: TREE })
@@ -230,7 +231,7 @@ ${JSON.stringify(next.earlier[item.id], null, 1)}` : ''}
 const reviewBrief = (item, mode, w, mate) => `${common(w)}
 ## The change under review
 The builder of ${item.id} left it uncommitted: \`git -C ${w.dir} status --short\` and \`git -C ${w.dir} diff HEAD\`, and any untracked file the status lists.${mate ? ` What it would change in TODO-AGENT.md, TODO-OWNER.md and DEFAULTS.md is drafted in ${STATE}/scratch/${item.id}/lists.md, a new id written NEW-1 and so on, and is under review too. ${mate.id} is being built in the other copy and lands with it: a change here to what is that item's is a must-fix, and a place left out because its file is that item's is no finding once lists.md drafts an entry for it.` : ''} Edit nothing and commit nothing. The item: ${describe(item, mode)}. The mode's rules: ${skill(mode)}. Its builder ran the tests that cover it; the full check comes later, before the commit, so one not yet run is no finding.
-Each finding is must-fix (wrong behaviour, an assertion lost or loosened, a failing check, the item not done, a rule broken), should-fix or note; its evidence is what you ran or read and saw.`
+Each finding is must-fix (wrong behaviour, an assertion lost or loosened, a failing check, the item not done, a rule broken), should-fix or note; its evidence is what you ran or read and saw.${mode === 'expansion' ? ' A fault that the change brought in is the item\'s own, however minor, and at least a should-fix. An older one that the change corrects as the skill allows is part of the item; one that the skill would have corrected here is a should-fix, and any other a note.' : ''}`
 const REVIEWERS = [
   { key: 'correctness', prompt: (item, mode, w, mate) => `You are the read-only CORRECTNESS reviewer of ${item.id}, in a fresh context. ${reviewBrief(item, mode, w, mate)}
 Does the change work on the running app? Run the tests that cover it, picked by class; then start the app, drive the surfaces the change touches with your own browsers as the users they serve (signed out, and signed in through /dev/wu12/login-as/<user>), in server and WebAssembly mode as the run-server skill says, try the edge cases a user would hit, and stop the app.${mode === 'consolidation' ? ' The change must keep every behaviour: compare against the code before it.' : ' If the item is a defect, search the codebase yourself for other places with the same mistake, where the same correction applies: each one the change missed is a must-fix of this item, never a fault outside it, unless an entry it adds lists the place because the item is at the limit of files the skill sets, the file belongs to the other item of its pair, or the skill leaves such a place unfixed. Ask for the correction in its own place, never for the places to be merged; one you doubt is the same mistake is a fault outside the item.'}` },
@@ -248,7 +249,7 @@ ${JSON.stringify(findings, null, 1)}${earlier.length ? `
 ## Findings from an earlier attempt or launch on this item, which the change may since have fixed
 ${JSON.stringify(earlier, null, 1)}` : ''}
 ## Do
-1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed, and with it every other place with the item's own mistake that the change missed, as the mode's skill says${mode === 'expansion' ? `: count first the product files these places would add to the reviewed change, and where they are more than about five, correct none of them and put them all in one entry, though a reviewer calls each a must-fix` : ''}; a confirmed finding outside the item becomes a TODO-AGENT.md entry, ${mate ? 'drafted in lists.md under its NEW- number' : "committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own"}. Every fault outside the item that you or a reviewer saw and you confirmed, however small, goes in \`outside\` with the id of the entry that covers it: one you wrote, or one already in the list. In \`urgent\`, name those of the entries you wrote that cannot wait for the next triage.
+1. Confirm each must-fix and should-fix yourself against the tree before fixing it: reviewers can be wrong. Fix what is confirmed, and with it every other place with the item's own mistake that the change missed, as the mode's skill says${mode === 'expansion' ? `: count first the product files these places would add to the reviewed change, and where they are more than about five, correct none of them and put them all in one entry, though a reviewer calls each a must-fix` : ''}; a confirmed finding outside the item${mode === 'expansion' ? ', but for one that the skill has corrected here,' : ''} becomes a TODO-AGENT.md entry, ${mate ? 'drafted in lists.md under its NEW- number' : "committed after the item's commit and never before it, since a relaunched builder takes the first commit under the item's id for the item's own"}. Every fault outside the item that you or a reviewer saw and you confirmed, however small, goes in \`outside\` with the id of the entry that covers it: one you wrote, or one already in the list. In \`urgent\`, name those of the entries you wrote that cannot wait for the next triage.
 ${mate ? `2. Verify: after your last edit, build the solution and run the tests that cover the change, picked by class. The full check and the list check are the lander's, on both items together: run neither, though CLAUDE.md asks for them before a commit. Drive no app: a second look in a fresh context reads what you changed and drives it before the item counts as done.
 3. Commit the item in your copy, in one commit, from ${STATE}/scratch/${item.id}/message.txt, written afresh, listing the findings you refuted and why. It carries the change to the lander, who writes it to master under the same message once the full check has passed on the pair: say nothing in it of a full check. ${STATE}/scratch/${item.id}/lists.md is final too.
 4. Your outcome: committed, with your copy's commit; or failed, no passing and verified change after real effort: set the changes aside with \`git -C ${w.dir} stash push -u -m "tcl-run ${item.id} finisher, ${D}"\`. Your copy is clean when you return.` : `2. Verify: run every check, \`node scripts/check.mjs\` without \`--full\`, after your last edit. It is usually the first full check this change meets, so a failure far from the change may still be the change's: read it before calling it random. ${RANDOM} Drive no app: a second look in a fresh context reads what you changed and drives it before the item counts as done.
@@ -269,6 +270,7 @@ To set the tree aside, here and below: \`git -C ${R} add -A\`, without which a s
 6. Commit the new TODO-AGENT.md entries that lists.md drafts for faults outside the item, each item's in one commit, its subject starting "<the item's id> follow-up:". Leave out one that an entry already covers, and report that entry's id as the draft's.
 Return every item: committed, with its commit on master; or conflict or failed, with why. In \`added\`, give the id each draft got; in \`outside\`, each fault you saw yourself that is neither item's, with the entry that covers it. The tree is clean when you return.`
 
+const SIDE = 'side effect'
 // The finisher's changes get an independent look, since agents judging their own work skew positive (owner ruling).
 const secondPrompt = (item, mode, p, w) => `You are the read-only SECOND LOOK at ${item.id}, in a fresh context: edit nothing and commit nothing. ${common(w)}
 ## What happened
@@ -279,23 +281,25 @@ ${w.lane ? `First: ${toMaster(w)}
 ` : ''}${p.mended ? `Look only at the mend: \`git -C ${R} show ${p.commit}\`` : `Look only at what changed after the review: \`git -C ${R} diff ${p.tree} ${p.fixed ?? p.commit}\`${p.fixed ? `, the finisher's; and what the lander made of it, its mends and the lines in the lists: \`cd "${R}" && git diff ${p.fixed} ${p.commit} -- $(git diff --name-only --no-renames ${p.fixed}^ ${p.fixed}; git diff --name-only --no-renames ${p.commit}^ ${p.commit})\`. A line there that neither \`git -C ${R} show ${p.commit}\` nor \`git -C ${R} show ${p.fixed}\` has is another item's` : ''}`}.
 1. Read the diff against the findings: does each fix do what its finding asked, does any change break behaviour, a check, a ruling of Brian's (.claude/rules/) or a DEFAULTS.md line, and was any must-fix refuted wrongly?${p.fixed && !p.mended ? ' A place left in a file of the item it landed with, an entry listing it, was rightly left. Is the item whole on master, its entry gone and its lines in the lists there?' : ''}
 2. Run the tests that cover the changed code. If the diff changes what the app does, start the app, drive the surfaces it touches with your own browsers as the users they serve, in server and WebAssembly mode as the run-server skill says, and stop the app.
-3. Return pass false only with a must-fix: a fix that does not do what its finding asked, a wrongly refuted must-fix, or a change that breaks something; its evidence is what you ran or read and saw. Every other fault you saw, however small, goes in \`outside\` with the id of the TODO-AGENT.md entry that covers it, or none; the item's own among them when you pass it, since a failed one is undone.`
+3. Return pass false only with a must-fix: a fix that does not do what its finding asked, a wrongly refuted must-fix, or a change that breaks something; its evidence is what you ran or read and saw. ${p.mended ? 'Leave `sideEffects` empty.' : "In `sideEffects` goes each smaller fault that the item's own change brought in, its finisher's corrections included, and that has a plain, small correction: it is corrected at once and fails nothing."} Every other fault you saw, however small, goes in \`outside\` with the id of the TODO-AGENT.md entry that covers it, or none; the item's own among them when you pass it, since a failed one is undone.`
 
 const mendPrompt = (item, mode, p) => `You are the mender of ${item.id}, in a fresh context. ${COMMON}
-${describe(item, mode)}. The mode's rules: ${skill(mode)}. It was built, reviewed, corrected and committed to master as \`${p.commit}\`, and its second look found this:
-${JSON.stringify(p.mustFix, null, 1)}
+${describe(item, mode)}. The mode's rules: ${skill(mode)}. It was built, reviewed, corrected and committed to master as \`${p.commit}\`, and its second look ${p.side ? 'passed it, and saw these smaller faults that its change had brought in' : 'found this'}:
+${JSON.stringify(p.side ?? p.mustFix, null, 1)}
 Its reviewers had found this before, which its finisher answered:
 ${JSON.stringify(p.findings, null, 1)}
 If \`git -C ${R} log --oneline ${p.commit}..HEAD --grep "^${item.id} mend:"\` shows a commit, an earlier mender made it: report it as yours.
 1. Read the change, \`git -C ${R} show ${p.commit}\`, and confirm each thing the second look found against the tree and, where it shows there, on the running app: it can be wrong. Name one that does not hold in the commit's message, with why; where none holds, change nothing: your outcome is refuted.
-2. Correct what was found where it stands, by the smallest change that does it without bringing back what the item corrected, with a test that fails without it wherever a tier can see it. Change nothing else. Where the item's approach itself is what fails, or the correction reaches more than about three product files, change nothing: your outcome is failed, and the item is undone and built afresh.${isBundle(item.id) ? ' In a bundle that holds for the one fix alone: take it out, put its entry back in TODO-AGENT.md with what was found, and let the others stand.' : ''}
+2. Correct what was found where it stands, by the smallest change that does it without bringing back what the item corrected, with a test that fails without it wherever a tier can see it. Change nothing else. ${p.side ? 'Leave one that has no plain correction within about three product files, and name it in `outside`; where that holds for all of them, change nothing: your outcome is failed, and the item stands as it is.' : `Where the item's approach itself is what fails, or the correction reaches more than about three product files, change nothing: your outcome is failed, and the item is undone and built afresh.${p.mustFix?.some(m => m.severity === SIDE) ? ` One marked \`${SIDE}\` never makes it so: leave it where its correction is not plain, and name it in \`outside\`.` : ''}`}${isBundle(item.id) ? ' In a bundle that holds for the one fix alone: take it out, put its entry back in TODO-AGENT.md with what was found, and let the others stand.' : ''}
 3. Drive what was found, as its evidence describes it, on the running app, and see that it no longer happens; then stop the app and run every check, \`node scripts/check.mjs\` without \`--full\`. ${RANDOM}
 4. Commit in one commit, its subject starting with "${item.id} mend:".
 Your outcome: committed, with the commit; refuted, your note saying why each finding does not hold; or failed, your note saying why for the next builder. The tree is clean when you return. A fault outside the finding goes in \`outside\` with the id of the entry that covers it, or none.`
 const revertPrompt = (item, mode, attempt, p) => `You are the reverter of ${item.id}, attempt ${attempt} of 2. ${COMMON}
-${describe(item, mode)}. Its commit \`${p.mended ?? p.commit}\` failed its second look${p.mended ? `, and so did the mend \`${p.commit}\`` : ''}:
+${describe(item, mode)}. ${p.sound ? `Its commit \`${p.sound}\` passed its second look; the mend \`${p.commit}\`, of smaller faults it had brought in, failed its own:
 ${JSON.stringify(p.mustFix, null, 1)}
-Undo the item's own commits so that it can be built afresh: those after \`${p.tree}^1\` whose subject starts with ${item.id}, that is ${p.mended ? `${p.commit}, ${p.mended}` : p.commit} and any \`move only:\` commit before it, but no commit that only adds TODO-AGENT.md entries. Revert them newest first with \`git -C ${R} revert --no-commit\`, keeping what later commits changed, run CLAUDE.md's checks, then commit once from a message file, its subject starting with "${item.id} revert:" and naming the must-fix findings${lastTry(mode, attempt)}. Your outcome: reverted, with the revert's commit; or failed, the tree clean.`
+Undo the mend alone: \`git -C ${R} revert --no-commit ${p.commit}\`, keeping what later commits changed, run CLAUDE.md's checks, then commit once from a message file, its subject starting with "${item.id} mend undone:". Your outcome: reverted, with that commit; or failed, the tree clean.` : `Its commit \`${p.mended ?? p.commit}\` failed its second look${p.mended ? `, and so did the mend \`${p.commit}\`` : ''}:
+${JSON.stringify(p.mustFix, null, 1)}
+Undo the item's own commits so that it can be built afresh: those after \`${p.tree}^1\` whose subject starts with ${item.id}, that is ${p.mended ? `${p.commit}, ${p.mended}` : p.commit} and any \`move only:\` commit before it, but no commit that only adds TODO-AGENT.md entries. Revert them newest first with \`git -C ${R} revert --no-commit\`, keeping what later commits changed, run CLAUDE.md's checks, then commit once from a message file, its subject starting with "${item.id} revert:" and naming the must-fix findings${lastTry(mode, attempt)}. Your outcome: reverted, with the revert's commit; or failed, the tree clean.`}`
 
 // Who uses the site in a use pass, each an agent of its own.
 const VISITORS = [
@@ -383,11 +387,33 @@ async function look(item, mode, w = MAIN) {
   steps.push(`second ${id}#${attempt}: ${s ? (s.pass ? 'pass' : `${s.mustFix.length} must-fix`) : 'no result'}`)
   if (!s) return
   flagLoose(id, (s.outside ?? []).filter(o => !hasEntry(o)))
-  if (s.pass) p.passed = true
-  else p.mustFix = s.mustFix.map(m => ({ ...m, severity: 'must-fix', reviewer: 'second look' }))
+  const side = (s.sideEffects ?? []).map(m => ({ ...m, severity: SIDE, reviewer: 'second look' }))
+  if (p.mended) flagLoose(id, side)
+  if (s.pass) { p.passed = true; if (side.length && !p.mended) p.side = side }
+  else p.mustFix = [...s.mustFix.map(m => ({ ...m, severity: 'must-fix', reviewer: 'second look' })), ...(p.mended ? [] : side)]
 }
 async function settle(item, mode) {
   const { id, attempt, account, block, died, failed } = tracker(item), p = next.pending[id]
+  // What the item's change brought in is not left behind, however minor (owner ruling, 2026-12-29). The item has passed, so
+  // nothing that becomes of this mend undoes more than the mend.
+  if (p.side) {
+    const { side, ...sound } = p
+    phase('Finish')
+    const m = next.deaths[id] >= 3 ? { outcome: 'failed' } : await call(`mend:${id}`, mendPrompt(item, mode, p), { phase: 'Finish', schema: MEND, effort: 'xhigh' })
+    steps.push(`mend ${id}#${attempt}, side effects: ${m ? m.outcome : 'no result'}`)
+    if (!m || (m.outcome === 'committed' && !m.commit)) return died('the mender', [])
+    flagLoose(id, (m.outside ?? []).filter(o => !hasEntry(o)))
+    queueUrgent(m.urgent ?? [])
+    if (m.outcome !== 'committed') flagLoose(id, side)
+    else {
+      next.pending[id] = { ...sound, passed: undefined, asked: side, mended: p.commit, commit: m.commit, sound: p.commit }
+      phase('Review')
+      await look(item, mode)
+      return settle(item, mode)
+    }
+    next.pending[id] = sound
+    return settle(item, mode)
+  }
   if (p.passed) { delete next.pending[id]; delete next.earlier[id]; account('committed', p.note, p.commit); return null }
   if (next.deaths[id] >= 3) {
     // Its entry went with its commit, so a fault its look found is written down anew or it is lost.
@@ -419,6 +445,7 @@ async function settle(item, mode) {
   steps.push(`revert ${id}#${attempt}: ${r ? r.outcome : 'no result'}`)
   if (!r) return died('the reverter', [])
   if (r.outcome !== 'reverted') return end('halted', `the revert of ${id} failed: ${r.note}`)
+  if (p.sound) { flagLoose(id, [...p.asked, ...p.mustFix]); next.pending[id] = { ...p, commit: p.sound, passed: true, mustFix: undefined }; return settle(item, mode) }
   delete next.pending[id]
   return failed(`second look: ${p.mustFix.map(m => m.finding).join(' | ')}`, [...p.findings, ...(p.asked ?? []), ...p.mustFix, ...said])
 }

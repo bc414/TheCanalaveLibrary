@@ -49,6 +49,12 @@ What the units and skills cannot say because it is a rejection or a reason, and 
 - **The triage picks the builder's effort by group:** extra high for what can lose or expose something and for a
   large fix, medium for a small one and for a bundle, since on Opus 5.6 medium was cheaper on small fixes alone
   and left about twice the faults in large ones (chosen 2026-12-28).
+- **A fault seen while an item is worked is corrected on the spot only where the item brought it in, or where it
+  is small, plain and in files already open;** the expansion skill has the test. A repair at the second look
+  costs about a quarter of a fix by itself, but what is added after the reviews is read by that one look alone,
+  and nearly every item that failed it failed on such an addition. Correcting all of them on the spot was
+  weighed and not taken: rare faults would go before pressing ones, and a cause that several share would be
+  patched in each place (chosen 2026-12-29).
 - **What puts itself right within a day and loses nothing is an improvement and is worked last,** however many places
   show it: a deleted story still counted on a profile until the nightly recount was fixed among the bugs that lose what
   people type (typed 2026-12-27: "it's an already built improvement. It just had the wrong priority.").
