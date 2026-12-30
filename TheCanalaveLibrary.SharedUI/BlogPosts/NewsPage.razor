@@ -69,6 +69,7 @@
     private bool _isLoading = true;
     private bool _isManager;
     private int _page = 1;
+    private int _shownPage = 1; // the one Posts are, while _page is what was asked for
 
     protected override async Task OnInitializedAsync()
     {
@@ -97,9 +98,22 @@
     {
         (BlogPostListingDto[] items, int totalCount) = await BlogPostService.GetSiteAnnouncementsAsync(
             page, PageSize, includeUnpublished: _isManager);
-        return () => (Posts, TotalCount, _page) = (items, totalCount, page);
+        return () => (Posts, TotalCount, _shownPage) = (items, totalCount, page);
     }
 
-    // The posts shown stay, with their page, until the next one is there: where it cannot be read, the pager says so.
-    private Task HandlePageChangedAsync(int page) => Loader.ShowAsync(() => ReadPostsAsync(page));
+    // The posts shown stay until the next page is there, on which the pager stands from the press on: where it cannot be
+    // read, the pager says so and goes back to theirs.
+    private async Task HandlePageChangedAsync(int page)
+    {
+        _page = page;
+        try
+        {
+            await Loader.ShowAsync(() => ReadPostsAsync(page));
+        }
+        finally
+        {
+            _page = _shownPage;
+            StateHasChanged(); // Blazor draws no page whose handler has thrown
+        }
+    }
 }

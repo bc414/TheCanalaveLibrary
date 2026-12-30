@@ -20,7 +20,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// that was pressed, and leaves the page as it was: what it showed, the page and the filter that came in, and what was
 /// typed. Caught nowhere, the failure put the error boundary's message in place of all of it. Each case fails the read
 /// once at the <see cref="AnswerDesk"/>, which throws what no handler caught, and presses again, whose answer takes the
-/// message away. <c>UncaughtRefusalTests</c> finds the handler that forgets; here is what the page then shows.
+/// message away. <c>UncaughtRefusalTests</c> finds the handler that forgets; here is what the page then shows, and what
+/// a page turn shows while its read is on its way.
 /// Tier: RazorComponents (bUnit).
 /// </summary>
 public class FailedReadTests
@@ -138,6 +139,39 @@ public class FailedReadTests
 
         cut.FindAll("[role='alert']").Should().BeEmpty();
         lastRead().Should().Be(failed, "it asks for the same again");
+    }
+
+    public static IEnumerable<object[]> PageTurns() =>
+        Cases().Cast<object[]>().Where(row => ((Case)row[0]).At == typeof(PaginationControls));
+
+    [Theory]
+    [MemberData(nameof(PageTurns), DisableDiscoveryEnumeration = true)]
+    public async Task APageTurn_ShowsOnThePagerFromThePressOn_AndLeavesTheRowsUntilTheNextAreThere(Case @case)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(@case.Component, @case.Parameters);
+        await desk.SettleAsync();
+        foreach (Action<IRenderedComponent<DynamicComponent>> step in @case.Before)
+        {
+            step(cut);
+            await desk.SettleAsync();
+        }
+        string rows()
+        {
+            IDocument page = new HtmlParser().ParseDocument(AnswerDesk.Shows(cut));
+            page.QuerySelector("[aria-label='Next page']")!.ParentElement!.ParentElement!.Remove();
+            return page.Body!.InnerHtml;
+        }
+        string before = rows();
+        desk.HoldNext(@case.Read);
+
+        @case.Act(cut);
+        await desk.SettleAsync();
+
+        cut.FindComponent<PaginationControls>().Find("[aria-current='page']").TextContent.Trim().Should().Be("2");
+        rows().Should().Be(before);
+        await desk.ReleaseAsync();
+        cut.FindComponent<PaginationControls>().Find("[aria-current='page']").TextContent.Trim().Should().Be("2");
     }
 
     /// <summary>The page without what the press itself changes, nor what a message adds.</summary>

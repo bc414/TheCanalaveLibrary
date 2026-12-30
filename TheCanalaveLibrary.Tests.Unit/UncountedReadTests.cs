@@ -17,7 +17,6 @@ public class UncountedReadTests
     private static readonly Dictionary<string, string> Accepted = new()
     {
         ["CommunitySpotlightDisplay.razor _states"] = "still wrong, for a mark saved from a card meanwhile",
-        ["GroupAdminRescuePanel.razor (_members, _totalMembers)"] = "read again only after a refused assignment, and none can be sent before the first read",
         ["MessagesPage.razor _composePreset"] = "read once, as the page opens",
         ["ReportDialog.razor _reasons"] = "the same reasons whichever read brings them",
         ["SearchPage.razor _selection"] = "read once, as the page opens",

@@ -21,6 +21,7 @@
         and the assignment is recorded in the moderation log.
     </p>
 
+    <ErrorAlert Messages="@(Loader.OutOfDateAs("the list of members is"))" ShowSignIn="@Loader.OutOfDateIsSessionExpired" />
     @if (_loading)
     {
         <p class="text-sm text-(--color-text-muted)"><em>Loading members…</em></p>
@@ -49,7 +50,11 @@
                 </p>
             }
         </div>
+    }
 
+    @* Notes already typed stay when the last member leaves: to copy, or to send once somebody has joined. *@
+    @if (_members.Length > 0 || _notes.Length > 0)
+    {
         <div class="flex flex-col gap-1">
             <label for="@($"group-rescue-notes-{_uid}")" class="text-sm font-medium text-(--color-text)">Notes (required)</label>
             <textarea id="@($"group-rescue-notes-{_uid}")" rows="2" maxlength="@ModerationConstants.MaxReasonLength"
@@ -64,7 +69,7 @@
         }
 
         <div>
-            <button type="button"
+            <button type="button" data-single-click
                     disabled="@(!CanSubmit)"
                     @onclick="AssignAsync"
                     class="rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
@@ -78,8 +83,8 @@
     /// <summary>The admin-less group.</summary>
     [Parameter, EditorRequired] public int GroupId { get; set; }
 
-    /// <summary>The group as the host last read it. Given another one while <see cref="OnStale"/> is answered, the panel
-    /// still shows, and the member picked may have left.</summary>
+    /// <summary>The group as the host last read it. Given it as read again, the panel reads the members again too, who may
+    /// have joined or left since.</summary>
     [Parameter] public GroupDetailDto? Group { get; set; }
 
     /// <summary>Raised when an assignment is sent, so the host takes away the refusal it shows of the one before it
@@ -131,14 +136,24 @@
 
     private bool CanSubmit => !_busy && _selectedUserId is not null && !string.IsNullOrWhiteSpace(_notes);
 
-    protected override async Task OnInitializedAsync() => await LoadMembersAsync();
+    private PageLoader Loader => field ??= new(Logger, "group {GroupId}'s members", () => [GroupId]);
+    private object? _askedWith = new(); // the group as the host had read it when the members were last asked for; at first a sentinel, no group
 
-    private async Task LoadMembersAsync()
+    protected override Task OnParametersSetAsync()
     {
-        (_members, _totalMembers) = await GroupReadService.GetMembersAsync(GroupId, page: 1, pageSize: MemberPageSize);
-        if (_selectedUserId is int selected && _members.All(m => m.UserId != selected))
-            _selectedUserId = null;
-        _loading = false;
+        if (ReferenceEquals(Group, _askedWith)) return Task.CompletedTask;
+        _askedWith = Group;
+        return _loading ? Loader.ShowAsync(ReadMembersAsync) : Loader.ReloadAsync(ReadMembersAsync, refused: true);
+    }
+
+    private async Task<Action> ReadMembersAsync()
+    {
+        (GroupMemberDto[] members, int total) = await GroupReadService.GetMembersAsync(GroupId, page: 1, pageSize: MemberPageSize);
+        return () =>
+        {
+            (_members, _totalMembers, _loading) = (members, total, false);
+            if (members.All(m => m.UserId != _selectedUserId)) _selectedUserId = null;
+        };
     }
 
     private async Task AssignAsync()
@@ -160,25 +175,16 @@
         {
             // The group moved under the panel (another moderator assigned an admin, or the member left).
             // The host decides whether this panel shows at all, so it reloads the group and keeps the
-            // message (OnStale). The panel, still shown after that or standalone, reloads the member list so
-            // the stale choice stops being offered (error-handling.md — a failed reload is appended, never
-            // shown instead).
+            // message (OnStale). The panel, given that group or standalone, reloads the member list so
+            // the stale choice stops being offered.
             if (OnStale.HasDelegate)
             {
-                GroupDetailDto? before = Group;
                 await OnStale.InvokeAsync((this, ex));
-                if (ReferenceEquals(Group, before)) return; // gone, or the group could not be read again
             }
             else
             {
                 _error = ExceptionPresenter.GetUserMessage(ex);
-            }
-
-            try { await LoadMembersAsync(); }
-            catch (Exception reloadEx)
-            {
-                _error = $"{_error} {Logger.ReloadMessageFor(reloadEx,
-                    "Reloading group {GroupId}'s members after a refused assignment failed", GroupId)}".TrimStart();
+                await Loader.ReloadAsync(ReadMembersAsync, refused: true);
             }
         }
         catch (Exception ex) when (_hasLeft)

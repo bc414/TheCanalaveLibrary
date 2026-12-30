@@ -18,7 +18,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// a chapter without the rating picked for it (2026-12-26), as a vote and an approval had been before. It passes over a press
 /// that hands something on, as a poll's Vote, unless that is the page's own id alone or what a field is bound to, as an open
 /// rename box is, a button of a form or a dialog whose save is its host's, and a page that reads again by code of its own,
-/// without <c>refused: true</c>, as <c>GroupAdminRescuePanel</c> does. Tier: Unit.</para>
+/// without <c>refused: true</c>. Tier: Unit.</para>
 /// </summary>
 public class SingleClickTests
 {

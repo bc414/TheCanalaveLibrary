@@ -317,9 +317,9 @@ next id: TA-0620
 - added: 2026-12-22
 
 ### TA-0226 · polish · Some comments say what the code no longer does
-- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the class comment of `AccountChangePlaceTests` says that its scan does not see a set-based delete, or the scan sees one; and the comment in `GroupAdminRescuePanel.AssignAsync` gives its reason in place of the name of a conventions file
-- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; the last by the second looks of launch 57 on 2026-12-26, but for the panel's, seen by TA-0320's on 2026-12-28
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Tests.Unit/AccountChangePlaceTests.cs, TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor
+- do: the comment above the long description's sanitizing in `StoreNewStoryAsync` no longer names `ServerSeriesWriteService` and `Series.Description` as following the same rule; and the summaries of `IUserSettingsService` name the KeyNotFoundException its methods throw for an account that is gone; and the comments of `EditorFormViewModel.ServerValidationErrors` and `ChapterEditorViewModel` allow for the chapter editor, which appends to that list for a refusal that stays; and the class comment of `AccountChangePlaceTests` says that its scan does not see a set-based delete, or the scan sees one
+- why: TA-0178 made a series' description plain text, never sanitized, and left this comment because TA-0183, built beside it, changes the same file; TA-0213 brought the exception and left the summaries; TA-0319 made the chapter editor append, found by its second look on 2026-12-24; the last by the second looks of launch 57 on 2026-12-26
+- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Profiles/IUserSettingsService.cs, TheCanalaveLibrary.Tests.Unit/AccountChangePlaceTests.cs
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-22
 
@@ -471,12 +471,6 @@ next id: TA-0620
 - blocked: small, for the batch outside the run, 2026-12-23
 - added: 2026-12-23
 
-### TA-0313 · bug · A group's rescue panel does not notice who has joined or left since it was opened
-- do: whenever a group with no admin is read again on its page, after a moderator joins or leaves it too, the rescue panel offers the members the group has by then, a group's first member included, and keeps the notes and the member picked unless that member has left; a failed read of the members says so in the panel and leaves the ones it had
-- why: the panel reads its members when it is first shown and again only after a refused assignment, so a moderator who joins to take the group over is not offered until the page is loaded anew, and a group with no members goes on saying that it has none; seen by TA-0306's correctness reviewer on 2026-12-23 in WebAssembly on /group/1 and /group/2 and on the circuit, and older than that change; the panel is given the group as its page last read it since TA-0306
-- code: TheCanalaveLibrary.SharedUI/Groups/GroupAdminRescuePanel.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
-- added: 2026-12-23
-
 ### TA-0321 · bug · A dialog taller than the screen puts its buttons out of reach
 - do: a dialog taller than the screen is scrolled to its title and its buttons, on a phone as on a wide window, whatever is typed or shown in it, as the editor's Preview and the story delete dialog are
 - why: `Modal` centres its panel over the page in an overlay that does not scroll, and only those two, the notice dialog and the saved selections' flyout bound the panel's height, so a long text in a dialog that holds an editor pushes the title above the screen and the buttons below it; measured by TA-0231's correctness reviewer in the browser on 2026-12-23: at 1280x720 a refused vouch with a 20-line note had Submit vouch at 741 to 775 and a new message of 22 lines had Send at 782 to 814, at 390x740 a refused vouch of 14 lines had Submit vouch at 855 to 888; the report, tag and save-selection dialogs have no bound either, by its finisher's reading; the use pass of 2026-12-24 met it: on a phone of 375 by 667 a new message of 384 letters had Send below the screen and could only be sent by shortening it, a vouch's note of two short paragraphs had Submit vouch there, and with the phone on its side the new message's dialog had Send, Cancel and `To` off the screen while still empty
@@ -604,12 +598,6 @@ next id: TA-0620
 - do: a run of characters with no place to break breaks inside its own column in the chapter picker and the version picker of the reading page, their buttons and their lists, and in the rows and pick lists that show a tag's name on the fanon page, the story form, the tag selector and the ship filter, and in the table of a member's passkeys; the unit tests' list of rows still held open ends empty
 - why: these rows do not wrap, so the text keeps its row as wide as its longest word: a chapter's title of 255 such characters makes the reading page scroll sideways, seen by TA-0229's builder on 2026-12-24 in the browser at 1280, 996 and 768 pixels; TA-0229 left the chapter navigation to the item built beside it, and the tag names, which only moderators write, and the passkeys by reading
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterNavigation.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Stories/FlatTagOverlayEntry.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor, TheCanalaveLibrary.SharedUI/Discovery/ShipFilter.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Passkeys.razor, TheCanalaveLibrary.Tests.Unit/LongWordTests.cs
-- added: 2026-12-24
-
-### TA-0351 · bug · The folder select over a group's story card runs over the card beside it and off the window
-- do: on a group's page, the `Move … to folder` select that an admin has over each story card stays inside its card, however long the folders' names are, with or without spaces
-- why: a select is as wide as its longest option, whose text never wraps, and the box over the card sets no width for it; seen by TA-0229's correctness reviewer on 2026-12-24 in the browser at 1280 pixels, with folder names of 100 characters: two selects 762 pixels wide on cards of 253, one lying over the card beside it, one running off the left edge of the window
-- code: TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor
 - added: 2026-12-24
 
 ### TA-0352 · bug · A long arc title leaves no room for the chapter's title in the story editor's arc preview
@@ -1190,12 +1178,6 @@ next id: TA-0620
 - do: the page that sends the confirmation mail again, the one for a forgotten password and both forms of the account's email page say in place that the mail could not be sent and to try again later, with the address still in the form
 - why: none of them catches the failed send, but for the correction of an address on the first; a new member whose confirmation mail could not be sent is led to that first page, and pressing `Resend` while mail is still down shows `Something went wrong displaying this page.`; an address that no account has is answered as sent, so while mail is down the answers also differ by whether an account has the address, which the registration form tells anyway; the first seen by TA-0553's correctness reviewer on 2026-12-28 on the running site, the others by its finisher the same day by reading; older than that item, and nothing is stored or lost
 - code: TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Email.razor
-- added: 2026-12-28
-
-### TA-0561 · bug · A page turn of the news or the groups gives no sign until its page has come
-- do: from the press on, the news and the groups show that a page is being read, by the pager's number as on the other pages or in words, while the rows shown stay as they are until the answer
-- why: with the read held for 1.2 s the pager stood on page 1 with the old rows and no other sign, so on a slow connection the press looks lost: seen by TA-0300's mender on 2026-12-28 in WebAssembly on /groups, the news by reading; brought in by that item, before which `Loading…` took the rows' place
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor
 - added: 2026-12-28
 
 ### TA-0562 · bug · An editor's Preview shows as a link what the save leaves out as one

@@ -35,9 +35,10 @@ a `ReadFailure` (`SharedUI/Errors/`), whose `CatchAsync` runs the read and whose
 other rows are there. A pager, `ResultsFilterPanel` and `TreeSearchControls` hold their own, so a host lets the
 failure of their `OnPageChanged`, `OnSearch` or `OnApply` through, after it has put back what it asked for beside what
 it still shows and called `StateHasChanged`, which Blazor does not do for a handler that throws. Until the answer is
-there the host keeps what it showed, and turns no page of a list that a filter on its way replaces; where it shows
-nothing yet, the failure is said once, where that would be, as above. A press that reads nothing, as the second of
-two, returns before `CatchAsync`, which would take it for a later read and hide the first one's failure.
+there the host keeps what it showed, with its pager on the page asked for, or the press looks lost, and turns no page
+of a list that a filter on its way replaces; where it shows nothing yet, the failure is said once, where that would
+be, as above. A press that reads nothing, as the second of two, returns before `CatchAsync`, which would take it for
+a later read and hide the first one's failure.
 `UncaughtRefusalTests` of the unit tests finds a handler whose read nothing catches, not a host that has already
 dropped its rows or kept the page or the filter that failed.
 

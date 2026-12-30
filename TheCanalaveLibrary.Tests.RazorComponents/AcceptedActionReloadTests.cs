@@ -858,6 +858,116 @@ public class AcceptedActionReloadTests
         cut.FindAll("button").Single(b => b.TextContent.Trim() == "Assign as admin").HasAttribute("disabled").Should().BeTrue("the one picked is gone");
     }
 
+    // The desk's group has no admin, and its viewer is a moderator, here no member yet: one may join to take the group over.
+    private static async Task<IRenderedComponent<DynamicComponent>> OpenAGroupToJoinAsync(AnswerDesk desk)
+    {
+        desk.Answers[nameof(IGroupReadService.GetCurrentUserRoleAsync)] = null;
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        return cut;
+    }
+
+    private static IEnumerable<string> MembersOffered(IRenderedComponent<DynamicComponent> cut) =>
+        cut.FindAll("select[id^='group-rescue-member'] option").Skip(1).Select(o => o.TextContent.Trim());
+
+    [Fact]
+    public async Task AGroupReadAgain_OffersItsFirstMemberAsItsAdmin()
+    {
+        FakeGroupWriteService groups = new();
+        await using AnswerDesk desk = new(services => services.AddSingleton<IGroupReadService>(groups));
+        IRenderedComponent<DynamicComponent> cut = await OpenAGroupToJoinAsync(desk);
+        cut.Markup.Should().Contain("This group has no members to choose from.");
+        groups.Members = [new(21, "Ash", null, GroupRole.Member, default)];
+
+        Press("Join Group")(cut);
+        await desk.SettleAsync();
+
+        MembersOffered(cut).Should().Equal("Ash");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AGroupReadAgain_KeepsTheNotesForItsAdmin_AndTheMemberPickedWhoHasNotLeft(bool left)
+    {
+        GroupMemberDto ash = new(21, "Ash", null, GroupRole.Member, default), dawn = ash with { UserId = 22, DisplayName = "Dawn" };
+        FakeGroupWriteService groups = new() { Members = [ash, dawn] };
+        await using AnswerDesk desk = new(services => services.AddSingleton<IGroupReadService>(groups));
+        IRenderedComponent<DynamicComponent> cut = await OpenAGroupToJoinAsync(desk);
+        cut.Find("select[id^='group-rescue-member']").Change("22");
+        cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail");
+        groups.Members = [left ? ash : dawn, new(23, "Brock", null, GroupRole.Member, default)];
+
+        Press("Join Group")(cut);
+        await desk.SettleAsync();
+
+        MembersOffered(cut).Should().Equal(left ? "Ash" : "Dawn", "Brock");
+        cut.Find("select[id^='group-rescue-member']").GetAttribute("value").Should().Be(left ? null : "22");
+        cut.Find("textarea[id^='group-rescue-notes']").GetAttribute("value").Should().Be("Asked by mail");
+    }
+
+    [Fact]
+    public async Task AGroupWhoseLastMemberLeaves_KeepsTheNotesForItsAdmin_WithNobodyToPick()
+    {
+        FakeGroupWriteService groups = new() { Members = [new(21, "Ash", null, GroupRole.Member, default)] };
+        await using AnswerDesk desk = new(services => services.AddSingleton<IGroupReadService>(groups));
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupPage), new Route { ["GroupId"] = 7 });
+        await desk.SettleAsync();
+        cut.Find("select[id^='group-rescue-member']").Change("21");
+        cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail");
+        groups.Members = [];
+
+        Press("Leave")(cut);
+        await desk.SettleAsync();
+
+        cut.Markup.Should().Contain("This group has no members to choose from.");
+        cut.FindAll("select[id^='group-rescue-member']").Should().BeEmpty();
+        cut.Find("textarea[id^='group-rescue-notes']").GetAttribute("value").Should().Be("Asked by mail");
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Assign as admin").HasAttribute("disabled").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AGroupReadAgain_WhoseMembersCannotBe_SaysSoInThePanel_AndKeepsThem_UntilTheyAreRead()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenAGroupToJoinAsync(desk);
+        string[] offered = [.. MembersOffered(cut)];
+        cut.Find("textarea[id^='group-rescue-notes']").Input("Asked by mail");
+        desk.RefuseNext(nameof(IGroupReadService.GetMembersAsync), new SessionExpiredException());
+
+        Press("Join Group")(cut);
+        await desk.SettleAsync();
+
+        cut.FindComponent<GroupAdminRescuePanel>().Find("[role='alert']").TextContent.Should().Contain("The list of members is out of date.");
+        cut.SignInLinks().Should().Be(1);
+        MembersOffered(cut).Should().Equal(offered);
+        cut.Find("textarea[id^='group-rescue-notes']").GetAttribute("value").Should().Be("Asked by mail");
+
+        Press("Join Group")(cut);
+        await desk.SettleAsync();
+        cut.FindAll("[role='alert']").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AGroupReadAgain_BeforeItsMembersWereRead_ShowsWhatTheLaterReadOfThemBrings(bool fault)
+    {
+        await using AnswerDesk desk = new();
+        desk.HoldNext(nameof(IGroupReadService.GetMembersAsync));
+        IRenderedComponent<DynamicComponent> cut = await OpenAGroupToJoinAsync(desk);
+        cut.Markup.Should().Contain("Loading members");
+        if (fault) desk.RefuseNext(nameof(IGroupReadService.GetMembersAsync), new TimeoutException());
+
+        Press("Join Group")(cut);
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+
+        cut.Markup.Should().NotContain("Loading members");
+        cut.FindAll("[data-error-boundary='group-rescue']").Should().HaveCount(fault ? 1 : 0);
+        MembersOffered(cut).Any().Should().Be(!fault);
+    }
+
     [Fact]
     public async Task ARefusedAdminAssignment_WhoseReloadFindsTheSessionEnded_OffersSignIn()
     {
