@@ -2,7 +2,7 @@
 // The transcript records mirror shapes seen in a real Claude Code transcript on 2026-10-12.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -153,8 +153,9 @@ test('known-bad: a range of ids is caught; ids in full, neighbours and other kin
   assert.deepEqual(idRanges('parked from WU-0001 to DF-0015'), []);
 });
 
-test('the hook blocks with exit 2 and passes with exit 0', () => {
+test('the hook blocks with exit 2 and passes with exit 0', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'commit-guard-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10 }));
   const transcriptPath = join(dir, 'session.jsonl');
   const msgPath = join(dir, 'msg.txt');
   writeFileSync(transcriptPath, transcript);
