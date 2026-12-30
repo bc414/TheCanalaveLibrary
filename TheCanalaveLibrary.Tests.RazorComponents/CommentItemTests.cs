@@ -298,18 +298,23 @@ public class CommentItemTests : BunitContext
         // We verify the reveal button is present, not that blur is visually applied (visual sign-off)
     }
 
-    [Fact]
-    public async Task CommentItem_RevealClick_WhenUserHasCompleted_RevealsImmediately()
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)] // an author knows how their own story goes on
+    [InlineData(false, false, true)] // nobody is spoiled by their own words
+    public async Task CommentItem_RevealClick_OfWhoKnowsTheSpoiler_RevealsImmediately(bool completed, bool storyAuthor, bool ownComment)
     {
         IRenderedComponent<CommentItem> cut = Render<CommentItem>(p => p
             .Add(c => c.Comment, MakeComment(1, isSpoiler: true, text: "<p>Secret ending</p>"))
-            .Add(c => c.UserHasCompletedStory, true));
+            .Add(c => c.UserHasCompletedStory, completed)
+            .Add(c => c.ViewerIsStoryAuthor, storyAuthor)
+            .Add(c => c.IsOwnComment, ownComment));
 
         IElement revealBtn = cut.Find("button[aria-label='Reveal spoiler']");
         await revealBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
         cut.FindAll("button[aria-label='Reveal spoiler']").Should().BeEmpty(
-            "the reveal button must disappear after revealing when UserHasCompletedStory is true");
+            "they are asked nothing");
         cut.Markup.Should().Contain("Secret ending",
             "the comment text must be visible after revealing");
     }

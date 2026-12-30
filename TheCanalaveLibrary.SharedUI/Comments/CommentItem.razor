@@ -1,8 +1,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 
 @* Leaf — renders a single CommentDto in any comment context (chapter, profile, group, blog post).
-   Context-agnostic: spoiler handling keys only off CommentDto.IsSpoiler + UserHasCompletedStory
-   (inert when IsSpoiler=false — profile/blog/group comments are never spoilers). All affordances
+   Context-agnostic: spoiler handling keys only off CommentDto.IsSpoiler, and its question off UserHasCompletedStory,
+   ViewerIsStoryAuthor and IsOwnComment (inert when IsSpoiler=false — profile/blog/group comments are never spoilers). All affordances
    are EventCallback-driven (.HasDelegate idiom): like, reply, edit, and delete render only when
    the owning composite wires the callback. Edit and delete are additionally gated on IsOwnComment.
    Edit mode is section-owned (_editingId in CommentSection), passed in as IsEditing; in edit mode
@@ -78,7 +78,7 @@
             </div>
         </div>
 
-        @* Completion-gated confirm dialog — only shown when user hasn't finished the story *@
+        @* Completion-gated confirm dialog — only shown to a reader who hasn't finished the story, of another's comment *@
         <ConfirmDialog @bind-IsOpen="_showSpoilerConfirm"
                        Title="Spoiler warning"
                        Message="You haven't finished the story yet. Are you sure you want to see this spoiler?"
@@ -169,19 +169,20 @@
 @code {
     [Parameter, EditorRequired] public CommentDto Comment { get; set; } = default!;
 
-    /// <summary>True when Comment.AuthorId == the viewing user's ID. Gated on author for edit/delete.</summary>
+    /// <summary>True when Comment.AuthorId == the viewing user's ID. Unlocks Edit and Delete, and a spoiler opens unasked.</summary>
     [Parameter] public bool IsOwnComment { get; set; }
 
     /// <summary>
     /// True when the viewer authored the STORY these comments sit on (chapter-comment context only —
     /// WU-RecLifecycle author content control). Unlocks Delete on other users' comments; the server
-    /// enforces the same rule authoritatively. Edit stays comment-author-only.
+    /// enforces the same rule authoritatively. Edit stays comment-author-only. A spoiler opens unasked:
+    /// an author knows how their own story goes on.
     /// </summary>
     [Parameter] public bool ViewerIsStoryAuthor { get; set; }
 
     /// <summary>
-    /// From the future ChapterPage dispatcher (§5.9.1). When false, revealing a spoiler opens a
-    /// ConfirmDialog warning. Defaults false (no page host yet — standalone build).
+    /// True when the viewer has completed the story of these chapter comments (§5.9.1): a spoiler opens unasked.
+    /// Anyone else is asked first, but for <see cref="ViewerIsStoryAuthor"/> and <see cref="IsOwnComment"/>.
     /// </summary>
     [Parameter] public bool UserHasCompletedStory { get; set; }
 
@@ -231,7 +232,7 @@
 
     private void HandleRevealClick()
     {
-        if (UserHasCompletedStory)
+        if (UserHasCompletedStory || ViewerIsStoryAuthor || IsOwnComment)
             _isRevealed = true;
         else
             _showSpoilerConfirm = true;

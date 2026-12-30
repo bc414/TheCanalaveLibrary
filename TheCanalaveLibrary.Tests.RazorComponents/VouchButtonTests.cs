@@ -122,6 +122,8 @@ public class VouchButtonTests : BunitContext
 
         // ConfirmDialog renders its overlay div when IsOpen = true.
         cut.FindAll("div.fixed").Should().NotBeEmpty("clicking Vouch must open the ConfirmDialog overlay");
+        cut.Find("[role=dialog]").TextContent.Should().Contain("will appear on your own profile",
+            "a profile lists the vouches its member gives, never those they receive");
     }
 
     // ── refused write (WU-AccessGateSweep2 browser pass) ──────────────────────────

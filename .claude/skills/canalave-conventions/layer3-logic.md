@@ -268,7 +268,7 @@ those service fakes registered too.
 ## Spoiler Comment State
 
 `IsSpoiler` on `ChapterComment` — completion-gated reveal, ephemeral: it re-hides on every page
-load. `CommentItem` is the reference.
+load. The story's author and the comment's own are asked nothing. `CommentItem` is the reference.
 
 ## Component Injection Rules
 

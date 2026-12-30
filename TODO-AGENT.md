@@ -795,12 +795,6 @@ next id: TA-0627
 - code: TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.Server/Data/Configurations/NotificationConfigurations.cs
 - added: 2026-12-24
 
-### TA-0412 · bug · The vouch dialog says that the vouch will appear on the other member's profile
-- do: the dialog says where a vouch shows: on the profile of the member who gives it
-- why: `Your vouch will appear on their profile` is the opposite of what the spec decided and the site does, since vouches received, shown on a profile, would become a mark of status; seen by the reader and the visitor on a phone of the use pass of 2026-12-24, who looked for it there in vain
-- code: TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
-- added: 2026-12-24
-
 ### TA-0415 · bug · A claim on a report that another moderator has, and a story already in the group, are answered as if they went through
 - do: a moderator who claims a report that another has claimed since is told who has it, and the queue's row names the moderator who has a claimed report; and a story added to a group that holds it already is said to be there; both as DF-0053 has it, and acting on another moderator's claimed report stays allowed
 - why: both writes leave what is stored as it was and answer nothing, so two moderators work on one report, and a member sees the panel close as after an add; the claim seen by the moderator of the use pass of 2026-12-24 with two accounts, the group's story twice by its reader
@@ -895,12 +889,6 @@ next id: TA-0627
 - do: a poll's options are shown whole, before and after voting, and a conversation's subject is shown whole in the conversation itself
 - why: both are shortened with an ellipsis and nothing opens the rest, so a voter chooses between texts they cannot read and neither side of a conversation can read its subject; seen by the visitor on a phone of the use pass of 2026-12-24 at 320, 375 and 667 pixels, any longer text on a wide window by reading
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor
-- added: 2026-12-24
-
-### TA-0444 · bug · An author is asked whether they want a spoiler of their own story
-- do: a comment marked as a spoiler opens for the story's author without the question whether they have finished the story, as a blog post's does for its author
-- why: the comment asks only whether the viewer has marked the story completed, which an author cannot do of their own; seen by the visitor on a phone of the use pass of 2026-12-24
-- code: TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
 - added: 2026-12-24
 
 ### TA-0448 · polish · Most disabled buttons keep the ordinary cursor
@@ -1207,8 +1195,8 @@ next id: TA-0627
 
 ### TA-0566 · bug · A profile offers its comment box to a member whose comments its owner's setting refuses
 - do: where a profile takes comments only from the people its owner follows, a member who is not one of them is told so in place of the comment box and of Reply, while the comments stay
-- why: the page knows only whether the wall is off, so the box is offered and every comment typed in it refused; by reading, met by TA-0323's builder
-- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs
+- why: the page knows only whether the wall is off, so the box is offered and every comment typed in it refused; by reading, met by TA-0323's builder; no member can choose that setting, which only a hand-made request stores (TA-0627), so nobody meets this on the site as it is, and it is worth building only once /settings offers the choice; taken out of the bundle of TA-0412 on 2026-12-30 for that and for its size, four product files; built there and driven in WebAssembly and on the circuit: the profile's header says whether the viewer is left out, by the same question as the post's gate asks, and the comment section takes a line that stands in place of the box and of Reply, while likes and a member's edit of their own comment stay and what was typed is given back once a refusal shows the change; that line needs a container of its own, as the owner's notice on the same page has
+- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Core/Profiles/ProfileHeaderDto.cs, TheCanalaveLibrary.Server/Profiles/ServerUserProfileReadService.cs
 - added: 2026-12-28
 
 ### TA-0567 · bug · A moderator can warn, suspend or ban their own account from a report about them

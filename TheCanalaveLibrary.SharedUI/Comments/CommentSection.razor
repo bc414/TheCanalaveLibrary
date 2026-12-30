@@ -178,7 +178,7 @@ else
     /// <summary>
     /// True when the viewer authored the story these chapter comments sit on (chapter context
     /// only — the hosting page computes it; WU-RecLifecycle author content control). Forwarded to
-    /// CommentItem to unlock Delete on other users' comments. Always false for the blog-post,
+    /// CommentItem to unlock Delete on other users' comments and to open spoilers unasked. Always false for the blog-post,
     /// group, and profile contexts. The server enforces the same rule authoritatively.
     /// </summary>
     [Parameter] public bool ViewerIsStoryAuthor { get; set; }
