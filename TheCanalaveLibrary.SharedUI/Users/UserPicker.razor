@@ -5,13 +5,13 @@
    StoryTitlePicker performed for stories. Backed by IUserProfileReadService.SearchUsersByNameAsync
    (ILike substring, deliberately ignores ProfileVisibility — see that method's doc). Powers the
    Story Acknowledgments create form (MyAcknowledgmentsPage), and replaces the free-text "type it
-   exactly right" username inputs in ComposeConversationModal (Messaging) and ModSpotlightPage
-   (Spotlight grant), both of which previously borrowed IMessagingReadService.FindUserByUsernameAsync
-   as a stopgap — see that method's doc for the retired rationale. Pick-fires-a-callback contract,
+   exactly right" username input in ModSpotlightPage (Spotlight grant). Pick-fires-a-callback contract,
    same as StoryTitlePicker: no persistent selected-chip list, each consumer owns what happens after
-   a pick. *@
+   a pick. ComposeConversationModal (Messaging) also takes a name typed in full and not picked, from
+   TypedName, and MessagesPage looks it up. *@
 
-<CanalaveTypeahead TItem="UserCardDto"
+<CanalaveTypeahead @ref="_typeahead"
+                   TItem="UserCardDto"
                    SearchMethod="SearchMethod"
                    OnSelected="OnPickedAsync"
                    Placeholder="@Placeholder"
@@ -34,6 +34,11 @@
     [Parameter] public int? ExcludeUserId { get; set; }
 
     [Parameter, EditorRequired] public EventCallback<UserCardDto> OnUserSelected { get; set; }
+
+    /// <summary>The name typed and not picked: for an owner that looks it up itself.</summary>
+    public string TypedName => _typeahead?.Term.Trim() ?? string.Empty;
+
+    private CanalaveTypeahead<UserCardDto>? _typeahead;
 
     private async Task<IEnumerable<UserCardDto>> SearchMethod(string term)
     {

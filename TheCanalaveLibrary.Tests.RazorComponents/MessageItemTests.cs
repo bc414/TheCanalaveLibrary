@@ -52,6 +52,15 @@ public class MessageItemTests : BunitContext
             "MessageItem must render the stored message HTML via RichTextView");
     }
 
+    [Fact]
+    public void MessageItem_SaysThatItsTimeIsUtc()
+    {
+        IRenderedComponent<MessageItem> cut = Render<MessageItem>(p => p
+            .Add(c => c.Message, OwnMessage()));
+
+        cut.Find("time").TextContent.Trim().Should().EndWith(" UTC", "it is printed as it is stored");
+    }
+
     // ── Report ────────────────────────────────────────────────────────────────────
 
     [Fact]

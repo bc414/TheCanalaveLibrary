@@ -86,6 +86,9 @@
     [Parameter] public int MinimumLength { get; set; } = 2;
     [Parameter] public int DebounceMilliseconds { get; set; } = 300;
 
+    /// <summary>What is typed and not picked, empty after a pick: for an owner that also takes a name typed in full.</summary>
+    public string Term => _term;
+
     private string _term = string.Empty;
     private bool _open;
     private bool _searching;

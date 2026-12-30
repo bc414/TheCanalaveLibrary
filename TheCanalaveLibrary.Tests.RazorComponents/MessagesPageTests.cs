@@ -404,6 +404,29 @@ public class MessagesPageTests : BunitContext
         cut.Find("#compose-subject").GetAttribute("value").Should().BeNullOrEmpty();
     }
 
+    // The dialog sent on a member picked from its list alone, so a name typed in full was refused as nobody (2026-12-29).
+    [Theory]
+    [InlineData(" Someone ", true, null)]
+    [InlineData("Someone", false, "User \"Someone\" not found.")]
+    [InlineData(" ", true, "A recipient is required.")]
+    public async Task ANewMessage_IsForTheNameTypedAndNotPicked(string typed, bool exists, string? refusal)
+    {
+        await using AnswerDesk desk = new() { NothingThere = !exists };
+        IRenderedComponent<DynamicComponent> cut = await OpenWithReplyAsync(desk, "<p>A message</p>");
+        Press("New")(cut);
+        cut.Find("[role=dialog] [aria-label='Type a username...']").Input(typed);
+
+        cut.Find("[role=dialog] [aria-label='Send']").Click();
+        await desk.SettleAsync();
+
+        desk.Calls.Where(c => c.StartsWith("FindUserByUsernameAsync(")).Should()
+            .Equal(string.IsNullOrWhiteSpace(typed) ? [] : ["FindUserByUsernameAsync(Someone)"]);
+        desk.Calls.Count(c => c.StartsWith("StartConversationAsync(")).Should().Be(refusal is null ? 1 : 0);
+        cut.FindAll("[role=dialog] [role=alert]").Select(a => a.TextContent.Trim()).Should().Equal(refusal is null ? [] : [refusal]);
+        if (refusal is not null)
+            cut.Find("[role=dialog] [aria-label='Type a username...']").GetAttribute("value").Should().Be(typed, "it is still to be put right");
+    }
+
     [Fact]
     public async Task ABoxTheBrowserDoesNotHandOver_KeepsTheConversationOpen()
     {

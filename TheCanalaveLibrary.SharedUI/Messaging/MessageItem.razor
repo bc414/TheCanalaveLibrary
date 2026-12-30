@@ -25,7 +25,7 @@
 
         <div class="flex items-center gap-2 text-xs text-(--color-text-muted)">
             <time datetime="@Message.DateSent.ToString("O")">
-                @Message.DateSent.ToString("MMM d, yyyy h:mm tt")
+                @Message.DateSent.ToString("MMM d, yyyy h:mm tt") UTC
             </time>
             @* Report — the other party's messages only, host-wired *@
             @if (!Message.IsOwnMessage && OnReport.HasDelegate)

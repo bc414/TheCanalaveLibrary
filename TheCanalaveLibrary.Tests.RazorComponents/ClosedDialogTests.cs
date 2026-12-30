@@ -380,6 +380,7 @@ public class ClosedDialogTests
         await desk.SettleAsync();
         Press("New")(cut);
         desk.HoldNext("StartConversationAsync", new SessionExpiredException());
+        cut.Find("[role=dialog] [aria-label='Type a username...']").Input("Someone");
         AngleSharp.Dom.IElement cancel = cut.Find("[role=dialog] button[aria-label=Cancel]"); // as the browser still has it, not disabled
         Press("Send")(cut);
 

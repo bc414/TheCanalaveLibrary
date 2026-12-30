@@ -53,7 +53,7 @@
                     }
                     else
                     {
-                        <UserPicker OnUserSelected="user => _pickedRecipient = user" Placeholder="Type a username..." />
+                        <UserPicker @ref="_picker" OnUserSelected="user => _pickedRecipient = user" Placeholder="Type a username..." />
                     }
                 </div>
 
@@ -107,6 +107,7 @@
 
     private string Subject { get; set; } = string.Empty;
     private UserCardDto? _pickedRecipient;
+    private UserPicker? _picker;
     private MessageComposer? _composer;
 
     // Ignored from the press of Send until its answer: whom the message is for is read once the browser has given its text.
@@ -117,7 +118,7 @@
 
     private async Task HandleSendAsync(string html)
     {
-        string resolvedUsername = RecipientPreset?.Username ?? _pickedRecipient?.Username ?? string.Empty;
+        string resolvedUsername = RecipientPreset?.Username ?? _pickedRecipient?.Username ?? _picker?.TypedName ?? string.Empty;
         await OnSubmit.InvokeAsync((resolvedUsername, Subject, html));
     }
 

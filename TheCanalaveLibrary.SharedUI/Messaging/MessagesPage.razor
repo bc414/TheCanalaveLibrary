@@ -646,6 +646,12 @@ else
 
         try
         {
+            if (args.RecipientUsername.Length == 0)
+            {
+                _composeError = "A recipient is required.";
+                return;
+            }
+
             // Resolve recipient by username if not already preset.
             MessagingParticipantDto? recipient = _composePreset;
             if (recipient is null

@@ -783,12 +783,6 @@ next id: TA-0579
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor
 - added: 2026-12-24
 
-### TA-0391 · bug · A message's time is the server's, with nothing to say so
-- do: the time under a private message is the reader's own local time, or says that it is UTC, as a poll's dates and a suspension's end do
-- why: it is printed as it is stored; seen by the newcomer, the reader and the visitor on a phone of the use pass of 2026-12-24, for whom a message sent at 12:02 PM in New York read 5:02 PM to both people
-- code: TheCanalaveLibrary.SharedUI/Messaging/MessageItem.razor
-- added: 2026-12-24
-
 ### TA-0392 · polish · Too many tries to sign in answer with a bare line of text
 - do: a form of the account pages refused for too many tries answers with a page of the site that says so and how long to wait, with its header and a way back to the form
 - why: the refusal is written as plain text whatever was asked for, so the person who mistyped a password a few times gets a white page with no link and no title; seen twice by the newcomer of the use pass of 2026-12-24, at about the ninth sign-in within a minute
@@ -901,12 +895,6 @@ next id: TA-0579
 - do: the dialog says where a vouch shows: on the profile of the member who gives it
 - why: `Your vouch will appear on their profile` is the opposite of what the spec decided and the site does, since vouches received, shown on a profile, would become a mark of status; seen by the reader and the visitor on a phone of the use pass of 2026-12-24, who looked for it there in vain
 - code: TheCanalaveLibrary.SharedUI/Following/VouchButton.razor
-- added: 2026-12-24
-
-### TA-0413 · bug · A message to a name typed in full, but not picked from the list, is refused as to nobody
-- do: a new message whose `To` box holds a member's name goes to that member, picked from the list or not; a name nobody has is refused by that name, and an empty box with the word that a recipient is missing
-- why: the dialog sends the picked member alone, so all three answer `User "" not found.` with the name still in the box; seen by the reader in both render modes and by the visitor on a phone of the use pass of 2026-12-24
-- code: TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Users/UserPicker.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
 - added: 2026-12-24
 
 ### TA-0415 · bug · A claim on a report that another moderator has, and a story already in the group, are answered as if they went through
