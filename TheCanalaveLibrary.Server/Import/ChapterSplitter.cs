@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
@@ -76,7 +77,7 @@ public static partial class ChapterSplitter
             }
             else
             {
-                current.Append(node is IElement el ? el.OuterHtml : node.TextContent);
+                current.Append(node is IElement el ? el.OuterHtml : WebUtility.HtmlEncode(node.TextContent));
             }
         }
         CloseSegment();

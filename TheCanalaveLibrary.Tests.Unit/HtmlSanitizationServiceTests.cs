@@ -121,6 +121,7 @@ public class HtmlSanitizationServiceTests
     [InlineData("<dl><dt>a</dt><dd>b</dd></dl><center>c</center><address>d</address>", "<p>a</p><p>b</p><p>c</p><p>d</p>")]
     [InlineData("<form><fieldset><legend>a</legend><details><summary>b</summary><figure><img src=\"x\"><figcaption>c</figcaption></figure></details></fieldset></form>",
         "<p>a</p><p>b</p><p>c</p>")]
+    [InlineData("<div><font><p>a</p></font><span><font><center>b</center></font></span></div>", "<p>a</p><p>b</p>")]
     public void Sanitize_ABlock_IsKeptAsParagraphs(string html, string expected)
     {
         _sut.Sanitize(html).Should().Be(expected);

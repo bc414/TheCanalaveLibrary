@@ -184,6 +184,18 @@ public class ContentImportTests
         segments[2].Title.Should().Be("Two");
     }
 
+    /// <summary>As in a file whose lines are broken by <c>br</c> alone, with a centred line between them.</summary>
+    [Fact]
+    public async Task ParseDocument_WordsInAngleBrackets_StayWhereTheyStandInNoParagraph()
+    {
+        const string html = "<h2>One</h2><div>She said &lt;Can you hear me?&gt;<br>&amp;lt;<center>* * *</center>&lt;b&gt;Later</div><h2>Two</h2><p>b</p>";
+
+        ImportParseResult result = await Service()
+            .ParseDocumentAsync(new MemoryStream(Encoding.UTF8.GetBytes(html)), "story.html", ImportFormat.Html);
+
+        result.Drafts[0].Html.Should().Be("She said &lt;Can you hear me?&gt;<br>&amp;lt;<p>* * *</p>&lt;b&gt;Later");
+    }
+
     [Fact]
     public void Splitter_ChapterTextPattern_MatchesShortChapterLines_NotProse()
     {
@@ -255,16 +267,40 @@ public class ContentImportTests
         result.Warnings.Should().Contain(w => w.Kind == ImportWarningKind.UnsupportedFormatting);
     }
 
+    [Theory]
+    [InlineData("<div><font size=\"5\"><center>a</center></font></div>", "<p>a</p>")]
+    [InlineData("<div>\n<font><h1>a</h1> <b><center>b</center></b></font></div>", "\n<h2>a</h2> <strong><p>b</p></strong>")]
+    [InlineData("<h1><center>a</center></h1>", "<h2>a</h2>")]
+    [InlineData("<h4>\n<font><center><b>a</b></center></font>\n</h4>", "<h3>\n<strong>a</strong>\n</h3>")]
+    [InlineData("<h1>a<div>b</div></h1>", "<h2>a<p>b</p></h2>")]
+    public void Normalizer_AParagraph_HoldsNoOther_AndIsNoWholeHeading(string html, string expected)
+    {
+        ImportHtmlNormalizer.Normalize(html).Html.Should().Be(expected);
+    }
+
+    /// <summary>A block with words beside it inside a font: without the paragraph around them the words of two lines would run together.</summary>
+    [Theory]
+    [InlineData("<div>a<font><hr></font>b</div>", "<p>a</p>b<p></p>")]
+    [InlineData("<div><font>a<center>b</center>c</font></div><div>d</div>", "<p>a</p><p>b</p>c<p></p><p>d</p>")]
+    public async Task ParseSingle_WordsBesideABlock_StayOnALineOfTheirOwn(string html, string expected)
+    {
+        ImportedChapterDraft draft = await Service()
+            .ParseSingleAsync(new MemoryStream(Encoding.UTF8.GetBytes(html)), "story.html", ImportFormat.Html);
+
+        draft.Html.Should().Be(expected);
+    }
+
     [Fact]
     public void Normalizer_DropsImagesWithWarning_AndScriptsSilently()
     {
         ImportHtmlNormalizer.Result result = ImportHtmlNormalizer.Normalize(
             "<p>Before</p><img src=\"data:image/png;base64,xx\"><script>alert(1)</script>" +
+            "<center><a href=\"https://example.com/\"><img src=\"x\"></a></center><table><caption><img src=\"x\"></caption></table>" +
             "<svg><style>.st0{fill:none}</style><title>Layer 1</title></svg><video>Your browser cannot play this</video><p>After</p>");
 
         result.Html.Should().Be("<p>Before</p><p>After</p>");
         result.Warnings.Should().ContainSingle(w => w.Kind == ImportWarningKind.ImagesDropped)
-            .Which.Message.Should().Contain("1 image");
+            .Which.Message.Should().Contain("3 images");
     }
 
     [Fact]

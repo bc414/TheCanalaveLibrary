@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0625
+next id: TA-0627
 
 ## Entries
 
@@ -1501,12 +1501,6 @@ next id: TA-0625
 - code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.Server/Import/EpubImportReader.cs
 - added: 2026-12-30
 
-### TA-0622 · bug · Words in angle brackets are gone from an imported file that is split into chapters, where they stand in no paragraph
-- do: where an imported file is split into chapters, text that stands in no paragraph, as in a file whose lines are broken by `<br>` alone, keeps the words it has in angle brackets, as text in a paragraph does and as the same file does unsplit
-- why: `ChapterSplitter.Split` puts such text back without encoding it, so the sanitizer reads `<Can you hear me?>` as a tag and takes it out, without a word to the author; found by TA-0612's finisher on 2026-12-30 in a throwaway program, where `Loose &lt;Name&gt; words` came out of a split as `Loose  words` and `&lt;b&gt;left&lt;/b&gt;` as a bold `left`; not driven on the running app; older than that item
-- code: TheCanalaveLibrary.Server/Import/ChapterSplitter.cs, TheCanalaveLibrary.Tests.Unit/ContentImportTests.cs
-- added: 2026-12-30
-
 ### TA-0623 · bug · A rich text made of a hundred thousand small elements keeps the server busy for many seconds
 - do: a save's time grows with the length of its text alone, however many elements stand beside each other in it, or a text with far more of them than a story has is refused with a message before that work is done
 - why: AngleSharp goes through all the elements beside the one that is moved, so the time grows with the square of their number; on the running app a comment of 90,000 `<h1>x</h1>`, 879 KB, took 13.0 s to answer on 2026-12-30, seen by TA-0612's correctness reviewer, and a chapter may be 30 MB; a plain text has the same growth, 1.3 s for 60,000 paragraphs in a throwaway program of its finisher, where TA-0612, which moves what it does not allow where it used to be thrown away, brought 60,000 headings of the first level from 0.3 s to between 5 and 17 s and 60,000 `<span>` in one paragraph from 2.8 s to between 11 and 18 s; it has no small correction, as each way AngleSharp has of replacing an element costs about the same; texts of an ordinary shape are as fast as before, 2000 paragraphs of 20 coloured words each in half a second; only someone who writes such a text by hand causes it, but the server is everyone's
@@ -1517,4 +1511,16 @@ next id: TA-0625
 - do: a page turn of the news, the groups, a profile's posts, a list of stories or the fanon names, whose page has no rows left since others were removed after the list was read, shows the last page there is by then, as a custom list's does; so do the comments and the notifications, which show no rows there
 - why: each of the five shows its words for an empty list, as `No announcements yet`, whenever a read brings no rows, whatever the total it brings with it, and draws the pager only beside rows, so there is no way back but a reload; the comments and the notifications ask for the total too, and so keep the pager over an empty page; by reading, by TA-0313's builder on 2026-12-30, older than that item
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor
+- added: 2026-12-30
+
+### TA-0625 · bug · An import runs two lines together where text stands in no paragraph
+- do: what a browser shows on a line of its own stays on one in an import: text beside a paragraph, a centred line, a heading or a list in the same `<div>`, or beside a drawn line (`<hr>`), is a paragraph of its own, with no empty paragraph added beside it, and a heading of several blocks holds its lines parted by a break in place of paragraphs
+- why: the normalizer leaves such text in no paragraph, so where two of them meet nothing is between them once the `<div>`, or the `<hr>` that the sanitizer takes out, is gone; on the running app on 2026-12-30 an HTML file with `<div>First line.<center>* * *</center>Third line.</div>Fourth line.<hr>Fifth line.<div>Sixth line.<p>Seventh line.</p></div>` came back as `Third line.Fourth line.Fifth line.Sixth line.` on one line; older than TA-0612 for the `<hr>` and for a `<p>` in the `<div>`, while that item brought it in for a centred line and a definition list, which used to run together with the words around them in one paragraph; the same item left an empty paragraph after `<div><font>a<center>* * *</center>b</font></div>`, which its mender kept there, since the words of the next line would otherwise join on; `<h1>Chapter 2<div>The end</div></h1>` is stored as a heading with a paragraph in it, which shows right and is no valid HTML
+- code: TheCanalaveLibrary.Server/Import/ImportHtmlNormalizer.cs, TheCanalaveLibrary.Tests.Unit/ContentImportTests.cs
+- added: 2026-12-30
+
+### TA-0626 · bug · A chapter imported under a heading of two lines has them run together in its title
+- do: a chapter's title taken from a heading has a space where the heading has a line break or a new block, as `Chapter 1 The start`, in a file split into chapters, in one imported as a single chapter and in an EPUB
+- why: all three take the heading's `TextContent`, which leaves a `<br>` out; on the running app on 2026-12-30 an HTML file with `<h1>Chapter 1<br>The start</h1>` was split into a chapter titled `Chapter 1The start`, and `<h1>Chapter 2<div>The end</div></h1>` into `Chapter 2The end`; the other two by reading; the author sees it in the import's review and can type it right; older than TA-0612, whose mender found it
+- code: TheCanalaveLibrary.Server/Import/ChapterSplitter.cs, TheCanalaveLibrary.Server/Import/ServerContentImportService.cs, TheCanalaveLibrary.Server/Import/EpubImportReader.cs
 - added: 2026-12-30

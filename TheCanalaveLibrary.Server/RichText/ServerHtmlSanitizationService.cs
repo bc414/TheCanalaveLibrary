@@ -122,7 +122,21 @@ public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
         return true;
     }
 
-    internal static bool HoldsBlock(IElement element) => element.Children.Any(child => BlockLevelTags.Contains(child.TagName));
+    /// <summary>
+    /// Whether <paramref name="element"/> holds a block, so that a paragraph around it would add empty ones: one that is
+    /// its child, or, deeper inside a font or a link, one around its first word and one around its last. A first or
+    /// last word outside those keeps the paragraph, without which it runs together with the line beside it.
+    /// </summary>
+    internal static bool HoldsBlock(IElement element)
+    {
+        if (element.Children.Any(child => BlockLevelTags.Contains(child.TagName)))
+            return true;
+
+        List<IText> words = element.Descendants<IText>().Where(text => !string.IsNullOrWhiteSpace(text.Data)).ToList();
+        bool IsInBlock(IText text) => text.Ancestors<IElement>().TakeWhile(ancestor => ancestor != element)
+            .Any(ancestor => BlockLevelTags.Contains(ancestor.TagName));
+        return words.Count > 0 && IsInBlock(words[0]) && IsInBlock(words[^1]);
+    }
 
     /// <summary>
     /// Moves one node at a time: AngleSharp goes through the whole document for each call that is given several, which

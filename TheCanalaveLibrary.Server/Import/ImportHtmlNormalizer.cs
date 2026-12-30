@@ -149,19 +149,22 @@ public static class ImportHtmlNormalizer
             return;
         }
 
-        // Container blocks (div/section/…): unwrap when they hold block children; otherwise the
-        // content is inline-only — wrap it in a paragraph so text doesn't float bare.
+        // Container blocks (div/section/…): unwrap when they hold a block or are all of a heading; otherwise
+        // the content is inline-only — wrap it in a paragraph so text doesn't float bare.
         if (ServerHtmlSanitizationService.BlockLevelTags.Contains(tag))
         {
-            if (ServerHtmlSanitizationService.HoldsBlock(element))
+            if (ServerHtmlSanitizationService.HoldsBlock(element) || IsWholeHeading(element))
             {
                 EmitChildren(sb, element, counters);
             }
-            else if (element.TextContent.Trim().Length > 0)
+            else
             {
-                sb.Append("<p>");
-                EmitChildren(sb, element, counters);
-                sb.Append("</p>");
+                var inner = new StringBuilder(); // read without text too: a picture in it is counted
+                EmitChildren(inner, element, counters);
+                if (element.TextContent.Trim().Length > 0)
+                {
+                    sb.Append("<p>").Append(inner).Append("</p>");
+                }
             }
             return;
         }
@@ -169,6 +172,13 @@ public static class ImportHtmlNormalizer
         // Unknown inline (span/font/…): unwrap, keep children.
         EmitChildren(sb, element, counters);
     }
+
+    /// <summary>
+    /// Whether <paramref name="block"/> holds all the words of the heading it is in. A block with words beside it in
+    /// the heading stays a paragraph, or the two lines would run together.
+    /// </summary>
+    private static bool IsWholeHeading(IElement block) =>
+        block.Closest("h1, h2, h3, h4, h5, h6") is { } heading && heading.TextContent.Trim() == block.TextContent.Trim();
 
     private static void EmitWrapped(StringBuilder sb, string tag, IElement element, Counters counters)
     {
