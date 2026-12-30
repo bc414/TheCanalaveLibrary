@@ -144,6 +144,7 @@ public sealed class TestAppFactory(string connectionString) : WebApplicationFact
                          typeof(SiteDailyStatWorker), typeof(SpotlightGoLiveWorker),
                          typeof(PollEditNotificationWorker), typeof(NotificationCleanupWorker),
                          typeof(UserStatRecalculationWorker), typeof(OutboundEmailWorker),
+                         typeof(CreateAnswerCleanupWorker),
                          // Mandatory: the shared host would otherwise sweep its upload folder 5 s
                          // after boot, while tests are writing to it (WU-BlobCleanup).
                          typeof(ImageOrphanSweepWorker),

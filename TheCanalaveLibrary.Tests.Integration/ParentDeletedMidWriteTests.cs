@@ -701,7 +701,7 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
         "user_story_interaction_filter_settings.user_id", "user_story_interactions.user_id", "vouches.vouching_user_id",
 
         // Best effort: the caller logs the failure and answers as if it had landed.
-        "user_badges.user_id",
+        "create_answers.user_id", "user_badges.user_id",
 
         // Inserted with its parent, or under a lock on it.
         "blog_post_comments.comment_id", "chapter_comments.comment_id", "group_comments.comment_id", "user_profile_comments.comment_id",

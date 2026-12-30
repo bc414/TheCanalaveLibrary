@@ -138,10 +138,11 @@ The corrected lists (`.claude/rules/features/account-deletion.md`):
   them, fanon links they made, external-identity reviews they performed as a moderator, and every
   report they filed, resolved or were answerable for (the moderation ledger).
 - **Destroyed by cascade:** the login itself (the row carries email and password hash; Identity
-  claims, external sign-in logins, roles and tokens cascade), profile, stats, notification and
+  claims, external sign-in logins, passkeys, roles and tokens cascade), profile, stats, notification and
   discovery-filter settings, story and chapter interactions (favorites, follows, read-later, reading
   progress), likes, recommendation-success credits, custom lists, saved tag selections, badges, group
-  memberships, content reveals, the notifications they received, their conversation-participant rows,
+  memberships, content reveals, the kept answers to their creates of the last day
+  (`CreateOnceMiddleware`), the notifications they received, their conversation-participant rows,
   the follows they made, the vouches they gave, co-author / beta-reader / acknowledgment credits,
   tag-adoption states and verified external identities. The favorites, the likes, the success credits and
   the follows they made stand in the counts of what stays, so the service deletes those itself, just

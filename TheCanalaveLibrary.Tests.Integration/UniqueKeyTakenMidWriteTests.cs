@@ -165,7 +165,7 @@ public class UniqueKeyTakenMidWriteTests(PostgresFixture postgres) : Integration
     private static readonly string[] NotDriven =
     [
         // The insert yields to the row already there (ON CONFLICT).
-        "blog_post_likes.blog_post_id+user_id", "comment_likes.comment_id+user_id", "custom_list_entries.list_id+story_id",
+        "blog_post_likes.blog_post_id+user_id", "comment_likes.comment_id+user_id", "create_answers.request_hash", "custom_list_entries.list_id+story_id",
         "followed_users.user_id+followed_user_id", "group_members.user_id+group_id", "recommendation_likes.user_id+recommendation_id",
         "recommendation_successes.user_id+recommendation_id", "series_entries.series_id+story_id", "site_daily_stats.stat_date",
         "site_settings.setting_key", "story_acknowledgments.story_id+acknowledged_user_id+acknowledgment_role_id",

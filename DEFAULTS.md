@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0095
+next id: DF-0096
 
 ## Entries
 
@@ -555,3 +555,9 @@ next id: DF-0095
 - why: on a computer left on, a page that nobody touches would keep its member signed in there for as long as its connection drops now and then, and the site cannot tell a load that a page makes by itself from a person's; the cost is that a page whose circuit is gone goes on showing what it showed, private content included, until somebody touches it, and that one who only looks at it has to move the mouse or press Retry
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Components/ReconnectModal.razor.js, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-28
+
+### DF-0095 · unseen · How long the text of a private message is kept a second time, beside the message
+- default: for a day and up to an hour more, in the answer kept so that the message sent again is not stored twice; it stays that long even where a moderator has deleted the message meanwhile, goes at once with the sender's account, and is given to nobody but the sender, for the same message sent again
+- why: the answer to a sent message is its whole text, and a repeat must be answered as the first was, after a restart too; deleting it with the message would have every present and later way to delete one remember the copy, and would let the deleted message in again by its own repeat; of everything else that is made the answer holds no private text
+- code: TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Server/Http/CreateAnswerCleanupWorker.cs, TheCanalaveLibrary.Core/Http/CreateAnswer.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- taken: 2026-12-29

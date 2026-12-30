@@ -276,6 +276,9 @@ public class ApplicationDbContext : IdentityDbContext<User, ApplicationRole, int
     //Site settings (cross-cutting: mod-editable runtime knobs)
     public DbSet<SiteSetting> SiteSettings { get; set; }
 
+    //What each create of the last day was answered with (CreateOnceMiddleware)
+    public DbSet<CreateAnswer> CreateAnswers { get; set; }
+
     #endregion
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

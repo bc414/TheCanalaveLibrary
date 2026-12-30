@@ -141,7 +141,7 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         "User.UserName", "User.NormalizedUserName", "User.Email", "User.NormalizedEmail", "User.PhoneNumber",
 
         // Made by the server, or by the framework from a sign-in provider's or its own values.
-        "SiteSetting.Value", "StoryDetail.Slug", "StoryListing.CoverArtRelativeUrl",
+        "CreateAnswer.RequestHash", "CreateAnswer.ContentType", "SiteSetting.Value", "StoryDetail.Slug", "StoryListing.CoverArtRelativeUrl",
         "User.ProfilePictureRelativeUrl", "User.VerificationCode", "UserBadge.BadgeKey",
         "IdentityUserLogin`1.LoginProvider", "IdentityUserLogin`1.ProviderKey",
         "IdentityUserToken`1.LoginProvider", "IdentityUserToken`1.Name",

@@ -128,9 +128,10 @@ only its own node's circuits of a sign-in, so an ended page on another node goes
 
 **Action, whenever N≥2 happens:** move both to the store the signal buffers move to (§3).
 
-## 10. The creates already answered — needs the shared store
+## 10. The creates already answered — no shared store needed
 
-`CreateOnceMiddleware` keeps in process memory the answer to each create of the last day, so that one sent again after
-its answer was lost is stored once. At N≥2 one that lands on another node is stored again, as after a restart at N=1.
+`CreateOnceMiddleware` keeps the answer to each create of the last day in the database, so one sent again to another
+node, or after a restart, is stored once. Which creates are still running each node knows for itself alone: at N≥2 one
+sent again to another node before the first was answered is stored again.
 
-**Action, whenever N≥2 happens:** keep the answers in the store the signal buffers move to (§3).
+**Action, whenever N≥2 happens:** have the affinity of §1 cover the requests to `/api` too.

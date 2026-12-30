@@ -1,7 +1,8 @@
 using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using Microsoft.Extensions.Caching.Memory;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
 using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.Server;
@@ -16,23 +17,26 @@ namespace TheCanalaveLibrary.Server;
 /// <para>Whose key it is, is the signed-in member's own: nobody is given another's answer. After UseAuthentication for
 /// that, and after UseAuthorization and the rate limiter, so that a member who may not send it is refused first.</para>
 ///
-/// <para>shortcut: kept in this process's memory, so a create whose answer was lost before the server was started again is
-/// stored again when it is sent again, to be kept in the database before the site is restarted while people use it.</para>
+/// <para>The answers are in the database, so that they outlive the server's restart. shortcut: an answer is kept only after
+/// its create has committed, so where the process ends in between, or the answer cannot be kept, the create sent again is
+/// stored again, until the create's own transaction keeps the answer.</para>
 /// </summary>
-public sealed class CreateOnceMiddleware(RequestDelegate next)
+public sealed class CreateOnceMiddleware(RequestDelegate next, ILogger<CreateOnceMiddleware> logger)
 {
-    // A cache of its own, for the limit, in bytes: a key can be put on any POST, so any member can have any answer kept. An
-    // answer that finds it full is not kept, and those unused for longest make room for the next.
-    private readonly MemoryCache _answers = new(new MemoryCacheOptions { SizeLimit = 64 * 1024 * 1024 });
-    private readonly ConcurrentDictionary<string, Task> _running = new();
+    private static readonly TimeSpan KeptFor = TimeSpan.FromDays(1);
 
-    private sealed record Answer(string Sent, int Status, string? ContentType, byte[] Body);
+    // A key can be put on any POST, so any member can have any answer kept, but only their newest, and none that is longer
+    // than a create's: the longest of those holds the message it sent, which a request brought.
+    public const int KeptPerMember = 100;
+    private const long LongestKept = 2 * RequestBodyLimits.Default;
+
+    private readonly ConcurrentDictionary<string, Task> _running = new();
 
     public async Task InvokeAsync(HttpContext http)
     {
         string[] keys = http.Request.Headers[UnansweredCreateException.KeyHeader].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries);
         if (keys.Length == 0 || !HttpMethods.IsPost(http.Request.Method)
-            || http.User.FindFirstValue(ClaimTypes.NameIdentifier) is not { } member)
+            || !int.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out int member))
         {
             await next(http);
             return;
@@ -53,14 +57,18 @@ public sealed class CreateOnceMiddleware(RequestDelegate next)
             await running.WaitAsync(http.RequestAborted);
         try
         {
-            (string key, Answer? same) = keys.Select(key => (key, _answers.Get<Answer>(NameOf(key)))).FirstOrDefault(k => k.Item2?.Sent == sent);
+            List<string> hashes = [.. keys.Select(key => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{NameOf(key)} {sent}"))))];
+            ApplicationDbContext db = http.RequestServices.GetRequiredService<ApplicationDbContext>();
+            DateTime oldest = DateTime.UtcNow - KeptFor;
+            CreateAnswer? same = await db.CreateAnswers.AsNoTracking()
+                .FirstOrDefaultAsync(a => hashes.Contains(a.RequestHash) && a.DateAnswered > oldest, http.RequestAborted);
             if (same is null)
             {
-                await RunAsync(http, own, sent);
+                await RunAsync(http, db, member, hashes[0]);
                 return;
             }
-            http.Response.Headers[UnansweredCreateException.KeyHeader] = key;
-            http.Response.StatusCode = same.Status;
+            http.Response.Headers[UnansweredCreateException.KeyHeader] = keys[hashes.IndexOf(same.RequestHash)];
+            http.Response.StatusCode = same.StatusCode;
             http.Response.ContentType = same.ContentType;
             // Kestrel refuses even an empty write to a 204.
             if (same.Body.Length > 0) await http.Response.Body.WriteAsync(same.Body, http.RequestAborted);
@@ -74,7 +82,7 @@ public sealed class CreateOnceMiddleware(RequestDelegate next)
         string NameOf(string key) => $"{member} {http.Request.Path} {key}";
     }
 
-    private async Task RunAsync(HttpContext http, string own, string sent)
+    private async Task RunAsync(HttpContext http, ApplicationDbContext db, int member, string hash)
     {
         Stream toBrowser = http.Response.Body;
         CancellationToken browserGone = http.RequestAborted;
@@ -92,16 +100,41 @@ public sealed class CreateOnceMiddleware(RequestDelegate next)
             http.RequestAborted = browserGone;
         }
 
-        if (http.Response.StatusCode is >= 200 and < 300)
-        {
-            _answers.Set(own, new Answer(sent, http.Response.StatusCode, http.Response.ContentType, body.ToArray()), new MemoryCacheEntryOptions
-            {
-                AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1),
-                // The key and the query are as long as the client made them, two bytes a character. The rest takes about 1000.
-                Size = body.Length + 2 * (own.Length + sent.Length) + 1000,
-            });
-        }
+        if (http.Response.StatusCode is >= 200 and < 300 && body.Length <= LongestKept)
+            await KeepAsync(db, member, hash, http.Response, body.ToArray());
         body.Position = 0;
         await body.CopyToAsync(toBrowser, browserGone);
+    }
+
+    private async Task KeepAsync(ApplicationDbContext db, int member, string hash, HttpResponse answer, byte[] body)
+    {
+        DateTime now = DateTime.UtcNow;
+        try
+        {
+            await WriteTransaction.RunAsync(db, async () =>
+            {
+                // One a day old that the sweep has not reached.
+                await db.CreateAnswers.Where(a => a.RequestHash == hash).ExecuteDeleteAsync();
+                await db.CreateAnswers.Where(a => a.UserId == member)
+                    .OrderByDescending(a => a.DateAnswered).Skip(KeptPerMember - 1).ExecuteDeleteAsync();
+                await db.Database.ExecuteSqlAsync($"""
+                    INSERT INTO create_answers (request_hash, user_id, date_answered, status_code, content_type, body)
+                    VALUES ({hash}, {member}, {now}, {answer.StatusCode}, {answer.ContentType}, {body})
+                    ON CONFLICT (request_hash) DO NOTHING
+                    """);
+            });
+        }
+        catch (Exception ex)
+        {
+            // The create is stored, so it is answered as accepted all the same.
+            logger.LogWarning(ex, "The answer to a create of user {UserId} was not kept; sent again, it is stored again", member);
+        }
+    }
+
+    /// <summary>Deletes the answers that are no longer given.</summary>
+    public static Task<int> DeleteExpiredAsync(ApplicationDbContext db, CancellationToken ct = default)
+    {
+        DateTime oldest = DateTime.UtcNow - KeptFor;
+        return db.CreateAnswers.Where(a => a.DateAnswered <= oldest).ExecuteDeleteAsync(ct);
     }
 }

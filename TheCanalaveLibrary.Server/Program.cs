@@ -681,6 +681,8 @@ builder.Services.AddScoped<INotificationProducer>(sp => sp.GetRequiredService<Se
 // TestAppFactory removes the worker (tests drive NotificationCleanupSweeper directly).
 builder.Services.AddScoped<NotificationCleanupSweeper>();
 builder.Services.AddHostedService<NotificationCleanupWorker>();
+// Kept create answers (CreateOnceMiddleware) — hourly prune of those a day old.
+builder.Services.AddHostedService<CreateAnswerCleanupWorker>();
 // Messaging (WU35) — L2 read/write services. Stateless permanently: SignalR push is
 // ruled out, not deferred (cross-cutting.md §"Stateless, permanently").
 // No Notification rows for PMs — messaging has its own LastReadTimestamp watermark bookkeeping.

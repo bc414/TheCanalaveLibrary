@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using TheCanalaveLibrary.Client;
 using TheCanalaveLibrary.Core;
@@ -45,6 +47,26 @@ public sealed class CreateOnceTests(PostgresFixture postgres) : IntegrationTestB
 
         (await ImportAsync(chapters, "One", "Two")).Should().Be(2);
         (await ChapterCountAsync()).Should().Be(4, "once an answer has come, the same one is meant anew");
+    }
+
+    // As at a deploy: what the first process held in its memory is gone.
+    [Fact]
+    public async Task ACreateSentAgain_OnceTheServerWasRestarted_IsStoredOnce_AndAnswersAsTheFirst()
+    {
+        Connection connection = new(Factory.Server.CreateHandler());
+        ClientCustomListWriteService lists = new(connection.NewClient());
+        int listId = await lists.CreateListAsync("A list", isPublic: false);
+        connection.LosesTheAnswer = true;
+        await FluentActions.Awaiting(() => lists.CloneListAsync(listId)).Should().ThrowAsync<UnansweredCreateException>();
+
+        using WebApplicationFactory<Program> restarted = Factory.WithWebHostBuilder(_ => { });
+        connection.LosesTheAnswer = false;
+        connection.Restarted = new(restarted.Server.CreateHandler());
+        FakeActiveUserContext author = restarted.Services.GetRequiredService<FakeActiveUserContext>();
+        (author.UserId, author.IsAuthenticated) = (_authorId, true);
+
+        int cloneId = await lists.CloneListAsync(listId);
+        (await CountAsync($"""SELECT custom_list_id AS "Value" FROM custom_lists WHERE custom_list_id <> {listId}""")).Should().Be(cloneId);
     }
 
     [Fact]
@@ -137,6 +159,69 @@ public sealed class CreateOnceTests(PostgresFixture postgres) : IntegrationTestB
         (await CountAsync($"""SELECT count(*)::int AS "Value" FROM custom_lists""")).Should().Be(2);
     }
 
+    // A key can be put on any POST, so what is kept has its bounds: in time, for each member, and in length.
+    [Fact]
+    public async Task AnAnswerADayOld_IsNotGivenAgain_AndGoesWithTheSweep()
+    {
+        HttpClient http = Factory.CreateClient();
+        await PostListAsync(http, "Mine");
+        await PostListAsync(http, "Another");
+        await ExecuteAsync("UPDATE create_answers SET date_answered = now() - interval '25 hours'; DELETE FROM custom_lists;");
+
+        await PostListAsync(http, "Mine");
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            (await CreateOnceMiddleware.DeleteExpiredAsync(scope.ServiceProvider.GetRequiredService<ApplicationDbContext>())).Should().Be(1);
+
+        (await CountAsync($"""SELECT count(*)::int AS "Value" FROM custom_lists""")).Should().Be(1);
+        (await CountAsync($"""SELECT count(*)::int AS "Value" FROM create_answers""")).Should().Be(1, "the new answer took the place of the old one");
+    }
+
+    [Fact]
+    public async Task OfOneMembersAnswers_TheNewestAreKept()
+    {
+        int otherId = await SeedUserAsync("other");
+        foreach ((int memberId, int answers) in new[] { (_authorId, CreateOnceMiddleware.KeptPerMember + 5), (otherId, 1) })
+            await ExecuteAsync($"""
+                INSERT INTO create_answers (request_hash, user_id, date_answered, status_code, body)
+                SELECT '{memberId} ' || n, {memberId}, now() - n * interval '1 minute', 204, '' FROM generate_series(1, {answers}) n
+                """);
+
+        await PostListAsync(Factory.CreateClient(), "Mine");
+
+        (await CountAsync($"""SELECT count(*)::int AS "Value" FROM create_answers WHERE user_id = {_authorId}""")).Should().Be(CreateOnceMiddleware.KeptPerMember);
+        (await CountAsync($"""SELECT count(*)::int AS "Value" FROM create_answers WHERE request_hash = {$"{_authorId} {CreateOnceMiddleware.KeptPerMember}"}"""))
+            .Should().Be(0, "the oldest went");
+        (await CountAsync($"""SELECT count(*)::int AS "Value" FROM create_answers WHERE user_id = {otherId}""")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AnAnswerLongerThanACreates_IsGiven_AndNotKept()
+    {
+        int conversationId;
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            conversationId = await scope.ServiceProvider.GetRequiredService<IMessagingWriteService>()
+                .StartConversationAsync(new(await SeedUserAsync("other"), "Hello", "<p>Hello</p>"));
+        // One byte each in the request, and five in the answer, which the site's own requests have already.
+        using StringContent text = new($"\"<p>{new string('&', 500_000)}</p>\"", null, "application/json");
+
+        HttpResponseMessage sent = await SendAsync(Factory.CreateClient(), HttpMethod.Post, $"/api/messaging/conversations/{conversationId}/messages", text);
+
+        (await sent.Content.ReadFromJsonAsync<MessageDto>())!.MessageText.Length.Should().BeGreaterThan(2_500_000);
+        (await CountAsync($"""SELECT count(*)::int AS "Value" FROM create_answers""")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ACreateWhoseAnswerCannotBeKept_IsAnsweredAllTheSame()
+    {
+        HttpClient http = Factory.CreateClient();
+        foreach (int memberId in new[] { _authorId, int.MaxValue }) // the second has no account to keep it for
+        {
+            SetActiveUser(memberId);
+            (await SendAsync(http, HttpMethod.Post, "/api/notifications/mark-all-read?newestId=0")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            (await CountAsync($"""SELECT count(*)::int AS "Value" FROM create_answers WHERE user_id = {memberId}""")).Should().Be(memberId == _authorId ? 1 : 0);
+        }
+    }
+
     [Fact]
     public async Task AReadWithAKey_IsNotAnsweredAsAnEarlierOne()
     {
@@ -154,9 +239,9 @@ public sealed class CreateOnceTests(PostgresFixture postgres) : IntegrationTestB
 
     private readonly string _key = Guid.NewGuid().ToString("N");
 
-    private Task<HttpResponseMessage> SendAsync(HttpClient http, HttpMethod method, string url)
+    private Task<HttpResponseMessage> SendAsync(HttpClient http, HttpMethod method, string url, HttpContent? content = null)
     {
-        HttpRequestMessage request = new(method, url);
+        HttpRequestMessage request = new(method, url) { Content = content };
         request.Headers.Add(UnansweredCreateException.KeyHeader, _key);
         return http.SendAsync(request);
     }
@@ -173,6 +258,9 @@ public sealed class CreateOnceTests(PostgresFixture postgres) : IntegrationTestB
         public bool LosesTheRequest { get; set; }
         public bool LosesTheAnswer { get; set; }
 
+        /// <summary>The server started anew, which every request goes to from then on.</summary>
+        public HttpMessageInvoker? Restarted { get; set; }
+
         public HttpClient NewClient(TimeSpan? limit = null) =>
             new ServerFaultHandler(this) { Limit = limit ?? TimeSpan.FromSeconds(100) }.NewClient(new Uri("http://localhost/"));
 
@@ -180,7 +268,8 @@ public sealed class CreateOnceTests(PostgresFixture postgres) : IntegrationTestB
         {
             if (LosesTheRequest) throw new HttpRequestException("Failed to fetch");
             // The test host ends a request given up on only once the server has ended it. A browser does not wait.
-            HttpResponseMessage response = await base.SendAsync(request, cancellationToken).WaitAsync(cancellationToken);
+            HttpResponseMessage response = await (Restarted?.SendAsync(request, cancellationToken) ?? base.SendAsync(request, cancellationToken))
+                .WaitAsync(cancellationToken);
             return LosesTheAnswer ? throw new HttpRequestException("Failed to fetch") : response;
         }
     }

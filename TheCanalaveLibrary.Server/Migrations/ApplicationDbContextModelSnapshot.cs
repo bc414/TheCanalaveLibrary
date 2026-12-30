@@ -930,6 +930,44 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.ToTable("conversation_participants", (string)null);
                 });
 
+            modelBuilder.Entity("TheCanalaveLibrary.Core.CreateAnswer", b =>
+                {
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
+                    b.Property<byte[]>("Body")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("body");
+
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("DateAnswered")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("date_answered");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_code");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("RequestHash")
+                        .HasName("pk_create_answers");
+
+                    b.HasIndex("UserId", "DateAnswered")
+                        .HasDatabaseName("ix_create_answers_user_id_date_answered");
+
+                    b.ToTable("create_answers", (string)null);
+                });
+
             modelBuilder.Entity("TheCanalaveLibrary.Core.CustomList", b =>
                 {
                     b.Property<int>("CustomListId")
@@ -5320,6 +5358,16 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.Navigation("Conversation");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TheCanalaveLibrary.Core.CreateAnswer", b =>
+                {
+                    b.HasOne("TheCanalaveLibrary.Core.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_create_answers_asp_net_users_user_id");
                 });
 
             modelBuilder.Entity("TheCanalaveLibrary.Core.CustomList", b =>
