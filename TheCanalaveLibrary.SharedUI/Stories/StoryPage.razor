@@ -69,6 +69,7 @@ else
         }
         else
         {
+            int storyId = Story.StoryId; // on a circuit, a press or a mark's answer can come once another story is open
             @* ── Title + the author's Edit link, or Report for any other signed-in viewer ── *@
             <div class="flex items-start justify-between gap-4">
                 <h1 class="min-w-0 text-3xl font-bold text-(--color-text) leading-snug">@Story.StoryTitle</h1>
@@ -81,7 +82,7 @@ else
                 {
                     <button type="button"
                             class="shrink-0 text-sm text-(--color-text-muted) hover:text-danger hover:underline"
-                            @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.Story, Story.StoryId)">
+                            @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.Story, storyId)">
                         Report story
                     </button>
                 }
@@ -123,7 +124,6 @@ else
                    Auth-gated: anonymous viewers get no buttons (the write service would throw). *@
                 @if (_currentUserId is not null)
                 {
-                    int storyId = Story.StoryId; // a mark still on its way when the page moves on is refused for this one
                     <UserStoryInteractionPanel StoryId="@Story.StoryId"
                                                State="@_usiState"
                                                Context="UserStoryInteractionDisplayContext.Detail"

@@ -233,6 +233,7 @@ public class LatePressTests
     [Theory]
     [InlineData(typeof(BlogPostPage), "Report post", ReportedEntityType.BlogPost)]
     [InlineData(typeof(ProfilePage), "Report user", ReportedEntityType.User)]
+    [InlineData(typeof(StoryPage), "Report story", ReportedEntityType.Story)]
     [InlineData(typeof(ChapterReadingPage), "Report story", ReportedEntityType.Story)]
     public async Task AReport_OnceThePageHasMovedOn_IsAboutWhatItsButtonWasFor(Type page, string button, ReportedEntityType type)
     {
@@ -240,11 +241,13 @@ public class LatePressTests
         Route route(int id)
         {
             if (page == typeof(BlogPostPage)) desk.Answers["GetByIdAsync"] = APost(id);
+            if (page == typeof(StoryPage)) desk.Answers["GetStoryByIdAsync"] = new StoryDetailsDTO { StoryId = id, AuthorId = 9 };
             if (page == typeof(ChapterReadingPage))
                 desk.Answers["GetChapterForReadingAsync"] = new ChapterReadingDto(id * 10, id, 1, "Title", "<p>Text</p>", null, null, 1, Rating.E, 9, "Author",
                     0, null, new(2026, 1, 1), true, null, null, Rating.E);
             return page == typeof(BlogPostPage) ? new() { ["BlogPostId"] = id }
                 : page == typeof(ProfilePage) ? new() { ["UserId"] = id, ["Tab"] = "lists" }
+                : page == typeof(StoryPage) ? new() { ["StoryId"] = id }
                 : new() { ["StoryId"] = id, ["ChapterNumber"] = 1, ["VersionOrder"] = null };
         }
         IRenderedComponent<DynamicComponent> cut = await OpenAsync(desk, page, route(Left));
@@ -477,6 +480,59 @@ public class LatePressTests
         cut.FindAll("input[aria-label^='Rename ']").Should().ContainSingle();
     }
 
+    /// <param name="One">Opens the panel whose Cancel is pressed.</param>
+    /// <param name="Next">Opens the one that is open by then.</param>
+    public sealed record Panel(Type Component, Route Parameters, Act One, Act Next, params Act[] Before)
+    {
+        public string Cancel { get; init; } = "Cancel";
+        public override string ToString() => Component.Name;
+    }
+
+    public static TheoryData<Panel> Panels()
+    {
+        Act revise(int nth) => RaiseNth<RecommendationCard>(nth, c => c.OnRequestRevision.InvokeAsync(c.Rec));
+        Func<Task> suspend = null!; // its button gives way to the first panel
+        return
+        [
+            new(typeof(ModSubmissionsPage), [], Press("Reject"), PressNth("Reject", 1)),
+            new(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs, revise(0), revise(1),
+                AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved)),
+            new(typeof(ModUsersPage), new() { ["UserId"] = Shown }, Press("Warn"), Press("Suspend")),
+            new(typeof(ModReportsPage), [], cut => { suspend = Button(cut, "Suspend user").AsDrawn(); Press("Warn user")(cut); }, _ => suspend(), Press("Act")),
+            new(typeof(SavedTagSelectionLoadFlyout), [], cut => OfSelection("Rename / edit note")(cut, 0), cut => OfSelection("Rename / edit note")(cut, 1),
+                Press("Load saved")),
+            new(typeof(DeepDiveTab), new() { ["RootUser"] = new UserCardDto(Shown, "Root", null, null, []), ["CurrentUserId"] = AnswerDesk.Viewer }, Node(0), Node(1))
+                { Cancel = "✕" },
+        ];
+    }
+
+    [Theory]
+    [MemberData(nameof(Panels), DisableDiscoveryEnumeration = true)]
+    public async Task ACancel_PressedAsAnotherPanelOpens_LeavesThatOneOpen(Panel panel)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenAsync(desk, panel.Component, panel.Parameters, [.. panel.Before, panel.One]);
+        string one = AnswerDesk.Shows(cut);
+        Func<Task> press = Button(cut, panel.Cancel).AsDrawn();
+        panel.Next(cut);
+        await desk.SettleAsync();
+        string next = typed();
+        next.Should().NotBe(one);
+
+        await PressAsync(desk, press);
+
+        typed().Should().Be(next);
+
+        // A row's own panel, closed by another's Cancel, goes from the page only once it is drawn again.
+        string typed()
+        {
+            foreach (IElement box in cut.FindAll("textarea"))
+                if (box.HasAttribute("blazor:oninput")) box.Input(Typed);
+                else box.Change(Typed);
+            return AnswerDesk.Shows(cut);
+        }
+    }
+
     [Theory]
     [InlineData(typeof(GroupFolderManagementPage), "GroupId", "[aria-label^='Rename ']", "RenameFolderAsync")]
     [InlineData(typeof(CustomListPage), "ListId", "[aria-label='List name']", "RenameListAsync")]
@@ -547,8 +603,19 @@ public class LatePressTests
             new(typeof(StoryArcManagerPanel), story, nth("Delete"), "Delete", "DeleteArcAsync"),
             new(typeof(MyListsPage), [], nth("Delete"), "Delete", "DeleteListAsync"),
             new(typeof(TagDirectoryPage), [], raise<TagDirectorySection>(s => s.OnDeleteTag.InvokeAsync(s.Group.Nodes[0].Tag)), "Delete", "DeleteTagAsync"),
+            new(typeof(SavedTagSelectionLoadFlyout), [], OfSelection("Delete"), "Delete", "DeleteAsync") { Before = Press("Load saved") },
+            new(typeof(SavedTagSelectionLoadFlyout), [], OfSelection(Overwrite), "Overwrite", "UpdateAsync") { Before = Press("Load saved") },
         ];
     }
+
+    private const string Overwrite = "Overwrite tags with current";
+
+    // Presses the action in a saved tag selection's menu.
+    private static Action<IRenderedComponent<DynamicComponent>, int> OfSelection(string action) => (cut, i) =>
+    {
+        cut.FindAll("[aria-label='More actions']")[i].Click();
+        Press(action)(cut);
+    };
 
     [Theory]
     [MemberData(nameof(Questions), DisableDiscoveryEnumeration = true)]
@@ -557,12 +624,15 @@ public class LatePressTests
         await using AnswerDesk undisturbed = new();
         IRenderedComponent<DynamicComponent> direct = await OpenAsync(undisturbed, question.Component, question.Parameters);
         question.Before?.Invoke(direct);
+        await undisturbed.SettleAsync();
+        int dialogs = direct.FindAll("[role=dialog]").Count; // the saved tag selections stand in one of their own
         question.Ask(direct, 1);
         await AnswerAsync(undisturbed, direct);
 
         await using AnswerDesk desk = new();
         IRenderedComponent<DynamicComponent> cut = await OpenAsync(desk, question.Component, question.Parameters);
         question.Before?.Invoke(cut);
+        await desk.SettleAsync();
         question.Ask(cut, 0);
         Func<Task> press = AnswerButton(cut).AsDrawn();
         question.Ask(cut, 1);
@@ -572,7 +642,7 @@ public class LatePressTests
 
         await AnswerAsync(desk, cut);
         Sent(desk).Should().Equal(Sent(undisturbed), "the question left is about the second one");
-        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        cut.FindAll("[role=dialog]").Should().HaveCount(dialogs);
 
         IElement AnswerButton(IRenderedComponent<DynamicComponent> of) =>
             of.FindAll("[role=dialog] button").Single(b => b.TextContent.Trim() == question.Answer);
@@ -582,6 +652,68 @@ public class LatePressTests
             await at.SettleAsync();
         }
         string[] Sent(AnswerDesk at) => [.. at.Calls.Where(c => c.StartsWith($"{question.Write}("))];
+    }
+
+    [Theory]
+    [InlineData("read", "unread")]
+    [InlineData("unread", "read")]
+    public async Task AYesToMarkingAllChaptersOneWay_IsNoneToTheOther(string asked, string since)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenAsync(desk, typeof(ChapterList), Chapters, Press($"Mark all {asked}"));
+        Func<Task> press = Button(cut, $"Mark {asked}").AsDrawn();
+        Press($"Mark all {since}")(cut);
+
+        await PressAsync(desk, press);
+
+        desk.Calls.Should().NotContain(c => c.StartsWith("SetAllChaptersReadAsync("));
+        cut.Find("[role=dialog]").TextContent.Should().Contain($"Mark all {since}?", "it is still to be answered");
+    }
+
+    private static IRenderedComponent<ConfirmDialog> Asked(IRenderedComponent<DynamicComponent> cut) =>
+        cut.FindComponents<ConfirmDialog>().Single(d => d.Instance.IsOpen);
+
+    // Two presses in one menu before the browser has taken it away: a key that both had would take the page down, or hand
+    // the one's place to the other.
+    [Fact]
+    public async Task TheTwoQuestionsAboutOneSelection_AreNotTakenForEachOther()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenAsync(desk, typeof(SavedTagSelectionLoadFlyout), [], Press("Load saved"));
+        cut.Find("[aria-label='More actions']").Click();
+        Func<Task> overwrite = Button(cut, Overwrite).AsDrawn();
+        Press("Delete")(cut);
+        await PressAsync(desk, overwrite);
+
+        Press("Overwrite")(cut);
+        await desk.SettleAsync();
+
+        desk.Calls.Should().ContainSingle(c => c.StartsWith("UpdateAsync("));
+        desk.Calls.Should().NotContain(c => c.StartsWith("DeleteAsync("));
+        Asked(cut).Instance.Title.Should().StartWith("Delete", "it is still to be answered");
+    }
+
+    [Theory]
+    [InlineData("Delete", "DeleteAsync", 0)]
+    [InlineData("Delete", "DeleteAsync", 1)]
+    [InlineData(Overwrite, "UpdateAsync", 0)]
+    [InlineData(Overwrite, "UpdateAsync", 1)]
+    public async Task AYesAnsweredOnceItsFlyoutWasClosed_LeavesTheQuestionAskedSinceOpen(string action, string write, int about)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenAsync(desk, typeof(SavedTagSelectionLoadFlyout), [], Press("Load saved"));
+        OfSelection(action)(cut, 0);
+        desk.HoldNext(write);
+        Asked(cut).FindAll("button").Last().Click();
+        Press("Close")(cut);
+        Press("Load saved")(cut);
+        await desk.SettleAsync();
+        OfSelection(action)(cut, about);
+        string question = AnswerDesk.Shows(Asked(cut));
+
+        await desk.ReleaseAsync();
+
+        AnswerDesk.Shows(Asked(cut)).Should().Be(question);
     }
 
     // It is asked once the vouch has turned out to have a note, and a second one only once the first was closed.

@@ -32,7 +32,7 @@ public class SecondPressTests
     internal static readonly RecommendationDto Rec = new(8, 5, new(42, "Writer", null, null, []), "<p>Read this.</p>", 0, false, false, 0,
         new(2026, 1, 1), IsLikedByCurrentUser: false, IsOwnRecommendation: true);
 
-    private static Route Chapters => new()
+    internal static Route Chapters => new()
     {
         ["StoryId"] = 7,
         ["CanMarkRead"] = true,

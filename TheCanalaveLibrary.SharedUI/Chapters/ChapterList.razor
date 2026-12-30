@@ -100,7 +100,8 @@
     }
 
     @{ string mark = _confirmAll == true ? "read" : "unread"; }
-    <ConfirmDialog IsOpen="@(_confirmAll is not null)"
+    @* Keyed on what it asks, so that a yes to the question about read never answers the one about unread. *@
+    <ConfirmDialog @key="_confirmAll" IsOpen="@(_confirmAll is not null)"
                    IsOpenChanged="@(open => { if (!open) _confirmAll = null; })"
                    Title="@($"Mark all {mark}?")"
                    Message="@($"Every published chapter of this story will be marked {mark}, and how far you have read in each will be forgotten. This cannot be undone.")"

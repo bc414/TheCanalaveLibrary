@@ -905,7 +905,7 @@ public class LateAnswerTests
     };
 
     /// <summary>Clicks one of two users put on a manual tree's root.</summary>
-    private static Action<IRenderedComponent<DynamicComponent>> Node(int nth) => cut =>
+    internal static Action<IRenderedComponent<DynamicComponent>> Node(int nth) => cut =>
     {
         ManualTreeCanvas canvas = cut.FindComponent<ManualTreeCanvas>().Instance;
         if (canvas.Root.Children.Count == 0)

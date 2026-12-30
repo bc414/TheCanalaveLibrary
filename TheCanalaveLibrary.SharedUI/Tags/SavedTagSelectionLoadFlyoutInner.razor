@@ -119,7 +119,7 @@
                                                       class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-xs text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
                                                       @bind="_renameDescription" @bind:event="oninput" @bind:after="() => { _renameDescriptionTyped = true; _uses++; }"></textarea>
                                             <div class="flex justify-end gap-2">
-                                                <button type="button" class="rounded-md border border-(--color-border) px-2 py-1 text-xs transition-colors hover:bg-(--color-surface-hover)" @onclick="CancelRename">Cancel</button>
+                                                <button type="button" class="rounded-md border border-(--color-border) px-2 py-1 text-xs transition-colors hover:bg-(--color-surface-hover)" @onclick="() => { if (_renamingId == row.Id) CancelRename(); }">Cancel</button>
                                                 <button type="button" class="rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50" disabled="@_inFlight.Contains((RenameOperation, row.Id))" @onclick="() => SaveRenameAsync(row.Id)">Save</button>
                                             </div>
                                         </div>
@@ -139,16 +139,20 @@
     </Modal>
 </div>
 
-<ConfirmDialog IsOpen="@(_confirmDeleteId is not null)"
-               IsOpenChanged="@(open => { if (!open) _confirmDeleteId = null; })"
+@* Each keyed on what it asks about, so that a yes about one selection never answers the next one's question: one by the id
+   and one by the row, since both can be asked about the same selection, and by a key they shared one would take the other's
+   place. A yes answered once the flyout was closed closes no question asked since, one about the same selection included. *@
+@{ (int opening, int? deleting, SavedTagSelectionSummaryDto? overwriting) = (_openings, _confirmDeleteId, _pendingOverwrite); }
+<ConfirmDialog @key="_confirmDeleteId" IsOpen="@(_confirmDeleteId is not null)"
+               IsOpenChanged="@(open => { if (!open && (_openings, _confirmDeleteId) == (opening, deleting)) _confirmDeleteId = null; })"
                Title="Delete saved tag selection?"
                Message="@ConfirmDeleteMessage"
                ConfirmText="Delete"
                IsDestructive="true"
                OnConfirm="DeleteConfirmedAsync" />
 
-<ConfirmDialog IsOpen="@(_pendingOverwrite is not null)"
-               IsOpenChanged="@(open => { if (!open) _pendingOverwrite = null; })"
+<ConfirmDialog @key="_pendingOverwrite" IsOpen="@(_pendingOverwrite is not null)"
+               IsOpenChanged="@(open => { if (!open && (_openings, _pendingOverwrite) == (opening, overwriting)) _pendingOverwrite = null; })"
                Title="Overwrite tags?"
                Message="@($"The tags saved in \"{_pendingOverwrite?.Nickname}\" will be replaced by those picked now, and can't be brought back.")"
                ConfirmText="Overwrite"
@@ -172,6 +176,7 @@
     [Parameter] public EventCallback<SavedTagSelectionDetailDto> OnApply { get; set; }
 
     private bool _open;
+    private int _openings;
     private bool _loading;
     private string _nicknameFilter = string.Empty;
     private SavedTagSelectionSortEnum _sort = SavedTagSelectionSortEnum.DateCreatedDesc;
@@ -226,6 +231,7 @@
     {
         if (_open) { Close(); return; }
         _open = true;
+        _openings++;
         _uses++;
         ClearRefusal();
         await LoadAsync();

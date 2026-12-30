@@ -367,8 +367,9 @@ and the handler asks whether that is still shown before it touches the page's me
   late Save would go with what was typed in it.
 - A component that a loop draws and hands a callback: above, "When `@key` is required".
 
-`LatePressTests` of the unit tests finds a button that hands on nothing on a page with a parameter in its address; its
-header says what it passes over, and the component tests of that name hold the rest.
+`LatePressTests` of the unit tests finds a button that hands on nothing on a page with a parameter in its address, and a
+`ConfirmDialog` that has no `@key` and is not listed as asking about one thing alone; its header says what it passes over,
+and the component tests of that name hold the rest.
 
 ## Rich-Text Editor Shells — Separate Leaves, Not a Shared Abstraction
 

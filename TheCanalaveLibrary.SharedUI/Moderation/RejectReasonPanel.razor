@@ -55,8 +55,9 @@
 
     [Parameter, EditorRequired] public EventCallback OnConfirm { get; set; }
 
+    // On a circuit a press can come once Confirm was pressed, before `disabled` shows, or once another row's panel is open.
     private void Cancel()
     {
-        if (!Busy) State.Cancel(); // `disabled` reaches a circuit's browser a round trip after Confirm
+        if (!Busy && State.RejectingId == RowId) State.Cancel();
     }
 }

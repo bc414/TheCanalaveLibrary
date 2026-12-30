@@ -262,7 +262,7 @@
                                 ErrorMessage="@_actionError"
                                 ErrorIsSessionExpired="_actionErrorIsSessionExpired"
                                 OnConfirm="ConfirmAccountActionAsync"
-                                OnCancel="CancelAccountAction" />
+                                OnCancel="() => { if (_pendingAction == pending) CancelAccountAction(); }" />
         }
 
         @* ── Report history ───────────────────────────────────────────────────── *@

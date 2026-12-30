@@ -104,7 +104,7 @@
                             </button>
                             <button type="button"
                                     class="rounded-md border border-(--color-border) px-3 py-1.5 text-sm text-(--color-text-muted) transition-colors hover:text-(--color-text)"
-                                    @onclick="HandleRequestRevisionCancel">
+                                    @onclick="() => { if (_revisionRequestId == rec.RecommendationId) HandleRequestRevisionCancel(); }">
                                 Cancel
                             </button>
                         </div>

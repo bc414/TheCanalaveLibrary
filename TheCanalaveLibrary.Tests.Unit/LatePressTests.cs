@@ -9,10 +9,11 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// page held by then, carried the press out on what was opened since: a new series' name was stored on another series, and
 /// `Adopt on all` adopted another tag (2026-12-30), after an editor's text and the on/off buttons had been corrected for
 /// the same reason. The scan reads text: of each button that a page with a parameter in its address draws, it asks that the
-/// press names something the markup named while it drew the button. It sees neither what the handler then goes by, nor a
-/// panel that one page opens for one row after another, as a report's, nor a <c>ConfirmDialog</c>, which stands for the next
-/// thing it asks about unless it has a <c>@key</c>; the RazorComponents tier's <c>LatePressTests</c> holds those that have
-/// been wrong. Tier: Unit.
+/// press names something the markup named while it drew the button. A <c>ConfirmDialog</c> without a <c>@key</c> stands for
+/// the next thing it asks about, so that a yes about one saved tag selection deleted another (2026-12-30): each has a key or is
+/// listed. The scan sees neither what the handler then goes by, nor what a key names, nor a panel that one page opens for one
+/// row after another, as a report's; the RazorComponents tier's <c>LatePressTests</c> holds those that have been wrong. Tier:
+/// Unit.
 /// </summary>
 public class LatePressTests
 {
@@ -37,8 +38,25 @@ public class LatePressTests
         ["ModUsersPage.razor ConfirmAutoApproveChangeAsync"] = "a move closes its form, and with none open it does nothing",
         ["SearchPage.razor HandleLoadMoreAsync"] = "stores nothing: it reads more stories",
         ["StoryEditorPage.razor OpenDeleteDialog"] = "stores nothing: it opens a dialog, on a page made anew for another story",
-        ["StoryPage.razor () => _reportDialog.OpenAsync(ReportedEntityType.Story, Story.StoryId)"] = "a fault still to be corrected: the report is about the story open by then",
     };
+
+    // Each asks about the one thing that its page or component stands for, and has closed before that is another.
+    private static readonly string[] AskingAboutOneThing =
+    [
+        "BlogPostPage.razor Spoiler warning",
+        "CommentItem.razor Spoiler warning",
+        "CustomListPage.razor Delete list?",
+        "GroupPage.razor Leave as the only admin?",
+        "PollEditorForm.razor Remove options with votes?",
+        "PollView.razor Close poll?",
+        "PollView.razor Delete poll?",
+        "RecommendationSection.razor Delete recommendation",
+        "SeriesCreateEditPage.razor Delete series",
+        "StoryLifecyclePanel.razor Unpublish this story?",
+        "StoryPropertiesForm.razor Remove cover?",
+        "VouchButton.razor Remove vouch?",
+        "VouchButton.razor Vouch for this user",
+    ];
 
     [Fact]
     public void EveryButtonOfAPageThatStaysNamesWhatItWasDrawnForOrIsListed() =>
@@ -59,6 +77,23 @@ public class LatePressTests
         PressesNamingNothing($"@page \"/things/{{ThingId:int}}\"\n{markup}").Any().Should().Be(found);
         PressesNamingNothing($"@page \"/things\"\n{markup}").Should().BeEmpty("another address opens another page");
     }
+
+    [Fact]
+    public void EveryQuestionHasAKeyOrIsListed() =>
+        UncaughtRefusalTests.Sources("TheCanalaveLibrary.SharedUI", "*.razor")
+            .SelectMany(f => UnkeyedQuestions(f.Text).Select(title => $"{f.Name} {title}"))
+            .Should().BeEquivalentTo(AskingAboutOneThing, "a yes is for the thing it was asked about");
+
+    [Theory]
+    [InlineData("<ConfirmDialog IsOpen=\"@(_deleting is not null)\"\n    Title=\"Delete?\" />", true)]
+    [InlineData("<ConfirmDialog IsOpenChanged=\"v => _open = v\" Message=\"@($\"Delete \\\"{_deleting}\\\"?\")\" Title=\"Delete?\">", true)]
+    [InlineData("<ConfirmDialog @key=\"_deleting\" IsOpen=\"@(_deleting is not null)\" Title=\"Delete?\" />", false)]
+    public void TheScanSeesAQuestionWithoutAKey(string markup, bool found) =>
+        UnkeyedQuestions(markup).Should().Equal(found ? ["Delete?"] : []);
+
+    private static IEnumerable<string> UnkeyedQuestions(string source) =>
+        Regex.Matches(source, @"(?s)<ConfirmDialog\b(?:[^>""]|""[^""]*"")*>").Select(d => d.Value).Where(d => !d.Contains("@key="))
+            .Select(d => Regex.Match(d, @"\bTitle=""([^""]*)""").Groups[1].Value);
 
     private static IEnumerable<string> PressesNamingNothing(string source) =>
         !Regex.IsMatch(source, @"(?m)^@page ""[^""]*\{") ? []
