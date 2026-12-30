@@ -151,7 +151,21 @@ else
                     <a href="/story/@StoryId/chapter/@ChapterNumber/@Chapter.VersionOrder/edit" class="text-(--color-action-ink) hover:underline">Edit this chapter</a>
                 </div>
             }
+            else if (_currentUserId is not null)
+            {
+                @* The story as a whole: a chapter is nothing a report can be about. *@
+                <div class="mb-6 text-sm">
+                    <button type="button"
+                            class="text-(--color-text-muted) hover:text-danger hover:underline"
+                            @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.Story, Chapter.StoryId)">
+                        Report story
+                    </button>
+                </div>
+            }
         }
+
+        @* Outside what goes with the chapter: a report being typed stays, and one of a removed story is still taken. *@
+        <ReportDialog @ref="_reportDialog" OnGone="CheckChapterAsync" />
 
         @* Comments *@
         <section aria-label="Comments">
@@ -240,9 +254,11 @@ else
     private VisitMarks _marks = new();
     private bool _isLoading = true;
 
-    // A refusal in the comments found the chapter gone, or no longer the viewer's to see, while it was shown: the page says so
-    // in place. The comments stay for what is typed there.
+    // A refusal, in the comments or of a report, found the chapter gone, or no longer the viewer's to see, while it was shown:
+    // the page says so in place. The comments stay for what is typed there.
     private bool _gone;
+
+    private ReportDialog _reportDialog = default!;
 
     // Interstitial metadata when the parent story exists but the viewer hasn't consented
     // (WU-AccessGate; replaced the old _gatedByRating VersionOrder heuristic). Deterministic per
@@ -380,8 +396,8 @@ else
         _isLoading = false;
     }
 
-    // After a refusal in the comments, which can be about one comment alone. Looked for by its id: a deleted chapter's number
-    // is the next one's.
+    // After a refusal in the comments, which can be about one comment alone, or of a report. Looked for by its id: a deleted
+    // chapter's number is the next one's.
     private async Task CheckChapterAsync()
     {
         int load = _loads;

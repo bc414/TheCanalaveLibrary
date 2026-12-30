@@ -54,7 +54,7 @@ public class StoryPageTests : BunitContext
         // renders nothing (BothEmpty) — see RelatedStoriesSectionTests for its own coverage.
         Services.AddScoped<ICoOccurrenceReadService>(_ => new FakeCoOccurrenceReadService());
         Services.AddScoped<IDiscoveryDefaultsReadService>(_ => new FakeDiscoveryDefaultsReadService());
-        // RecommendationSection hosts its own ReportDialog.
+        // The page and its RecommendationSection each host a ReportDialog.
         Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
         // RichTextView and the view-ping registration use JS interop.
         JSInterop.Mode = JSRuntimeMode.Loose;
@@ -178,6 +178,21 @@ public class StoryPageTests : BunitContext
 
         cut.Find("a[href='/story/5/edit']").TextContent.Should().Contain("Edit",
             "author must see the Edit Story link");
+    }
+
+    // ── Report story (what the report names is in GoneSubjectTests) ───────────────
+
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(42, false)] // the author
+    [InlineData(null, false)] // the report endpoint requires auth
+    public void StoryPage_ReportStory_IsOfferedToASignedInReader_ButNotToTheAuthor(int? viewer, bool offered)
+    {
+        if (viewer is int id) _auth.SignInAs(id);
+
+        IRenderedComponent<StoryPage> cut = RenderPage(MakeStory(authorId: 42));
+
+        cut.FindAll("button").Any(b => b.TextContent.Trim() == "Report story").Should().Be(offered);
     }
 
     // ── Status + rating badges ────────────────────────────────────────────────────

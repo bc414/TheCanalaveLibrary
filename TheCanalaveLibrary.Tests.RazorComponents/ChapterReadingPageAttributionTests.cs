@@ -39,6 +39,7 @@ public class ChapterReadingPageAttributionTests : BunitContext
         Services.AddScoped<IUserStoryInteractionWriteService>(_ => _interactions);
         Services.AddScoped<IPublicUrlProvider>(_ => new PublicUrlProvider("https://test.local"));
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
+        Services.AddScoped<IReportSubmissionService>(_ => new FakeReportSubmissionService());
         ComponentFactories.AddStub<CommentSection>();
         JSInterop.Mode = JSRuntimeMode.Loose;
         _auth = this.AddAuthorization();
@@ -216,6 +217,20 @@ public class ChapterReadingPageAttributionTests : BunitContext
         IRenderedComponent<ChapterReadingPage> cut = RenderChapterOne("/story/1/1/0");
 
         cut.FindAll("a").Single(a => a.TextContent == "Edit this chapter").GetAttribute("href").Should().Be("/story/1/chapter/1/0/edit");
+    }
+
+    // Nor is this one; what the report names is in GoneSubjectTests. The report endpoint requires auth.
+    [Theory]
+    [InlineData(7, true)]
+    [InlineData(42, false)] // the author
+    [InlineData(null, false)]
+    public void ReportStory_IsOfferedToASignedInReader_ButNotToTheAuthor(int? viewer, bool offered)
+    {
+        if (viewer is int id) _auth.SignInAs(id);
+
+        IRenderedComponent<ChapterReadingPage> cut = RenderChapterOne("/story/1/1");
+
+        cut.FindAll("button").Any(b => b.TextContent.Trim() == "Report story").Should().Be(offered);
     }
 
     // ── Local fakes ──────────────────────────────────────────────────────────────

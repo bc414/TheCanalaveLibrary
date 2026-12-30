@@ -3,8 +3,9 @@
 @inject IReportSubmissionService ReportSubmission
 @inject ILogger<ReportDialog> Logger
 
-@* Report dialog (WU34). Cross-cutting leaf — one host per page, opened by StoryCard
-   (via StoryDeck), UserCard, CommentItem, BlogPostCard, BlogPostPage, RecommendationCard and
+@* Report dialog (WU34). Cross-cutting leaf — one host per page, and one in each section that loads for
+   itself (CommentSection, RecommendationSection), opened by StoryCard (via StoryDeck), StoryPage,
+   ChapterReadingPage, UserCard, CommentItem, BlogPostCard, BlogPostPage, RecommendationCard and
    MessageItem (every allow-set type has an entry point). Built on the shared
    Modal primitive (extracted WU-A11y, 2026-07-31 — see layer3.5-structure.md "Container
    Composite"). Reports are submitted without page navigation. Injects the narrow

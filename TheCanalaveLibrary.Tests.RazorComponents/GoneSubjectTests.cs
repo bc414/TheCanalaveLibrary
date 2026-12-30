@@ -28,6 +28,10 @@ public class GoneSubjectTests
         ConfigLocked: false, ViewerVotedOptionIds: [], ViewerVotedAnonymously: false, TotalVoterCount: 0,
         Options: [new PollOptionResultDto(70, "Sinnoh", 0, 0, []), new PollOptionResultDto(71, "Johto", 1, 0, [])]);
     private static readonly StoryDetailsDTO OthersStory = new() { StoryId = 7, StoryTitle = "Title 7", AuthorId = 5, AuthorName = "Other" };
+    private static readonly ChapterReadingDto OthersChapter = new(
+        ChapterId: 71, StoryId: 7, ChapterNumber: 1, Title: "One", ChapterText: "<p>Text.</p>", TopAuthorsNote: null, BottomAuthorsNote: null,
+        WordCount: 1, Rating: Rating.E, AuthorId: 5, AuthorName: "Other", VersionOrder: 1, VersionName: null, PublishDate: default,
+        IsPublished: true, PreviousChapterNumber: null, NextChapterNumber: null, StoryRating: Rating.E, StoryIsComplete: false);
 
     public enum Subject { Story, Post, Chapter, Group, Wall, Profile }
 
@@ -263,23 +267,67 @@ public class GoneSubjectTests
         VouchNotices(cut).Should().ContainSingle().Which.Should().Contain("The note of your vouch was not saved.").And.Contain(Typed);
     }
 
-    [Fact]
-    public async Task AReportBeingTyped_StaysOnceItsPostIsGone()
+    [Theory]
+    [InlineData(Subject.Post, "SetLikeAsync")]
+    [InlineData(Subject.Story, "SetAllChaptersReadAsync")]
+    [InlineData(Subject.Chapter, "SetLikeAsync")] // of a comment
+    public async Task AReportBeingTyped_StaysOnceItsSubjectIsGone(Subject subject, string write)
     {
         await using AnswerDesk desk = new();
-        desk.Answers[nameof(IBlogPostReadService.GetByIdAsync)] = OthersPost;
-        IRenderedComponent<DynamicComponent> cut = await OpenAsync(desk, Subject.Post, typed: "");
-        desk.HoldNext(nameof(IBlogPostWriteService.SetLikeAsync), new KeyNotFoundException());
-        Press("♡")(cut);
-        Press("Report post")(cut);
+        IRenderedComponent<DynamicComponent> cut = await OpenOthersAsync(desk, subject);
+        desk.HoldNext(write, new KeyNotFoundException());
+        (subject switch
+        {
+            Subject.Post => Press("♡"),
+            Subject.Story => Press("Mark all read"),
+            _ => Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, true))),
+        })(cut);
+        Press(subject == Subject.Post ? "Report post" : "Report story")(cut);
         await desk.SettleAsync();
         cut.Find("#report-notes").Change(Typed);
+        Goes(desk, subject, cut);
+        desk.Answers[nameof(ICommentReadService.GetChapterCommentsAsync)] = new CommentPageDto([], 0);
 
         await desk.ReleaseAsync();
 
-        cut.Markup.Should().Contain("This post has been removed, or you can no longer see it.");
+        cut.Markup.Should().Contain(SaidToBeGone(subject));
         cut.Find("#report-notes").GetAttribute("value").Should().Be(Typed);
-        cut.FindButton("Submit Report").Should().NotBeNull("a report of a removed post is still taken");
+        cut.FindButton("Submit Report").Should().NotBeNull("a report of what a moderator has removed is still taken");
+    }
+
+    private static string SaidToBeGone(Subject subject) => $"This {subject.ToString().ToLowerInvariant()} has been removed, or you can no longer see it.";
+
+    private static Task<IRenderedComponent<DynamicComponent>> OpenOthersAsync(AnswerDesk desk, Subject subject)
+    {
+        desk.Answers[nameof(IBlogPostReadService.GetByIdAsync)] = OthersPost;
+        desk.Answers[nameof(IChapterReadService.GetChapterForReadingAsync)] = OthersChapter;
+        return OpenAsync(desk, subject, typed: "");
+    }
+
+    [Theory]
+    [InlineData(Subject.Story)]
+    [InlineData(Subject.Chapter)]
+    public async Task AReportOfAStoryThatIsGone_HasThePageItWasMadeOnSaySo(Subject subject)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenOthersAsync(desk, subject);
+        Press("Report story")(cut);
+        await desk.SettleAsync();
+        cut.Find("#report-reason").Change(cut.Find("#report-reason option:last-child").GetAttribute("value"));
+        cut.Find("#report-notes").Change(Typed);
+        desk.RefuseNext(nameof(IReportSubmissionService.SubmitReportAsync), new KeyNotFoundException());
+        Goes(desk, subject, cut);
+
+        Press("Submit Report")(cut);
+        await desk.SettleAsync();
+
+        desk.Arguments.OfType<SubmitReportRequest>().Should().ContainSingle().Which
+            .Should().Match<SubmitReportRequest>(r => r.EntityType == ReportedEntityType.Story && r.EntityId == 7);
+        cut.Find("[role=dialog]").TextContent.Should().Contain(Refusal);
+        cut.Find("#report-notes").GetAttribute("value").Should().Be(Typed);
+        cut.Markup.Should().Contain(SaidToBeGone(subject));
+        Buttons(cut).Should().BeEmpty();
+        desk.NotFounds.Should().Be(0, "it would take the refusal away");
     }
 
     [Fact]

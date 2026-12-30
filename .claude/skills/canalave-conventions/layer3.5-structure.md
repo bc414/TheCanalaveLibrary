@@ -260,7 +260,8 @@ what is typed in its Add to list. A host that reads its stories again keeps its 
 - what it draws around a card, as an action below it, goes in `CardRow`, and leaves out for a held card what
   is about the stories listed (`ExploreTab`);
 - where the read finds what the page is about gone, as a deleted list, the page stays as it was until
-  `OnMenusClosed` (`CustomListPage`, `GroupPage`, `ProfilePage`, `StoryPage`).
+  `OnMenusClosed`, and for good if a later read finds it there again before that (`CustomListPage`, `GroupPage`,
+  `ProfilePage`, `StoryPage`).
 
 ## `@key` on `@foreach` Over Stateful Children
 

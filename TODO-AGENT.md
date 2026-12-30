@@ -849,12 +849,6 @@ next id: TA-0581
 - code: TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs
 - added: 2026-12-24
 
-### TA-0408 · bug · A story cannot be reported from its own page
-- do: a signed-in reader who is not its author can report a story from its page and from its chapters' pages, as a comment, a recommendation and a blog post are reported where they are read
-- why: Report stands only in the menu of the story's card in a list, so whoever is reading has to go and find the story in one; seen by the reader and the moderator of the use pass of 2026-12-24
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor
-- added: 2026-12-24
-
 ### TA-0409 · bug · A notification of an announcement, a spotlight slot or a checked account opens nothing
 - do: the notification of a site announcement names the announcement and opens it, that of a granted spotlight slot opens the page where the slot is used, and those of an outside account verified or refused open the settings' section on it
 - why: these types carry no address, though the first holds the announcement's id and the others have a page of their own, so the click leaves the reader where they were; seen by the reader and the moderator of the use pass of 2026-12-24, in the bell and on /notifications, the outside account by reading
@@ -1425,12 +1419,6 @@ next id: TA-0581
 - do: where the box of a create without an answer has gone with its page, profile or section, the notice that gives its text back says that it may have been saved, never that it was not, and advises no press of a button that is no longer there; and a vouch's note is given back too where the browser's answer to the read of the editor is lost and the profile is found gone before that read fails
 - why: a vouch that was stored without its answer reaching the page was told as `The note of your vouch was not saved.` once another press found the profile gone, and the notices end with `Pressing again before you leave this page does not save it twice`: seen by the mender and the second looks of TA-0323 on 2026-12-28 in WebAssembly on /user/4; the comments' notice, and the note that is lost, by reading; the text is given back in all but the last
 - code: TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.Core/Errors/UnansweredCreateException.cs
-- added: 2026-12-29
-
-### TA-0575 · bug · A story that is there again still gives way to `This story has been removed` once a menu closes
-- do: a later read that finds the story there again takes back what an earlier one had kept for the close of a card's menu, as the group's and the profile's pages do
-- why: `_goneBehindMenu` is cleared only by a load of the page, so where the story comes back while a related story's menu is open the page still turns to that message as the menu closes, until it is loaded again; found by TA-0323's mender on 2026-12-28 by reading; rare, and nothing is lost
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-29
 
 ### TA-0576 · bug · A notification pressed before a save opens over the save's result

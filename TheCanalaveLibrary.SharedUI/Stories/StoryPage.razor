@@ -69,13 +69,21 @@ else
         }
         else
         {
-            @* ── Title + author-only Edit link ───────────────────────────────────────── *@
+            @* ── Title + the author's Edit link, or Report for any other signed-in viewer ── *@
             <div class="flex items-start justify-between gap-4">
                 <h1 class="min-w-0 text-3xl font-bold text-(--color-text) leading-snug">@Story.StoryTitle</h1>
                 @if (_isAuthor)
                 {
                     <a href="/story/@Story.StoryId/edit"
                        class="shrink-0 text-sm text-(--color-action-ink) hover:underline">Edit Story</a>
+                }
+                else if (_currentUserId is not null)
+                {
+                    <button type="button"
+                            class="shrink-0 text-sm text-(--color-text-muted) hover:text-danger hover:underline"
+                            @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.Story, Story.StoryId)">
+                        Report story
+                    </button>
                 }
             </div>
 
@@ -260,6 +268,9 @@ else
         }
 
     </article>
+
+    @* Outside what goes with the story: a report being typed stays, and one of a removed story is still taken. *@
+    <ReportDialog @ref="_reportDialog" OnGone="CheckStoryAsync" />
 }
 
 @code {
@@ -298,6 +309,8 @@ else
     // (WU-AccessGate). Deterministic per viewer — not persisted; consent actions force a
     // full-document navigation, so the post-consent render refetches everything server-side.
     private GatedMetadataDto? _gate;
+
+    private ReportDialog _reportDialog = default!;
 
     private int? _currentUserId;
     private bool _isAuthor;
@@ -422,6 +435,7 @@ else
         int storyId = StoryId, load = _loads, saves;
         UserStoryInteractionStateDto? reread = null;
         _stateSaves++;
+        if (_goneBehindMenu) await CheckStoryAsync();
         do
         {
             saves = _stateSaves;
@@ -446,20 +460,33 @@ else
     // on the list stays even with no chapter left, since it holds the refusal.
     private bool _chaptersReloaded;
 
+    private int _timesGone; // a read begun before the last of them is no word that the story is there again
+
     private void ShowGone(string? refusal)
     {
+        _timesGone++;
         _goneRefusal ??= refusal;
         _goneBehindMenu = !_gone && _related is { HasOpenMenu: true };
         _gone = !_goneBehindMenu;
     }
 
-    // After a recommendation's refusal, which its section shows, and which can be about the recommendation alone.
+    // What still waits for a menu to close is taken back once a later read finds the story there again.
+    private void KeepShowing(int timesGone)
+    {
+        if (_goneBehindMenu && timesGone == _timesGone) (_goneBehindMenu, _goneRefusal) = (false, null);
+    }
+
+    // After the refusal of a recommendation, which can be about that alone, or of a report. It is shown where it was made.
+    // Also after a save that went through while the page waits for a menu to close: the story may be there again.
     private async Task CheckStoryAsync()
     {
-        int load = _loads;
+        (int load, int timesGone) = (_loads, _timesGone);
         try
         {
-            if (await StoryReadService.GetStoryByIdAsync(StoryId) is null && load == _loads) ShowGone(null);
+            bool gone = await StoryReadService.GetStoryByIdAsync(StoryId) is null;
+            if (load != _loads) return;
+            if (gone) ShowGone(null);
+            else KeepShowing(timesGone);
         }
         catch (Exception ex)
         {
@@ -473,13 +500,16 @@ else
 
     private async Task ReadChaptersAgainAsync(string refusal)
     {
-        int read = ++_chapterReads;
+        (int read, int timesGone) = (++_chapterReads, _timesGone);
         _chaptersReloaded = true;
-        if (await StoryReadService.GetStoryByIdAsync(StoryId) is null)
+        bool gone = await StoryReadService.GetStoryByIdAsync(StoryId) is null;
+        if (read != _chapterReads) return;
+        if (gone)
         {
-            if (read == _chapterReads) ShowGone(refusal);
+            ShowGone(refusal);
             return;
         }
+        KeepShowing(timesGone);
         IReadOnlyList<ChapterListEntryDto> chapters = await ChapterReadService.GetChapterListAsync(StoryId);
         if (read != _chapterReads) return;
         Chapters = chapters.ToArray();
@@ -491,11 +521,12 @@ else
     // section's "Saved for later" too, so a Read It Later cleared in the panel re-enables the cards'
     // button (layer3-logic.md §"Optimistic Updates & Debounce" item 5). A flush still in flight when the page
     // moved to another story reports the story it left.
-    private void HandleInteractionStateSaved(UserStoryInteractionStateDto saved)
+    private async Task HandleInteractionStateSaved(UserStoryInteractionStateDto saved)
     {
         if (saved.StoryId != StoryId) return;
         _stateSaves++;
         _usiState = saved;
+        if (_goneBehindMenu) await CheckStoryAsync();
     }
 
     // The six supplementary loads are mutually independent, so they run under Task.WhenAll

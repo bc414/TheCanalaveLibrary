@@ -231,10 +231,7 @@ public class OpenCardMenuTests
     public async Task AStoryThatIsGone_IsLeftOnceTheMenuOfARelatedStoryIsClosed()
     {
         await using AnswerDesk desk = new();
-        desk.Answers[nameof(IStoryReadService.GetStoryByIdAsync)] = new StoryDetailsDTO { StoryId = Entity, StoryTitle = "Title 7", AuthorId = 5 };
-        desk.Answers[nameof(IChapterReadService.GetChapterListAsync)] = new List<ChapterListEntryDto> { new(71, 1, "One", 1, true, null, false, 0f, []) };
-        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(StoryPage), new Route { ["StoryId"] = Entity });
-        await desk.SettleAsync();
+        IRenderedComponent<DynamicComponent> cut = await OpenAStoryAsync(desk);
         desk.HoldNext("SetAllChaptersReadAsync", new KeyNotFoundException());
         Press("Mark all read")(cut);
         StoryCard card = await TypeInTheFirstCardsMenuAsync(desk, cut);
@@ -250,6 +247,70 @@ public class OpenCardMenuTests
         cut.FindComponents<StoryCard>().Should().BeEmpty();
         cut.Find("[role=alert]").TextContent.Should().Contain(ExceptionPresenter.NotFoundMessage);
         cut.Markup.Should().Contain("This story has been removed");
+    }
+
+    private static readonly StoryDetailsDTO OthersStory = new() { StoryId = Entity, StoryTitle = "Title 7", AuthorId = 5 };
+
+    private static async Task<IRenderedComponent<DynamicComponent>> OpenAStoryAsync(AnswerDesk desk)
+    {
+        desk.Answers[nameof(IStoryReadService.GetStoryByIdAsync)] = OthersStory;
+        desk.Answers[nameof(IChapterReadService.GetChapterListAsync)] = new List<ChapterListEntryDto> { new(71, 1, "One", 1, true, null, false, 0f, []) };
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(StoryPage), new Route { ["StoryId"] = Entity });
+        await desk.SettleAsync();
+        return cut;
+    }
+
+    [Theory]
+    [InlineData("the read after a chapter's refusal", true)]
+    [InlineData("the read after a recommendation's refusal", true)]
+    [InlineData("the read after a chapter is marked", true)]
+    [InlineData("the read after the story's own buttons have saved", true)]
+    [InlineData("a read on its way before it was gone", false)]
+    public async Task AStoryFoundThereAgain_StaysOnceTheMenuOfARelatedStoryIsClosed(string by, bool stays)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenAStoryAsync(desk);
+        await TypeInTheFirstCardsMenuAsync(desk, cut);
+        async Task refuseAMarkAsync()
+        {
+            desk.RefuseNext("SetAllChaptersReadAsync", new KeyNotFoundException());
+            Press("Mark all read")(cut);
+            await desk.SettleAsync();
+        }
+        async Task refuseARecommendationAsync()
+        {
+            Raise<RecommendationSection>(s => s.OnStale.InvokeAsync())(cut);
+            await desk.SettleAsync();
+        }
+        if (!stays)
+        {
+            desk.HoldNext(nameof(IStoryReadService.GetStoryByIdAsync));
+            await refuseARecommendationAsync();
+        }
+        desk.Answers[nameof(IStoryReadService.GetStoryByIdAsync)] = null;
+        await refuseAMarkAsync();
+
+        desk.Answers[nameof(IStoryReadService.GetStoryByIdAsync)] = OthersStory;
+        switch (by)
+        {
+            case "the read after a chapter's refusal": await refuseAMarkAsync(); break;
+            case "the read after a recommendation's refusal": await refuseARecommendationAsync(); break;
+            case "the read after a chapter is marked": Press("Mark all read")(cut); break;
+            case "the read after the story's own buttons have saved":
+                Raise<UserStoryInteractionPanel>(p => p.OnStateSaved.InvokeAsync(UserStoryInteractionStateDto.AllFalse(Entity)))(cut);
+                break;
+            default: await desk.ReleaseAsync(); break;
+        }
+        await desk.SettleAsync();
+        await CloseMenuAsync(cut);
+
+        cut.Markup.Contains("This story has been removed").Should().Be(!stays);
+        cut.FindComponents<StoryCard>().Any().Should().Be(stays);
+        if (!stays) return;
+        desk.Answers[nameof(IStoryReadService.GetStoryByIdAsync)] = null;
+        await refuseARecommendationAsync();
+        cut.Markup.Should().Contain("This story has been removed");
+        cut.FindAll("[role=alert]").Should().BeEmpty("the mark's refusal went when the story was there again");
     }
 
     private static Route Profile(string tab) => new() { ["UserId"] = Entity, ["Tab"] = tab };
