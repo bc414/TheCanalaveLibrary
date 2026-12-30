@@ -924,6 +924,9 @@ public class AcceptedActionReloadTests
         cut.FindAll("select[id^='group-rescue-member']").Should().BeEmpty();
         cut.Find("textarea[id^='group-rescue-notes']").GetAttribute("value").Should().Be("Asked by mail");
         cut.FindAll("button").Single(b => b.TextContent.Trim() == "Assign as admin").HasAttribute("disabled").Should().BeTrue();
+
+        cut.Find("textarea[id^='group-rescue-notes']").Input("");
+        cut.FindAll("textarea[id^='group-rescue-notes']").Should().ContainSingle("it is emptied to be typed anew");
     }
 
     [Fact]

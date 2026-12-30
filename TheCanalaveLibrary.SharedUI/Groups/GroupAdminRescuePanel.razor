@@ -53,7 +53,7 @@
     }
 
     @* Notes already typed stay when the last member leaves: to copy, or to send once somebody has joined. *@
-    @if (_members.Length > 0 || _notes.Length > 0)
+    @if (_showsNotes)
     {
         <div class="flex flex-col gap-1">
             <label for="@($"group-rescue-notes-{_uid}")" class="text-sm font-medium text-(--color-text)">Notes (required)</label>
@@ -127,6 +127,7 @@
     private bool _loading = true;
     private int? _selectedUserId;
     private string _notes = "";
+    private bool _showsNotes; // set as the members are read, never at a key: a box being emptied would go from under the cursor
     private bool _busy;
     private string? _error;
     private bool _errorIsSessionExpired;
@@ -152,6 +153,7 @@
         return () =>
         {
             (_members, _totalMembers, _loading) = (members, total, false);
+            _showsNotes = members.Length > 0 || _notes.Length > 0;
             if (members.All(m => m.UserId != _selectedUserId)) _selectedUserId = null;
         };
     }
