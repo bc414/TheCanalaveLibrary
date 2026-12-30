@@ -54,8 +54,8 @@ public class OvertakenLoadTests
             foreach (bool firstLoad in new[] { false, true })
             {
                 // A first load also reads what the page needs on any route, whose fault is the page's own, and a
-                // fault in a document on its way out goes with it.
-                if (answer == LateAnswer.Fault && (firstLoad || ReloadsTheDocument(move.Page))) continue;
+                // fault in a page or a document on its way out goes with it.
+                if (answer == LateAnswer.Fault && (firstLoad || ReloadsTheDocument(move.Page) || AnswerDesk.IsMadeAnew(move.Page))) continue;
                 for (int call = 1; await HoldsAsync(move, call, answer, firstLoad, expected); call++) held++;
             }
         if (move.Left.Values.Any(v => v is not null)) held.Should().BePositive("the page left loads its entity");
@@ -132,8 +132,6 @@ public class OvertakenLoadTests
         return values;
     }
 
-    // The Quill-hosting editors and Discover start a new document for a move, where the others reload in place.
-    private static bool ReloadsTheDocument(Type page) => page.Name
-        is nameof(StoryEditorPage) or nameof(ChapterEditorPage) or nameof(BlogPostEditorPage)
-        or nameof(SiteAnnouncementEditorPage) or nameof(GroupBlogPostEditorPage) or nameof(SearchPage);
+    // Discover starts a new document for a move, where the others reload in place or are made anew.
+    private static bool ReloadsTheDocument(Type page) => page == typeof(SearchPage);
 }

@@ -2,6 +2,7 @@
 @page "/blog/{BlogPostId:int}/edit"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@attribute [NewAtEachAddress]
 @implements IDisposable
 @inject IBlogPostWriteService BlogPostService
 @inject IPollWriteService PollService
@@ -19,7 +20,7 @@
 
 <AuthorizeView>
     <Authorized>
-        @if (_isLoading || _reloading)
+        @if (_isLoading)
         {
             <p class="text-(--color-text-muted)"><em>Loading…</em></p>
         }
@@ -166,25 +167,12 @@
     private bool _pollErrorsIsSessionExpired;
     private int? ResolvedUserId { get; set; }
 
-    // The route this instance last saw: null = /blog/new, an id = its edit route. A move to another of
-    // these routes reloads the document, showing Loading… until it unloads, as StoryEditorPage's twin does.
-    private int? _loadedBlogPostId;
-    private bool _reloading;
+    private bool _left; // also for another post: a load or a save answered from then on takes the author nowhere
 
-    public void Dispose() => _reloading = true; // left for another page: a save answered from now on takes the author nowhere either
-
-    protected override void OnParametersSet()
-    {
-        if (BlogPostId == _loadedBlogPostId) return;
-        _loadedBlogPostId = BlogPostId;
-        _reloading = true;
-        NavigationManager.Refresh(forceReload: true);
-    }
+    public void Dispose() => _left = true;
 
     protected override async Task OnInitializedAsync()
     {
-        _loadedBlogPostId = BlogPostId;
-
         // Resolve the current user's numeric id so we can load their stories for the picker.
         int? currentUserId = AuthState is null ? null : (await AuthState).User.GetUserId();
         ResolvedUserId = currentUserId;
@@ -224,7 +212,7 @@
                 return;
             }
 
-            if (_reloading) return; // the page has moved on, and its document is on the way out
+            if (_left) return;
             if (EditSource is null)
             {
                 NavigationManager.NotFound();
@@ -384,8 +372,7 @@
         if (_viewModel.IsLoading) return;
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
-        // On a circuit the text comes a round trip later, when the address may already name another post, or a new one.
-        int? blogPostId = BlogPostId;
+        int? blogPostId = BlogPostId; // named before the text is asked for, as by every page with an editor (LateTextTests)
 
         try
         {
@@ -409,7 +396,7 @@
                 await BlogPostService.UpdateBlogPostAsync(dto);
                 _stored = (dto.StoryId, dto.IsPublished);
                 if (_autosave is not null) await _autosave.ClearAsync(saved: saved); // persisted save supersedes the local backup
-                if (_reloading) return;
+                if (_left) return;
                 // The page stays, with what a poll's form holds unsaved.
                 await PostLoader.ReloadAsync(ReadPostAsync, refused: true);
                 _viewModel.SavedMessage = _unseen ? SavedNotice.SavedUnseen("the post") : SavedNotice.Saved;
@@ -427,10 +414,10 @@
                 });
                 if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
                 // Navigate to the view page after creation; slug is cosmetic (derived from title at link time).
-                if (!_reloading) NavigationManager.GoOnTo($"/blog/{newId}");
+                if (!_left) NavigationManager.GoOnTo($"/blog/{newId}");
             }
         }
-        catch (Exception ex) when (_reloading)
+        catch (Exception ex) when (_left)
         {
             Logger.LogUnshown(ex, "Saving blog post {BlogPostId} failed after its page was left", blogPostId);
         }

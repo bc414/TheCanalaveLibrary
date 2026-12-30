@@ -2,6 +2,7 @@
 @page "/story/{StoryId:int}/edit"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@attribute [NewAtEachAddress]
 @implements IDisposable
 @inject IStoryReadService StoryReadService
 @inject IStoryWriteService StoryWriteService
@@ -84,9 +85,8 @@ else
                 </div>
 
                 @* ── Publication lifecycle (WU-StoryLifecycle, owner ruling) — edit mode only (a new story is
-                   always a Draft and has no id to transition yet). The status updates IN PLACE: never
-                   NavigateTo this same route here — a same-route navigation on this Quill-hosting page is
-                   the WASM removeChild crash the create path's forceLoad works around. ─────────────── *@
+                   always a Draft and has no id to transition yet). The status updates in place: what is typed in
+                   the form stays. ─────────────── *@
                 @if (StoryId.HasValue)
                 {
                     <div class="mb-6 flex flex-col gap-2">
@@ -241,8 +241,8 @@ else
     private IBrowserFile? _pendingCoverFile;
 
     // The page's four writes (a cover call, the save, the status change, the delete) never overlap
-    // (WU-BlobCleanup review fixes, 2026-10-13; the delete joined at WU-AuthorStoryDelete): the delete ends
-    // in a forceLoad navigation that would abort an upload still streaming; a cover's refusal and the save's
+    // (WU-BlobCleanup review fixes, 2026-10-13; the delete joined at WU-AuthorStoryDelete): the delete leaves
+    // the page, and with it an upload still streaming; a cover's refusal and the save's
     // stand in the form's one list of messages, where the later takes the earlier's place; and the read after
     // a save could take a status change made meanwhile off the page.
     // Each write's controls are disabled while another runs (the form's
@@ -292,13 +292,7 @@ else
     /// read.</summary>
     [PersistentState] public Rating? DefaultStoryRating { get; set; }
 
-    // The route this instance last saw: null = /story/new, an id = its edit route. The router reuses the
-    // instance for a move to another of these routes without re-running OnInitializedAsync, so such a
-    // move reloads the document, which starts every field of this editor fresh. Until it unloads, the
-    // page shows Loading…: no form is left to save under the new route, and the editor's region goes
-    // whole, never diffed around Quill's DOM.
-    private int? _loadedStoryId;
-    private bool _reloading;
+    private bool _reloading; // the document, or the page has been left
 
     // The chapter manager and the arcs panel each hold their own chapter list, so a change made in one, or
     // found by it, reaches the other here, and an import, or a refused submit, both. A move or a delete renumbers
@@ -320,16 +314,8 @@ else
         if (_arcManager is not null) await _arcManager.ReloadChaptersAsync(arcsShifted: false);
     }
 
-    protected override void OnParametersSet()
-    {
-        if (StoryId == _loadedStoryId) return;
-        _loadedStoryId = StoryId;
-        _reloading = true;
-        NavigationManager.Refresh(forceReload: true);
-    }
-
-    // A link to the address the page already has sets no parameter, so OnParametersSet never sees "New Story" followed
-    // from the message that stands in place of the create form. A form still open keeps what is typed.
+    // A link to the address the page already has leaves the page as it is, and "New Story" is one where the message stands in
+    // place of the create form: the document is loaded anew for it. A form still open keeps what is typed.
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         if (_createdStoryId is null || _reloading || NavigationManager.ToBaseRelativePath(e.Location) != "story/new") return;
@@ -347,7 +333,6 @@ else
     protected override async Task OnInitializedAsync()
     {
         NavigationManager.LocationChanged += HandleLocationChanged;
-        _loadedStoryId = StoryId;
 
         // Seeded platform lookup for the "Also posted on" section (WU38d) — needed in both modes.
         ExternalPlatforms ??= await StoryReadService.GetExternalPlatformsAsync();
@@ -377,7 +362,7 @@ else
                 return;
             }
 
-            if (_reloading) return; // the page has moved on, and its document is on the way out
+            if (_reloading) return; // the author has gone on: another page is not to be answered not found
             if (editData is null)
             {
                 NavigationManager.NotFound();
@@ -458,9 +443,8 @@ else
     }
 
     /// <summary>
-    /// Lifecycle move from <see cref="StoryLifecyclePanel"/>. Updates the status IN PLACE from the
-    /// RESULTING status the server returns (a trusted author's submit publishes directly) — no
-    /// NavigateTo, see the panel's markup comment.
+    /// Lifecycle move from <see cref="StoryLifecyclePanel"/>. Updates the status in place from the
+    /// RESULTING status the server returns (a trusted author's submit publishes directly).
     /// </summary>
     private async Task HandleTransitionAsync((StoryStatusEnum Target, string? RejectionReasonShown) press)
     {
@@ -471,7 +455,7 @@ else
         if (target == _currentStatus || (target == StoryStatusEnum.PendingApproval && _currentStatus != StoryStatusEnum.Draft)) return;
 
         bool wasPublished = StoryLifecycle.IsPublished(_currentStatus);
-        int storyId = StoryId.Value; // a submit saves first, by whose end the address may name another story
+        int storyId = StoryId.Value;
         bool submits = target == StoryStatusEnum.PendingApproval;
         bool? saved = null; // false: there was nothing to save
         _transitioning = true;
@@ -574,8 +558,7 @@ else
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
         ClearLifecycleMessages();
-        // On a circuit the text comes a round trip later, when the address may already name another story, or a new one.
-        int? storyId = StoryId;
+        int? storyId = StoryId; // named before the text is asked for, as by every page with an editor (LateTextTests)
 
         try
         {
@@ -657,7 +640,7 @@ else
     // No cover here: it was persisted the moment it was picked (HandleCoverSelectedAsync).
     private async Task<bool> SaveEditAsync(int storyId, bool changesOnly = false)
     {
-        // Pull long description from the EditorView (pull-on-submit — Blazored.TextEditor pattern). Both are asked for
+        // Pull long description from the EditorView (pull-on-submit). Both are asked for
         // before either has come: the author may leave the page meanwhile.
         Task<string>? loaded = changesOnly && _storedDescription is null ? _form!.GetLoadedLongDescriptionAsync() : null;
         string description = await _form!.GetLongDescriptionAsync();
@@ -678,8 +661,8 @@ else
     }
 
     // Uploads the picked cover, now that the story has an id, and lands in the story's editor. A refused cover does not
-    // keep the author on this form, whose next Create would store a second story: the refusal crosses the document load
-    // in the device's store, for that editor to show, or stands in place of the form where the device keeps nothing.
+    // keep the author on this form, whose next Create would store a second story: the refusal reaches that editor
+    // by the device's store, or stands in place of the form where the device keeps nothing.
     private async Task OpenCreatedStoryAsync(int storyId)
     {
         if (_pendingCoverFile is { } cover)
@@ -708,13 +691,7 @@ else
 
         if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
         if (_reloading) return; // the author has gone on to another editor
-        // forceLoad: same-component create→edit redirect on a Quill-hosting page. An in-place re-render
-        // fine-grained-diffs around Quill's JS-inserted toolbar DOM and crashes the WASM
-        // renderer with removeChild-of-null (Blazored.TextEditor#71 — the circuit renderer
-        // tolerated it; found in the Global Flip wave). A full document nav tears down the
-        // whole region root-first, which is safe — and [PersistentState] makes the reload
-        // hydrate from the prerender payload, so the cost is invisible.
-        if (_loadError is null) NavigationManager.NavigateTo($"/story/{storyId}/edit", forceLoad: true);
+        if (_loadError is null) NavigationManager.GoOnTo($"/story/{storyId}/edit");
         // Last: "New Story" reloads the page from here on, which would lose the message while a call above is unanswered.
         else _createdStoryId = storyId;
     }
@@ -823,8 +800,7 @@ else
 
     /// <summary>
     /// The typed title matched. Deletes, clears the device-local draft backup (it must not outlive the
-    /// story), then leaves with a full document load — this page hosts Quill (see the create path's
-    /// comment) and its route no longer exists. A refusal stays in the dialog and the page stays put.
+    /// story), then leaves, since its route no longer exists. A refusal stays in the dialog and the page stays put.
     /// </summary>
     private async Task HandleDeleteConfirmedAsync()
     {
@@ -848,7 +824,7 @@ else
 
         if (_autosave is not null) await _autosave.ClearAsync(offersToo: true);
         string target = await AfterDeleteTargetAsync();
-        if (!_reloading) NavigationManager.NavigateTo(target, forceLoad: true);
+        if (!_reloading) NavigationManager.GoOnTo(target);
     }
 
     /// <summary>The author's own Authored tab, where the story is now gone; the home page if the identity

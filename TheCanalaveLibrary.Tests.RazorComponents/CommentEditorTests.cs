@@ -12,7 +12,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// primary button label = SaveLabel; Cancel renders only when OnCancel is wired; spoiler checkbox
 /// conditional on ShowSpoilerToggle; buttons disabled when Busy; OnSave/OnCancel callbacks raised.
 ///
-/// <b>JS interop note:</b> EditorView wraps Blazored.TextEditor (Quill.js) — JSInterop.Mode is
+/// <b>JS interop note:</b> EditorView is Quill.js — JSInterop.Mode is
 /// set to Loose so invocations return default values (empty string for GetHtmlAsync). Tests assert
 /// callback firing, not the HTML content which is always empty in the test harness.
 ///
@@ -59,8 +59,7 @@ public class CommentEditorTests : BunitContext
         IRenderedComponent<CommentEditor> cut = Render<CommentEditor>(p => p
             .Add(c => c.OnCancel, EventCallback.Factory.Create(this, () => { cancelFired = true; })));
 
-        // Find by aria-label — EditorView embeds BlazoredTextEditor which can render its own
-        // buttons; aria-label is the stable, unique selector for CommentEditor's own buttons.
+        // Find by aria-label — EditorView has toolbar buttons of its own; aria-label is the stable, unique selector for CommentEditor's own buttons.
         IElement cancelBtn = cut.Find("button[aria-label='Cancel']");
         await cancelBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 
@@ -77,7 +76,7 @@ public class CommentEditorTests : BunitContext
             .Add(c => c.OnSave, EventCallback.Factory.Create<string>(this, _ => { saveFired = true; })));
 
         // Find by aria-label — the save button carries aria-label="@SaveLabel" so it is uniquely
-        // addressable even when BlazoredTextEditor renders its own buttons in the same DOM tree.
+        // addressable beside the toolbar buttons of EditorView in the same DOM tree.
         IElement saveBtn = cut.Find("button[aria-label='Save']");
         await saveBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 

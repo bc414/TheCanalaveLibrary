@@ -13,9 +13,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// <summary>
 /// A page one component serves at several routes, moved by the router from one of them to another: the
 /// router reuses the instance without re-running <c>OnInitializedAsync</c>, so each page shows the new
-/// route with nothing carried over from the one before. The Quill-hosting editors reload the document,
-/// which starts every field of theirs fresh, and show Loading… until it unloads (<see cref="StoryEditorPage"/>'s
-/// own test is in <see cref="StoryEditorPageTests"/>); the others reload in place. Tier: RazorComponents (bUnit).
+/// route with nothing carried over from the one before. The editors the router makes anew instead are
+/// <see cref="LeftPageTests"/>'. Tier: RazorComponents (bUnit).
 /// </summary>
 public class InPlaceRouteMoveTests : BunitContext
 {
@@ -51,19 +50,10 @@ public class InPlaceRouteMoveTests : BunitContext
         Services.AddSingleton<ISpriteReadService>(new OptimisticSpriteReadService("/sprites/themes"));
 
         IBlogPostWriteService posts = ScriptedProxy.Create<IBlogPostWriteService>(out ScriptedProxy postScript);
-        postScript
-            .On(nameof(IBlogPostWriteService.GetForEditAsync), _ => Task.FromResult<BlogPostEditDto?>(
-                new BlogPostEditDto(9, UserId, "A post", "<p>Body.</p>", Rating.E, HasSpoilers: false,
-                    StoryId: null, IsPublished: true)))
-            .On(nameof(IBlogPostWriteService.CreateProfileBlogPostAsync), _ =>
-                Task.FromException<int>(new UnauthorizedAccessException()))
-            .On(nameof(IBlogPostWriteService.GetSiteAnnouncementForEditAsync), _ => Task.FromResult<SiteAnnouncementEditDto?>(
-                new SiteAnnouncementEditDto(9, UserId, "An announcement", "<p>Body.</p>", IsPublished: true, NotifyAllUsers: false)));
+        postScript.On(nameof(IBlogPostWriteService.CreateProfileBlogPostAsync), _ =>
+            Task.FromException<int>(new UnauthorizedAccessException()));
         Services.AddSingleton(posts);
-
-        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy pollScript);
-        pollScript.On(nameof(IPollWriteService.GetPollsForBlogPostAsync), _ => Task.FromResult(Array.Empty<PollDto>()));
-        Services.AddSingleton(polls);
+        Services.AddSingleton(ScriptedProxy.Create<IPollWriteService>(out _));
 
         IGroupWriteService groups = ScriptedProxy.Create<IGroupWriteService>(out ScriptedProxy groupScript);
         groupScript
@@ -105,27 +95,6 @@ public class InPlaceRouteMoveTests : BunitContext
 
     private BunitNavigationManager Nav => Services.GetRequiredService<BunitNavigationManager>();
 
-    // ── The Quill-hosting editors reload the document ───────────────────────────────
-
-    [Theory]
-    [InlineData(null, "/blog/new")]
-    [InlineData(10, "/blog/10/edit")]
-    public void BlogPostEditor_AMoveToAnotherOfItsRoutes_ReloadsTheDocument_AndLeavesNoFormToSave(int? newId, string newRoute)
-    {
-        IRenderedComponent<BlogPostEditorPage> cut = Render<BlogPostEditorPage>(p => p.Add(c => c.BlogPostId, 9));
-        cut.Render(p => p.Add(c => c.BlogPostId, 9));
-        Nav.History.Should().BeEmpty("neither the first load nor a parameter set for the same route reloads");
-        cut.FindAll("form").Should().NotBeEmpty();
-
-        Nav.NavigateTo(newRoute);
-        cut.Render(p => p.Add(c => c.BlogPostId, newId));
-
-        Nav.History.First().Options.ForceLoad.Should().BeTrue("the move reloads the document");
-        Nav.Uri.Should().EndWith(newRoute);
-        cut.Markup.Should().Contain("Loading…");
-        cut.FindAll("form").Should().BeEmpty();
-    }
-
     // No move: the address of "New Blog Post" is the page's own, so a message in place of the form stayed when it was followed.
     [Fact]
     public async Task BlogPostEditor_ANewPostRefusedForPermission_IsToldInItsForm_WithWhatIsTyped()
@@ -138,43 +107,6 @@ public class InPlaceRouteMoveTests : BunitContext
         cut.Find("form [role='alert']").TextContent.Should().Contain(ExceptionPresenter.PermissionMessage);
         cut.Find("#blogpost-title").GetAttribute("value").Should().Be("A new post");
         cut.Find("form button[type='submit']").HasAttribute("disabled").Should().BeFalse("it can be sent again");
-    }
-
-    [Theory]
-    [InlineData(null, "/news/new")]
-    [InlineData(10, "/news/10/edit")]
-    public void SiteAnnouncementEditor_AMoveToAnotherOfItsRoutes_ReloadsTheDocument_AndLeavesNoFormToSave(int? newId, string newRoute)
-    {
-        IRenderedComponent<SiteAnnouncementEditorPage> cut = Render<SiteAnnouncementEditorPage>(p => p.Add(c => c.BlogPostId, 9));
-        cut.Render(p => p.Add(c => c.BlogPostId, 9));
-        Nav.History.Should().BeEmpty("neither the first load nor a parameter set for the same route reloads");
-        cut.FindAll("form").Should().NotBeEmpty();
-
-        Nav.NavigateTo(newRoute);
-        cut.Render(p => p.Add(c => c.BlogPostId, newId));
-
-        Nav.History.First().Options.ForceLoad.Should().BeTrue("the move reloads the document");
-        Nav.Uri.Should().EndWith(newRoute);
-        cut.Markup.Should().Contain("Loading…");
-        cut.FindAll("form").Should().BeEmpty();
-    }
-
-    [Fact]
-    public void GroupBlogPostEditor_AMoveToAnotherGroupsRoute_ReloadsTheDocument_AndLeavesNoFormToSave()
-    {
-        IRenderedComponent<GroupBlogPostEditorPage> cut = Render<GroupBlogPostEditorPage>(p => p.Add(c => c.GroupId, 5));
-        cut.Render(p => p.Add(c => c.GroupId, 5));
-        Nav.History.Should().BeEmpty("neither the first load nor a parameter set for the same route reloads");
-        cut.Markup.Should().Contain("Alpha group");
-        cut.FindAll("form").Should().NotBeEmpty();
-
-        Nav.NavigateTo("/group/6/blog/new");
-        cut.Render(p => p.Add(c => c.GroupId, 6));
-
-        Nav.History.First().Options.ForceLoad.Should().BeTrue("the move reloads the document");
-        Nav.Uri.Should().EndWith("/group/6/blog/new");
-        cut.Markup.Should().Contain("Loading…").And.NotContain("Alpha group");
-        cut.FindAll("form").Should().BeEmpty();
     }
 
     // ── The group editor, the tag adoption page and the fanon axis page reload in place ─────
@@ -191,7 +123,7 @@ public class InPlaceRouteMoveTests : BunitContext
         cut.Find("h1").TextContent.Should().Contain("Original settings");
         cut.Markup.Should().Contain("Setting name").And.NotContain("Character name");
         cut.Find("input[type=search]").GetAttribute("value").Should().BeEmpty("the last axis' search goes with it");
-        Nav.History.Should().BeEmpty("no document reload: this page hosts no Quill");
+        Nav.History.Should().BeEmpty("no document reload");
     }
 
     [Fact]
@@ -249,7 +181,7 @@ public class InPlaceRouteMoveTests : BunitContext
         cut.Render(p => p.Add(c => c.GroupId, 5));
         ShownGroupForm(cut).Should().Be(("Edit Group", "Alpha group", GroupAudienceType.Mature, "Save Changes"),
             "a return to a route already visited reloads it too");
-        Nav.History.Should().BeEmpty("no document reload: this page hosts no Quill");
+        Nav.History.Should().BeEmpty("no document reload");
     }
 
     [Fact]

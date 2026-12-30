@@ -1,44 +1,38 @@
-// EditorView's calls (SharedUI/RichText/); its summaries say why they bypass Blazored's.
-
-// Two calls make an editor, Blazored's and start: the first to arrive makes it, and a second editor over it would break both.
-{
-    const createQuill = QuillFunctions.createQuill;
-    QuillFunctions.createQuill = function (box, ...options) {
-        if (box.__quill) return;
-        createQuill(box, ...options);
-        box.loadedHtml = box.__quill.root.innerHTML; // nothing can be typed yet
-        // The browser says so of typing alone, not of a paste, a format, an undo or an import, which Quill makes itself.
-        box.__quill.on('text-change', () => box.dispatchEvent(new Event('input', { bubbles: true })));
-        const tooltip = box.__quill.theme.tooltip;
-        const save = tooltip.save;
-        tooltip.save = function () {
-            this.textbox.value = withScheme(this.textbox.value.trim());
-            save.call(this);
-        };
-    };
-
-    // Completes what was typed in the link box as example.com/page or name@example.com, which the browser would look for
-    // on this site. The save keeps a path of this site that begins with a slash, and leaves out any other link that names
-    // no site, such as one to chapter2.html.
-    const withScheme = typed =>
-        /^[^\s\/?#:@]+@[^\s\/?#:@]+\.[^\s\/?#:@]+(\?|$)/.test(typed) ? `mailto:${typed}`
-        : /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*\.(?!x?html?(?![\p{L}\p{N}-]))\p{L}[\p{L}\p{M}\p{N}-]+|\d+(\.\d+){3})\.?(:\d+)?([\/?#]|$)/iu.test(typed) ? `https://${typed}`
-        : typed;
-}
-
+// EditorView's calls to its editor (SharedUI/RichText/), which is Quill's.
 window.canalaveEditor = {
     // Every editor's host by its id, until forget: Blazor finds none that has left the page, and its text may still be asked for.
     hosts: new Map(),
-    // Makes the editor as Blazored does. No host: the editor has left the page. Answers whether the text it opened with may
-    // have been sent already.
+    // Makes the editor, once however often a circuit makes the call. No host: the editor has left the page. Answers whether
+    // the text it opened with may have been sent already.
     start: function (host, placeholder, id, keepAs) {
         if (!host) return;
         canalaveEditor.hosts.set(id, host);
         const [toolbar, box] = host.children;
-        QuillFunctions.createQuill(box, toolbar, false, placeholder, 'snow', null, 'info', false);
-        if (keepAs) canalaveEditor.keep(host, box.__quill, keepAs);
-        return box.__quill.mayBeSent;
+        const quill = box.__quill ??= canalaveEditor.make(toolbar, box, placeholder);
+        if (keepAs) canalaveEditor.keep(host, quill, keepAs);
+        return quill.mayBeSent;
     },
+    make: function (toolbar, box, placeholder) {
+        const quill = new Quill(box, { theme: 'snow', modules: { toolbar }, placeholder });
+        box.loadedHtml = quill.root.innerHTML; // nothing can be typed yet
+        // The browser says so of typing alone, not of a paste, a format, an undo or an import, which Quill makes itself.
+        quill.on('text-change', () => box.dispatchEvent(new Event('input', { bubbles: true })));
+        const tooltip = quill.theme.tooltip;
+        tooltip.textbox.ariaLabel = 'Link address'; // Quill gives the box a hint alone
+        const save = tooltip.save;
+        tooltip.save = function () {
+            this.textbox.value = canalaveEditor.withScheme(this.textbox.value.trim());
+            save.call(this);
+        };
+        return quill;
+    },
+    // Completes what was typed in the link box as example.com/page or name@example.com, which the browser would look for
+    // on this site. The save keeps a path of this site that begins with a slash, and leaves out any other link that names
+    // no site, such as one to chapter2.html.
+    withScheme: typed =>
+        /^[^\s\/?#:@]+@[^\s\/?#:@]+\.[^\s\/?#:@]+(\?|$)/.test(typed) ? `mailto:${typed}`
+        : /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*\.(?!x?html?(?![\p{L}\p{N}-]))\p{L}[\p{L}\p{M}\p{N}-]+|\d+(\.\d+){3})\.?(:\d+)?([\/?#]|$)/iu.test(typed) ? `https://${typed}`
+        : typed,
     // Keeps the text under a name in the tab's own storage from its first letter until it is emptied or sent, and opens the
     // box with one kept there: the tab may have loaded other pages since.
     keep: function (host, quill, name) {

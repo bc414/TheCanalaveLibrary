@@ -249,7 +249,7 @@ public class LateAnswerTests
         await desk.SettleAsync();
         await desk.ReleaseAsync();
 
-        desk.Navigation.History.Should().ContainSingle("the move alone starts a new document").Which.Options.ForceLoad.Should().BeTrue();
+        desk.Navigation.History.Should().BeEmpty();
     }
 
     // ── A load overtaken by a later one within the component ────────────────────────

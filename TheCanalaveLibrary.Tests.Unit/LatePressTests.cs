@@ -16,11 +16,11 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// </summary>
 public class LatePressTests
 {
-    private const string ItsOwnChapter = "goes by the chapter the page has loaded, which stays until a move has loaded the document anew";
+    private const string ItsOwnChapter = "goes by the chapter its page has loaded: another chapter's page is another one, and this button goes with its own";
 
     private static readonly Dictionary<string, string> NamingNothing = new()
     {
-        ["BlogPostEditorPage.razor StartPollCreate"] = "stores nothing: it opens a form, on a page that a move loads anew",
+        ["BlogPostEditorPage.razor StartPollCreate"] = "stores nothing: it opens a form, on a page made anew for another post",
         ["ChapterEditorPage.razor AddAlternateAsync"] = ItsOwnChapter,
         ["ChapterEditorPage.razor AddImportAsVersionAsync"] = ItsOwnChapter,
         ["ChapterEditorPage.razor ApplyImportToEditorAsync"] = "stores nothing: it fills the editor, which a move takes away",
@@ -36,7 +36,7 @@ public class LatePressTests
         ["ModUsersPage.razor CancelAutoApproveChange"] = "closes the form, which a move has closed already",
         ["ModUsersPage.razor ConfirmAutoApproveChangeAsync"] = "a move closes its form, and with none open it does nothing",
         ["SearchPage.razor HandleLoadMoreAsync"] = "stores nothing: it reads more stories",
-        ["StoryEditorPage.razor OpenDeleteDialog"] = "stores nothing: it opens a dialog, on a page that a move loads anew",
+        ["StoryEditorPage.razor OpenDeleteDialog"] = "stores nothing: it opens a dialog, on a page made anew for another story",
         ["StoryPage.razor () => _reportDialog.OpenAsync(ReportedEntityType.Story, Story.StoryId)"] = "a fault still to be corrected: the report is about the story open by then",
     };
 

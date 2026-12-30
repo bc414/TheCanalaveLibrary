@@ -777,12 +777,6 @@ next id: TA-0610
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/RichText/ContentSurface.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.Server/Styles/app.css
 - added: 2026-12-24
 
-### TA-0401 · bug · The text editor's buttons have no name
-- do: every button and menu of the text editor's toolbar has a name a screen reader reads and a mouse shows, such as Bold, Bulleted list, Link and Clear formatting
-- why: they are bare icons, so a screen-reader user cannot format a text at all; seen by the newcomer and the author of the use pass of 2026-12-24 in the accessibility tree of the story, chapter, blog and comment forms, where only the heading menu had a name
-- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
-- added: 2026-12-24
-
 ### TA-0402 · polish · Checkboxes and search boxes whose names do not say what they are for
 - do: each checkbox of the notification settings names its notification type and what it switches, and each tag box is named in plain words, such as `Search for a genre tag to include`
 - why: every row's boxes are named `Enable email for this notification type` or `Show this category collapsed by default` alone, seen by the reader of the use pass of 2026-12-24, and the tag boxes `Search for a Include genre tags tag`, seen by its newcomer, both in the accessibility tree
@@ -1277,23 +1271,11 @@ next id: TA-0610
 - code: TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor
 - added: 2026-12-28
 
-### TA-0571 · bug · A notification pressed while a story or a chapter is being created or a story deleted is marked read and never opens
-- do: a notification pressed in the bell after Create Story, a story's Delete, a new chapter's save or Add alternate version, and before that is answered, opens once it is marked, as it does after any other save (TA-0209)
-- why: these four go on to their result by loading the whole document, which takes the bell and its waiting press with it where they are answered first, so the reader finds the notification among the read ones; by reading, by TA-0209's finisher on 2026-12-28; older than that item
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor
-- added: 2026-12-28
-
 ### TA-0572 · polish · The text editor's box has no name for a screen reader
 - do: the box that a rich text is typed in has a name of its own on every page that has one: the words shown over it where there are any, and otherwise what it is for, such as Your reply
 - why: the editor's own script gives its box no name, and nor do `EditorView` and `rich-text-editor.js`; where words stand over the box they name the group around it, which does not name what is in it, and a comment, a reply, a recommendation and a vouch have a placeholder at most, drawn by the style sheet; found by TA-0518's fidelity reviewer on 2026-12-28 by reading, and by its finisher in the script of the editor, not driven; older than that item; TA-0401 is about the buttons over the same box
 - code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationEditor.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor
 - added: 2026-12-28
-
-### TA-0573 · bug · A page with a text editor shows an error in its place where the script from the outside address does not load
-- do: a page with a text editor, and the tree canvas, work for a reader whose browser reaches the site and not `cdn.jsdelivr.net`: the site serves the scripts and the style sheet of Quill and d3 itself, and the content security policy allows that address no more; the editor is made, read and filled by a component and a script of our own over Quill, and the package Blazored.TextEditor goes; and where a move from a new story or chapter to its editor, or to another version of a chapter, no longer breaks the page in WebAssembly, it is made without loading the whole document, which settles TA-0571
-- why: Quill and d3 come from that address, which can be down, blocked or slow while the site is not; without Quill, `canalaveEditor.start` throws as the page is drawn and the error boundary takes the place of the form, the conversation or the comments; seen on 2026-12-28 in the smoke tests of a full check during which this machine lost its connection, on /messages/1, /settings, /story/new, /news/new and /news/4/edit on the server and in the comments of a chapter in WebAssembly; the tree canvas, whose zoom and drag call d3, by reading; older than TA-0544 and TA-0518, which that check was run for; it also makes the smoke tests depend on the internet; the package holds no Quill of its own, most calls go round it already, and its crash in WebAssembly (Blazored/TextEditor#71) is why those moves load the document; Brian chose on 2026-12-29 to keep Quill and to drop the package (`.claude/rules/layers/components.md`)
-- code: TheCanalaveLibrary.Server/Components/App.razor, TheCanalaveLibrary.Server/Security/CspPolicy.cs, TheCanalaveLibrary.Tests.Unit/CspPolicyTests.cs, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/TheCanalaveLibrary.SharedUI.csproj, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/manual-tree-search.js
-- added: 2026-12-29
 
 ### TA-0574 · bug · What a notice says of a create without an answer does not hold once the place it was sent from is gone
 - do: where the box of a create without an answer has gone with its page, profile or section, the notice that gives its text back says that it may have been saved, never that it was not, and advises no press of a button that is no longer there; and a vouch's note is given back too where the browser's answer to the read of the editor is lost and the profile is found gone before that read fails

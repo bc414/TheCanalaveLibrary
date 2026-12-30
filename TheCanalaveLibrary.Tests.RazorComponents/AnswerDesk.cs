@@ -114,9 +114,18 @@ internal sealed class AnswerDesk : BunitContext
     public IRenderedComponent<DynamicComponent> Open(Type component, IReadOnlyDictionary<string, object?> parameters) =>
         Render<DynamicComponent>(p => p.Add(c => c.Type, component).Add(c => c.Parameters, new Dictionary<string, object>(parameters!)));
 
-    /// <summary>Gives the component new parameters in place, as the router does.</summary>
-    public static void Move(IRenderedComponent<DynamicComponent> cut, IReadOnlyDictionary<string, object?> parameters) =>
-        cut.Render(p => p.Add(c => c.Parameters, new Dictionary<string, object>(parameters!)));
+    /// <summary>Gives the component new parameters in place, as the router does, or makes it anew with them where the router
+    /// does that (<see cref="NewAtEachAddressAttribute"/>).</summary>
+    public static void Move(IRenderedComponent<DynamicComponent> cut, IReadOnlyDictionary<string, object?> parameters)
+    {
+        Type component = cut.Instance.Type;
+        if (IsMadeAnew(component)) cut.Render(p => p.Add(c => c.Type, typeof(Nothing)).Add(c => c.Parameters, null));
+        cut.Render(p => p.Add(c => c.Type, component).Add(c => c.Parameters, new Dictionary<string, object>(parameters!)));
+    }
+
+    public static bool IsMadeAnew(Type page) => page.IsDefined(typeof(NewAtEachAddressAttribute), false);
+
+    private sealed class Nothing : ComponentBase;
 
     /// <summary>The component's markup without the handler ids each render numbers anew, and the ids an instance
     /// makes up.</summary>

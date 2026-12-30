@@ -44,11 +44,8 @@ internal static class AccessibleNameAssertions
             // ReturnUrl/RememberMe carriers on the Identity pages) — out of scope for this check.
             if (field.GetAttribute("type") == "hidden") continue;
 
-            // Quill's own toolbar (EditorView's <ToolbarContent>, e.g. <select class="ql-header">)
-            // is third-party markup Quill.js itself progressively enhances with its own
-            // accessibility affordances client-side — bUnit never runs real JS, so it renders
-            // "raw" and unlabelled here. Out of scope for a static-markup pass; accepted exception
-            // (mirrors check-design-tokens.ps1's own named exemption list).
+            // Quill puts a menu of its own in place of the toolbar's <select>, named by what is picked in it, and
+            // would copy an aria-label from here onto an element that may have none.
             if (IsInsideQuillToolbar(field)) continue;
 
             string? ariaLabel = field.GetAttribute("aria-label");

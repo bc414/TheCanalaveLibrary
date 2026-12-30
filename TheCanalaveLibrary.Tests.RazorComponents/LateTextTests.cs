@@ -891,7 +891,7 @@ public class LateTextTests
             text.Invocations.Should().HaveCount(asked, "the browser has no text to give once the page has let its editors go");
             desk.Calls.Where(c => c.StartsWith("Update") || c.StartsWith("Create")).Should().ContainSingle();
             if (editor.Target is { } target) target(desk.Arguments).Should().Be(Left);
-            desk.Navigation.History.Should().ContainSingle("the move alone starts a new document").Which.Options.ForceLoad.Should().BeTrue();
+            desk.Navigation.History.Should().BeEmpty();
             if (refusal is not null)
                 desk.Log.Entries.Should().Contain(e => ReferenceEquals(e.Exception, refusal), "no one is shown it");
         }

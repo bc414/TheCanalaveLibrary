@@ -3,6 +3,7 @@
 @page "/story/{StoryId:int}/chapter/{ChapterNumber:int}/edit"
 @page "/story/{StoryId:int}/chapter/{ChapterNumber:int}/{VersionOrder:int}/edit"
 @attribute [Authorize]
+@attribute [NewAtEachAddress]
 @implements IDisposable
 @using Microsoft.AspNetCore.Authorization
 @inject IChapterWriteService ChapterService
@@ -21,7 +22,7 @@
 
 <PageTitle>@(_isNew ? "New Chapter" : $"Edit Chapter {CurrentNumber}")</PageTitle>
 
-@if (_isLoading || _reloading)
+@if (_isLoading)
 {
     <p class="text-(--color-text-muted)"><em>Loading…</em></p>
 }
@@ -196,7 +197,7 @@ else
     private ChapterVersionDto? _currentVersion;
 
     // Persisted loaded-for-edit SOURCE data only (layer5-wasm.md §"Avoiding the double fetch") —
-    // the restore-or-fetch guards in LoadAsync skip the hydration re-fetch on full document loads.
+    // the restore-or-fetch guards in OnInitializedAsync skip the hydration re-fetch on full document loads.
     // The live editor state (_viewModel / ChapterPropertiesForm content / DraftAutosave) is never
     // persisted; it is re-seeded from EditSource. StoryRating is the one scalar the form needs
     // from StoryUpdateDTO — persisting the whole DTO would embed a superset this page never
@@ -212,32 +213,13 @@ else
     // a move or a delete in another tab renumbers the story's chapters.
     private int? CurrentNumber => EditSource?.ChapterNumber ?? ChapterNumber;
 
-    // The route this instance last saw. The router reuses this instance for a move to another of its routes
-    // (a version switch, another chapter, a history jump), which reloads the document, showing Loading… until
-    // it unloads, as the other Quill-hosting editors do: no load or save still awaited for the chapter that
-    // was left can then reach the next one's form.
-    private (int StoryId, int? ChapterNumber, int? VersionOrder) _loadedRoute;
-    private bool _reloading;
+    private bool _left; // also for another chapter or version: a load or a save answered from then on takes the author nowhere
 
-    public void Dispose() => _reloading = true; // left for another page: a save answered from now on takes the author nowhere either
-
-    protected override void OnParametersSet()
-    {
-        if ((StoryId, ChapterNumber, VersionOrder) == _loadedRoute) return;
-        _loadedRoute = (StoryId, ChapterNumber, VersionOrder);
-        _reloading = true;
-        NavigationManager.Refresh(forceReload: true);
-    }
-
-    protected override async Task OnInitializedAsync()
-    {
-        _loadedRoute = (StoryId, ChapterNumber, VersionOrder);
-        await LoadAsync();
-    }
+    public void Dispose() => _left = true;
 
     // The page's one full load. Restore-or-fetch (??=), so [PersistentState] values from the prerender pass
     // short-circuit the hydration re-fetch.
-    private async Task LoadAsync()
+    protected override async Task OnInitializedAsync()
     {
         _isNew = !ChapterNumber.HasValue;
 
@@ -256,7 +238,7 @@ else
                 ShowLoadRefusal(ex);
                 return;
             }
-            if (_reloading) return; // the page has moved on, and its document is on the way out
+            if (_left) return;
             if (story is null || story.IsTakenDown)
             {
                 NavigationManager.NotFound();
@@ -269,7 +251,7 @@ else
         {
             // Resolve the ChapterContentId from (ChapterNumber, VersionOrder).
             Versions ??= (await ChapterService.GetChapterVersionsAsync(StoryId, ChapterNumber!.Value)).ToArray();
-            if (_reloading) return;
+            if (_left) return;
 
             long resolvedContentId;
             if (VersionOrder.HasValue)
@@ -303,7 +285,7 @@ else
                 ShowLoadRefusal(ex);
                 return;
             }
-            if (_reloading) return;
+            if (_left) return;
             if (EditSource is null)
             {
                 NavigationManager.NotFound();
@@ -367,8 +349,8 @@ else
         if (_viewModel.IsLoading) return;
         _viewModel.IsLoading = _leaving = true;
         _viewModel.ClearServerErrors();
-        bool left = false;
-        int storyId = StoryId; // on a circuit the text comes a round trip later, when the address may name another story
+        bool leaving = false;
+        int storyId = StoryId; // named before the text is asked for, as by every page with an editor (LateTextTests)
         try
         {
             if (_isNew)
@@ -384,21 +366,21 @@ else
                     Rating            = _viewModel.Rating,
                     VersionName       = _viewModel.VersionName
                 });
-                left = true;
+                leaving = true;
                 await OpenCreatedChapterAsync(storyId, chapterId);
             }
             else if (_contentId.HasValue)
             {
                 await SaveVersionAsync(_contentId.Value);
-                if (_reloading) return; // the author has gone on to another editor, and the story asked below is its own
+                if (_left) return; // the author has gone on, and nobody is shown what is asked below
                 bool read = await ReloadVersionsAfterActionAsync();
                 if (StaysForARefusal("The chapter was saved.")) return;
                 // A draft leaves though the read failed: the story's editor always opens.
-                left = read || (!IsPublished && !_reloading);
-                if (left) NavigationManager.GoOnTo(ReturnUrl);
+                leaving = read || (!IsPublished && !_left);
+                if (leaving) NavigationManager.GoOnTo(ReturnUrl);
             }
         }
-        catch (Exception ex) when (_reloading)
+        catch (Exception ex) when (_left)
         {
             Logger.LogUnshown(ex, "Saving a chapter of story {StoryId}, content {ChapterContentId}, failed after its page was left", storyId, _contentId);
         }
@@ -415,7 +397,7 @@ else
         finally
         {
             // The page is on its way out: a press before it has gone would create another, and what is typed would be lost.
-            _viewModel.IsLoading = _leaving = left;
+            _viewModel.IsLoading = _leaving = leaving;
         }
     }
 
@@ -469,12 +451,8 @@ else
         {
             if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
             IReadOnlyList<ChapterListEntryDto> chapters = await ChapterService.GetChapterListAsync(storyId);
-            if (_reloading) return; // the author has gone on to another editor
-            // forceLoad: same-component create→edit redirect on a Quill-hosting page — an
-            // in-place re-render fine-grained-diffs around Quill's JS-inserted toolbar and
-            // crashes the WASM renderer (Blazored.TextEditor#71; Global Flip wave finding —
-            // see StoryEditorPage's twin comment). [PersistentState] hydrates the reload.
-            NavigationManager.NavigateTo($"/story/{storyId}/chapter/{chapters.First(c => c.ChapterId == chapterId).ChapterNumber}/edit", forceLoad: true);
+            if (_left) return; // the author has gone on to another editor
+            NavigationManager.GoOnTo($"/story/{storyId}/chapter/{chapters.First(c => c.ChapterId == chapterId).ChapterNumber}/edit");
         }
         catch (Exception ex)
         {
@@ -657,7 +635,7 @@ else
             await putOut();
             await ReloadVersionsAfterActionAsync(); // the back link of a published chapter is built from its number
         }
-        catch (Exception ex) when (_reloading)
+        catch (Exception ex) when (_left)
         {
             Logger.LogUnshown(ex, "Chapter {ChapterId} was not {Outcome}, after its page was left", _chapterId, outcome);
         }
@@ -731,9 +709,7 @@ else
             if (read && Versions?.FirstOrDefault(v => v.ChapterContentId == altContentId) is { } added)
             {
                 leaving = true;
-                // forceLoad: same-component version-switch redirect — Quill diff hazard, see the
-                // create path's comment above.
-                NavigationManager.NavigateTo(VersionEditUrl(added), forceLoad: true);
+                NavigationManager.GoOnTo(VersionEditUrl(added));
             }
         }
         catch (Exception ex)
@@ -765,7 +741,7 @@ else
         Task<Action>? own = null;
         await VersionsLoader.ReloadAsync(() => own = ReadVersionsAsync());
         await Task.WhenAny(own!); // throws nothing: the loader has said or logged its failure
-        return VersionsLoader.OutOfDate is null && !_reloading;
+        return VersionsLoader.OutOfDate is null && !_left;
     }
 
     // For an accepted action that would leave the page, and with it the refusal of another made meanwhile. True where

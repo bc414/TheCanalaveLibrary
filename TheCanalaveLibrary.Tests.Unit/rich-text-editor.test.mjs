@@ -8,12 +8,13 @@ import { runInNewContext } from 'node:vm';
 
 const script = readFileSync(new URL('../TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js', import.meta.url), 'utf8');
 
-/** Makes an editor in the box, as Blazored does. */
-function edit(box, tooltip = {}) {
+/** Makes an editor in the box. */
+function edit(box, tooltip = { textbox: {} }) {
   const on = (event, listener) => (box.fire = { [event]: listener });
-  const QuillFunctions = { createQuill: (box) => (box.__quill = { root: {}, theme: { tooltip }, on }) };
-  runInNewContext(script, { window: {}, QuillFunctions, Event });
-  QuillFunctions.createQuill(box);
+  const page = { Event, Quill: function () { return { root: {}, theme: { tooltip }, on }; } };
+  page.window = page;
+  runInNewContext(script, page);
+  page.canalaveEditor.start({ children: [{}, box] }, '', 'id');
 }
 
 /** What Quill's own save, which makes the link, finds in the box. */
@@ -30,6 +31,12 @@ function linked(typed) {
   return address;
 }
 
+test('the box that a link is typed in has a name to hear', () => {
+  const textbox = {};
+  edit({}, { textbox });
+  assert.equal(textbox.ariaLabel, 'Link address');
+});
+
 test('the page hears of any change to the text, as of a paste, which the browser says nothing of', () => {
   const heard = [];
   const box = { dispatchEvent: (event) => heard.push([event.type, event.bubbles]) };
@@ -37,6 +44,13 @@ test('the page hears of any change to the text, as of a paste, which the browser
   assert.deepEqual(heard, []);
   box.fire['text-change']();
   assert.deepEqual(heard, [['input', true]]);
+});
+
+test('a circuit that makes the call again, where its answer was lost, finds the editor there is', () => {
+  const box = load(new Map()).open(null);
+  box.type('Typed');
+  box.start();
+  assert.equal(box.text(), 'Typed');
 });
 
 for (const typed of [
@@ -60,7 +74,7 @@ const markup = (text) => `<p>${text || '<br>'}</p>`;
 /** An editor with a text in it, as far as keeping that text goes. */
 class Editor {
   listeners = [];
-  theme = { tooltip: {} };
+  theme = { tooltip: { textbox: {} } };
   clipboard = { convert: ({ html }) => html.replace(/<[^>]*>/g, '') };
   root = { innerHTML: markup('') };
   text = '';
@@ -78,8 +92,7 @@ class Editor {
 function load(storage) {
   const page = {
     Event,
-    Quill: { find: (box) => box.__quill },
-    QuillFunctions: { createQuill: (box) => (box.__quill = new Editor()) },
+    Quill: class extends Editor { static find = (box) => box.__quill; },
     sessionStorage: {
       getItem: (name) => storage.get(name) ?? null,
       setItem: (name, html) => storage.set(name, html),
@@ -91,10 +104,8 @@ function load(storage) {
   const { canalaveEditor } = page;
   return {
     canalaveEditor,
-    open(name, typedFirst, closest) {
+    open(name, closest) {
       const box = { dispatchEvent() { } }, host = { children: [{}, box], querySelector: () => box, closest };
-      page.QuillFunctions.createQuill(box); // Blazored's own call
-      if (typedFirst) box.__quill.setContents(typedFirst);
       const start = () => canalaveEditor.start(host, '', 'id', name);
       return { mayBeSent: start(), keptAs: box.__quill.keptAs, start, type: (text) => box.__quill.setContents(text), text: () => box.__quill.text, empty: () => canalaveEditor.loadHtml(host, '') };
     },
@@ -112,7 +123,6 @@ test('a kept text is in its own box again, after another conversation and after 
   assert.equal(page.open('reply:1:8').text(), '', 'another conversation');
   assert.equal(page.open('reply:2:7').text(), '', 'another member');
   assert.equal(page.open(null).text(), '', 'a box whose text is not kept');
-  assert.equal(page.open('reply:1:7', 'Typed').text(), 'Typed', 'a box typed in already');
   const again = load(tab).open('reply:1:7');
   assert.equal(again.text(), 'Half a reply');
   assert.equal(again.keptAs, 'reply:1:7', 'by which lost-changes.js knows that the text is not lost with the page');
@@ -203,7 +213,8 @@ test('what is typed while the text before it is on its way stays once that one i
 // A reply pressed as another conversation was opened was never sent, and nobody was told (2026-12-30).
 test('the text of an editor that has left is handed over where the press that sends it was not heard, until it is let go', () => {
   const send = {}, archive = {}, fields = { parentElement: { contains: (button) => button === send } };
-  const page = load(new Map()), box = page.open(null, 'A reply', () => fields);
+  const page = load(new Map()), box = page.open(null, () => fields);
+  box.type('A reply');
 
   for (const unheard of [undefined, null, archive]) {
     fields.unheard = unheard;

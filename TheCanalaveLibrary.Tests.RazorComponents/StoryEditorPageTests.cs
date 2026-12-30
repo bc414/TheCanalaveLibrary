@@ -23,7 +23,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// immediate commit outside the save, a 403 on it renders the forbidden state, and (its review fixes) a
 /// cover call never overlaps a save or a status change, in either order. Since WU-AuthorStoryDelete (owner
 /// ruling): the delete confirms against the SAVED title, clears the draft backup and leaves for the
-/// author's Authored tab with a full document load; a refusal stays in the dialog; Unpublish instead runs in
+/// author's Authored tab; a refusal stays in the dialog; Unpublish instead runs in
 /// place; the delete is a fourth write that never overlaps the others (the dialog itself:
 /// <see cref="StoryDeleteDialogTests"/>); and (its review fixes) a taken-down story opens delete-only.
 /// The page also passes a chapter change made in one chapter panel to the others: each holds its own
@@ -1024,9 +1024,9 @@ public class StoryEditorPageTests : BunitContext
             return;
         }
         nav.Uri.Should().EndWith($"/story/{_writes.CreatedStoryId}/edit");
-        nav.History.First().Options.ForceLoad.Should().BeTrue();
+        nav.History.First().Options.ForceLoad.Should().BeFalse();
 
-        // The document that loads there: the new story's editor, over what the device kept.
+        // The new story's editor, over what the device kept.
         IReadOnlyList<object?> kept = save.Invocations.Single().Arguments;
         JSInterop.Setup<string?>("canalaveDeviceStore.load", kept[0]).SetResult((string?)kept[1]);
         _reads.EditDto = new StoryEditDTO { StoryId = _writes.CreatedStoryId, Title = "A brand new story" };
@@ -1126,8 +1126,8 @@ public class StoryEditorPageTests : BunitContext
             "the device-local backup must not outlive the story");
         Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri
             .Should().EndWith($"/user/{AuthorUserId}/authored");
-        Services.GetRequiredService<BunitNavigationManager>().History.First().Options.ForceLoad.Should().BeTrue(
-            "a full document load: this page hosts Quill, and an in-place re-render crashes the WASM renderer");
+        Services.GetRequiredService<BunitNavigationManager>().History.First().Options.ForceLoad.Should().BeFalse(
+            "the bell would go with the document, and a notification pressed in it would never open");
     }
 
     [Fact]
@@ -1272,33 +1272,6 @@ public class StoryEditorPageTests : BunitContext
         _writes.Calls.Should().Equal([$"Delete:{StoryId}"]);
         BunitNavigationManager nav = Services.GetRequiredService<BunitNavigationManager>();
         nav.Uri.Should().EndWith($"/user/{AuthorUserId}/authored");
-        nav.History.First().Options.ForceLoad.Should().BeTrue();
-    }
-
-    [Theory]
-    [InlineData(null, "/story/new")]
-    [InlineData(8, "/story/8/edit")]
-    public void AMoveToAnotherOfItsRoutes_ReloadsTheDocument_AndLeavesNoFormToSave(
-        int? newStoryId, string newRoute)
-    {
-        // The router reuses this instance for a move between /story/new and /story/{id}/edit without
-        // re-running OnInitializedAsync: the New form showed the story edited before, and its save made a
-        // copy. The move now reloads the document, and until it unloads the page shows Loading…, with
-        // no form, takedown notice or Delete button of the story before.
-        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress, isTakenDown: true);
-        BunitNavigationManager nav = Services.GetRequiredService<BunitNavigationManager>();
-        cut.Render(p => p.Add(c => c.StoryId, StoryId));
-        nav.History.Should().BeEmpty("neither the first load nor a parameter set for the same route reloads");
-        cut.Markup.Should().Contain("A moderator has taken this story down");
-
-        nav.NavigateTo(newRoute);
-        cut.Render(p => p.Add(c => c.StoryId, newStoryId));
-
-        nav.History.First().Options.ForceLoad.Should().BeTrue("the move reloads the document");
-        nav.Uri.Should().EndWith(newRoute);
-        cut.Markup.Should().Contain("Loading…").And.NotContain("A moderator has taken this story down");
-        cut.FindAll("form").Should().BeEmpty();
-        cut.FindAll("button[aria-label='Delete this story']").Should().BeEmpty();
     }
 
     [Fact]

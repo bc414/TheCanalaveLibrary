@@ -196,8 +196,10 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   once), `data-hide-on-error` (hide element), `data-sprite-fallback` (sprite chain via
   `spriteFallback`), handled by `SharedUI/wwwroot/js/img-fallback.js`'s capture-phase error
   listener. Blazor `@on*` handlers are server-dispatched and unaffected.
-- Any CDN `<script>`/`<link>` carries **SRI** (`integrity` + `crossorigin`) and its origin is
-  listed in the relevant CSP directive.
+- Every `<script>` and `<link>` is served by the site itself, and the CSP names no other site
+  (`CspPolicyTests`), so that a page works wherever the site is reached. What others publish goes into
+  `SharedUI/wwwroot/lib/` unchanged, from npm, with its licence and its version in its path, and into
+  `App.razor` through `@Assets`.
 - CSP changes are verified by browsing the report-only console before enforcement changes ship
   (see `run-server/SKILL.md` for the drive-the-UI mechanics).
 

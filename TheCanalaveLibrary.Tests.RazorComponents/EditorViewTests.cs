@@ -1,3 +1,4 @@
+using AngleSharp.Dom;
 using Bunit;
 using FluentAssertions;
 using TheCanalaveLibrary.SharedUI;
@@ -11,7 +12,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// WU-StoryLifecycle browser pass, 2026-09-30, hit it on the circuit after a refused story save). bUnit
 /// can't run Quill, so this pins the half it can see: the rendered markup never changes after the
 /// first render, whatever the consumer does with <c>Html</c>. Rule: <c>layer5-wasm.md</c>
-/// §"WASM renderer vs third-party DOM", rule 3.
+/// §"WASM renderer vs third-party DOM".
 /// Tier: RazorComponents (bUnit, loose JS interop).
 /// </summary>
 public class EditorViewTests : BunitContext
@@ -42,7 +43,7 @@ public class EditorViewTests : BunitContext
     }
 
     [Fact]
-    public async Task SetHtmlAsync_LoadsThroughQuillsConversion_NeverTheRawLoad()
+    public async Task SetHtmlAsync_HandsTheTextToTheEditorThereIs()
     {
         IRenderedComponent<EditorView> cut = Render<EditorView>();
         const string imported = "<blockquote>\n<p>quoted</p>\n</blockquote>\n";
@@ -51,8 +52,16 @@ public class EditorViewTests : BunitContext
 
         JSInterop.Invocations.Should().Contain(i => i.Identifier == "canalaveEditor.loadHtml"
                                                     && Equals(i.Arguments[1], imported));
-        JSInterop.Invocations.Should().NotContain(i => i.Identifier == "QuillFunctions.loadQuillHTMLContent",
-            "Blazored's load assigns the HTML raw: a blockquote holding a paragraph splits and the newlines between blocks become empty paragraphs");
+    }
+
+    [Fact]
+    public void EachButtonOfTheToolbar_HasANameToHearAndToSee_AndSubmitsNoForm()
+    {
+        IRenderedComponent<EditorView> cut = Render<EditorView>();
+
+        IReadOnlyList<IElement> buttons = cut.FindAll(".ql-formats button");
+        buttons.Select(b => b.GetAttribute("aria-label")).Should().HaveCount(9).And.OnlyHaveUniqueItems().And.NotContainNulls();
+        buttons.Should().OnlyContain(b => b.GetAttribute("title") == b.GetAttribute("aria-label") && b.GetAttribute("type") == "button");
     }
 
     // rich-text-editor.test.mjs holds when the browser answers so.

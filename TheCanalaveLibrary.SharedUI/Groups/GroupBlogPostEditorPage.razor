@@ -1,6 +1,7 @@
 @page "/group/{GroupId:int}/blog/new"
 @namespace TheCanalaveLibrary.SharedUI
 @attribute [Authorize]
+@attribute [NewAtEachAddress]
 @implements IDisposable
 @inject IBlogPostWriteService BlogPostService
 @inject IGroupWriteService GroupService
@@ -23,7 +24,7 @@
 
 <AuthorizeView>
     <Authorized>
-        @if (_isLoading || _reloading)
+        @if (_isLoading)
         {
             <p class="p-4 text-(--color-text-muted)"><em>Loading…</em></p>
         }
@@ -90,25 +91,12 @@
     private bool _isLoading = true;
     private bool _forbidden;
 
-    // The group this instance last saw. A move to another group's route (a history jump) reloads the
-    // document, showing Loading… until it unloads, as the other Quill-hosting editors do.
-    private int _loadedGroupId;
-    private bool _reloading;
+    private bool _left; // also for another group: a save answered from then on takes the writer nowhere
 
-    public void Dispose() => _reloading = true; // left for another page: a save answered from now on takes the writer nowhere either
-
-    protected override void OnParametersSet()
-    {
-        if (GroupId == _loadedGroupId) return;
-        _loadedGroupId = GroupId;
-        _reloading = true;
-        Nav.Refresh(forceReload: true);
-    }
+    public void Dispose() => _left = true;
 
     protected override async Task OnInitializedAsync()
     {
-        _loadedGroupId = GroupId;
-
         int? currentUserId = AuthState is null ? null : (await AuthState).User.GetUserId();
         if (currentUserId is null)
         {
@@ -149,7 +137,7 @@
         if (_viewModel.IsLoading) return;
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
-        int groupId = GroupId; // on a circuit the text comes a round trip later, when the address may name another group
+        int groupId = GroupId; // named before the text is asked for, as by every page with an editor (LateTextTests)
 
         try
         {
@@ -166,9 +154,9 @@
             });
 
             if (_autosave is not null) await _autosave.ClearAsync(); // persisted save supersedes the local backup
-            if (!_reloading) Nav.GoOnTo($"/blog/{newId}");
+            if (!_left) Nav.GoOnTo($"/blog/{newId}");
         }
-        catch (Exception ex) when (_reloading)
+        catch (Exception ex) when (_left)
         {
             Logger.LogUnshown(ex, "Creating a blog post for group {GroupId} failed after its page was left", groupId);
         }

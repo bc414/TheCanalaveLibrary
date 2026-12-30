@@ -1,5 +1,6 @@
 using System.Reflection;
 using Bunit;
+using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
 using TheCanalaveLibrary.Core;
@@ -93,8 +94,9 @@ public class LateNavigationTests
             }
             await desk.ReleaseAsync();
 
-            desk.Navigation.History.Should().ContainSingle(left ? "the reader's own move is the only one" : "the page is still open");
+            NavigationHistory move = desk.Navigation.History.Should().ContainSingle(left ? "the reader's own move is the only one" : "the page is still open").Subject;
             if (left) desk.Navigation.Uri.Should().EndWith("/groups");
+            else move.Options.HistoryEntryState.Should().StartWith("result ", "a notification pressed in the bell meanwhile still opens");
         }
     }
 

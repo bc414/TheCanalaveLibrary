@@ -174,16 +174,16 @@ button's *visibility* is `IsEditable`; the *authorization* to remove is enforced
 
 ### Third-Party Wrapper Composite
 
-Blazored TextEditor has no `@bind-Value`. `<ToolbarContent>` is a `RenderFragment` of raw `ql-*`-class
-markup (Quill reads the classes, not Blazor bindings); `<EditorContent>` is a `RenderFragment` that
-seeds the **initial** DOM only — Quill parses it once at construction (`OnAfterRenderAsync(firstRender)`
-inside the package), it is not a live two-way binding. Reading the edited HTML back out is
-`EditorView.GetHtmlAsync()` and setting it after construction is `EditorView.SetHtmlAsync`, never
-Blazored's `GetHTML` and `LoadHTMLContent` (their summaries say why). There's no change event, so the
+`EditorView` is Quill, which `rich-text-editor.js` makes over its markup, and has no `@bind-Value`. The toolbar is raw
+`ql-*`-class markup (Quill reads the classes, not Blazor bindings), each button with its name; the
+text it opens with seeds the **initial** DOM only — Quill parses it once at construction
+(`OnAfterRenderAsync(firstRender)`), it is not a live two-way binding. Reading the edited HTML back out is
+`EditorView.GetHtmlAsync()` and setting it after construction is `EditorView.SetHtmlAsync`. No event brings
+the text to the component as it changes, so the
 consuming form's `@ref` calls the read at submit time — pull-on-submit, not push-on-change.
 
 A boolean `Compact` toolbar parameter was tried and discarded: Quill binds toolbar-button
-listeners once, at construction, so changing the `ToolbarContent` RenderFragment later doesn't
+listeners once, at construction, so changing the toolbar's markup later doesn't
 retroactively rewire anything — a genuinely different toolbar needs `@key`-driven destroy/recreate,
 not a runtime toggle inside one `EditorView`. A compact-toolbar variant, if ever built, rides the
 adaptivity ladder's rung-3 trigger — not a device fork (when: `.claude/rules/layers/style.md`).

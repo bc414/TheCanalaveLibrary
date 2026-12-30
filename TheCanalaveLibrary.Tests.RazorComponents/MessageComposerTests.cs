@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// primary button; Cancel renders only when OnCancel is wired; Busy disables both buttons;
 /// OnSend callback fires when the Send button is clicked.
 ///
-/// <b>JS interop note:</b> MessageComposer wraps EditorView (Blazored.TextEditor / Quill.js) —
+/// <b>JS interop note:</b> MessageComposer wraps EditorView (Quill.js) —
 /// JSInterop.Mode is set to Loose so invocations return default values (empty string for
 /// GetHtmlAsync). Tests assert callback firing, not HTML content.
 ///
@@ -58,8 +58,7 @@ public class MessageComposerTests : BunitContext
             .Add(c => c.OnSend, EventCallback.Factory.Create<string>(this, _ => { fired = true; }))
             .Add(c => c.SendLabel, "Send"));
 
-        // Select by aria-label — EditorView embeds BlazoredTextEditor with its own toolbar
-        // buttons; aria-label is the collision-free stable selector for our Send button.
+        // Select by aria-label — EditorView has toolbar buttons of its own; aria-label is the collision-free stable selector for our Send button.
         IElement sendBtn = cut.Find("button[aria-label='Send']");
         await sendBtn.ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
 

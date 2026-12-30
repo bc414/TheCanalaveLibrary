@@ -366,14 +366,13 @@ Rules (official .NET 10 doc, learn.microsoft.com "Blazor prerendered state persi
 
 ## WASM renderer vs third-party DOM
 
-Three rules — all involve JS libraries that mutate DOM inside Blazor-tracked regions. The first two
-were tolerated by the circuit renderer and fatal only under WASM; the third kills the circuit too:
+Two rules — both involve JS libraries that mutate DOM inside Blazor-tracked regions
+(`.claude/rules/layers/components.md`, the section of this name). The first was tolerated by the circuit renderer
+and fatal only under WASM; the second kills the circuit too:
 
-1. **Same-component route redirects on Quill-hosting pages must `forceLoad: true`** —
-   `.claude/rules/layers/components.md` §"WASM renderer vs third-party DOM".
-2. **Blazored.Typeahead is REMOVED — use `SharedUI/Controls/CanalaveTypeahead.razor`**, whose header
+1. **Blazored.Typeahead is REMOVED — use `SharedUI/Controls/CanalaveTypeahead.razor`**, whose header
    holds why.
-3. **`EditorView.Html` is initial content only — the component freezes what it renders after the
+2. **`EditorView.Html` is initial content only — the component freezes what it renders after the
    first render.** The fix lives in `EditorView` (it captures `Html` until its first render and
    ignores it after; its comment on `_initialHtml` holds why), so no consumer has to know: change a
    mounted editor's content with `SetHtmlAsync`, start a different document by remounting it with

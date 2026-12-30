@@ -21,13 +21,16 @@ public sealed class CspPolicyTests
         csp.Should().Contain("connect-src 'self' ws: wss:");
         // The ImportMap inline script is authorized by the per-request nonce.
         csp.Should().Contain("'nonce-test-nonce'");
-        // Quill's CDN — the only external origin.
-        csp.Should().Contain("https://cdn.jsdelivr.net");
         csp.Should().Contain("object-src 'none'");
         csp.Should().Contain("base-uri 'self'");
         csp.Should().Contain("form-action 'self'");
         csp.Should().Contain("frame-ancestors 'none'");
     }
+
+    // The editor and the tree canvas took their scripts from a CDN, and pages with an editor failed where it could not be
+    // reached (2026-12-28).
+    [Fact]
+    public void Build_NamesNoOtherSite() => CspPolicy.Build("n").Should().NotContain(".", "a site's name has a dot");
 
     [Fact]
     public void Build_NeverAllowsInlineOrEvalScript()

@@ -15,7 +15,7 @@ A boundary is a `CanalaveErrorBoundary` (`SharedUI/Errors/`), placed per the lay
 
 | Boundary | Where |
 |---|---|
-| Page | `MainLayout` around `@Body`, one per page type, so a failure that comes after its page was left for one of another type never replaces the next page |
+| Page | `MainLayout` around `@Body`, one per page type, or per address of a page marked `[NewAtEachAddress]`, so a failure that comes after its page was left for one of another type never replaces the next page |
 | Chrome | around the layout's bell/messages/menu group |
 | Card | `StoryDeck`, per `<StoryCard>` |
 | Comments | each `<CommentSection>` consumer site |

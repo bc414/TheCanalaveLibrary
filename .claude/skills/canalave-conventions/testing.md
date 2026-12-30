@@ -196,11 +196,11 @@ prefix. Use markup string assertions (`cut.Markup.Contains(...)`) or direct inde
 (`cut.FindAll("button")[n]`) instead of compound CSS selectors. Prefer `[aria-label]` presence
 selectors or element-type-only selectors when finding elements to click.
 
-**BlazoredTextEditor button collision:** Components that embed `EditorView` /
-`BlazoredTextEditor` have an extra risk — the editor package renders its own buttons into the same
-DOM subtree (toolbar buttons with empty text, and potentially others). Both index-based (`[n]`) and
-text-content-based (`First(b => b.TextContent.Trim() == "Save")`) selection can hit editor-package
-buttons instead of the host component's buttons. Those editor buttons have no Blazor `@onclick`
+**Editor button collision:** Components that embed `EditorView` have an extra risk — it renders its
+toolbar's buttons, whose text is empty, and its Preview into the same
+DOM subtree. Both index-based (`[n]`) and
+text-content-based (`First(b => b.TextContent.Trim() == "Save")`) selection can hit those
+buttons instead of the host component's buttons. The toolbar's have no Blazor `@onclick`
 binding, so any click test targeting them will throw `MissingEventHandlerException`, and any
 attribute check (`HasAttribute("disabled")`) returns false. **Rule: any button on a component that
 wraps `EditorView` MUST carry a unique `aria-label` attribute; tests find it with

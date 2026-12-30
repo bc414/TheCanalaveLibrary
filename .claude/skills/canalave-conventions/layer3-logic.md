@@ -390,9 +390,9 @@ private async Task LoadDataAsync()
   flag is reset by the move and cleared by a write only for its own entity.
 - **A write that ends in a navigation asks too whether its page is still there**: a handler outlives its page, and would
   take the reader off the page they have opened since. `Dispose` marks the page as left in what the handler asks
-  already: it counts `_loads` once more (`GroupCreateEditPage`), or sets `_reloading` in an editor that reloads the
-  document for a move (`BlogPostEditorPage`); where the handler asks only for the entity's id, a `_left` of its own
-  (`CustomListPage`). It goes on by `Nav.GoOnTo`, not `NavigateTo`, unless it loads the whole document: the header's bell
+  already: it counts `_loads` once more (`GroupCreateEditPage`); where the handler asks only for the entity's id, or the
+  page is made anew for another (`[NewAtEachAddress]`, below), a `_left` of its own (`CustomListPage`,
+  `BlogPostEditorPage`). It goes on by `Nav.GoOnTo`, not `NavigateTo`, unless it loads the whole document: the header's bell
   tells the site's moves from the reader's by it, and a notification pressed since the save still opens. Of two
   notifications only the last one pressed opens (`NotificationPressed`). `LateNavigationTests` of the unit tests finds a
   navigation that asks nothing or is not a `GoOnTo`; each page gets its case in the one of the RazorComponents tier.
@@ -413,17 +413,19 @@ private async Task LoadDataAsync()
 - When a single page has **two independently-keyed parameters** (e.g. `UserId` and `Tab`), only reload the
   portion that actually changed, and record what has arrived apart from what was asked for: a tab move
   during `ProfilePage`'s banner load would otherwise leave the page without its banner.
-- Two kinds of page reload the document for a move instead (`Nav.Refresh(forceReload: true)`), and render
-  Loading… until it unloads: a page hosting Quill, always, since an in-place diff around Quill's DOM kills the
-  WASM renderer (`.claude/rules/layers/components.md`), and `SearchPage`, whose fields are too many to reset
-  one by one.
+- A long form with a page of its own, as a story's, a chapter's or a post's, is not reloaded in place: its page
+  carries `[NewAtEachAddress]`, by which the router makes it anew at each of its addresses, as for another page, and
+  needs neither a reload in `OnParametersSetAsync` nor a field to compare the route with. It never loads the document for
+  a move, which would take the header with it, and with that a notification pressed in the bell.
+- `SearchPage` reloads the document for a move (`Nav.Refresh(forceReload: true)`), and renders Loading… until it
+  unloads: its fields are too many to reset one by one.
 - A link to the address the page already has sets no parameter, so nothing above runs. A form keeps what is typed
   in it that way, but a message in place of a create form the Write menu links to would stay for good: a refused
   create is told in its form, and a page that must take the form away listens to `LocationChanged`
   (`StoryEditorPage.HandleLocationChanged`).
 - A child that takes its entity once, when it mounts, is `@key`ed on it; one that also loads for itself sits in
   an error boundary that is keyed instead (`TreeSearchPage`'s manual tabs; `error-handling.md`, the Section row).
-- A component with a **create route and an edit route** (`/series/new` + `/series/{SeriesId:int}/edit`):
+- A component with a **create route and an edit route** (`/series/new` + `/series/{SeriesId:int}/edit`), served in place:
   see `.claude/rules/layers/components.md`.
 
 **One-time work that MUST stay in `OnInitializedAsync` only (never repeated on param change):**

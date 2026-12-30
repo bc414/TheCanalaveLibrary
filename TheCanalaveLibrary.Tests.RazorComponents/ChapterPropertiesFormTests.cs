@@ -17,7 +17,7 @@ public class ChapterPropertiesFormTests : BunitContext
 {
     public ChapterPropertiesFormTests()
     {
-        // EditorView (Blazored.TextEditor / Quill.js) makes JS calls on render. Loose mode
+        // EditorView (Quill.js) makes JS calls on render. Loose mode
         // accepts any JS invocation without throwing (no JS interpreter in bUnit).
         JSInterop.Mode = JSRuntimeMode.Loose;
     }

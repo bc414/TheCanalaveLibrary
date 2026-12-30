@@ -22,7 +22,7 @@
            without the role ran a role-gated page's reads on WASM before the denial replaced it. It also
            re-rendered every AuthorizeView on every move, so a component that reads the URL as it renders
            follows a move itself, as LoginDisplay does. *@
-            @{ _pageType = routeData.PageType; }
+            @{ _pageKey = NewAtEachAddressAttribute.KeyOf(routeData); }
             <ThemeContextProvider>
                 <ReaderDisplayProvider>
                     <UserActivityTracker />
@@ -30,7 +30,7 @@
                     @* MainLayout keys the page's error boundary on this. Fixed and asked for, never a value that
                        changes: that would render the layout before AuthorizeRouteView has judged the new route,
                        the same fault as the markup auth cascade's above. *@
-                    <CascadingValue Value="@((Func<Type?>)(() => _pageType))" IsFixed="true">
+                    <CascadingValue Value="@((Func<object?>)(() => _pageKey))" IsFixed="true">
                         <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
                             @* SPA-navigation denial (WU-AccessGate Phase 1): without this template the
                                framework rendered bare "Not authorized" text. Full-document loads take
@@ -48,5 +48,5 @@
 </Router>
 
 @code {
-    private Type? _pageType;
+    private object? _pageKey;
 }

@@ -11,7 +11,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// since GetHtmlAsync returns empty string → 0 chars); Cancel button gated by OnCancel.HasDelegate;
 /// char meter text visible.
 ///
-/// <b>JS interop note:</b> EditorView → Blazored.TextEditor uses JS. JSInterop.Mode is Loose so
+/// <b>JS interop note:</b> EditorView (Quill.js) uses JS. JSInterop.Mode is Loose so
 /// GetHtmlAsync returns empty string in tests; the PeriodicTimer will always sample 0 chars,
 /// keeping the submit button disabled. Tests assert structure/callback firing, not the count value.
 /// <b>Tier:</b> RazorComponents (bUnit, no host or DB).

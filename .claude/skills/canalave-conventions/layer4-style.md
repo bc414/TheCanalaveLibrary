@@ -242,7 +242,7 @@ narrow rendering as settled design.
 
 ## Quill.js Stylesheet Interaction
 
-Blazored TextEditor (Quill.js) ships its own CSS (`quill.snow.css` or `quill.bubble.css`).
+Quill.js ships its own CSS (`quill.snow.css`, in `SharedUI/wwwroot/lib/`, as npm has it).
 This stylesheet does not participate in Tailwind's system. Tailwind's Preflight resets may
 interact unexpectedly with Quill's element selectors. Test the editor early in a page context
 with full CSS applied. Override Quill styles via CSS custom properties or a scoped stylesheet

@@ -20,7 +20,7 @@ public class SiteAnnouncementPropertiesFormTests : BunitContext
 {
     public SiteAnnouncementPropertiesFormTests()
     {
-        // EditorView (Blazored.TextEditor / Quill.js) makes JS calls on render.
+        // EditorView (Quill.js) makes JS calls on render.
         // Loose mode accepts any JS invocation without throwing.
         JSInterop.Mode = JSRuntimeMode.Loose;
     }

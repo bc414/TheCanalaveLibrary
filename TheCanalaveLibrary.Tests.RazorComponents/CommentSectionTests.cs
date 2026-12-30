@@ -18,7 +18,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// edit calls EditCommentAsync; delete-confirm then DeleteCommentAsync; page change re-queries;
 /// anonymous viewers (CurrentUserId=null) see no compose form.
 ///
-/// <b>JS interop note:</b> CommentEditor → EditorView → Blazored.TextEditor uses JS.
+/// <b>JS interop note:</b> CommentEditor → EditorView (Quill.js) uses JS.
 /// JSInterop.Mode is Loose — editor HTML is empty string in tests; tests assert service calls,
 /// not HTML content.
 /// <b>Tier:</b> RazorComponents (bUnit, no host or DB).

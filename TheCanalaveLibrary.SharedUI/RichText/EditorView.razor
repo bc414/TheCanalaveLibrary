@@ -6,8 +6,8 @@
 @inject IJSRuntime JS
 @inject ILogger<EditorView> Logger
 
-@* Universal rich-text *editing* composite (third-party wrapper around Blazored TextEditor / Quill.js,
-   spec §5.30.2). Sibling to the RichTextView leaf in this same cross-cutting cluster — no single
+@* Universal rich-text *editing* composite, over Quill.js (spec §5.30.2), which rich-text-editor.js makes, reads and
+   fills. Sibling to the RichTextView leaf in this same cross-cutting cluster — no single
    feature owns either; the cluster's feature is "rich-text rendering/editing" (SKILL.md Code
    Organization). Consumed by Chapters, Comments, Recommendations, BlogPosts, Profiles, Messaging.
 
@@ -39,39 +39,39 @@
    confirm/cancel contract. Both are built on the shared Modal primitive (layer3.5-structure.md
    "Container Composite"). *@
 
-@* `contents` keeps this host out of layout; it only gives rich-text-editor.js a handle on Quill's container. *@
+@* The toolbar and the box, in this order, for rich-text-editor.js; `contents` keeps their host out of layout. Quill takes
+   both over at the first render, by the classes on the toolbar's controls, so no later render may change anything in them
+   but the box's own style: what Quill has moved, Blazor could no longer take away. *@
 <div class="contents" @ref="_host">
-<BlazoredTextEditor Placeholder="@Placeholder" EditorCssStyle="@FontStyle">
-    <ToolbarContent>
+    <div>
         <span class="ql-formats">
-            <select class="ql-header">
-                <option selected=""></option>
+            <select class="ql-header" title="Heading">
+                <option selected></option>
                 <option value="2"></option>
                 <option value="3"></option>
             </select>
         </span>
         <span class="ql-formats">
-            <button class="ql-bold"></button>
-            <button class="ql-italic"></button>
-            <button class="ql-underline"></button>
-            <button class="ql-strike"></button>
+            <button type="button" class="ql-bold" aria-label="Bold" title="Bold"></button>
+            <button type="button" class="ql-italic" aria-label="Italic" title="Italic"></button>
+            <button type="button" class="ql-underline" aria-label="Underline" title="Underline"></button>
+            <button type="button" class="ql-strike" aria-label="Strikethrough" title="Strikethrough"></button>
         </span>
         <span class="ql-formats">
-            <button class="ql-blockquote"></button>
+            <button type="button" class="ql-blockquote" aria-label="Quote" title="Quote"></button>
         </span>
         <span class="ql-formats">
-            <button class="ql-list" value="ordered"></button>
-            <button class="ql-list" value="bullet"></button>
+            <button type="button" class="ql-list" value="ordered" aria-label="Numbered list" title="Numbered list"></button>
+            <button type="button" class="ql-list" value="bullet" aria-label="Bulleted list" title="Bulleted list"></button>
         </span>
         <span class="ql-formats">
-            <button class="ql-link"></button>
+            <button type="button" class="ql-link" aria-label="Link" title="Link"></button>
         </span>
         <span class="ql-formats">
-            <button class="ql-clean"></button>
+            <button type="button" class="ql-clean" aria-label="Clear formatting" title="Clear formatting"></button>
         </span>
-    </ToolbarContent>
-    <EditorContent>@((MarkupString)(_initialHtml ?? string.Empty))</EditorContent>
-</BlazoredTextEditor>
+    </div>
+    <div style="@FontStyle">@((MarkupString)(_initialHtml ?? string.Empty))</div>
 </div>
 
 <button type="button" class="mt-2 self-start rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)"
@@ -152,13 +152,13 @@
     private bool _hasLeft; // the page: the browser of a circuit still sends a press of the button beside it for a moment
 
     // Quill owns the editor DOM from the first render on: its constructor moves the markup rendered
-    // into EditorContent into its own .ql-editor root and detaches the original nodes. If a later
+    // into the box into its own .ql-editor root and detaches the original nodes. If a later
     // render changed that markup, Blazor would diff — and try to remove — nodes Quill already
     // detached: "TypeError: Cannot read properties of null (reading 'removeChild')", which kills the
     // circuit as well as the WASM renderer. The 2026-09-30 browser pass hit it on every refused
     // story save (StoryEditorPage writes the pulled HTML back into the view model it binds to Html,
     // then the server refuses). So the rendered content is frozen at the first render, whatever a
-    // consumer later does with Html. Rule: layer5-wasm.md §"WASM renderer vs third-party DOM", rule 3.
+    // consumer later does with Html. Rule: layer5-wasm.md §"WASM renderer vs third-party DOM".
     private string? _initialHtml;
     private bool _quillOwnsContent;
 
@@ -172,7 +172,7 @@
         if (!firstRender) return;
         _quillOwnsContent = true;
 
-        // Blazored calls the browser to make the editor once, and where a circuit loses that call the box stays dead.
+        // Again until the browser answers: where a circuit loses the call, the box would stay dead.
         _mayBeSent = await JS.InvokeUntilAnsweredAsync<bool?>(() => true, "canalaveEditor.start", _host, Placeholder, _host.Id, KeepAs) is true;
         if (_mayBeSent) StateHasChanged();
     }
@@ -186,10 +186,9 @@
         $"line-height: {Display?.LineHeight ?? 1.5f};";
 
     /// <summary>
-    /// Pulls the currently edited HTML. No change event exists on Blazored TextEditor, so consuming
+    /// Pulls the currently edited HTML. No event brings the text here as it changes, so consuming
     /// forms call this via @ref at submit time (pull-on-submit, not push-on-change). The write service
-    /// sanitizes whatever this returns before persisting — this component never does. Never Blazored's GetHTML, whose
-    /// call to the browser has no time limit on a circuit: a lost one would never end.
+    /// sanitizes whatever this returns before persisting — this component never does.
     /// </summary>
     public Task<string> GetHtmlAsync() => JS.InvokeOnceAsync<string>("canalaveEditor.getHtml", _host, _host.Id);
 
@@ -275,7 +274,7 @@
     /// parameter, so persistent composers (e.g. CommentSection's "Leave a comment") call this via
     /// @ref to reset after a successful post — without it the just-posted text lingers and a second
     /// click double-posts. The HTML goes through Quill's own conversion, as on the first render and
-    /// on a paste, never Blazored's LoadHTMLContent, which assigns it raw and mangles its blocks.
+    /// on a paste: put in the box raw, a quote with a paragraph in it splits.
     /// </summary>
     public async Task SetHtmlAsync(string html)
     {
