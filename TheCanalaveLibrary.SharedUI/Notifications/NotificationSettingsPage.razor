@@ -79,7 +79,7 @@ else
 
                             @* Email toggle *@
                             <div class="flex w-16 justify-center">
-                                <input type="checkbox" data-stores-at-once
+                                <input type="checkbox" data-stores-at-once="@d.EmailEnabled.ToString()"
                                        class="size-4 cursor-pointer accent-(--color-action-ink)"
                                        title="@(d.EmailEnabled ? "Disable email for this notification type" : "Enable email for this notification type")"
                                        @bind:get="d.EmailEnabled"
@@ -88,7 +88,7 @@ else
 
                             @* Collapsed toggle *@
                             <div class="flex w-20 justify-center">
-                                <input type="checkbox" data-stores-at-once
+                                <input type="checkbox" data-stores-at-once="@d.Collapsed.ToString()"
                                        class="size-4 cursor-pointer accent-(--color-action-ink)"
                                        title="@(d.Collapsed ? "Show this category expanded by default" : "Show this category collapsed by default")"
                                        @bind:get="d.Collapsed"
@@ -135,7 +135,7 @@ else
                     </div>
 
                     <div class="flex w-16 justify-center">
-                        <input type="checkbox" data-stores-at-once
+                        <input type="checkbox" data-stores-at-once="@((NewMessageEmailEnabled ?? false).ToString())"
                                class="size-4 cursor-pointer accent-(--color-action-ink) disabled:cursor-not-allowed disabled:opacity-50"
                                checked="@(NewMessageEmailEnabled ?? false)"
                                disabled="@(_pmEmailBusy || NewMessageEmailEnabled is null)"

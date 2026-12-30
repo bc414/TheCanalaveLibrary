@@ -60,6 +60,7 @@ public class DiscoverySettingsFormTests : BunitContext
         checkboxes.Count.Should().Be(2);
         checkboxes[0].HasAttribute("checked").Should().BeTrue("Ignored's EffectiveValue is true");
         checkboxes[1].HasAttribute("checked").Should().BeFalse("Favorited's EffectiveValue is false");
+        checkboxes.Select(b => b.GetAttribute("data-stores-at-once")).Should().Equal(["True", "False"], "a lost change is put back to this");
     }
 
     [Fact]

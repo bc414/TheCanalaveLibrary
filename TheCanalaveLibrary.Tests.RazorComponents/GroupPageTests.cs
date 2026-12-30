@@ -154,7 +154,9 @@ public class GroupPageTests : BunitContext
     {
         IRenderedComponent<GroupPage> cut = RenderGroup(GroupRole.Admin);
 
-        cut.Find("select[aria-label='Move Story A to folder']").Should().NotBeNull();
+        cut.Find("select[aria-label='Move Story A to folder']").GetAttribute("data-stores-at-once")
+            .Should().Be("", "a lost move is put back to this, the value of `(unfiled)`");
+        cut.Find("select[aria-label='Move Story B to folder']").GetAttribute("data-stores-at-once").Should().Be($"{FolderXId}");
         cut.Find("[aria-label='Remove Story B from Folder X']").Should().NotBeNull();
         cut.Markup.Should().Contain("Remove from group");
     }

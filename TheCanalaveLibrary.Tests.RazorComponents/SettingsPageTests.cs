@@ -231,4 +231,9 @@ public class SettingsPageTests : BunitContext
 
         cut.WaitForAssertion(() => cut.Find("[role='alert']").TextContent.Should().Contain("Images can be at most 5 MB."));
     }
+
+    [Fact]
+    public void ThePicturesPicker_IsMarkedEmpty_SoALostPickEmptiesIt() =>
+        Render<SettingsPage>().Find("#profile-picture").GetAttribute("data-stores-at-once")
+            .Should().Be("", "lost-changes.js puts it back to this, and a file input's value can be set to nothing else");
 }

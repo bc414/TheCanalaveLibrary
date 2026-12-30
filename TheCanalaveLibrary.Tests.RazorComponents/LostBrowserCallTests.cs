@@ -313,6 +313,7 @@ public class LostBrowserCallTests : BunitContext
     public void AScriptWhoseStartIsLost_IsStartedAgain(Type component, string start)
     {
         Services.AddSingleton<IJSRuntime>(_browser);
+        Services.AddSingleton<IToastService>(new ToastService());
         _browser.Lose(start);
 
         Render<DynamicComponent>(p => p.Add(c => c.Type, component));

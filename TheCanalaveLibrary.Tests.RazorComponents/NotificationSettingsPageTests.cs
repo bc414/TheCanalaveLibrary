@@ -63,6 +63,7 @@ public class NotificationSettingsPageTests : BunitContext
         IRenderedComponent<NotificationSettingsPage> cut = Render<NotificationSettingsPage>();
 
         cut.Find(PmToggleSelector).HasAttribute("checked").Should().Be(stored);
+        cut.Find(PmToggleSelector).GetAttribute("data-stores-at-once").Should().Be($"{stored}", "a lost change is put back to this");
         _messaging.GetNewMessageEmailCalls.Should().Be(1);
     }
 
@@ -130,7 +131,11 @@ public class NotificationSettingsPageTests : BunitContext
             cut.FindAll("section[aria-labelledby='cat-" + (int)NotificationCategoryEnum.YourProfile + "'] input[type='checkbox']");
         // Email and Collapsed of the changed row, then of the other row, which stays as it was.
         void shouldShow(bool email, bool collapsed) => cut.WaitForAssertion(() =>
-            boxes().Select(b => b.HasAttribute("checked")).Should().Equal(email, collapsed, true, false));
+        {
+            boxes().Select(b => b.HasAttribute("checked")).Should().Equal(email, collapsed, true, false);
+            boxes().Select(b => b.GetAttribute("data-stores-at-once")).Should().Equal([$"{email}", $"{collapsed}", "True", "False"],
+                "lost-changes.js puts a box back to this where a dropped connection took its change");
+        });
         static void end(TaskCompletionSource write, bool refused)
         {
             if (refused) write.SetException(new SessionExpiredException()); else write.SetResult();

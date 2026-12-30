@@ -117,7 +117,10 @@ changes before it: a field's `@onchange` or `@oninput` goes by what the event sa
 turns over what the page holds. `OnOffButtonTests` of the unit tests finds a tick box whose handler is not
 given the event. A control whose change is itself the save, as a notification setting's tick box or the profile
 picture's picker, carries `data-stores-at-once` and is not sent again, since a user's operation is made again by
-hand alone (`.claude/rules/layers/error-handling.md`); nothing finds a new one without it.
+hand alone (`.claude/rules/layers/error-handling.md`); nothing finds a new one without it. It is put back to what
+that attribute says instead, and a toast says so. The attribute is drawn from the same value as the control: a tick
+box's `bool` by `ToString()`, a list's value, `""` where nothing is picked since `null` leaves the attribute out, and
+bare on a file picker, which is disabled while its file is on its way.
 
 ## The API error envelope
 

@@ -3,10 +3,10 @@
 @using Microsoft.JSInterop.Infrastructure
 @implements IDisposable
 @inject IJSRuntime JS
+@inject IToastService Toasts
 
-@* Answers lost-changes.js, which by that knows which fields' changes have reached the circuit, and sends the others again
-   once a dropped connection is back, but for a control marked data-stores-at-once. Renders nothing; mounted once in
-   Routes.razor. *@
+@* Answers lost-changes.js, which by that knows which fields' changes have reached the circuit, and tells the user where it
+   put one back. Renders nothing; mounted once in Routes.razor. *@
 
 @code {
     private DotNetObjectReference<LostChanges>? _self;
@@ -19,6 +19,11 @@
     }
 
     [JSInvokable] public void Answer() { }
+
+    // A minute: a page can come back while its member looks at another tab.
+    [JSInvokable] public void SayNotSaved() => Toasts.Show(
+        "Your connection dropped, and what you had just picked was not saved. It is back as it was, so please pick it again.",
+        duration: TimeSpan.FromMinutes(1));
 
     public void Dispose()
     {
