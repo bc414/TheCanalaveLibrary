@@ -144,8 +144,7 @@
     // form/editor state, DraftAutosave, and the polls management list stay ephemeral.
     [PersistentState] public BlogPostEditDto? EditSource { get; set; }
 
-    // Of the post as it was loaded or last saved here; null for a new one. Not kept in EditSource, which a later parameter
-    // set can put back as it was restored.
+    // Of the post as it was loaded or last saved here; null for a new one.
     private (int? StoryId, bool IsPublished)? _stored;
 
     // The read after a save found the post taken down: the save was accepted, but the post has no page, for its author either.

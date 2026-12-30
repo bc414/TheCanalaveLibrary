@@ -541,9 +541,9 @@ By default bUnit restores nothing, so components take their fetch path.
 `PersistentStateTestSupport.RestoreDeclarativeStateAsync<T>` performs a full load's restore through
 the framework's own supplier, with the snapshot stored under the key the framework computes. Use it
 when the behavior under test depends on the restored value: what the interactive pass renders, or the
-.NET 10 defect that hands the snapshot back on the next parameter set (`layer3-logic.md`
-§"State Persistence"). `MessagesPageTests` has both cases, the first as a guard that the restore is
-real.
+.NET 10 defect that hands the snapshot back on the next parameter set
+(`.claude/rules/layers/components.md` §"State Persistence"), which `RestoredStateTests` covers for
+every component. `MessagesPageTests` has both cases, the first as a guard that the restore is real.
 
 When a hypothesis depends on that kind of real-circuit behavior, don't keep guessing against the
 automated tiers — reach for browser-based debugging instead (`run-server/SKILL.md` "Browser-based

@@ -62,7 +62,7 @@ public class CustomListPageTests : BunitContext
         host.WaitForAssertion(() => host.Find("title").TextContent.Should().Be("Other — Lists"));
     }
 
-    // The framework gives the first list's snapshot back once more with the move.
+    // What the full load restored is the first list's, and none of it may stand for the next one's.
     [Fact]
     public async Task ARestoredList_ReadsNeitherItsHeaderNorItsStoriesAgain_AndTheNextListReadsBoth()
     {

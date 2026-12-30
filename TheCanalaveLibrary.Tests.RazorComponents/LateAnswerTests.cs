@@ -590,8 +590,7 @@ public class LateAnswerTests
         cut.FindAll("[aria-label='Make public']").Should().ContainSingle();
     }
 
-    // After a full load the framework gives the page its restored snapshot once more with the first move, so what it has
-    // at hand for the one it goes back to may be older than what it showed.
+    // The move away has opened the page anew, and so does the move back.
     [Theory]
     [InlineData(typeof(CustomListPage), "ListId", nameof(ICustomListReadService.GetListDetailAsync))]
     [InlineData(typeof(GroupPage), "GroupId", nameof(IGroupReadService.GetByIdAsync))]

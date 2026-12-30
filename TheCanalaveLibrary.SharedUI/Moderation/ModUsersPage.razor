@@ -332,17 +332,8 @@
     [Parameter] public int? UserId { get; set; }
 
     // Persisted across the prerender→interactive handoff — restored, or read in OnInitializedAsync.
-    // Holds the already-filtered user-targeted subset, never the full queue. .NET hands the restored list back on the
-    // first move after a full load, over what an action has read since, so the setter takes a list only while the page
-    // initializes, and a read writes the field.
-    [PersistentState]
-    public ReportQueueItemDto[]? UserReports
-    {
-        get => _userReports;
-        set { if (!_initialized) _userReports = value; }
-    }
-
-    private ReportQueueItemDto[]? _userReports;
+    // Holds the already-filtered user-targeted subset, never the full queue.
+    [PersistentState] public ReportQueueItemDto[]? UserReports { get; set; }
 
     // Parameter-dependent, so deliberately NOT persisted: it must reload on every navigation to a
     // different id (same reasoning as MessagesPage's thread state vs. its conversation list).
@@ -354,7 +345,6 @@
 
     private bool _loading = true; // the account; the list of reported users has its own reading
     private (IReadOnlyList<string>? Messages, bool IsSessionExpired) _outOfDate; // the account, until it is read again
-    private bool _initialized;
 
     private string? _reportsError; // the list's first read's, shown where the list would be: a name may be typed above it by then
     private bool _reportsErrorIsSessionExpired;
@@ -385,7 +375,6 @@
     protected override async Task OnInitializedAsync()
     {
         if (UserReports is null) await LoadReportsAsync(); // restore-or-fetch
-        _initialized = true;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -423,7 +412,7 @@
     private async Task<Action> ReadReportsAsync()
     {
         ReportQueueItemDto[] all = await ModerationService.GetReportQueueAsync(includeResolved: true);
-        return () => _userReports = [.. all.Where(r => r.EntityType == ReportedEntityType.User)];
+        return () => UserReports = [.. all.Where(r => r.EntityType == ReportedEntityType.User)];
     }
 
     private async Task<Action> ReadAccountAsync()

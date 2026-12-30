@@ -227,10 +227,9 @@ public class MessagesPageTests : BunitContext
     }
 
     // ── A full load's restored list (WU-PrivateMessageEmail browser pass, 2026-10-13) ────────────
-    // A full page load restores Conversations from the prerender snapshot, and .NET 10 hands that
-    // snapshot back on the page's first parameter set after initialization — the archive's return to
-    // /messages. The page used to show the archived conversation in the Inbox until a reload, on the
-    // circuit and on WASM (layer3-logic.md §"State Persistence").
+    // A full page load restores Conversations from the prerender snapshot, which the archive's return
+    // to /messages put back over the list read since: the page showed the archived conversation in the
+    // Inbox until a reload, on the circuit and on WASM.
 
     [Fact]
     public async Task RestoredFirstLoad_RendersTheSnapshot_WithoutFetchingTheInbox()

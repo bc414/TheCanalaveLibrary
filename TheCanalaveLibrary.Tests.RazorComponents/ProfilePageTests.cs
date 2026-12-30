@@ -266,7 +266,7 @@ public class ProfilePageTests : BunitContext
     // The last vouch was given in another tab, and other members followed, since the page was opened.
     [Theory]
     [InlineData(false)]
-    [InlineData(true)] // after a full load, whose snapshot the framework supplies again on the first change of tab
+    [InlineData(true)] // after a full load, whose header the first change of tab may not put back
     public async Task AfterAFollow_EveryTabShowsWhatIsStored_TheFollowersIncluded(bool restored)
     {
         ProfileHeaderDto header(int followers) => _profileService.Header! with { UserId = 7, Stats = new(0, 0, followers, 0, 0, 0, 0, 0, 0, 0, 0) };

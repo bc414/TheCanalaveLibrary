@@ -154,23 +154,8 @@ else
     /// prerender payload. Thread state below stays ephemeral: loading it bundles a
     /// MarkConversationReadAsync write plus a post-mark-read listing refresh, both of which must
     /// run on every load.
-    /// <para>
-    /// The live list is <see cref="_conversations"/>: every refresh writes the field, and this
-    /// property's setter takes a value only until initialization ends. .NET 10 hands the restored
-    /// snapshot back on the page's first parameter set after initialization; that is the archive's
-    /// return to /messages, and it put the archived conversation back in the Inbox (WU-PrivateMessageEmail
-    /// browser pass, 2026-10-13; layer3-logic.md §"State Persistence"). The getter still reads the
-    /// field, so what persists at the end of prerendering is the list the prerender showed.
-    /// </para>
     /// </summary>
-    [PersistentState]
-    public IReadOnlyList<ConversationSummaryDto>? Conversations
-    {
-        get => _conversations;
-        set { if (!_initialized) _conversations = value; }
-    }
-
-    private IReadOnlyList<ConversationSummaryDto>? _conversations;
+    [PersistentState] public IReadOnlyList<ConversationSummaryDto>? Conversations { get; set; }
 
     // The archived list is deliberately NOT persisted and NOT fetched on first load. Archiving is
     // the gesture that keeps the active set small, so the archived set is the one that grows
@@ -228,7 +213,7 @@ else
 
     /// <summary>The list the sidebar renders — whichever tab is active.</summary>
     private IReadOnlyList<ConversationSummaryDto>? VisibleConversations =>
-        _tab == MessageTab.Archived ? _archivedConversations : _conversations;
+        _tab == MessageTab.Archived ? _archivedConversations : Conversations;
 
     /// <summary>
     /// Projects _threadHeader + _allMessages into a ConversationThreadDto for the children.
@@ -243,8 +228,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        // ??= — restore-or-fetch idiom, through the property while initialization runs; every later
-        // listing refresh writes _conversations (see the property's doc).
+        // ??= — restore-or-fetch idiom.
         Conversations ??= await WriteService.GetConversationsAsync();
 
         // Resolve the compose preset when the URL carries one.
@@ -356,7 +340,7 @@ else
         int read = ++_listReads;
         IReadOnlyList<ConversationSummaryDto> conversations = await WriteService.GetConversationsAsync();
         if (read != _listReads) return;
-        _conversations = conversations;
+        Conversations = conversations;
         if (_tab == MessageTab.Archived)
         {
             await LoadArchivedAsync().UnlessOvertaken(() => _archivedReads, Logger);

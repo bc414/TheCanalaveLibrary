@@ -1603,7 +1603,7 @@ public class StoryEditorPageTests : BunitContext
         else said.Should().BeEmpty();
     }
 
-    // As the page next renders, .NET 10 hands the panel what the prerender showed once more.
+    // The page's next render may not put what the prerender showed back over what the panel has read since.
     [Fact]
     public async Task ChaptersThatAnArcsSaveFindsChanged_StayAsRead_AfterARestoredFirstLoad()
     {

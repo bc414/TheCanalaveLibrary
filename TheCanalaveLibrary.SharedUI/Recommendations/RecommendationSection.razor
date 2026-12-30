@@ -118,7 +118,7 @@
     @* Self-rec is blocked server-side (WU-RecLifecycle — a recommendation is a peer endorsement);
        don't offer the author an affordance that can only fail. Open, the composer stays with what is typed in it, also
        once a reload has brought the viewer's own recommendation. *@
-    @if (CurrentUserId is not null && (_composing || !_alreadyRecommended) && CurrentUserId != StoryAuthorId)
+    @if (CurrentUserId is not null && (_composing || !AlreadyRecommended) && CurrentUserId != StoryAuthorId)
     {
         <div class="mt-6">
             @if (!_composing)
@@ -225,9 +225,7 @@
     // story page (Desktop OR Mobile branch renders, never both), so no @key needed.
     [PersistentState] public List<RecommendationDto>? Recs { get; set; }
 
-    // Set by a read and never worked out from Recs as it stands: the framework gives the restored list back once more
-    // with the page's next render, and a recommendation submitted since is not in it.
-    private bool _alreadyRecommended;
+    private bool AlreadyRecommended => Recs?.Any(r => r.IsOwnRecommendation) == true;
 
     // ── Coordination state ────────────────────────────────────────────────────────
     private bool _composing;
@@ -273,7 +271,7 @@
     {
         // Restore-or-fetch: [PersistentState] may have restored the prerendered list.
         if (Recs is null) await LoadFirstAsync();
-        else (_alreadyRecommended, _loading) = (Recs.Any(r => r.IsOwnRecommendation), false);
+        _loading = false;
     }
 
     // The story is saved, by the page's buttons if not from a card, so a refusal, or the word that those buttons are
@@ -318,7 +316,7 @@
         } while (saves != _cardSaves); // the answer may be older than one saved meanwhile
         return () =>
         {
-            (Recs, _alreadyRecommended) = (recs, recs.Any(r => r.IsOwnRecommendation));
+            Recs = recs;
             if (_editingId is int edited && !IsListed(edited))
             {
                 if (_sentBox != _boxes) _ = GiveBackEditAsync();
@@ -398,7 +396,7 @@
         catch (Exception ex) when (IsMovedUnderTheSection(ex))
         {
             await ReloadAfterRefusalAsync();
-            if (_alreadyRecommended && box == _boxes) SetBox(composing: false, editing: null); // the refusal after it, which gives back what that takes away
+            if (AlreadyRecommended && box == _boxes) SetBox(composing: false, editing: null); // the refusal after it, which gives back what that takes away
             ShowSaveRefusal(NotSubmitted, ExceptionPresenter.GetUserMessage(ex),
                 isSessionExpired: false, html, editorOpen: box == _boxes);
         }

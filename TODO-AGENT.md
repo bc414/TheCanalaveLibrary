@@ -193,12 +193,6 @@ next id: TA-0594
 - code: TheCanalaveLibrary.Server/Tags/ServerSavedTagSelectionWriteService.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-01
 
-### TA-0047 · bug · A component's restored state never comes back over a newer value
-- do: every persisted property a page or child component reassigns after it first loads keeps its newer value through the component's next parameter set, as `MessagesPage`'s conversation list already does
-- why: after a full load .NET 10 supplies the restored snapshot again on the next parameter set and overwrites what the component assigned since, so an action's result vanishes until a reload; only `MessagesPage`'s conversation list, the list of reported users in `ModUsersPage` and the profile's header in `ProfilePage` were fixed; on a story's page a recommendation just submitted goes from the list with the first Read It Later pressed on a card, seen by TA-0318's correctness reviewer on 2026-12-24, and the open box of its edit with it, with what is typed there, without a word, seen by TA-0527's correctness reviewer in WebAssembly on 2026-12-27 (was tracker D20)
-- code: TheCanalaveLibrary.SharedUI, TheCanalaveLibrary.Tests.RazorComponents
-- added: 2026-12-01
-
 ### TA-0049 · ruling · A story no longer rejected keeps no stale rejection reason in its takedown columns
 - do: once a rejected story leaves `Rejected`, its takedown reason and date hold no rejection's reason or date, while the rejection's reason and date survive in the moderation history, recorded the way a moderator's action on a user who was never reported is; the author's editor still shows the reason while the story is `Rejected`
 - why: a rejection writes its reason and date into the takedown columns and nothing clears them, the stale pseudo-history the current-state rule forbids, while clearing them alone would lose the reason's only record (was tracker D6)

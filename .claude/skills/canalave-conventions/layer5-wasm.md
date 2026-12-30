@@ -327,9 +327,8 @@ assignment gotcha: `layer3-logic.md`.)
 Rules (official .NET 10 doc, learn.microsoft.com "Blazor prerendered state persistence"):
 
 - **`public` properties only** — the framework uses reflection/source generation; a private
-  property, or a field instead of a property, silently never persists. A public property with an
-  explicit backing field is fine (`layer3-logic.md` §"State Persistence", the `MessagesPage` idiom). Serialization is default-settings
-  `System.Text.Json` embedded in the prerendered HTML.
+  property, or a field instead of a property, silently never persists. Serialization is
+  default-settings `System.Text.Json` embedded in the prerendered HTML.
 - **`ValueTuple` state does not survive** — STJ doesn't serialize tuple fields. Pages that held
   `(Items, TotalCount)` tuples in one field split them into two persisted properties (or persist a
   `PagedResult<T>`). This is the same tuple/STJ trap as the endpoint boundary (§"Paged results").
@@ -341,9 +340,6 @@ Rules (official .NET 10 doc, learn.microsoft.com "Blazor prerendered state persi
   fetch. `[PersistentState]` only matters on full document loads (first visit, F5, external link).
   Consequence: route-param dispatcher pages (`OnParametersSetAsync` reload pattern) need
   restore-or-fetch on the *initial* load only; the param-change reload path must stay a plain fetch.
-  One exception to "no persisted state after the first load": .NET 10 hands the restored snapshot
-  back on the first parameter set after a full load, which overwrites any value assigned since
-  (`layer3-logic.md` §"State Persistence").
 - **`@key` associates state to instances** when several same-type components render on one page.
 - Options for special cases: `[PersistentState(AllowUpdates = true)]` lets enhanced-nav updates
   refresh read-only cached data; `RestoreBehavior.SkipInitialValue` / `SkipLastSnapshot` skip

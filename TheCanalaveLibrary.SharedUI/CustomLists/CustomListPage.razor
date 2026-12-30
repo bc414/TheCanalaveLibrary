@@ -228,7 +228,7 @@ else
         _cloned = false;
         _errors = null;
         _errorsIsSessionExpired = false;
-        // Also for a list gone back to before the next was read: the framework gives Detail its restored snapshot once more.
+        // Also for a list gone back to before the next was read: opened anew, it is read again before it is shown.
         _shown.ListId = int.MinValue;
         _changed = true;
         await Loader.ShowAsync(ReadListAsync);

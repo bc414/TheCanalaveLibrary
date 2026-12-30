@@ -29,10 +29,10 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 ///
 /// <b>Restoring declarative state</b> (<see cref="RestoreDeclarativeStateAsync{TComponent}"/>,
 /// WU-PrivateMessageEmail browser pass, 2026-10-13). A full page load restores every
-/// <c>[PersistentState]</c> property from the prerender snapshot, and .NET 10 then hands that snapshot
-/// back on the component's first parameter set after initialization (<c>layer3-logic.md</c>
-/// §"State Persistence"). Reproducing that needs the real restore: the framework's own supplier and a
-/// store holding the snapshot under the key the framework computes.
+/// <c>[PersistentState]</c> property from the prerender snapshot, and .NET 10 supplies that snapshot a
+/// second time when it is next asked for (<c>RestoringComponentBase</c>). Reproducing that needs the
+/// real restore: the framework's own supplier and a store holding the snapshot under the key the
+/// framework computes.
 /// </summary>
 internal static class PersistentStateTestSupport
 {

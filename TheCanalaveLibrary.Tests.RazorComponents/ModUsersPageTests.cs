@@ -226,7 +226,7 @@ public class ModUsersPageTests : BunitContext
         writeService.LastUserAction.Value.ReasonId.Should().Be(4, "the first seeded reason the fake offers");
     }
 
-    // .NET hands the list a full load restored back on the page's first move, over the one read since.
+    // The page's first move put the list that the full load restored back over the one read since.
     [Fact]
     public async Task TheReportedUsers_ReadAgainAfterAnAction_AreNotPutBackByTheMoveToTheLookUp()
     {

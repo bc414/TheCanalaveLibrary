@@ -412,18 +412,8 @@ else
     // renders on a full document load, no superset. Only the initial load restores; tab clicks
     // and UserId changes are internal SPA navigations (never prerendered), so those paths fetch
     // plain: the tab payload is cleared first, while Header is never cleared, only reassigned,
-    // since the page title still reads it during the reload. The setter takes a value only until
-    // initialization ends, since .NET 10 supplies the restored snapshot once more on the first
-    // change of tab, over the header read again after a follow or a vouch's removal; every read
-    // writes the field.
-    [PersistentState]
-    public ProfileHeaderDto? Header
-    {
-        get => _header;
-        set { if (!_initialized) _header = value; }
-    }
-
-    private ProfileHeaderDto? _header;
+    // since the page title still reads it during the reload.
+    [PersistentState] public ProfileHeaderDto? Header { get; set; }
 
     // Profile tab. Null is ambiguous here (a legitimately-empty bio is also null), so a restore
     // miss just refetches — harmless and flicker-free either way.
@@ -714,7 +704,7 @@ else
 
         return () =>
         {
-            bool shown = userId == _loadedUserId && _header is not null;
+            bool shown = userId == _loadedUserId && Header is not null;
             _accessState = accessState;
             if (header is not null) _pressOutcome = null; // the banner's buttons say it
             _goneBehindMenu = shown && !_gone && header is null && _storyDeck is { HasOpenMenu: true };
@@ -725,8 +715,8 @@ else
             }
             _gone = false;
             _wallClosed = shown && !isOwner && header!.AllowProfileComments == SocialInteractionPermission.Nobody
-                && (_wallClosed || _header!.AllowProfileComments != SocialInteractionPermission.Nobody);
-            (_header, _relationship, _loadedUserId) = (header, relationship, userId);
+                && (_wallClosed || Header!.AllowProfileComments != SocialInteractionPermission.Nobody);
+            (Header, _relationship, _loadedUserId) = (header, relationship, userId);
         };
     }
 

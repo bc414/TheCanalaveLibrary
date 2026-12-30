@@ -71,10 +71,9 @@ Legitimate non-page injection:
   sensitive/private data** this way.
 - For multiple instances of the same component, pair with `@key`.
 - **A persisted page persists its total** (see `.claude/rules/layers/components.md`).
-- **The restored snapshot comes back once more (.NET 10 framework defect)**: when it bites and the
-  idiom are in `.claude/rules/layers/components.md`; the shape is `MessagesPage`'s `Conversations`.
-  bUnit can reproduce the defect: `PersistentStateTestSupport.RestoreDeclarativeStateAsync`
-  (`testing.md` §"What the three tiers structurally can't see").
+- **The restored snapshot comes back once more (.NET 10 framework defect)**: `RestoringComponentBase`
+  holds it off for every component (`.claude/rules/layers/components.md`), so a page assigns a persisted
+  property like any other.
 
 ### Persisting Service State Across the Handoff
 

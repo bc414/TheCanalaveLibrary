@@ -143,24 +143,8 @@
 
     // Persisted across the prerender→interactive handoff ([PersistentState]) — the panel's primary
     // fetched content, both rendered directly (chapter-list preview + arc rows' initial values).
-    // The setters take a value only until the panel has loaded, since .NET 10 supplies the restored ones once more as
-    // the page next renders, over what a reload has read since; every read writes the fields.
-    [PersistentState]
-    public IReadOnlyList<ChapterListEntryDto>? Chapters
-    {
-        get => _chapters;
-        set { if (_isLoading) _chapters = value; }
-    }
-
-    [PersistentState]
-    public IReadOnlyList<StoryArcDto>? Arcs
-    {
-        get => _arcs;
-        set { if (_isLoading) _arcs = value; }
-    }
-
-    private IReadOnlyList<ChapterListEntryDto>? _chapters;
-    private IReadOnlyList<StoryArcDto>? _arcs;
+    [PersistentState] public IReadOnlyList<ChapterListEntryDto>? Chapters { get; set; }
+    [PersistentState] public IReadOnlyList<StoryArcDto>? Arcs { get; set; }
 
     protected override async Task OnInitializedAsync()
     {
@@ -237,10 +221,10 @@
         {
             IReadOnlyList<StoryArcDto> arcs = await StoryArcWriteService.GetArcsForStoryAsync(StoryId);
             if (read != _reads) return;
-            (_arcs, _arcsOutOfDate) = (arcs, false);
+            (Arcs, _arcsOutOfDate) = (arcs, false);
             BuildRowsFromArcs(keepUnsaved: !renumbered);
         }
-        _chapters = chapters; // with the rows: old ones beside new chapters would be saved as if picked from them
+        Chapters = chapters; // with the rows: old ones beside new chapters would be saved as if picked from them
         _accepted = false;
     }
 

@@ -194,8 +194,7 @@ else if (_selectionUnavailable)
     // Persisted beside Items: a sorted first page needs the real total to size its pager. In random
     // mode it is Items.Length (deterministic proxy — see LoadRandomBatchAsync). It was recomputed
     // from Items on restore, so a sorted first load lost its pager after the prerender handoff
-    // (WU-TrackerFixes browser pass, 2026-10-13). It travels with Items, including through the
-    // .NET 10 snapshot re-supply that Items is exposed to (layer3-logic.md §"State Persistence").
+    // (WU-TrackerFixes browser pass, 2026-10-13).
     [PersistentState]
     public int TotalCount { get; set; }
     private IReadOnlyDictionary<int, UserStoryInteractionStateDto> _states =

@@ -491,7 +491,7 @@ else
         _showAddStory = false;
         _confirmLastAdminLeaveOpen = false;
         _confirmRemoveOpen = false;
-        // Also for a group gone back to before the next was read: the framework gives Group its restored snapshot once more.
+        // Also for a group gone back to before the next was read: opened anew, it is read again before it is shown.
         _shownGroupId = int.MinValue;
         _gone = false;
         await Loader.ShowAsync(ReadGroupAsync);
