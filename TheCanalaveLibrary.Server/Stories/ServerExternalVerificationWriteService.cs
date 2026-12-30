@@ -83,6 +83,9 @@ public class ServerExternalVerificationWriteService(
             ?? throw new ExternalVerificationValidationException([$"Platform {request.ExternalPlatformId} doesn't exist."]);
         if (!platform.SupportsVerification)
             throw new ExternalVerificationValidationException([$"{platform.Name} does not support verification."]);
+        if (platform.DomainPattern is { } domain && !ExternalPlatformSite.Contains(domain, uri))
+            throw new ExternalVerificationValidationException(
+                [$"Profile URL must be an address on {domain}, {platform.Name}'s site."]);
 
         // The code must exist before the author is told to go place it.
         await EnsureMyVerificationCodeAsync();

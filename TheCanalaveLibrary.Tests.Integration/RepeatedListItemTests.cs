@@ -151,7 +151,7 @@ public class RepeatedListItemTests(PostgresFixture postgres) : IntegrationTestBa
         return (pollId, (await polls.GetPollAsync(pollId))!.Options[0].PollOptionId);
     }
 
-    private static StoryExternalLinkEditDto Link => new() { ExternalPlatformId = 1, Url = "https://a.test/" };
+    private static StoryExternalLinkEditDto Link => new() { ExternalPlatformId = 1, Url = "https://archiveofourown.org/" };
 
     private static StoryCharacterPairingDto Pair(params int[] members) =>
         new() { PairingType = CharacterPairingType.Romantic, MemberIndexes = [.. members] };

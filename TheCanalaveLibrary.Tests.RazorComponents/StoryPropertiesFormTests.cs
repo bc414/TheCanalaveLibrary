@@ -586,6 +586,24 @@ public class StoryPropertiesFormTests : BunitContext
         cut.FindAll("button[aria-label='Request verification']").Should().ContainSingle();
     }
 
+    [Theory]
+    [InlineData("https://www.archiveofourown.org/works/123", 1)]
+    [InlineData("https://archiveofourown.org.example.com/works/123", 7)] // the save refuses it as Archive of Our Own's
+    public void ATypedAddress_PicksThePlatformWhoseSiteItIsOn(string url, short platformId)
+    {
+        StoryPropertiesViewModel vm = MakeValidViewModel();
+        vm.ExternalLinks = [new StoryExternalLinkEditDto { ExternalPlatformId = 2 }];
+        IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(p =>
+        {
+            p.Add(f => f.ViewModel, vm);
+            p.Add(f => f.ExternalPlatforms, (IReadOnlyList<ExternalPlatformDto>)[Ao3Platform, new(7, "Other", null)]);
+        });
+
+        cut.Find("input[placeholder='https://…']").Change(url);
+
+        vm.ExternalLinks.Single().ExternalPlatformId.Should().Be(platformId);
+    }
+
     [Fact]
     public void TypingAnAddressTheFrameworksParseThrowsOn_KeepsTheFormAndTheText()
     {

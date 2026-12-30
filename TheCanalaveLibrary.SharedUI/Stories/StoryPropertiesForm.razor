@@ -666,7 +666,7 @@
         });
 
     /// <summary>
-    /// Paste-a-URL auto-detect: match the URL's host against each platform's DomainPattern and
+    /// Paste-a-URL auto-detect: find the platform whose site the URL is on, as the save's check does, and
     /// stamp the row's platform. Runs on every URL change (a changed host re-detects); the
     /// dropdown remains manually overridable afterwards.
     /// </summary>
@@ -678,8 +678,7 @@
         if (SafeUri.TryCreate(url, out Uri? uri))
         {
             ExternalPlatformDto? detected = ExternalPlatforms.FirstOrDefault(p =>
-                p.DomainPattern is not null &&
-                uri.Host.Contains(p.DomainPattern, StringComparison.OrdinalIgnoreCase));
+                p.DomainPattern is { } domain && ExternalPlatformSite.Contains(domain, uri));
             platformId = detected?.ExternalPlatformId ?? FallbackPlatformId();
         }
 

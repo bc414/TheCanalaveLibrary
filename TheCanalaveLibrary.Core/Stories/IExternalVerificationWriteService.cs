@@ -11,9 +11,9 @@ public interface IExternalVerificationWriteService : IExternalVerificationReadSe
     /// Upserts the (caller, platform) <see cref="UserExternalIdentity"/> to <c>Unverified</c>,
     /// clearing any prior <c>DateReviewed</c>/<c>RejectionReason</c>; an account already <c>Verified</c>
     /// with that URL and handle is left as it is. Throws
-    /// <see cref="ExternalVerificationValidationException"/> if the URL isn't absolute http/https, the
-    /// handle is blank, either is over-long, the platform doesn't exist or support verification, or the account has
-    /// been rejected for a reason other than <see cref="AddExternalAccountRequest.RejectionReasonShown"/>.
+    /// <see cref="ExternalVerificationValidationException"/> if the URL isn't an absolute http/https one
+    /// on the platform's own site, the handle is blank, either is over-long, the platform doesn't exist or
+    /// support verification, or the account has been rejected for a reason other than <see cref="AddExternalAccountRequest.RejectionReasonShown"/>.
     /// </summary>
     Task SubmitAccountForVerificationAsync(AddExternalAccountRequest request);
 

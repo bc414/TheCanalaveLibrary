@@ -179,6 +179,45 @@ public class StoryExternalLinkTests(PostgresFixture postgres) : IntegrationTestB
             .Which.Errors.Should().Contain("Link platform(s) 999 don't exist.");
     }
 
+    [Fact]
+    public async Task ALink_OnAnotherSiteThanItsPlatforms_IsRefusedNamingTheSiteExpected_OnCreateAndOnEdit()
+    {
+        StoryExternalLinkEditDto elsewhere = new() { ExternalPlatformId = 1, Url = "https://example.com/works/123" };
+        string[] refusal =
+            ["\"https://example.com/works/123\" isn't on archiveofourown.org, Archive of Our Own's site. Correct the address, or choose another platform for it."];
+
+        (await FluentActions.Awaiting(() => CreateStoryWithLinksAsync(elsewhere)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal(refusal);
+
+        elsewhere.ExternalPlatformId = 7; // "Other" has no site of its own
+        int storyId = await CreateStoryWithLinksAsync(elsewhere);
+        StoryUpdateDTO edit = await GetForEditAsync(storyId);
+        edit.ExternalLinks.Single().ExternalPlatformId = 1;
+
+        (await FluentActions.Awaiting(() => UpdateAsync(edit)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal(refusal);
+        (await GetForEditAsync(storyId)).ExternalLinks.Single().ExternalPlatformId.Should().Be(7);
+    }
+
+    [Fact]
+    public async Task OneAddress_UnderTwoPlatforms_IsRefusedByName_OnCreateAndOnEdit()
+    {
+        StoryExternalLinkEditDto link = new() { ExternalPlatformId = 1, Url = "https://archiveofourown.org/works/123" };
+        StoryExternalLinkEditDto again = new() { ExternalPlatformId = 7, Url = " https://archiveofourown.org/works/123 " };
+        const string refusal = "\"https://archiveofourown.org/works/123\" is listed twice, under different platforms. Keep one of them.";
+
+        (await FluentActions.Awaiting(() => CreateStoryWithLinksAsync(link, again)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal(refusal);
+
+        int storyId = await CreateStoryWithLinksAsync(link);
+        StoryUpdateDTO edit = await GetForEditAsync(storyId);
+        edit.ExternalLinks.Add(again);
+
+        (await FluentActions.Awaiting(() => UpdateAsync(edit)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal(refusal);
+        (await GetForEditAsync(storyId)).ExternalLinks.Should().ContainSingle();
+    }
+
     // ── Update sync semantics ────────────────────────────────────────────────────
 
     [Fact]

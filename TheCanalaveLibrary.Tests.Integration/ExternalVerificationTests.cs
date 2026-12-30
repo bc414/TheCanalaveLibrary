@@ -59,7 +59,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
 
     /// <summary>What the queue shows of an account submitted with <paramref name="handle"/> alone.</summary>
     private static ReviewedAccountDto Reviewed(string handle, short platformId = 1) =>
-        new($"https://example-platform-{platformId}.test/users/{handle}", handle);
+        new($"https://{(platformId == 1 ? "archiveofourown.org" : "www.fanfiction.net")}/users/{handle}", handle);
 
     private async Task<int> GetIdentityIdAsync(int userId, short platformId)
     {
@@ -138,6 +138,20 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
             .Which.Errors.Should().Equal("Profile URL must be an absolute http or https URL.");
     }
 
+    [Theory]
+    [InlineData(1, "https://example.com/users/newcomer", "Profile URL must be an address on archiveofourown.org, Archive of Our Own's site.")]
+    [InlineData(3, "http://localhost/whatever", "Profile URL must be an address on wattpad.com, Wattpad's site.")]
+    public async Task SubmitAccountForVerificationAsync_AnAddressOnAnotherSite_IsRefusedNamingTheSiteExpected(
+        short platformId, string url, string error)
+    {
+        Func<Task> act = () => SubmitAccountAsync(_authorId, platformId, "newcomer", url);
+
+        (await act.Should().ThrowAsync<ExternalVerificationValidationException>()).Which.Errors.Should().Equal(error);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().UserExternalIdentities.AnyAsync())
+            .Should().BeFalse("a moderator would be asked to open it");
+    }
+
     [Fact]
     public async Task SubmitAccountForVerificationAsync_ResubmitAfterReject_ResetsToUnverifiedAndClearsReason()
     {
@@ -170,7 +184,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
 
     [Theory]
     [InlineData("gengarlover", null)]
-    [InlineData(" \u2068gengarlover\u2069 ", "https://example-platform-1.test/users/gengarlover\u202C")] // as copied, stored without the marks
+    [InlineData(" \u2068gengarlover\u2069 ", "https://archiveofourown.org/users/gengarlover\u202C")] // as copied, stored without the marks
     public async Task SubmitAccountForVerificationAsync_OnAnAccountVerifiedAsAskedFor_ChangesNothing(string handle, string? profileUrl)
     {
         // A settings page left open while a moderator approved the account still offers Request review.
@@ -184,8 +198,8 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Theory]
-    [InlineData("mimikyulover", "https://example-platform-1.test/users/gengarlover")]
-    [InlineData("gengarlover", "https://example-platform-1.test/users/mimikyulover")]
+    [InlineData("mimikyulover", "https://archiveofourown.org/users/gengarlover")]
+    [InlineData("gengarlover", "https://archiveofourown.org/users/mimikyulover")]
     public async Task SubmitAccountForVerificationAsync_WithAnotherHandleOrAddress_PutsAVerifiedAccountBackToPending(string handle, string profileUrl)
     {
         await VerifyAccountAsync(_authorId, 1, "gengarlover");
@@ -223,7 +237,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     {
         await WhileUncommittedAsync($"""
             INSERT INTO user_external_identities (user_id, external_platform_id, profile_url, handle, verification_status)
-            VALUES ({_authorId}, 1, 'https://example-platform-1.test/users/gengarlover', 'gengarlover', {(short)VerificationStatusEnum.Unverified})
+            VALUES ({_authorId}, 1, 'https://archiveofourown.org/users/gengarlover', 'gengarlover', {(short)VerificationStatusEnum.Unverified})
             """, () => SubmitAccountAsync(_authorId, 1, "gengarlover"));
 
         (await GetIdentityAsync()).VerificationStatus.Should().Be(VerificationStatusEnum.Unverified);
@@ -286,10 +300,10 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Theory]
-    [InlineData("mimikyulover", "https://example-platform-1.test/users/gengarlover", false)]
-    [InlineData("mimikyulover", "https://example-platform-1.test/users/gengarlover", true)]
-    [InlineData("gengarlover", "https://example-platform-1.test/users/mimikyulover", false)]
-    [InlineData("gengarlover", "https://example-platform-1.test/users/mimikyulover", true)]
+    [InlineData("mimikyulover", "https://archiveofourown.org/users/gengarlover", false)]
+    [InlineData("mimikyulover", "https://archiveofourown.org/users/gengarlover", true)]
+    [InlineData("gengarlover", "https://archiveofourown.org/users/mimikyulover", false)]
+    [InlineData("gengarlover", "https://archiveofourown.org/users/mimikyulover", true)]
     public async Task AnAccountDecision_OnAnotherHandleOrAddressThanTheQueueShowed_ChangesNothing_AndSaysSo(
         string handle, string profileUrl, bool reject)
     {
@@ -571,7 +585,7 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
         ClientExternalVerificationWriteService client = new(http);
         Task askAsync(string? reasonShown) => link
             ? client.RequestLinkVerificationAsync(linkId, reasonShown)
-            : client.SubmitAccountForVerificationAsync(new(1, "https://example-platform-1.test/users/other", "other", reasonShown));
+            : client.SubmitAccountForVerificationAsync(new(1, "https://archiveofourown.org/users/other", "other", reasonShown));
         async Task<(VerificationStatusEnum Status, string? Reason)> readAsync()
         {
             if (!link) return (await client.GetMyExternalAccountsAsync()).Select(a => (a.Status, a.RejectionReason)).Single();

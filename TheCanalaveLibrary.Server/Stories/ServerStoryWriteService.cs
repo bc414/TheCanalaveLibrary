@@ -450,13 +450,23 @@ public class ServerStoryWriteService(
 
     /// <summary>
     /// "Also posted on" link validation: every row needs an absolute http/https URL within its column's
-    /// length, on a platform the site lists (a missing platform id reached the database as a raw FK 500).
+    /// length, on a platform the site lists (a missing platform id reached the database as a raw FK 500),
+    /// and on that platform's own site where it has one. An address stands once in a story, whatever its platform.
     /// Rows with an empty URL are tolerated here and dropped by <see cref="DedupedLinks"/> —
     /// the form's blank add-row shouldn't block saving.
     /// </summary>
     private static async Task ValidateExternalLinksAsync(
         List<StoryExternalLinkEditDto> links, ApplicationDbContext writeDb)
     {
+        List<short> platformIds = links.Where(l => l.Url.Trim().Length > 0)
+            .Select(l => l.ExternalPlatformId).Distinct().ToList();
+        if (platformIds.Count == 0)
+            return;
+        var platforms = await writeDb.ExternalPlatforms
+            .Where(p => platformIds.Contains(p.ExternalPlatformId))
+            .Select(p => new { p.ExternalPlatformId, p.Name, p.DomainPattern })
+            .ToDictionaryAsync(p => p.ExternalPlatformId);
+
         List<string> errors = [];
         foreach (StoryExternalLinkEditDto link in links)
         {
@@ -474,19 +484,19 @@ public class ServerStoryWriteService(
             {
                 errors.Add($"\"{url}\" isn't a valid web address (must start with http:// or https://).");
             }
+            else if (platforms.GetValueOrDefault(link.ExternalPlatformId) is { DomainPattern: { } domain } platform &&
+                !ExternalPlatformSite.Contains(domain, uri))
+            {
+                errors.Add($"\"{url}\" isn't on {domain}, {platform.Name}'s site. Correct the address, or choose another platform for it.");
+            }
         }
 
-        List<short> platformIds = links.Where(l => l.Url.Trim().Length > 0)
-            .Select(l => l.ExternalPlatformId).Distinct().ToList();
-        if (platformIds.Count > 0)
-        {
-            List<short> known = await writeDb.ExternalPlatforms
-                .Where(p => platformIds.Contains(p.ExternalPlatformId))
-                .Select(p => p.ExternalPlatformId).ToListAsync();
-            List<short> missing = platformIds.Except(known).Order().ToList();
-            if (missing.Count > 0)
-                errors.Add($"Link platform(s) {string.Join(", ", missing)} don't exist.");
-        }
+        List<short> missing = platformIds.Except(platforms.Keys).Order().ToList();
+        if (missing.Count > 0)
+            errors.Add($"Link platform(s) {string.Join(", ", missing)} don't exist.");
+
+        errors.AddRange(DedupedLinks(links).GroupBy(l => l.Url.Trim()).Where(g => g.Count() > 1)
+            .Select(g => $"\"{g.Key}\" is listed twice, under different platforms. Keep one of them."));
 
         if (errors.Count > 0)
             throw new StoryValidationException(errors);

@@ -150,9 +150,9 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
     {
         string longest = new('a', ExternalVerificationConstants.MaxHandleLength);
         await CallAsync<IExternalVerificationWriteService>(s => s.SubmitAccountForVerificationAsync(
-            new(1, "\u202Ahttps://a.test/\u202C", $"\u2068 {longest} \u2069", null)));
+            new(1, "\u202Ahttps://archiveofourown.org/\u202C", $"\u2068 {longest} \u2069", null)));
         (await ReadAsync(db => db.UserExternalIdentities.Select(i => i.ProfileUrl + "|" + i.Handle)))
-            .Should().Be($"https://a.test/|{longest}");
+            .Should().Be($"https://archiveofourown.org/|{longest}");
     }
 
     [Fact]
@@ -256,7 +256,7 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
     {
         StoryExternalLink link = new()
         {
-            StoryId = await SeedStoryAsync(_userId), ExternalPlatformId = 1, Url = "https://a.test/1",
+            StoryId = await SeedStoryAsync(_userId), ExternalPlatformId = 1, Url = "https://archiveofourown.org/works/1",
             VerificationStatus = VerificationStatusEnum.Verified,
         };
         await CallAsync<ApplicationDbContext>(db =>

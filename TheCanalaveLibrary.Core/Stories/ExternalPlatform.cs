@@ -18,8 +18,8 @@ public partial class ExternalPlatform
     public string Name { get; set; } = null!;
 
     /// <summary>
-    /// Host substring used to auto-detect the platform from a pasted URL in the story form
-    /// (e.g. "archiveofourown.org"). Null for the "Other" row, which displays the URL's host.
+    /// The domain of the platform's site (e.g. "archiveofourown.org"), by which <see cref="ExternalPlatformSite"/>
+    /// tells its addresses. Null for the "Other" row, which has no site of its own.
     /// </summary>
     [MaxLength(256)]
     public string? DomainPattern { get; set; }

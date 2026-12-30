@@ -47,7 +47,7 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
         ["StoryCharacter.Nuance · CreateStory"] = (t, s, text) =>
             t.CreateStoryAsync(s, d => d.StoryCharacters.Add(new() { CharacterTagId = t._characterTagId, Nuance = text })),
         ["StoryExternalLink.Url · CreateStory"] = (t, s, text) =>
-            t.CreateStoryAsync(s, d => d.ExternalLinks.Add(new() { ExternalPlatformId = 1, Url = $"https://a.test/{text}" })),
+            t.CreateStoryAsync(s, d => d.ExternalLinks.Add(new() { ExternalPlatformId = 1, Url = $"https://archiveofourown.org/{text}" })),
         ["StoryExternalLink.RejectionReason · RejectLink"] = (_, s, text) =>
             Get<IExternalVerificationWriteService>(s).RejectLinkVerificationAsync(0, text),
         ["StoryArc.Title · CreateArc"] = (t, s, text) => Get<IStoryArcWriteService>(s).CreateArcAsync(new(t._storyId, text, 1, 1, [])),
@@ -59,9 +59,9 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
             Get<IRecommendationWriteService>(s).RequestRevisionAsync(t._recommendationId, text, SeededRecommendation),
 
         ["UserExternalIdentity.ProfileUrl · SubmitAccount"] = (_, s, text) => Get<IExternalVerificationWriteService>(s)
-            .SubmitAccountForVerificationAsync(new(1, $"https://a.test/{text}", "handle", null)),
+            .SubmitAccountForVerificationAsync(new(1, $"https://archiveofourown.org/{text}", "handle", null)),
         ["UserExternalIdentity.Handle · SubmitAccount"] = (_, s, text) => Get<IExternalVerificationWriteService>(s)
-            .SubmitAccountForVerificationAsync(new(1, "https://a.test/", text, null)),
+            .SubmitAccountForVerificationAsync(new(1, "https://archiveofourown.org/", text, null)),
         ["UserExternalIdentity.RejectionReason · RejectAccount"] = (_, s, text) =>
             Get<IExternalVerificationWriteService>(s).RejectAccountVerificationAsync(0, new("https://a.test/", "handle"), text),
 
