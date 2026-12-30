@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0099
+next id: DF-0100
 
 ## Entries
 
@@ -496,9 +496,9 @@ next id: DF-0099
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-27
 
-### DF-0085 · convention · Whether an action that opens another page once it is accepted leaves a text typed on this one that has no backup on the device
+### DF-0085 · convention · Whether an action that opens another page once it is accepted leaves a text typed on this one that no draft holds
 - default: an action pressed for what it does, as Archive or the Send of a new message, is carried out, and where the box still holds a text that is not sent the page stays, with the text in its box, and says what went through and why it stays; the box takes no typing from the press until it has been asked, one the browser does not hand over counts as holding a text, and an empty one, or one whose text is being sent, which a refusal gives back (DF-0032), keeps nobody; a press that is itself the wish to go elsewhere, as on a link or a notification, leaves the page whatever is typed there, also where it stores something first
-- why: a question before the action would have a member who has just written a new message give up one of the two texts, and would miss a reply that is refused while the action is on its way, while a page that stayed at a link would not do what was asked of it; nothing fails when a new action leaves a page with such a box on it
+- why: a question before the action would have a member who has just written a new message give up one of the two texts, and would miss a reply that is refused while the action is on its way, while a page that stayed at a link would not do what was asked of it; a reply that its tab keeps (DF-0099) is no exception, since left by such an action it would lie out of sight in a conversation that nobody opens again; nothing fails when a new action leaves a page with such a box on it
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-27
 
@@ -569,13 +569,19 @@ next id: DF-0099
 - taken: 2026-12-29
 
 ### DF-0097 · unseen · Who can read what the site keeps on a device of a member who has signed out there
-- default: on the site that member alone, be it a draft, a tree of the tree search or the last filter of Discover; a log-out takes none of it off the device, where it stands as plain text until the member's own later use replaces or removes it, if ever, so whoever looks into the browser's own storage there can read it
-- why: a draft is on that one device alone, and a device emptied at the log-out would take from the member what was typed and not posted; to read it there takes the browser's developer tools, since no page offers it to another
-- code: TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- default: on the site that member alone, be it a draft, an unsent reply in Messages, a tree of the tree search or the last filter of Discover; a log-out takes none of it off the device, where it stands as plain text until the member's own later use replaces or removes it, if ever, a reply no longer than its tab (DF-0099), so whoever looks into the browser's own storage there can read it
+- why: a draft is on that one device alone, and a reply in that one tab, and a device emptied at the log-out would take from the member what was typed and not posted; to read it there takes the browser's developer tools, since no page offers it to another
+- code: TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
 - taken: 2026-12-30
 
 ### DF-0098 · convention · When a write spends its member's allowance
 - default: after every check that can refuse the request, so that a refused one spends nothing however often it is sent, and before it stores anything, once however often its transaction starts over; what only the write itself finds, because it changed after the check, is spent; only a vote, a content reveal and an image's upload, once its claimed type is allowed, spend before their checks
 - why: spent first, a few forms refused for an empty name left an author waiting two minutes for each thing still to be made, while a refused request costs the site no more than an edit does, a few reads and for a recommendation the cleaning of its text, and edits have no allowance; `WriteThrottleTests` holds it for the writes it lists, and nothing fails when a new write spends at its start
 - code: TheCanalaveLibrary.Core/Security/IWriteRateLimitService.cs, TheCanalaveLibrary.Tests.Integration/WriteThrottleTests.cs, .claude/skills/canalave-conventions/security.md
+- taken: 2026-12-30
+
+### DF-0099 · unseen · Where a reply in Messages that is typed and not sent is kept, and for how long
+- default: in the storage of the browser tab it was typed in, under the member's id and the conversation's, until it is emptied or the site has answered that it was sent, and no longer than the tab, which includes one that the browser opens again after it was closed, or copies; never on the server, nor on the device beyond the tab, as a draft is; one whose answer never came is not dropped, and is back in its box with a word that it may have been sent
+- why: kept by the page alone it would go at every full load, as at an account page, the mature-content gate or the sign-in after a session has ended, while in a draft's place a private message's text would stay on a shared computer with no end (who can read it in the tab: DF-0097); a text whose send a full load has stopped is nowhere else, while put back without a word it could be sent twice; the cost is that it goes with its tab
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.Tests.Unit/rich-text-editor.test.mjs
 - taken: 2026-12-30

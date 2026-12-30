@@ -29,12 +29,51 @@
 window.canalaveEditor = {
     // Every editor's host by its id, until forget: Blazor finds none that has left the page, and its text may still be asked for.
     hosts: new Map(),
-    // Makes the editor as Blazored does. No host: the editor has left the page.
-    start: function (host, placeholder, id) {
+    // Makes the editor as Blazored does. No host: the editor has left the page. Answers whether the text it opened with may
+    // have been sent already.
+    start: function (host, placeholder, id, keepAs) {
         if (!host) return;
         canalaveEditor.hosts.set(id, host);
         const [toolbar, box] = host.children;
         QuillFunctions.createQuill(box, toolbar, false, placeholder, 'snow', null, 'info', false);
+        if (keepAs) canalaveEditor.keep(host, box.__quill, keepAs);
+        return box.__quill.mayBeSent;
+    },
+    // Keeps the text under a name in the tab's own storage from its first letter until it is emptied or sent, and opens the
+    // box with one kept there: the tab may have loaded other pages since.
+    keep: function (host, quill, name) {
+        const kept = canalaveEditor.kept(name), unanswered = kept?.[0] === '?', text = unanswered ? kept.slice(1) : kept;
+        if (text && quill.getLength() === 1 && !canalaveEditor.onItsWay.has(name + text)) {
+            canalaveEditor.loadHtml(host, text);
+            quill.mayBeSent = unanswered;
+        }
+        quill.on('text-change', () => canalaveEditor.store(name, quill.getText().trim() && quill.root.innerHTML));
+    },
+    // The tab may refuse its storage, or have no room left: the text is then in its box alone.
+    kept: function (name) {
+        try {
+            return sessionStorage.getItem(name);
+        } catch {
+            return null;
+        }
+    },
+    store: function (name, html) {
+        try {
+            if (html) sessionStorage.setItem(name, html);
+            else sessionStorage.removeItem(name);
+        } catch { }
+    },
+    // The kept texts being sent, each behind its name: a box opened meanwhile stays empty, or the text could be sent twice from it.
+    onItsWay: new Set(),
+    // The '?' before the text stays until the answer or an edit: the page may be gone by then, and the text may have been sent.
+    sending: function (name, html) {
+        canalaveEditor.store(name, '?' + html); // also since the editor's markup can have changed without its text
+        canalaveEditor.onItsWay.add(name + html);
+    },
+    // `sent` is null where no answer will come. What was typed in such a box since is still to be sent.
+    answered: function (name, html, sent) {
+        canalaveEditor.onItsWay.delete(name + html);
+        if (sent !== null && [html, '?' + html].includes(canalaveEditor.kept(name))) canalaveEditor.store(name, sent ? '' : html);
     },
     forget: function (id) {
         canalaveEditor.hosts.delete(id);

@@ -79,6 +79,14 @@
     Preview
 </button>
 
+@if (_mayBeSent)
+{
+    <div class="mt-2">
+        <InlineAlert Variant="InlineAlertVariant.Warning"
+                     Message="The text this box opened with may have been sent already: no answer came back when it was sent. Reload the page to see whether it is there before you send it again." />
+    </div>
+}
+
 @if (_readError is not null)
 {
     <div class="mt-2"><ErrorAlert Message="@_readError" /></div>
@@ -113,11 +121,20 @@
 
     [Parameter] public string Placeholder { get; set; } = "Write something...";
 
+    /// <summary>
+    /// A name to keep the text under in the browser tab's own storage until it is emptied or sent: an editor that opens empty
+    /// under it later has the text again, and says so where it may have been sent. It holds the member's id, since the tab can
+    /// outlive their session. The host tells the browser of a send, by <c>canalaveEditor.sending</c> and <c>answered</c>, as
+    /// <c>MessagesPage</c> does, or a text sent as its box was left would be in the box again. Read at the first render alone.
+    /// </summary>
+    [Parameter] public string? KeepAs { get; set; }
+
     [CascadingParameter] public ReaderDisplaySettings? Display { get; set; }
 
     private ElementReference _host;
     private bool _isPreviewMode;
     private string? _previewHtml;
+    private bool _mayBeSent; // the text it opened with
     private string? _readError;
     private int _reads;
     private int _unread; // presses whose text has not come yet
@@ -145,7 +162,8 @@
         _quillOwnsContent = true;
 
         // Blazored calls the browser to make the editor once, and where a circuit loses that call the box stays dead.
-        await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => true, "canalaveEditor.start", _host, Placeholder, _host.Id);
+        _mayBeSent = await JS.InvokeUntilAnsweredAsync<bool?>(() => true, "canalaveEditor.start", _host, Placeholder, _host.Id, KeepAs) is true;
+        if (_mayBeSent) StateHasChanged();
     }
 
     // Mirrors RichTextView's typography (layer4-style.md "Reader Settings as CSS") so the editing
@@ -248,7 +266,13 @@
     /// click double-posts. The HTML goes through Quill's own conversion, as on the first render and
     /// on a paste, never Blazored's LoadHTMLContent, which assigns it raw and mangles its blocks.
     /// </summary>
-    public Task SetHtmlAsync(string html) => JS.InvokeOnceAsync<IJSVoidResult>("canalaveEditor.loadHtml", _host, html);
+    public async Task SetHtmlAsync(string html)
+    {
+        await JS.InvokeOnceAsync<IJSVoidResult>("canalaveEditor.loadHtml", _host, html);
+        if (!_mayBeSent) return;
+        _mayBeSent = false;
+        StateHasChanged();
+    }
 
     private async Task OpenPreview()
     {

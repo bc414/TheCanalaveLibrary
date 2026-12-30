@@ -86,8 +86,9 @@ submit clears the form's own backup (the rule, and why it is device-local: `.cla
 It stands in its form's `SaveHold`.
 A stored draft on offer leaves the device only once it is restored or discarded. An action that leads away
 from the form without saving it asks `KeepAsync` before it stores anything, and where that answers false it does
-nothing and says so (`ChapterEditorPage`'s `+ Add alternate version`). A text without a backup, as a reply's in
-Messages, holds its page instead (when, what the page does then, and why: `DEFAULTS.md`; the shape:
+nothing and says so (`ChapterEditorPage`'s `+ Add alternate version`). A text without a draft, as a reply's in
+Messages, which its tab keeps (`EditorView.KeepAs`), holds its page instead (when, what the page does then,
+and why: `DEFAULTS.md`; the shape:
 `MessagesPage.LeaveConversationAsync`).
 A draft holds all that its form holds, the choices as well as the texts, and a restore puts all of it back, whatever
 a draft restored before has left in the form (`RestoredDraftTests` holds each editor to both). A restore names

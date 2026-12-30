@@ -95,7 +95,8 @@ else
             {
                 <div class="mb-2"><ErrorAlert Message="@ErrorMessage" ShowSignIn="@ErrorIsSessionExpired" /></div>
             }
-            <MessageComposer @ref="_composer"
+            <MessageComposer @key="Thread.ConversationId" @ref="_composer"
+                             KeepAs="@KeepReplyAs"
                              OnSend="OnSendReply"
                              OnUnread="OnReplyUnread"
                              SendLabel="Send Reply"
@@ -143,6 +144,9 @@ else
 
     /// <summary><see cref="MessageComposer.Held"/> of the reply's box.</summary>
     [Parameter] public bool HoldReply { get; set; }
+
+    /// <summary><see cref="MessageComposer.KeepAs"/> of the reply's box, the open conversation's own.</summary>
+    [Parameter] public string? KeepReplyAs { get; set; }
 
     /// <summary>
     /// Current archived state of this conversation for the viewer. Drives the header button's

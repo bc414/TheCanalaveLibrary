@@ -15,7 +15,7 @@
                 <span id="compose-message-label" class="text-sm font-medium text-(--color-text)">@Label</span>
             }
             <ContentSurface Variant="ContentSurfaceVariant.Input">
-                <EditorView @ref="_editor" Placeholder="Write your message…" />
+                <EditorView @ref="_editor" Placeholder="Write your message…" KeepAs="@KeepAs" />
             </ContentSurface>
         </div>
     </SaveHold>
@@ -72,6 +72,9 @@
     /// <summary>Takes no typing, as from a press of Send on: for an action of the owner's that may leave the page with this box.</summary>
     [Parameter] public bool Held { get; set; }
 
+    /// <summary><see cref="EditorView.KeepAs"/> of the text.</summary>
+    [Parameter] public string? KeepAs { get; set; }
+
     /// <summary>True from the press of Send until it is answered. <see cref="Busy"/> starts only once the browser has
     /// given the text.</summary>
     public bool IsSending { get; private set; }
@@ -98,8 +101,8 @@
     }
 
     /// <summary>
-    /// Whether the text would be lost if this box left the page now. One that is being sent would not: the owner gives it
-    /// back where it is refused. True also where the browser does not say, which the editor then tells.
+    /// Whether a text is typed here and not sent. One that is being sent does not count: the owner gives it back where it is
+    /// refused. True also where the browser does not say, which the editor then tells.
     /// </summary>
     public async Task<bool> HoldsUnsentAsync() =>
         !_held && _editor is not null && (await _editor.TryGetHtmlAsync() is not { } html || !RichTextContent.IsBlank(html));

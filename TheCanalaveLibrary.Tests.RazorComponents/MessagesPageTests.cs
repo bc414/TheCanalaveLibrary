@@ -292,7 +292,7 @@ public class MessagesPageTests : BunitContext
     }
 
     // ── A reply still in its box ──────────────────────────────────────────────────────
-    // It is kept nowhere else, and an archive or a new message left the conversation with it (2026-12-27).
+    // An archive or a new message left the conversation with it (2026-12-27).
 
     private static readonly Route Open = new() { ["ConversationId"] = 7 };
 
@@ -466,8 +466,9 @@ public class MessagesPageTests : BunitContext
         }
 
         await desk.ReleaseAsync(); // before the address has changed
-        cut.FindComponents<NoticeDialog>().Single(n => n.Instance.Title == "Your reply")
-            .FindComponent<RichTextView>().Instance.HtmlContent.Should().Be("<p>A reply</p>");
+        IRenderedComponent<NoticeDialog> notice = cut.FindComponents<NoticeDialog>().Single(n => n.Instance.Title == "Your reply");
+        notice.FindComponent<RichTextView>().Instance.HtmlContent.Should().Be("<p>A reply</p>");
+        notice.Markup.Should().Contain("in the reply box again").And.Contain("in this tab").And.Contain("copy it").And.NotContain("kept only here");
     }
 
     // The box that was there is no longer asked.
@@ -486,6 +487,55 @@ public class MessagesPageTests : BunitContext
         await desk.SettleAsync();
 
         desk.Navigation.History.Should().HaveCount(2);
+    }
+
+    // It was gone once another conversation, a link or a notification was opened (2026-12-27). The browser keeps it, as
+    // rich-text-editor.test.mjs holds, under the name it is given here.
+    [Fact]
+    public void EachConversationsReply_HasABoxOfItsOwn_KeptUnderTheMembersNameAndItsOwn()
+    {
+        this.AddAuthorization().SignInAs(3);
+        _fakeService.SetConversations(NewConversation(7, "Ash"), NewConversation(8, "Brock"));
+        _fakeService.SetThread(NewThread(7, isArchived: false));
+        IRenderedComponent<MessagesPage> cut = Render<MessagesPage>(p => p.Add(c => c.ConversationId, 7));
+
+        _fakeService.SetThread(NewThread(8, isArchived: false));
+        cut.Render(p => p.Add(c => c.ConversationId, 8)); // with no Loading… between the two, as the answers are there at once
+
+        JSInterop.Invocations["canalaveEditor.start"].Select(i => i.Arguments[^1]).Should().Equal("reply:3:7", "reply:3:8");
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    public async Task TheBrowserIsTold_WhetherAReplyWasSent_AlsoOnceItsConversationWasLeft(bool? sent, bool left)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenWithReplyAsync(desk, "<p>A reply</p>");
+        desk.HoldNext("SendMessageAsync", sent switch
+        {
+            true => null,
+            false => new SessionExpiredException(),
+            null => new UnansweredCreateException(recognized: true),
+        });
+        cut.Find("[aria-label='Send Reply']").Click();
+        await desk.SettleAsync();
+        object?[] reply = [cut.FindComponent<MessageThread>().Instance.KeepReplyAs, "<p>A reply</p>"];
+        desk.JSInterop.Invocations["canalaveEditor.sending"].Should().ContainSingle().Which.Arguments.Should().Equal(reply);
+        desk.JSInterop.Invocations["canalaveEditor.answered"].Should().BeEmpty();
+        if (left)
+        {
+            AnswerDesk.Move(cut, new Route { ["ConversationId"] = 8 });
+            await desk.SettleAsync();
+        }
+
+        await desk.ReleaseAsync();
+
+        desk.JSInterop.Invocations["canalaveEditor.answered"].Should().ContainSingle().Which.Arguments.Should().Equal([.. reply, sent]);
     }
 
     // ── Reply composer reset (WU-UserDeletion browser pass, 2026-10-13) ───────────────

@@ -24,7 +24,7 @@
                 <ErrorAlert Message="@notice.Message" ShowSignIn="@notice.IsSessionExpired" />
                 @if (notice.HasText)
                 {
-                    <p class="text-sm text-(--color-text)">What you wrote is kept only here. Copy it before you close this or leave the page.</p>
+                    <p class="text-sm text-(--color-text)">@TextNote</p>
                 }
                 @if (notice.Html is not null)
                 {
@@ -50,6 +50,9 @@
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>What becomes of a text that is given back, for a host that keeps it elsewhere too.</summary>
+    [Parameter] public string TextNote { get; set; } = "What you wrote is kept only here. Copy it before you close this or leave the page.";
 
     private sealed record Notice(string Message, bool IsSessionExpired, string? Html, string? Text)
     {

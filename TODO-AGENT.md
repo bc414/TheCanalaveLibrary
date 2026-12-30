@@ -1240,12 +1240,6 @@ next id: TA-0594
 - blocked: small, for the batch outside the run, 2026-12-27
 - added: 2026-12-27
 
-### TA-0550 · bug · A reply being typed is gone once another conversation or a notification is opened
-- do: on /messages, a reply typed and not sent is in its box again when its conversation is opened next, after a press on another conversation, a link out of Messages or a notification; one that was sent or emptied is not
-- why: another conversation or page takes the open one's place, reply box included, and the text is kept nowhere; Archive and the Send of a new message, which led away by themselves, stay for it since TA-0523; a backup on the device, as the long forms have, would leave the text of a private message there, on which nothing is on record; seen in WebAssembly by TA-0523's correctness reviewer on 2026-12-27, where the box was empty, without a word, after a look at another conversation in the list; the link and the notification by reading; older than that item
-- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor
-- added: 2026-12-27
-
 ### TA-0551 · bug · What was typed on a page is gone once its connection has been away for longer than the server keeps the page
 - do: where a page's circuit is gone by the time its connection returns, what was typed on the page and not saved is there again once the page has come back, or the member is told that it is gone; a long form goes on offering its draft
 - why: the server keeps a page whose connection is away for three minutes, by the framework's default, and after that the browser has it made anew from what it kept of it, or loads it again, so a member whose laptop slept or whose phone was put away finds the fields as they were stored, without a word; a new page seen on 2026-12-27 by TA-0520's builder on /settings, its circuit paused and resumed by a script, where a font size typed before was back to the stored one, the three minutes and the reload by reading; older than that item, which sends a change again only to the circuit that drew the field

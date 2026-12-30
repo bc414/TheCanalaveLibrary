@@ -5,8 +5,11 @@
 @using Microsoft.AspNetCore.Authorization
 @inject IMessagingWriteService WriteService
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 @inject ILogger<MessagesPage> Logger
 @using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
+@using Microsoft.JSInterop.Infrastructure
 
 @* Page for private messaging.
    Holds all state + handles all mutations. Renders the MessagesDesktop two-pane layout
@@ -107,6 +110,7 @@ else
                            IsArchived="@(_threadHeader?.IsArchived ?? false)"
                            BusyArchiving="_archiving"
                            HoldReply="@(_archiving || _composeBusy)"
+                           KeepReplyAs="@(open is null ? null : KeptAs(open.ConversationId))"
                            Notice="@_stayNotice"
                            BusySending="_replying"
                            BusyLoading="_loadingOlder"
@@ -129,7 +133,8 @@ else
 }
 
 @* Outside the above, which Loading… takes the place of when a conversation is opened. *@
-<NoticeDialog @ref="_notice" Title="Your reply" />
+<NoticeDialog @ref="_notice" Title="Your reply"
+              TextNote="What you wrote should be in the reply box again when you next open the conversation in this tab, unless you write something else there first. To be sure to keep it, copy it before you close this." />
 
 @code {
     // ── Route / query params ──────────────────────────────────────────────────
@@ -143,6 +148,9 @@ else
     [SupplyParameterFromQuery] private string? ComposeForUsername { get; set; }
 
     [CascadingParameter] private SaveBroadcast? Saves { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private int? _viewerId;
 
     // ── Conversation list ─────────────────────────────────────────────────────
 
@@ -228,6 +236,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        if (AuthState is not null) _viewerId = (await AuthState).User.GetUserId();
+
         // ??= — restore-or-fetch idiom.
         Conversations ??= await WriteService.GetConversationsAsync();
 
@@ -387,7 +397,7 @@ else
 
         try
         {
-            MessageDto sent = await WriteService.SendMessageAsync(thread.ConversationId, html);
+            MessageDto sent = await KeepUntilSentAsync(thread.ConversationId, html, WriteService.SendMessageAsync(thread.ConversationId, html));
             Saves?.Announce(this, new ConversationRead()); // the header counts anew, as the sidebar does below
             if (load == _loads)
             {
@@ -410,6 +420,47 @@ else
         finally
         {
             if (load == _loads) _replying = false;
+        }
+    }
+
+    // What the browser keeps a conversation's unsent reply under.
+    private string KeptAs(int conversationId) => $"reply:{_viewerId}:{conversationId}";
+
+    // The browser is told, so that a sent reply is not in its box again once its conversation is opened next, a refused one
+    // is, and one that got no answer is with a word that it may have been sent.
+    private async Task<MessageDto> KeepUntilSentAsync(int conversationId, string html, Task<MessageDto> sending)
+    {
+        string keptAs = KeptAs(conversationId);
+        bool? sent = false;
+        _ = TellAsync(JS.InvokeVoidAsync("canalaveEditor.sending", keptAs, html).AsTask());
+        try
+        {
+            MessageDto message = await sending;
+            sent = true;
+            return message;
+        }
+        catch (UnansweredCreateException)
+        {
+            sent = null;
+            throw;
+        }
+        finally
+        {
+            _ = TellAsync(JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => true, "canalaveEditor.answered", keptAs, html, sent));
+        }
+    }
+
+    // Nobody waits for it: the reply's answer does not hang on it.
+    private async Task TellAsync(Task call)
+    {
+        try { await call; }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        {
+            // Expected as the page goes with its circuit, and where `sending` is lost, without which the tab has the text too.
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Telling the browser of a reply's send or of its answer failed unexpectedly");
         }
     }
 
@@ -536,7 +587,7 @@ else
 
     /// <summary>
     /// Leaves the open conversation once an action that leads to <paramref name="address"/> was accepted, unless a reply is
-    /// typed in it: that is kept nowhere but in its box, so the conversation stays open and says what was <paramref name="done"/>.
+    /// typed in it: nobody asked to leave that, so the conversation stays open and says what was <paramref name="done"/>.
     /// The box is held meanwhile, so that nothing is typed in it once it has been asked. False too once the viewer has moved on.
     /// </summary>
     private async Task<bool> LeaveConversationAsync(string address, string done)

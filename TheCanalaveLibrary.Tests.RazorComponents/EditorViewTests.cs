@@ -54,4 +54,17 @@ public class EditorViewTests : BunitContext
         JSInterop.Invocations.Should().NotContain(i => i.Identifier == "QuillFunctions.loadQuillHTMLContent",
             "Blazored's load assigns the HTML raw: a blockquote holding a paragraph splits and the newlines between blocks become empty paragraphs");
     }
+
+    // rich-text-editor.test.mjs holds when the browser answers so.
+    [Fact]
+    public async Task ATextThatMayHaveBeenSentAlready_IsSaidToBe_UntilTheBoxIsEmptied()
+    {
+        JSInterop.Setup<bool?>("canalaveEditor.start", _ => true).SetResult(true);
+        IRenderedComponent<EditorView> cut = Render<EditorView>(p => p.Add(c => c.KeepAs, "reply:3:7"));
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("may have been sent already");
+
+        await cut.InvokeAsync(() => cut.Instance.SetHtmlAsync(""));
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
 }

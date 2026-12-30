@@ -1,4 +1,5 @@
-// What rich-text-editor.js makes of an address typed in an editor's link box, and what the page hears of the text, on a stand-in for Quill.
+// What rich-text-editor.js makes of an address typed in an editor's link box, what the page hears of the text, and when a
+// text that is kept under a name is in its box again, on stand-ins for Quill and the tab.
 // HtmlSanitizationServiceTests runs this file.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -53,3 +54,138 @@ for (const typed of [
   '#_ftn1', 'chapter2.html', 'chapter2.html.', 'chapter_2.xhtml#part', 'chapter.2', '',
 ])
   test(`${typed || 'nothing'} stays as it is`, () => assert.equal(linked(typed), typed));
+
+const markup = (text) => `<p>${text || '<br>'}</p>`;
+
+/** An editor with a text in it, as far as keeping that text goes. */
+class Editor {
+  listeners = [];
+  theme = { tooltip: {} };
+  clipboard = { convert: ({ html }) => html.replace(/<[^>]*>/g, '') };
+  root = { innerHTML: markup('') };
+  text = '';
+  on(_, listener) { this.listeners.push(listener); }
+  getText() { return `${this.text}\n`; }
+  getLength() { return this.text.length + 1; }
+  setContents(text) {
+    this.text = text;
+    this.root.innerHTML = markup(text);
+    this.listeners.forEach((listener) => listener());
+  }
+}
+
+/** A page the tab has loaded. `storage` is the tab's own, which outlives the page. */
+function load(storage) {
+  const page = {
+    Event,
+    Quill: { find: (box) => box.__quill },
+    QuillFunctions: { createQuill: (box) => (box.__quill = new Editor()) },
+    sessionStorage: {
+      getItem: (name) => storage.get(name) ?? null,
+      setItem: (name, html) => storage.set(name, html),
+      removeItem: (name) => storage.delete(name),
+    },
+  };
+  page.window = page;
+  runInNewContext(script, page);
+  const { canalaveEditor } = page;
+  return {
+    open(name, typedFirst) {
+      const box = { dispatchEvent() { } }, host = { children: [{}, box], querySelector: () => box };
+      page.QuillFunctions.createQuill(box); // Blazored's own call
+      if (typedFirst) box.__quill.setContents(typedFirst);
+      const start = () => canalaveEditor.start(host, '', 'id', name);
+      return { mayBeSent: start(), start, type: (text) => box.__quill.setContents(text), text: () => box.__quill.text, empty: () => canalaveEditor.loadHtml(host, '') };
+    },
+    send(name, text) {
+      canalaveEditor.sending(name, markup(text));
+      return (sent) => canalaveEditor.answered(name, markup(text), sent);
+    },
+  };
+}
+
+test('a kept text is in its own box again, after another conversation and after a full load, until it is emptied', () => {
+  const tab = new Map(), page = load(tab);
+  page.open('reply:1:7').type('Half a reply');
+
+  assert.equal(page.open('reply:1:8').text(), '', 'another conversation');
+  assert.equal(page.open('reply:2:7').text(), '', 'another member');
+  assert.equal(page.open(null).text(), '', 'a box whose text is not kept');
+  assert.equal(page.open('reply:1:7', 'Typed').text(), 'Typed', 'a box typed in already');
+  const again = load(tab).open('reply:1:7');
+  assert.equal(again.text(), 'Half a reply');
+
+  again.type('Half a reply, and more');
+  again.start(); // a circuit makes the call again where its answer was lost
+  assert.equal(again.text(), 'Half a reply, and more');
+  assert.equal(page.open('reply:1:7').text(), 'Half a reply, and more');
+
+  again.type(' \u00a0');
+  assert.equal(tab.size, 0, 'the tab keeps nothing of a text that is gone');
+});
+
+test('a sent text is not in its box again, whether the box was still there or not', () => {
+  for (const stays of [true, false]) {
+    const tab = new Map(), page = load(tab), box = page.open('reply:1:7');
+    box.type('A reply');
+    const answer = page.send('reply:1:7', 'A reply\ufeff'); // with the mark that a style picked since leaves, which is no change of the text
+    if (stays) box.empty();
+    answer(true);
+    answer(true); // made again
+    assert.equal(page.open('reply:1:7').text(), '');
+    assert.equal(tab.size, 0);
+  }
+});
+
+test('a text on its way is not put in a box opened meanwhile, and is there again once it is refused', () => {
+  const page = load(new Map());
+  page.open('reply:1:7').type('A reply');
+  const answer = page.send('reply:1:7', 'A reply');
+
+  assert.equal(page.open('reply:1:7').text(), '');
+  answer(false);
+  const again = page.open('reply:1:7');
+  assert.equal(again.text(), 'A reply');
+  assert.equal(again.mayBeSent, false);
+});
+
+// It came back as if it had never been sent, and was sent twice (2026-12-30).
+test('a text whose answer never came is in its box again, which says that it may have been sent until it is changed', () => {
+  for (const unanswered of [
+    (tab, page) => page.send('reply:1:7', 'A reply') && load(tab), // the page goes while the text is on its way
+    (_, page) => (page.send('reply:1:7', 'A reply')(null), page),
+  ]) {
+    const tab = new Map(), first = load(tab);
+    first.open('reply:1:7').type('A reply');
+    const page = unanswered(tab, first);
+
+    for (const box of [page.open('reply:1:7'), load(tab).open('reply:1:7')]) {
+      assert.equal(box.text(), 'A reply');
+      assert.equal(box.mayBeSent, true);
+      assert.equal(box.start(), true, 'made again');
+    }
+    page.open('reply:1:7').type('Another');
+    assert.equal(page.open('reply:1:7').mayBeSent, false);
+    page.open('reply:1:7').type('');
+    assert.equal(tab.size, 0);
+  }
+});
+
+test('what is typed while the text before it is on its way stays once that one is sent', () => {
+  const page = load(new Map());
+  page.open('reply:1:7').type('A reply');
+  const answer = page.send('reply:1:7', 'A reply');
+  page.open('reply:1:7').type('The next one');
+
+  answer(true);
+
+  assert.equal(page.open('reply:1:7').text(), 'The next one');
+});
+
+test('a box works in a tab that refuses its storage', () => {
+  const refuse = () => { throw new Error('refused'); };
+  const page = load({ get: refuse, set: refuse, delete: refuse }), box = page.open('reply:1:7');
+  box.type('A reply');
+  page.send('reply:1:7', 'A reply')(true);
+  assert.equal(box.text(), 'A reply');
+});
