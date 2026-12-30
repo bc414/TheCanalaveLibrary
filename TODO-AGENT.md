@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0602
+next id: TA-0603
 
 ## Entries
 
@@ -1481,4 +1481,10 @@ next id: TA-0602
 - do: on a page that runs on the server, a text of more than a megabyte in an editor is saved, backed up and previewed as it is in WebAssembly, or its author is told that it is too long; the page's connection does not break over it, and a draft of that size is offered
 - why: `EditorView.GetHtmlAsync` brings the text in one message, and so does `DeviceStore` a stored draft, while the server takes no message over `RequestBodyLimits.Default` and closes the connection, so an author on a first visit who pastes or imports a long story into a chapter has the connection break at each backup and never gets the chapter saved, which the site takes up to 30 MB of; seen on 2026-12-30 by TA-0551's correctness reviewer for a text given back by `LostChanges`, which now comes as a stream, the editor and the draft by reading by its finisher; older than that item
 - code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Http/RequestBodyLimits.cs
+- added: 2026-12-30
+
+### TA-0602 · polish · A date in the moderation tables breaks over two lines
+- do: the date a report was made stays on one line in the report queue and in a member's report history, whatever the other columns hold
+- why: a date may break after its hyphens, and the table narrows its column for the long texts beside it, so each row reads `2026-12-` over `30`; seen in the history by TA-0423's builder on 2026-12-30 in a window of about 980 pixels, the queue's cell being written the same way; older than that item
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - added: 2026-12-30
