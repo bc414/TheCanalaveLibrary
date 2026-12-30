@@ -32,8 +32,16 @@ public sealed partial class ServerFaultHandler(HttpMessageHandler inner) : Deleg
     /// <summary>How long a request may take, its answer's body included: <see cref="HttpClient"/>'s own default.</summary>
     public TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(100);
 
-    // The keys of the creates that got no answer, by the address they were sent to, its query included.
-    private readonly Dictionary<string, List<string>> _unanswered = [];
+    // The creates that got no answer, by the address they were sent to, its query included.
+    private readonly Dictionary<string, LostCreates> _unanswered = [];
+
+    private sealed class LostCreates
+    {
+        public List<string> Keys { get; } = [];
+
+        // How many requests may have undone what they made: those sent since and not refused. Any one has them forgotten.
+        public int Undoings { get; set; }
+    }
 
     // The addresses of the changes sent from the page.
     private List<string> _changed = [];
@@ -67,7 +75,7 @@ public sealed partial class ServerFaultHandler(HttpMessageHandler inner) : Deleg
         // What it undoes or changes counts from here on, since it may be stored before its answer is in, or without one. A
         // reinstatement is no DELETE, and undoes what an account action made; an action that gives the same account another
         // standing takes its place, while a second warning stands beside the first.
-        List<KeyValuePair<string, List<string>>> forgotten =
+        List<LostCreates> forgotten =
             request.Method == HttpMethod.Delete || address.EndsWith("/reinstate") ? Forget(a => Kind(a) == Kind(address))
             : address.EndsWith("/account-action")
                 ? Forget(a => a.StartsWith(address + '?') && Standing(a) != Standing(request.RequestUri.PathAndQuery))
@@ -81,9 +89,7 @@ public sealed partial class ServerFaultHandler(HttpMessageHandler inner) : Deleg
         if ((int)response.StatusCode is >= 400 and < 500 and not 404)
         {
             if (changes) changed.Remove(address);
-            // Not where the page was left meanwhile, or the same create was sent anew and has a list of its own.
-            if (changed == _changed)
-                foreach ((string create, List<string> keys) in forgotten) _unanswered.TryAdd(create, keys);
+            foreach (LostCreates creates in forgotten) creates.Undoings--;
         }
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -101,10 +107,10 @@ public sealed partial class ServerFaultHandler(HttpMessageHandler inner) : Deleg
 
     // What is deleted or undone may be what an unanswered create had made. The same one sent after that is meant anew, and
     // lost if it were given the first one's answer.
-    private List<KeyValuePair<string, List<string>>> Forget(Func<string, bool> undone)
+    private List<LostCreates> Forget(Func<string, bool> undone)
     {
-        List<KeyValuePair<string, List<string>>> forgotten = [.. _unanswered.Where(create => undone(create.Key))];
-        foreach ((string address, _) in forgotten) _unanswered.Remove(address);
+        List<LostCreates> forgotten = [.. _unanswered.Where(create => undone(create.Key)).Select(create => create.Value)];
+        foreach (LostCreates creates in forgotten) creates.Undoings++;
         return forgotten;
     }
 
@@ -121,9 +127,9 @@ public sealed partial class ServerFaultHandler(HttpMessageHandler inner) : Deleg
         string address = request.RequestUri!.PathAndQuery;
         string key = Guid.NewGuid().ToString("N");
         List<string> changed = _changed;
-        if (!_unanswered.TryGetValue(address, out List<string>? earlier)) _unanswered[address] = earlier = [];
+        if (!_unanswered.TryGetValue(address, out LostCreates? earlier) || earlier.Undoings > 0) _unanswered[address] = earlier = new();
         request.Headers.Remove(UnansweredCreateException.KeyHeader); // there where it is sent once more
-        request.Headers.Add(UnansweredCreateException.KeyHeader, string.Join(',', earlier.Prepend(key)));
+        request.Headers.Add(UnansweredCreateException.KeyHeader, string.Join(',', earlier.Keys.Prepend(key)));
 
         HttpResponseMessage response;
         try
@@ -141,7 +147,7 @@ public sealed partial class ServerFaultHandler(HttpMessageHandler inner) : Deleg
         }
 
         if (response.Headers.TryGetValues(UnansweredCreateException.KeyHeader, out IEnumerable<string>? repeated)
-            && earlier.Remove(repeated.Single())
+            && earlier.Keys.Remove(repeated.Single())
             && HasChanged(await response.Content.ReadAsStringAsync(cancellationToken)))
         {
             response.Dispose();
@@ -157,8 +163,9 @@ public sealed partial class ServerFaultHandler(HttpMessageHandler inner) : Deleg
 
         UnansweredCreateException Unanswered(Exception ex)
         {
-            earlier.Add(key);
-            return new(recognized: _unanswered.GetValueOrDefault(address) == earlier, ex); // or forgotten while it was on its way
+            earlier.Keys.Add(key);
+            // Or its page was left, or it was forgotten, while it was on its way.
+            return new(recognized: earlier.Undoings == 0 && _unanswered.GetValueOrDefault(address) == earlier, ex);
         }
     }
 

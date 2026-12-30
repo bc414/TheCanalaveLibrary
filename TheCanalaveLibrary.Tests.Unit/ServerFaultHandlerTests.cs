@@ -238,6 +238,31 @@ public class ServerFaultHandlerTests
         Task MakeAsync() => new ClientCustomListWriteService(http).CreateListAsync("A list", false);
     }
 
+    // The refusal gave the create back, though the later one may have deleted what it made, and nothing was stored.
+    [Theory]
+    [InlineData(HttpStatusCode.NoContent, false)]
+    [InlineData(HttpStatusCode.BadGateway, false)]
+    [InlineData(HttpStatusCode.BadRequest, true)]
+    public async Task AnUnansweredCreate_IsNamedAfterARefusedDeletion_OnlyWhereOneSentMeanwhileWasRefusedToo(
+        HttpStatusCode later, bool isNamed)
+    {
+        RefusingHandler connection = new();
+        HttpClient http = NewClient(new ServerFaultHandler(connection));
+        TaskCompletionSource answered = new();
+
+        string first = await connection.KeysOfAsync(MakeAsync);
+        connection.Answered = answered.Task;
+        Task deletion = http.DeleteAsync("api/custom-lists/3");
+        (connection.Answered, connection.Refusal) = (Task.CompletedTask, later);
+        await http.DeleteAsync("api/custom-lists/9");
+        connection.Refusal = HttpStatusCode.BadRequest;
+        answered.SetResult();
+        await deletion;
+        (await connection.KeysOfAsync(MakeAsync)).Contains(first).Should().Be(isNamed);
+
+        Task MakeAsync() => new ClientCustomListWriteService(http).CreateListAsync("A list", false);
+    }
+
     [Fact]
     public async Task ACreateWhosePageWasLeftBeforeItsAnswerWasLost_IsToldToBeLookedFor()
     {
