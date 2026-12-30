@@ -314,13 +314,12 @@ else if (_selectionUnavailable)
         // The reader's DefaultSearchSort seeds the initial sort; anonymous viewers keep Random from
         // _filter's field initializer. A later device-local restore (OnAfterRenderAsync) still wins over
         // it: it runs after this and only applies when it narrows differently (owner ruling).
-        // Only DatePublished is valid as this surface's INITIAL sort besides Random: Relevance
-        // needs a live text query (none exists pre-load — ResultsFilterPanel itself hides
-        // Relevance from its dropdown for the same reason), and Score/RecentlyRead aren't in
-        // this surface's AvailableSorts at all. A default set to either falls back to Random
+        // Not every sort of this surface can be its INITIAL one: Relevance needs a live text query
+        // (none exists pre-load — ResultsFilterPanel itself hides Relevance from its dropdown for
+        // the same reason). A stored default that is none of DefaultSearchSorts stays Random
         // rather than silently misapplying an inapplicable sort.
-        if (await SizePagesAsync() is { DefaultSearchSort: DefaultSortOrder.DatePublished })
-            SeedFilter(f => f with { Sort = DefaultSortOrder.DatePublished });
+        if (await SizePagesAsync() is { } reader && UserSettingsValidations.DefaultSearchSorts.Contains(reader.DefaultSearchSort))
+            SeedFilter(f => f with { Sort = reader.DefaultSearchSort });
 
         // Permalink: the artifact contributes the tag axis only — sort and interaction exclusions
         // above stay this viewer's own, which is what keeps it a shared tag combination rather than

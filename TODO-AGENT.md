@@ -777,12 +777,6 @@ next id: TA-0614
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagSelector.razor
 - added: 2026-12-24
 
-### TA-0403 · bug · The default search sort offers choices that Discover does not have
-- do: `Default search sort` on /settings offers the sorts Discover can open with, Random and Date published, under the names Discover gives them, and a stored value of another kind counts as Random
-- why: the box lists every value of the enum by its code name, and Discover takes up `DatePublished` alone; seen by the reader of the use pass of 2026-12-24, for whom RecentlyRead, Score and Relevance were each saved and Discover opened on Random, and by its newcomer
-- code: TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs
-- added: 2026-12-24
-
 ### TA-0405 · polish · A tag selection saved with Any of these comes back as All of these without a word
 - do: the box that saves a tag selection says, where `Any of these` is chosen, that it keeps the tags and not that choice, and loading one leaves the choice on the page as it stands
 - why: the conventions keep a saved selection to its tags alone, and nothing tells its owner; the reader of the use pass of 2026-12-24 saved two tags that found 4 stories, and loaded again or opened by its public link the selection found none

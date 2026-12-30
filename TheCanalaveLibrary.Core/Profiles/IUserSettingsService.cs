@@ -35,7 +35,8 @@ public interface IUserSettingsService
     /// Replaces the current user's <see cref="ReaderSettings"/> JSON group in full.
     /// </summary>
     /// <exception cref="InvalidOperationException">Caller is not authenticated.</exception>
-    /// <exception cref="UserSettingsValidationException">A value is outside its range or enum.</exception>
+    /// <exception cref="UserSettingsValidationException">A value is outside its range or enum, or the default search sort is
+    /// not one that Discover can open with.</exception>
     Task UpdateReaderSettingsAsync(ReaderSettingsDto dto);
 
     /// <summary>

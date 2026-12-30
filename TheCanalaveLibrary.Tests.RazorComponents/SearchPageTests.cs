@@ -404,10 +404,9 @@ public class SearchPageTests : BunitContext
     [Fact]
     public void Authenticated_DefaultSearchSortScore_FallsBackToRandom_NotMisapplied()
     {
-        // Score isn't in SearchPage's AvailableSorts at all (ReaderSettingsForm's dropdown offers
-        // every DefaultSortOrder value with no per-surface restriction) — a default set to it must
-        // not be applied verbatim; the page falls back to Random rather than passing an
-        // inapplicable sort straight through to the query.
+        // Score isn't in SearchPage's AvailableSorts at all, but can be stored: /settings once offered
+        // every DefaultSortOrder value. A default set to it must not be applied verbatim; the page
+        // falls back to Random rather than passing an inapplicable sort straight through to the query.
         _auth.SignInAs(7);
         _settingsService.DefaultSearchSort = DefaultSortOrder.Score;
         _storyReadService.RandomBatch = [MakeStory(1)];

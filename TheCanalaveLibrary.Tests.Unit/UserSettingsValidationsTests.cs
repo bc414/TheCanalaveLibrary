@@ -27,6 +27,9 @@ public class UserSettingsValidationsTests
         { Reader with { TextWidth = 399 }, "text width" },
         { Reader with { TextWidth = 1401 }, "text width" },
         { Reader with { DefaultSearchSort = (DefaultSortOrder)99 }, "default search sort" },
+        { Reader with { DefaultSearchSort = DefaultSortOrder.Relevance }, "default search sort" },
+        { Reader with { DefaultSearchSort = DefaultSortOrder.Score }, "default search sort" },
+        { Reader with { DefaultSearchSort = DefaultSortOrder.RecentlyRead }, "default search sort" },
         { Reader with { ReadingBackground = (ReadingBackgroundEnum)99 }, "reading background" },
         { Reader with { SavedTagSelectionSort = (SavedTagSelectionSortEnum)99 }, "saved tag selections sort" },
     };
@@ -42,6 +45,7 @@ public class UserSettingsValidationsTests
         (Reader with { FontName = new string('a', 100), FontSize = 12, LineHeight = 1f, TextWidth = 400 })
             .CanSave().Should().BeEmpty();
         (Reader with { FontSize = 32, LineHeight = 3f, TextWidth = 1400 }).CanSave().Should().BeEmpty();
+        (Reader with { DefaultSearchSort = DefaultSortOrder.Random }).CanSave().Should().BeEmpty();
     }
 
     public static TheoryData<PrivacySettingsDto, string> PrivacyOutOfDomain => new()

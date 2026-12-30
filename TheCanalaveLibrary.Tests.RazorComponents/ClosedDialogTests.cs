@@ -48,8 +48,11 @@ public class ClosedDialogTests
                     cut.Find("#stsd-nickname").Input(text);
                     cut.Find("#stsd-description").Input(text);
                 }, Press("Save")),
-            new(typeof(TagDirectoryPage), [], "CreateTagAsync", "\"First\" was not saved.", "#tag-name", Press("+ New Tag"), change("#tag-name"), submit,
-                GivesBack: "Tag Name: First\nTag Type: Character"),
+            new(typeof(TagDirectoryPage), [], "CreateTagAsync", "\"First\" was not saved.", "#tag-name", Press("+ New Tag"), (cut, text) =>
+                {
+                    cut.Find("#tag-name").Change(text);
+                    cut.Find("#tag-type").Change(nameof(TagTypeEnum.ContentWarning));
+                }, submit, GivesBack: "Tag Name: First\nTag Type: Content warning"),
             new(typeof(TagDirectoryPage), [], "UpdateTagAsync", "\"TagName", "#tag-name", Click("[title^='Edit ']"), change("#tag-name"), submit,
                 Press("+ New Tag"), GivesBack: "Tag Name: First"),
             new(typeof(ReportDialog), [], "SubmitReportAsync", "Your earlier report was not sent.", "#report-notes",

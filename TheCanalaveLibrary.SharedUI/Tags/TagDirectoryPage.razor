@@ -278,7 +278,7 @@ else
         (string Field, string? Was, string? Is)[] fields =
         [
             ("Tag Name", tag?.TagName, result.TagName),
-            ("Tag Type", tag?.TagTypeId.ToString(), result.TagTypeId.ToString()),
+            ("Tag Type", tag is null ? null : TagEditorForm.TypeLabel(tag.TagTypeId), TagEditorForm.TypeLabel(result.TagTypeId)),
             ("Parent Tag", parent(tag?.ParentTagId), parent(result.ParentTagId)),
             ("Description", tag?.Description, result.Description),
             ("Sprite Identifier", tag?.SpriteIdentifier, result.SpriteIdentifier),

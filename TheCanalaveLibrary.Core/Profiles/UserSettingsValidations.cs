@@ -3,7 +3,8 @@ namespace TheCanalaveLibrary.Core;
 /// <summary>
 /// Tier-2 validation for the profile, reader, privacy and author settings DTOs: the write service throws
 /// <see cref="UserSettingsValidationException"/> when a <c>CanSave</c> list is not empty. The bounds are
-/// also those of the forms' inputs, of the tagline's column and of the <c>ck_users_*</c> checks.
+/// also those of the forms' inputs, of the tagline's column and of the <c>ck_users_*</c> checks, but for
+/// <see cref="DefaultSearchSorts"/>, whose check is wider.
 /// </summary>
 public static class UserSettingsValidations
 {
@@ -15,6 +16,13 @@ public static class UserSettingsValidations
     public const float MaxLineHeight = 3f;
     public const int MinTextWidth = 400;
     public const int MaxTextWidth = 1400;
+
+    /// <summary>
+    /// The sorts Discover can open with. The database's check admits every <see cref="DefaultSortOrder"/>, since /settings
+    /// once saved any of them: a stored one that is not among these counts as <see cref="DefaultSortOrder.Random"/>.
+    /// </summary>
+    public static readonly IReadOnlyList<DefaultSortOrder> DefaultSearchSorts =
+        [DefaultSortOrder.Random, DefaultSortOrder.DatePublished];
 
     public static List<string> CanSave(this UpdateProfileDto dto) =>
         dto.Tagline?.Trim().Length > MaxTaglineLength
@@ -33,7 +41,7 @@ public static class UserSettingsValidations
             errors.Add($"The line height must be between {MinLineHeight} and {MaxLineHeight}.");
         if (dto.TextWidth is < MinTextWidth or > MaxTextWidth)
             errors.Add($"The max text width must be between {MinTextWidth} and {MaxTextWidth}.");
-        if (!Enum.IsDefined(dto.DefaultSearchSort))
+        if (!DefaultSearchSorts.Contains(dto.DefaultSearchSort))
             errors.Add("Choose a valid default search sort.");
         if (!Enum.IsDefined(dto.ReadingBackground))
             errors.Add("Choose a valid reading background.");

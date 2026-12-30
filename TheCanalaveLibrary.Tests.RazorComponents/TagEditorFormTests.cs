@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
 /// Render tests for <see cref="TagEditorForm"/> (WU27.5). Covers:
-/// - Create mode: empty form, all type options present.
+/// - Create mode: empty form, all type options present, named in words.
 /// - Edit mode: form pre-populated from the chip's fields, and again when the tag changes.
 /// - AllowCustomName checkbox visible for every type (WU-TagFanon; mod judgment).
 /// - Parent dropdown filtered to same-type top-level tags, excludes self; a change of type drops the parent, and so does a
@@ -59,8 +59,9 @@ public class TagEditorFormTests : BunitContext
             .Add(c => c.Directory, MakeDirectory())
             .Add(c => c.EditingTag, null));
 
-        cut.FindAll("select#tag-type option").Should()
-            .HaveCount(5, "there are 5 TagTypeEnum values");
+        cut.FindAll("select#tag-type option").Select(o => (o.GetAttribute("value"), o.TextContent)).Should().Equal(
+            ("Character", "Character"), ("Setting", "Setting"), ("Genre", "Genre"),
+            ("ContentWarning", "Content warning"), ("CrossoverFandom", "Crossover fandom"));
     }
 
     // ── AllowCustomName visibility (WU-TagFanon: every type — mod judgment) ──

@@ -291,7 +291,8 @@
         ? DefaultSortOrder.DatePublished
         : _sort;
 
-    private static string SortLabel(DefaultSortOrder sort) => sort switch
+    /// <summary><c>internal</c> so that <c>ReaderSettingsForm</c> names the sorts as the panel does.</summary>
+    internal static string SortLabel(DefaultSortOrder sort) => sort switch
     {
         DefaultSortOrder.DatePublished => "Date published",
         DefaultSortOrder.Relevance => "Relevance",

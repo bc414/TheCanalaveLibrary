@@ -41,7 +41,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             "ck_users_default_pagination_size",
             $"(reader_settings->>'DefaultPaginationSize')::int BETWEEN 1 AND {Paging.MaxSize}"));
 
-        // The settings groups' other fixed domains, the ones UserSettingsValidations refuses.
+        // The settings groups' other fixed domains, the ones UserSettingsValidations refuses; it alone refuses a default
+        // search sort that is defined but not among its DefaultSearchSorts.
         builder.ToTable(t =>
         {
             t.HasCheckConstraint("ck_users_font_name",

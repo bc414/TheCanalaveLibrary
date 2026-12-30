@@ -31,7 +31,7 @@
                        the select rendered BLANK when editing an existing tag (browser pass 2026-07-01). *@
                     @foreach (TagTypeEnum type in Enum.GetValues<TagTypeEnum>())
                     {
-                        <option @key="type" value="@type">@type</option>
+                        <option @key="type" value="@type">@TypeLabel(type)</option>
                     }
                 </select>
             </div>
@@ -172,6 +172,14 @@
             _model = new TagEditorFormModel();
         }
     }
+
+    /// <summary><c>internal</c> so that <c>TagDirectoryPage</c> names the types as the form does.</summary>
+    internal static string TypeLabel(TagTypeEnum type) => type switch
+    {
+        TagTypeEnum.ContentWarning => "Content warning",
+        TagTypeEnum.CrossoverFandom => "Crossover fandom",
+        _ => type.ToString()
+    };
 
     private async Task HandleSubmit()
     {
