@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0581
+next id: TA-0583
 
 ## Entries
 
@@ -1449,4 +1449,16 @@ next id: TA-0581
 - do: an account form that changed an account and whose answer was lost, sent again unchanged after the server was started anew, is answered as the first press was, or says that the change was saved and asks to sign in, and is never told as refused; the session's cookies are not put in the database for it without a decision on that, as who can be given them is an unseen default
 - why: `SentAgainMiddleware` keeps its answers in the server's memory alone, so after a restart the second press runs on what the first has changed and reads the old password as wrong, the username as taken or the link as used, though the change is stored; nothing is lost or made twice; noted by TA-0556's correctness reviewer on 2026-12-29 by reading, and older than that item
 - code: TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, .claude/skills/canalave-conventions/horizontal-scaling.md
+- added: 2026-12-29
+
+### TA-0581 · bug · A page whose story, group, profile or list is there again says that it is gone as a menu closes, where nothing read it meanwhile
+- do: as the menu of a story's card closes on a page that was found gone while it was open, the page reads what it is about once more and gives way only if that is still gone, or cannot be read
+- why: what the page last read decides at the close, and a later read comes only from an action the page hears of, so where nothing was pressed meanwhile, or a chapter was marked unread, a comment posted or a recommendation sent, the page still says that the story, group, profile or list has been removed, until it is loaded again; found by TA-0575's finisher on 2026-12-29 by reading, older than that item; rare, and nothing is lost
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
+- added: 2026-12-29
+
+### TA-0582 · bug · A story, a post or a chapter is said to be gone by a read that a later one has already overtaken
+- do: where two refusals each have the page read again whether its story, post or chapter is there, an answer asked for before one already taken in changes nothing, as `PageLoader` has it on the group's and the profile's pages
+- why: `CheckStoryAsync`, `CheckPostAsync` and `CheckChapterAsync` ask only whether the page has moved on, so with the story hidden at the first refusal and back by the second, the first read's answer coming last turns the page to `has been removed` until it is loaded again; found by TA-0575's fidelity reviewer on 2026-12-29 by reading, for the story's page, and by its finisher for the other two, older than that item; rare, and nothing is lost
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor
 - added: 2026-12-29
