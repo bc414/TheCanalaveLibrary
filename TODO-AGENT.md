@@ -240,10 +240,10 @@ next id: TA-0600
 - source: .claude/rules/features/identity.md
 - added: 2026-12-01
 
-### TA-0064 · bug · The moderation pages name a submission's status and a reported comment in plain words
-- do: a story submission's card names the status it publishes as in the words the author's lifecycle panel uses, and a reported comment's label in the report queue and a user's moderation history reads as its text, never its stored markup, with no tag cut in half
-- why: the card prints the status enum's raw name (`InProgress`), and the comment label is cut from the stored HTML at 80 characters, so moderators read `<p>…</p>` and a cut can split a tag; the use pass of 2026-12-24 met it: its moderator read a reported comment as its markup in the queue; what else the queue leaves out is TA-0420's (was tracker H15 item 1, tracker H20 item 1)
-- code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDisplayFormat.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs
+### TA-0064 · bug · The moderation pages name a submission's status, a report's status and kind, and a reported comment in plain words
+- do: a story submission's card names the status it publishes as in the words the author's lifecycle panel uses; a report's status and the kind of thing it is about read as words in the report queue and in a user's moderation history, and its status on the user look-up too; and a reported comment's label in the queue and that history reads as its text, never its stored markup, with no tag cut in half
+- why: the card and the reports' tables print the enums' raw names (`InProgress`, `ResolvedActionTaken`, `BlogPost`), and the comment label is cut from the stored HTML at 80 characters, so moderators read `<p>…</p>` and a cut can split a tag; the use pass of 2026-12-24 met it: its moderator read a reported comment as its markup in the queue; what else the queue leaves out is TA-0420's; the report's status seen by TA-0423's builder on 2026-12-30, its kind by that item's finisher's reading (was tracker H15 item 1, tracker H20 item 1)
+- code: TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDisplayFormat.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs
 - added: 2026-12-01
 
 ### TA-0067 · ruling · A freshly seeded development database's user stats match its content
@@ -446,10 +446,10 @@ next id: TA-0600
 - code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.Core/Messaging/IMessagingReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Messaging/MessagingEndpoints.cs, TheCanalaveLibrary.Client/Messaging/ClientMessagingReadService.cs
 - added: 2026-12-23
 
-### TA-0308 · bug · A typed text is compared, quoted or joined with the direction marks its save leaves out
-- do: where a service compares, quotes or joins a typed plain text before the save has cleaned it, it uses the text as it will be stored: a poll sent again with nothing changed but such a mark does not count as edited, a refused repeat of a group's or folder's name quotes the name without it, and the reason joined to `Auto-approve revoked:` leaves one space after the colon
-- why: `PlainText` cleans a text only as it is stored, so a poll with votes tells its voters of an edit that changed nothing, which DF-0047 already forbids, and a mark in a quoted name turns the refusal around for the person who typed it; the names seen by TA-0227's second look in WebAssembly on /group/5/folders on 2026-12-23 and the space in the reports table, the poll by its first finisher's reading
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Core/Groups/GroupFolderValidations.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Data/PlainText.cs
+### TA-0308 · bug · A typed text is compared or quoted with the direction marks its save leaves out
+- do: where a service compares or quotes a typed plain text before the save has cleaned it, it uses the text as it will be stored: a poll sent again with nothing changed but such a mark does not count as edited, and a refused repeat of a group's or folder's name quotes the name without it
+- why: `PlainText` cleans a text only as it is stored, so a poll with votes tells its voters of an edit that changed nothing, which DF-0047 already forbids, and a mark in a quoted name turns the refusal around for the person who typed it; the names seen by TA-0227's second look in WebAssembly on /group/5/folders on 2026-12-23, the poll by its first finisher's reading
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Core/Groups/GroupFolderValidations.cs, TheCanalaveLibrary.Server/Data/PlainText.cs
 - added: 2026-12-23
 
 ### TA-0309 · polish · A refusal of a text of nothing but invisible characters names the column, not the box
@@ -561,9 +561,9 @@ next id: TA-0600
 - code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Spotlight/CommunitySpotlightDisplay.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor
 - added: 2026-12-23
 
-### TA-0341 · bug · The list of reported users leaves out the report that an auto-approve change has just filed
-- do: once a moderator has revoked or restored a user's auto-approve, the list of reported users on the look-up shows the report which that change filed, as it does after a warning, and says that it is out of date where it could not be read again
-- why: the change files a report on the user as its record, but the page reads only the account again after it, so the list lacks that row until another action or a full load reads it; seen on the circuit by TA-0316's correctness reviewer on 2026-12-23, where the user's own page listed four reports and the look-up three; older than that item
+### TA-0341 · bug · The list of reported users is not read again after a change of auto-approve
+- do: once a moderator has revoked or restored a user's auto-approve, the list of reported users on the look-up is read again, as it is after a warning, so that a member with no report waiting stands in it by the report which that change filed, and it says that it is out of date where it could not be read again
+- why: the change files a report on the user as its record, but the page reads only the account again after it, so until another action or a full load the list lacks a member who had no report before, and shows an older report of one who had only answered ones; seen on the circuit by TA-0316's correctness reviewer on 2026-12-23, when the list still had a row for each report; older than that item
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - blocked: small, for the batch outside the run, 2026-12-24
 - added: 2026-12-24
@@ -877,12 +877,6 @@ next id: TA-0600
 - do: when a comment is taken down, the replies to it that nobody took down are still shown, as comments of their own, as they are once a comment is deleted; the same for a chapter's, a blog post's, a group's and a profile's comments
 - why: a page of comments is read as its top comments and then the replies to those, so a reply whose parent is hidden belongs to nothing that is read; seen twice by the moderator of the use pass of 2026-12-24 on /story/1/1, where another member's reply went with the reported comment
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs
-- added: 2026-12-24
-
-### TA-0423 · bug · A member's moderation history does not say what was done
-- do: each row of a member's report history says which action was taken, a warning, a suspension with its end, a ban, a reinstatement, a removal or a change of auto-approve, beside the moderator's note, and it is stored with the report; and `Reported users` on the look-up lists each member once
-- why: `Action taken` holds the note alone, so the only record of an account's sanctions cannot tell a warning from a ban, and what is stored now can never say it later; seen by the moderator of the use pass of 2026-12-24, for whom one member stood three times under `Reported users`, once for a report and twice for the moderator's own reinstatement and suspension; TA-0341 is about that list too
-- code: TheCanalaveLibrary.Core/Moderation/Report.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - added: 2026-12-24
 
 ### TA-0424 · bug · A story without a chapter can be published

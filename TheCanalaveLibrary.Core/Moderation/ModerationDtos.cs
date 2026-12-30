@@ -37,7 +37,11 @@ public record ReportQueueItemDto(
     AccountStatusDto? AccountStanding = null,
     /// <summary>That account is an administrator's and the viewer is none: of the account actions only a Ban that
     /// answers the report with a standing ban is open to them.</summary>
-    bool AccountOnlyForAdmins = false);
+    bool AccountOnlyForAdmins = false,
+    /// <summary><see cref="Report.ModeratorAction"/>.</summary>
+    ModeratorActionType? ModeratorAction = null,
+    /// <summary><see cref="Report.SuspendedUntilUtc"/>.</summary>
+    DateTime? SuspendedUntilUtc = null);
 
 /// <summary>
 /// One user's moderation record for <c>/mod/users/{UserId}</c> — current account standing plus every
@@ -82,13 +86,18 @@ public record StorySubmissionQueueItemDto(
     StoryStatusEnum PostApprovalStatus,
     bool IsImportedWork);
 
-/// <summary>The account actions a moderator applies to a user.</summary>
-public enum ModeratorActionType
+/// <summary>What a moderator does that leaves a report as its record, stored there
+/// (<see cref="Report.ModeratorAction"/>). The two account-action methods of <c>IModerationWriteService</c> take the
+/// first three and refuse the others, each of which has a method of its own.</summary>
+public enum ModeratorActionType : short
 {
-    WarnUser,
-    SuspendUser,
-    BanUser,
-    /// <summary>Returns a non-Active user to Active (<c>IModerationWriteService.ReinstateUserAsync</c>
-    /// only — the two account-action methods refuse it).</summary>
-    ReinstateUser,
+    WarnUser = 0,
+    SuspendUser = 1,
+    BanUser = 2,
+    /// <summary>Returns a non-Active user to Active.</summary>
+    ReinstateUser = 3,
+    RemoveContent = 4,
+    RevokeAutoApprove = 5,
+    RestoreAutoApprove = 6,
+    AssignGroupAdmin = 7,
 }

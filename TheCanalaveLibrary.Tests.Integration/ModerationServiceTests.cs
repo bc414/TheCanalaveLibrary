@@ -1012,6 +1012,53 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
+    public async Task GetUserModerationHistoryAsync_SaysOfEachReportWhatWasDone_AndUntilWhenASuspensionWas()
+    {
+        int targetId = await SeedUserAsync("Sanctioned");
+        int storyId = await SeedStoryAsync(targetId);
+        short reasonId = await GetFirstReasonIdAsync();
+        Task<long> ReportAsync(ReportedEntityType type, int id) => SeedReportAsync(type, id, reporterId: null, reportedUserId: targetId);
+        await ReportAsync(ReportedEntityType.User, targetId); // stays open
+        long dismissed = await ReportAsync(ReportedEntityType.User, targetId);
+        long suspended = await ReportAsync(ReportedEntityType.User, targetId);
+        long answeredByTheBan = await ReportAsync(ReportedEntityType.User, targetId);
+        long removed = await ReportAsync(ReportedEntityType.Story, storyId);
+        await ReportAsync(ReportedEntityType.Story, storyId); // closes with the one before
+        DateTime first = DateTime.UtcNow.Date.AddDays(30), second = first.AddDays(30);
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await GetMod().ResolveNoActionAsync(dismissed, "dismissal");
+        await GetMod().ApplyAccountActionAsync(suspended, ModeratorActionType.SuspendUser, "suspension", first);
+        await GetMod().ApplyAccountActionToUserAsync(targetId, reasonId, ModeratorActionType.SuspendUser, "longer", second);
+        await GetMod().ApplyAccountActionToUserAsync(targetId, reasonId, ModeratorActionType.BanUser, "ban");
+        await GetMod().ApplyAccountActionAsync(answeredByTheBan, ModeratorActionType.BanUser, "standing ban");
+        await GetMod().ReinstateUserAsync(targetId, "appeal");
+        // The end a request can send with any action is a suspension's alone.
+        await GetMod().ApplyAccountActionToUserAsync(targetId, reasonId, ModeratorActionType.WarnUser, "warning", second);
+        await GetMod().SetCanAutoApproveAsync(targetId, canAutoApprove: false, reasonId, "revocation");
+        await GetMod().SetCanAutoApproveAsync(targetId, canAutoApprove: true, reasonId, "restoration");
+        await GetMod().ResolveWithRemovalAsync(removed, "removal");
+
+        (await GetMod().GetUserModerationHistoryAsync(targetId))!.Reports
+            .Select(r => (r.ActionTaken, r.ModeratorAction, r.SuspendedUntilUtc)).Should().BeEquivalentTo(
+            new (string?, ModeratorActionType?, DateTime?)[]
+            {
+                (null, null, null),
+                ("dismissal", null, null),
+                ("suspension", ModeratorActionType.SuspendUser, first),
+                ("longer", ModeratorActionType.SuspendUser, second),
+                ("ban", ModeratorActionType.BanUser, null),
+                ("standing ban", ModeratorActionType.BanUser, null),
+                ("appeal", ModeratorActionType.ReinstateUser, null),
+                ("warning", ModeratorActionType.WarnUser, null),
+                ("revocation", ModeratorActionType.RevokeAutoApprove, null),
+                ("restoration", ModeratorActionType.RestoreAutoApprove, null),
+                ("removal", ModeratorActionType.RemoveContent, null),
+                ($"Closed with report #{removed}: removal", ModeratorActionType.RemoveContent, null),
+            });
+    }
+
+    [Fact]
     public async Task GetUserModerationHistoryAsync_UnknownUser_ReturnsNull()
     {
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
@@ -1258,7 +1305,8 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         report.ReportedUserId.Should().Be(targetId, "every producer records who the report is about");
         report.ModeratorUserId.Should().Be(_modId, "ReporterUserId == ModeratorUserId marks it moderator-initiated");
         report.ReportStatusId.Should().Be(ReportStatusEnum.ResolvedActionTaken);
-        report.ActionTaken.Should().Be("Auto-approve revoked: Spam after approval.");
+        report.ModeratorAction.Should().Be(ModeratorActionType.RevokeAutoApprove);
+        report.ActionTaken.Should().Be("Spam after approval.");
     }
 
     [Fact]
@@ -1306,12 +1354,14 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         {
             ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             (await db.Users.SingleAsync(u => u.Id == authorId)).CanAutoApprove.Should().BeTrue();
-            List<string?> actions = await db.Reports
+            var actions = await db.Reports
                 .Where(r => r.ReportedEntityType == ReportedEntityType.User && r.ReportedEntityId == authorId)
                 .OrderBy(r => r.ReportId)
-                .Select(r => r.ActionTaken)
+                .Select(r => new { r.ModeratorAction, r.ActionTaken })
                 .ToListAsync();
-            actions.Should().Equal("Auto-approve revoked: Spam after approval.", "Auto-approve restored: Cleared on appeal.");
+            actions.Select(a => (a.ModeratorAction, a.ActionTaken)).Should().Equal(
+                (ModeratorActionType.RevokeAutoApprove, "Spam after approval."),
+                (ModeratorActionType.RestoreAutoApprove, "Cleared on appeal."));
         }
 
         // Restored for real: the author's next submit takes the trust waiver again.

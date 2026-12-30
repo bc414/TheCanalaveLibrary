@@ -25,6 +25,15 @@ public partial class Report
 
     public int? ModeratorUserId { get; set; }
 
+    /// <summary>What was done, on a report resolved with action taken; null on every other, and on one resolved
+    /// before this was stored.</summary>
+    public ModeratorActionType? ModeratorAction { get; set; }
+
+    /// <summary>The end that a <see cref="ModeratorActionType.SuspendUser"/> set; UTC. Kept here, since the account's
+    /// next standing clears its own.</summary>
+    public DateTime? SuspendedUntilUtc { get; set; }
+
+    /// <summary>What was written about it: the moderator's reason or notes, or what else closed the report.</summary>
     [MaxLength(ModerationConstants.MaxReasonLength)]
     public string? ActionTaken { get; set; }
 

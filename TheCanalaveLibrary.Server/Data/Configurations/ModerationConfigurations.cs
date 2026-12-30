@@ -10,9 +10,13 @@ public sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
     {
         builder.Property(e => e.ReportedEntityType).HasConversion<short>();
         builder.Property(e => e.ReportStatusId).HasConversion<short>();
+        builder.Property(e => e.ModeratorAction).HasConversion<short>();
         builder.Property(e => e.DateReported).HasDefaultValueSql("CURRENT_TIMESTAMP");
-        builder.ToTable(t => t.HasCheckConstraint(
-            "ck_reports_reported_entity_type", DefinedEnum.In<ReportedEntityType>("reported_entity_type")));
+        builder.ToTable(t =>
+        {
+            t.HasCheckConstraint("ck_reports_reported_entity_type", DefinedEnum.In<ReportedEntityType>("reported_entity_type"));
+            t.HasCheckConstraint("ck_reports_moderator_action", DefinedEnum.In<ModeratorActionType>("moderator_action"));
+        });
 
         // ReporterUserId / ModeratorUserId both set null on user deletion rather than
         // cascading (the report record must survive for audit purposes).

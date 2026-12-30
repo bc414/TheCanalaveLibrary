@@ -2044,8 +2044,9 @@ signal), and the NULL moderator plus the note distinguish it from a moderator's 
 ### Account actions — target resolution and the report-as-audit-record rule
 
 **Every account action leaves a `Report` row, and that row IS the audit record.** There is no separate
-moderation-action table: `ModeratorUserId`, `ActionTaken`, and `DateResolved` live on `Report`. Two
-consequences bind all new work:
+moderation-action table: `ModeratorUserId`, `ModeratorAction` (with `SuspendedUntilUtc`, a suspension's end),
+`ActionTaken` and `DateResolved` live on `Report`; what a new path stores in them is the `DEFAULTS.md` line
+"Where it is stored what a moderator did". Two consequences bind all new work:
 
 1. **A moderator acting without a member report creates one.** `ApplyAccountActionToUserAsync` opens a
    `Report` and resolves it in the same unit of work — `ReportedEntityType.User`, `ReporterUserId = modId`,
@@ -2104,7 +2105,8 @@ entry points before any mutation. A *live* suspension is `Suspended` with `Suspe
 - **`ReinstateUserAsync`** — the only path that writes `Active` back, with one opened-and-resolved
   moderator-filed `Report` (`User` target, reason **Other**, the administrative-row precedent).
   `ActiveReportCount` is untouched; no security-stamp bump; **no notification** (no type exists).
-  Both `ApplyAccountAction*` paths refuse `ModeratorActionType.ReinstateUser`.
+  Both `ApplyAccountAction*` paths take a warning, a suspension or a ban, and refuse every other
+  `ModeratorActionType`, `ReinstateUser` included.
 - An expired suspension's row does **not** go back to `Active` on its own (`security.md`, "no lazy restore").
   What shows a standing takes it for over (`AccountStatusDto.Now`), the moderators' page too, which offers no
   Reinstate for one.

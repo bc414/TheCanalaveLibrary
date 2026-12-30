@@ -357,7 +357,7 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
 
         await ModeratorClient().SetCanAutoApproveAsync(target, false, await FirstReportReasonIdAsync(), FreeText);
 
-        (await ActionTakenAsync(r => r.ReportedUserId == target)).Should().Be($"Auto-approve revoked: {FreeText}");
+        (await ActionTakenAsync(r => r.ReportedUserId == target)).Should().Be(FreeText);
     }
 
     private async Task<string?> ActionTakenAsync(Expression<Func<Report, bool>> report)

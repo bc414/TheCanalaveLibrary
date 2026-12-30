@@ -199,6 +199,8 @@ public class ServerModerationReadService(
         public ReportStatusEnum ReportStatusId { get; init; }
         public string? Notes { get; init; }
         public int? ModeratorUserId { get; init; }
+        public ModeratorActionType? ModeratorAction { get; init; }
+        public DateTime? ActionSuspendedUntilUtc { get; init; }
         public string? ActionTaken { get; init; }
         public DateTime DateReported { get; init; }
         public DateTime? DateResolved { get; init; }
@@ -224,6 +226,8 @@ public class ServerModerationReadService(
             ReportStatusId = r.ReportStatusId,
             Notes = r.Notes,
             ModeratorUserId = r.ModeratorUserId,
+            ModeratorAction = r.ModeratorAction,
+            ActionSuspendedUntilUtc = r.SuspendedUntilUtc,
             ActionTaken = r.ActionTaken,
             DateReported = r.DateReported,
             DateResolved = r.DateResolved,
@@ -250,7 +254,9 @@ public class ServerModerationReadService(
             r.DateResolved,
             target.Count,
             r.AccountStatus is { } status ? AccountStatusDto.Now(status, r.SuspendedUntilUtc) : null,
-            r.AccountIsAdmin && !ActiveUser.IsAdmin);
+            r.AccountIsAdmin && !ActiveUser.IsAdmin,
+            r.ModeratorAction,
+            r.ActionSuspendedUntilUtc);
 
     // ── Private: two-pass batch target resolution ─────────────────────────────────
 

@@ -22,8 +22,8 @@
 
    [PersistentState] covers the triage list only — the per-user history is parameter-dependent and
    reloads on every navigation, the same split MessagesPage makes between its conversation list and
-   its thread. The queue is filtered to user-targeted reports BEFORE assignment, so the persisted
-   payload is exactly what renders (layer5-wasm.md §"Avoiding the double fetch"). *@
+   its thread. The queue is cut to one user-targeted report per member BEFORE assignment, so the
+   persisted payload is exactly what renders (layer5-wasm.md §"Avoiding the double fetch"). *@
 
 <PageTitle>Mod — Users</PageTitle>
 
@@ -316,7 +316,13 @@
                                         @r.Status
                                     </span>
                                 </td>
-                                <td class="min-w-32 py-2 text-(--color-text-muted) wrap-anywhere">@(r.ActionTaken ?? "—")</td>
+                                <td class="min-w-32 py-2 text-(--color-text-muted) wrap-anywhere" data-testid="history-action">
+                                    @if (ActionInWords(r) is { } action)
+                                    {
+                                        <span class="block text-text">@action</span>
+                                    }
+                                    @(r.ActionTaken ?? "—")
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -332,7 +338,7 @@
     [Parameter] public int? UserId { get; set; }
 
     // Persisted across the prerender→interactive handoff — restored, or read in OnInitializedAsync.
-    // Holds the already-filtered user-targeted subset, never the full queue.
+    // Holds one user-targeted report per member, never the full queue.
     [PersistentState] public ReportQueueItemDto[]? UserReports { get; set; }
 
     // Parameter-dependent, so deliberately NOT persisted: it must reload on every navigation to a
@@ -408,11 +414,17 @@
         }
     }
 
-    /// <summary>Only user-targeted reports (all statuses, to see history).</summary>
+    /// <summary>One user-targeted report per member, in the queue's order: the newest that still waits for a moderator,
+    /// or, where none does, the newest there is.</summary>
     private async Task<Action> ReadReportsAsync()
     {
         ReportQueueItemDto[] all = await ModerationService.GetReportQueueAsync(includeResolved: true);
-        return () => UserReports = [.. all.Where(r => r.EntityType == ReportedEntityType.User)];
+        return () => UserReports =
+        [
+            .. all.Where(r => r.EntityType == ReportedEntityType.User)
+                .GroupBy(r => r.EntityId)
+                .Select(member => member.OrderBy(r => r.DateResolved is not null).ThenByDescending(r => r.DateReported).First())
+        ];
     }
 
     private async Task<Action> ReadAccountAsync()
@@ -596,6 +608,19 @@
         }
         finally { if (userId == UserId) _acting = false; }
     }
+
+    private static string? ActionInWords(ReportQueueItemDto report) => report.ModeratorAction switch
+    {
+        ModeratorActionType.WarnUser => "Warned",
+        ModeratorActionType.SuspendUser => new AccountStatusDto(AccountStatusEnum.Suspended, report.SuspendedUntilUtc).InWords(),
+        ModeratorActionType.BanUser => "Banned",
+        ModeratorActionType.ReinstateUser => "Reinstated",
+        ModeratorActionType.RemoveContent => "Content removed",
+        ModeratorActionType.RevokeAutoApprove => "Auto-approve revoked",
+        ModeratorActionType.RestoreAutoApprove => "Auto-approve restored",
+        ModeratorActionType.AssignGroupAdmin => "Group admin assigned",
+        var other => other?.ToString()
+    };
 
     private static string AccountStatusBadgeClass(AccountStatusEnum status) => status switch
     {

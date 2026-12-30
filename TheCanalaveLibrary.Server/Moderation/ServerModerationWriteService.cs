@@ -265,6 +265,7 @@ public class ServerModerationWriteService(
             DateTime now = DateTime.UtcNow;
             report.ReportStatusId = ReportStatusEnum.ResolvedActionTaken;
             report.ModeratorUserId = modId;
+            report.ModeratorAction = ModeratorActionType.RemoveContent;
             report.ActionTaken = removalReason;
             report.DateResolved = now;
 
@@ -295,6 +296,7 @@ public class ServerModerationWriteService(
                     .SetProperty(r => r.ReportStatusId, ReportStatusEnum.ResolvedActionTaken)
                     .SetProperty(r => r.ModeratorUserId, modId)
                     .SetProperty(r => r.DateResolved, now)
+                    .SetProperty(r => r.ModeratorAction, ModeratorActionType.RemoveContent)
                     .SetProperty(r => r.ActionTaken, siblingNote));
 
             // (5) The counter moves by the rows actually transitioned — never zeroed, so a report filed
@@ -403,10 +405,12 @@ public class ServerModerationWriteService(
 
             report.ReportStatusId = ReportStatusEnum.ResolvedActionTaken;
             report.ModeratorUserId = modId;
+            report.ModeratorAction = action;
             report.ActionTaken = reason;
             report.DateResolved = now;
             if (!alreadyBanned)
                 ApplyStatus(targetUser, newStatus, suspendedUntilUtc);
+            report.SuspendedUntilUtc = targetUser.SuspendedUntilUtc;
             await writeDb.SaveChangesAsync();
 
             // UserManager shares the scoped ApplicationDbContext, so the stamp change rides this
@@ -454,14 +458,13 @@ public class ServerModerationWriteService(
             EnsureLegalAccountTransition(targetUser, action, suspendedUntilUtc, now);
             EnsureStandingShown(targetUser, shown);
 
-            // The Report row IS the audit record — there is no separate moderation-action table. A
-            // moderator acting without a member report files one.
-            AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, reason, reason,
-                modId, now);
-
-            // No AdjustActiveReportCountAsync call: the row opens and resolves in one step, so the
-            // +1/-1 pair every other path makes would cancel out.
             ApplyStatus(targetUser, newStatus, suspendedUntilUtc);
+
+            // The Report row IS the audit record — there is no separate moderation-action table. A
+            // moderator acting without a member report files one. No AdjustActiveReportCountAsync call: the row
+            // opens and resolves in one step, so the +1/-1 pair every other path makes would cancel out.
+            AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, action, reason,
+                modId, now).SuspendedUntilUtc = targetUser.SuspendedUntilUtc;
             await writeDb.SaveChangesAsync();
             await BumpSecurityStampIfEjectingAsync(targetUser, newStatus);
         });
@@ -502,7 +505,7 @@ public class ServerModerationWriteService(
             // untouched. No stamp bump (nothing to eject) and no notification (no type exists).
             ApplyStatus(targetUser, AccountStatusEnum.Active, suspendedUntilUtc: null);
             AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, OtherReportReasonId,
-                trimmed, trimmed, modId, DateTime.UtcNow);
+                ModeratorActionType.ReinstateUser, trimmed, modId, DateTime.UtcNow);
 
             await writeDb.SaveChangesAsync();
         });
@@ -554,7 +557,7 @@ public class ServerModerationWriteService(
         // deleted their account, which is the scenario this action exists for.
         int? founderId = await ResolveAnswerableUserIdAsync(ReportedEntityType.Group, groupId);
         Report ledgerRow = AddModeratorFiledReport(ReportedEntityType.Group, groupId, founderId, OtherReportReasonId,
-            trimmed, trimmed, modId, DateTime.UtcNow);
+            ModeratorActionType.AssignGroupAdmin, trimmed, modId, DateTime.UtcNow);
 
         try
         {
@@ -742,10 +745,9 @@ public class ServerModerationWriteService(
                 throw new ModerationValidationException([$"Auto-approve is already {(canAutoApprove ? "on" : "off")} for this account."]);
 
             // Report.ActionTaken's existing column cap — refused as a 400 rather than letting
-            // the insert fail as a 500. Picks no new number. The trimmed reason, being shorter, fits Notes too.
+            // the insert fail as a 500. Picks no new number.
             string trimmed = reason.Trim();
-            string actionTaken = $"Auto-approve {(canAutoApprove ? "restored" : "revoked")}: {trimmed}";
-            if (actionTaken.Length > ModerationConstants.MaxReasonLength)
+            if (trimmed.Length > ModerationConstants.MaxReasonLength)
                 throw new ModerationValidationException(["That reason is too long."]);
 
             targetUser.CanAutoApprove = canAutoApprove;
@@ -753,7 +755,8 @@ public class ServerModerationWriteService(
             // The Report row IS the audit record (layer2-services.md §"Account actions") — same
             // moderator-initiated shape as ApplyAccountActionToUserAsync; opened and resolved together,
             // so ActiveReportCount is untouched. No notification (owner silent).
-            AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId, trimmed, actionTaken,
+            AddModeratorFiledReport(ReportedEntityType.User, targetUserId, targetUserId, reasonId,
+                canAutoApprove ? ModeratorActionType.RestoreAutoApprove : ModeratorActionType.RevokeAutoApprove, trimmed,
                 modId, DateTime.UtcNow);
 
             await writeDb.SaveChangesAsync();
@@ -772,18 +775,19 @@ public class ServerModerationWriteService(
     /// <summary>Adds the moderator-filed audit row, opened and resolved together;
     /// ReporterUserId == ModeratorUserId is what marks it moderator-initiated.</summary>
     private Report AddModeratorFiledReport(ReportedEntityType entityType, long entityId, int? reportedUserId,
-        short reasonId, string notes, string actionTaken, int modId, DateTime now) =>
+        short reasonId, ModeratorActionType action, string reason, int modId, DateTime now) =>
         writeDb.Reports.Add(new Report
         {
             ReportedEntityType = entityType,
             ReportedEntityId = entityId,
             ReportedUserId = reportedUserId,
             ReportReasonId = reasonId,
-            Notes = notes,
+            Notes = reason,
             ReporterUserId = modId,
             ReportStatusId = ReportStatusEnum.ResolvedActionTaken,
             ModeratorUserId = modId,
-            ActionTaken = actionTaken,
+            ModeratorAction = action,
+            ActionTaken = reason,
             DateReported = now,
             DateResolved = now,
         }).Entity;

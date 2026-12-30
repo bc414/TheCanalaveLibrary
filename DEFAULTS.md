@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0102
+next id: DF-0103
 
 ## Entries
 
@@ -596,4 +596,10 @@ next id: DF-0102
 - default: an editor or a box of several lines that stands within a long form and that the form's draft does not hold, as those of a poll's form on a post's editor, stands in a `SaveHold` of its own; every other one in the long form's `SaveHold` counts as held by the draft once the form is backed up
 - why: a text that counts as held is not given back once the page's circuit is gone (DF-0100), so one that the draft leaves out would be lost without a word; the browser cannot see what a draft holds, and `SaveHoldTests` of the unit tests takes a form that is listed as held by its page, whether or not the page's draft has it
 - code: TheCanalaveLibrary.SharedUI/wwwroot/js/draft-autosave.js, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.Tests.Unit/SaveHoldTests.cs, .claude/skills/canalave-conventions/error-handling.md
+- taken: 2026-12-30
+
+### DF-0102 · convention · Where it is stored what a moderator did
+- default: on the report that records it, by every path that resolves a report with action taken or files one: the action as a member of `ModeratorActionType`, each action having its own, with a suspension's end beside it, and never as words in `ActionTaken`, which holds the moderator's reason or notes, or what else closed the report
+- why: a member's moderation history takes the action from there alone, and what is not stored then can never be told later; `AddModeratorFiledReport` asks for one, but nothing fails when a new path that resolves a report leaves it out, and its row shows the note alone
+- code: TheCanalaveLibrary.Core/Moderation/Report.cs, TheCanalaveLibrary.Core/Moderation/ModerationDtos.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor
 - taken: 2026-12-30

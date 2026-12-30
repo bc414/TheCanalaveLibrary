@@ -45,6 +45,7 @@ public class SchemaConstraintTests(PostgresFixture postgres) : IntegrationTestBa
         "ck_groups_audience_rating",
         "ck_groups_max_content_rating",
         "ck_profile_blog_posts_rating",
+        "ck_reports_moderator_action",
         "ck_reports_reported_entity_type",
         "ck_site_settings_value",
         "ck_spotlight_slots_max_story_rating",

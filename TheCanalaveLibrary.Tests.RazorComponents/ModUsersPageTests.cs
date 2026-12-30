@@ -42,13 +42,13 @@ public class ModUsersPageTests : BunitContext
         DateResolved: null,
         TargetActiveReportCount: 1);
 
-    private RecordingModerationWriteService Arrange(UserModerationHistoryDto? history = null)
+    private RecordingModerationWriteService Arrange(UserModerationHistoryDto? history = null, params ReportQueueItemDto[] queue)
     {
         // CanalaveTypeahead (inside UserPicker) touches typeahead.js on render.
         JSInterop.Mode = JSRuntimeMode.Loose;
 
         RecordingModerationWriteService writeService = new();
-        Services.AddSingleton<IModerationReadService>(new StaticModerationReadService(history, UserReport));
+        Services.AddSingleton<IModerationReadService>(new StaticModerationReadService(history, queue is [] ? [UserReport] : queue));
         Services.AddSingleton<IModerationWriteService>(writeService);
         // The reason picker reads the member-facing submission service since the owner ruling's split.
         Services.AddSingleton<IReportSubmissionService>(new FakeReportSubmissionService
@@ -73,6 +73,61 @@ public class ModUsersPageTests : BunitContext
         cut.Markup.Should().Contain("Reported users");
         cut.Markup.Should().Contain("SomeUser", "the already-reported triage list stays on the lookup view");
         cut.Markup.Should().Contain("/mod/users/42", "each triage row links into that user's history");
+    }
+
+    [Fact]
+    public void NoUserId_ListsEachReportedUserOnce_ByTheReportThatStillWaits_ElseTheNewest()
+    {
+        ReportQueueItemDto Report(long userId, string label, string reason, int daysAgo, bool resolved) => UserReport with
+        {
+            EntityId = userId, TargetLabel = label, ReasonName = reason, DateReported = DateTime.UtcNow.AddDays(-daysAgo),
+            Status = resolved ? ReportStatusEnum.ResolvedActionTaken : ReportStatusEnum.Open,
+            DateResolved = resolved ? DateTime.UtcNow : null,
+        };
+        Arrange(history: null,
+            Report(42, "StillReported", "Spam", 9, resolved: false),
+            Report(42, "StillReported", "Harassment", 8, resolved: false),
+            Report(7, "Answered", "Plagiarism", 7, resolved: true),
+            Report(7, "Answered", "Other", 6, resolved: true),
+            Report(42, "StillReported", "Other", 5, resolved: true));
+
+        IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>();
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("StillReported"));
+
+        cut.FindAll("tbody tr").Select(row => (row.Children[0].TextContent.Trim(), row.Children[2].TextContent.Trim()))
+            .Should().Equal(("StillReported", "Harassment"), ("Answered", "Other"));
+    }
+
+    [Theory]
+    [InlineData(ModeratorActionType.WarnUser, "Warned")]
+    [InlineData(ModeratorActionType.SuspendUser, "Suspended until 2027-01-31 12:00 UTC")]
+    [InlineData(ModeratorActionType.BanUser, "Banned")]
+    [InlineData(ModeratorActionType.ReinstateUser, "Reinstated")]
+    [InlineData(ModeratorActionType.RemoveContent, "Content removed")]
+    [InlineData(ModeratorActionType.RevokeAutoApprove, "Auto-approve revoked")]
+    [InlineData(ModeratorActionType.RestoreAutoApprove, "Auto-approve restored")]
+    [InlineData(ModeratorActionType.AssignGroupAdmin, "Group admin assigned")]
+    [InlineData(null, null)]
+    public void WithUserId_HistorySaysWhatWasDone_AboveTheModeratorsNote(ModeratorActionType? done, string? inWords)
+    {
+        Arrange(new UserModerationHistoryDto(
+            UserId: 42, Username: "SomeUser", AvatarUrl: null, AccountStatus: AccountStatusEnum.Active,
+            SuspendedUntilUtc: null, ActiveReportCount: 0, Reports:
+            [
+                UserReport with
+                {
+                    ModeratorAction = done, ActionTaken = "The note.",
+                    SuspendedUntilUtc = done == ModeratorActionType.SuspendUser ? new DateTime(2027, 1, 31, 12, 0, 0, DateTimeKind.Utc) : null,
+                },
+            ]));
+
+        IRenderedComponent<ModUsersPage> cut = Render<ModUsersPage>(p => p.Add(c => c.UserId, 42));
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Report history"));
+
+        AngleSharp.Dom.IElement cell = cut.Find("[data-testid=history-action]");
+        cell.QuerySelector("span")?.TextContent.Should().Be(inWords);
+        cell.QuerySelectorAll("span").Should().HaveCount(inWords is null ? 0 : 1);
+        cell.TextContent.Should().Contain("The note.");
     }
 
     [Fact]

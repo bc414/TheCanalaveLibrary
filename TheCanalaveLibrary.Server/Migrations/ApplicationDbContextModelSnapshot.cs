@@ -2503,6 +2503,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("date_resolved");
 
+                    b.Property<short?>("ModeratorAction")
+                        .HasColumnType("smallint")
+                        .HasColumnName("moderator_action");
+
                     b.Property<int?>("ModeratorUserId")
                         .HasColumnType("integer")
                         .HasColumnName("moderator_user_id");
@@ -2536,6 +2540,10 @@ namespace TheCanalaveLibrary.Server.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("reporter_user_id");
 
+                    b.Property<DateTime?>("SuspendedUntilUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspended_until_utc");
+
                     b.HasKey("ReportId")
                         .HasName("pk_reports");
 
@@ -2568,6 +2576,8 @@ namespace TheCanalaveLibrary.Server.Migrations
 
                     b.ToTable("reports", null, t =>
                         {
+                            t.HasCheckConstraint("ck_reports_moderator_action", "moderator_action IN (0, 1, 2, 3, 4, 5, 6, 7)");
+
                             t.HasCheckConstraint("ck_reports_reported_entity_type", "reported_entity_type IN (0, 1, 2, 3, 4, 5, 6)");
                         });
                 });

@@ -72,11 +72,12 @@ public class GroupAdminRescueTests(PostgresFixture postgres) : IntegrationTestBa
             .Select(r => new
             {
                 r.ReportReasonId, r.Notes, r.ActionTaken, r.ReporterUserId, r.ModeratorUserId,
-                r.ReportStatusId, r.DateReported, r.DateResolved, r.ReportedUserId,
+                r.ReportStatusId, r.DateReported, r.DateResolved, r.ReportedUserId, r.ModeratorAction,
             })
             .SingleAsync();
         report.ReportReasonId.Should().Be(1, "the seeded 'Other' — no misconduct reason fits an administrative assignment");
         report.Notes.Should().Be(Notes);
+        report.ModeratorAction.Should().Be(ModeratorActionType.AssignGroupAdmin);
         report.ActionTaken.Should().Be(Notes);
         report.ReporterUserId.Should().Be(_modId);
         report.ModeratorUserId.Should().Be(_modId, "reporter == moderator marks the row moderator-initiated");

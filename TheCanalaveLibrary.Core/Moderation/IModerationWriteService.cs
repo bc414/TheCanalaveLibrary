@@ -59,7 +59,8 @@ public interface IModerationWriteService : IModerationReadService
     /// <para>Same length, lock and status guards as <see cref="ResolveNoActionAsync"/>; enforces the
     /// account-status transition table (a suspension needs a future end date; nothing but
     /// <see cref="ReinstateUserAsync"/> leaves Banned; no Warn over a live suspension —
-    /// <see cref="ModerationValidationException"/>); refuses <see cref="ModeratorActionType.ReinstateUser"/>.
+    /// <see cref="ModerationValidationException"/>); refuses every other <see cref="ModeratorActionType"/> than
+    /// <c>WarnUser</c>, <c>SuspendUser</c> and <c>BanUser</c>.
     /// A Ban on an already-banned account is not refused here: the standing ban answers the report
     /// (resolved with action taken; no status write, stamp bump or second ban notification).
     /// Tells a member reporter the outcome (<c>ReportResolved</c>, report id). Closes no other report
