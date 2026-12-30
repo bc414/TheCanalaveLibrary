@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0589
+next id: TA-0590
 
 ## Entries
 
@@ -1451,4 +1451,10 @@ next id: TA-0589
 - do: while a chapter's title box is empty after a save that stored the default title, the page says which title is stored, also once the chapter has another number
 - why: the default is stored by the number held at the save and does not follow a later move, while the box's placeholder names the number held now, so a chapter published with a cleared title and then moved from 2 to 4 in another tab shows `Chapter 4` to its author and `Chapter 2` to its readers, and a second Publish stores nothing: seen by TA-0447's second look on 2026-12-30 at /story/1/chapter/2/edit; brought in by that item, which put the number in the placeholder; it takes a move in another tab, a load of the page shows the stored title, and nothing is lost
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
+- added: 2026-12-30
+
+### TA-0589 · bug · A story approved since its editor was opened goes back to draft by Withdraw, or by Return to draft
+- do: the author's `Withdraw` and `Return to draft to revise` hold only while the story still waits for approval, or stands rejected, as the editor showed it; where it has been published since, nothing is changed, the author is told that it has been, and the panel shows its status as it is now, from where Unpublish asks before it hides the story
+- why: a move to draft is allowed from every published status, and the server asks only that the status is the one it has just read, so a press on a page from before the approval hides a story that readers can already find, and the page says only `Moved back to draft.`; Withdraw seen on 2026-12-30 by TA-0559's correctness reviewer at /story/8/edit, with the moderator in a second browser, Return to draft by its finisher by reading, where another tab has sent the story again and that was approved; older than that item; the story keeps its publish date, and its author can submit it again
+- code: TheCanalaveLibrary.Core/Stories/IStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Stories/StoryEndpoints.cs, TheCanalaveLibrary.Client/Stories/ClientStoryWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryLifecyclePanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-30
