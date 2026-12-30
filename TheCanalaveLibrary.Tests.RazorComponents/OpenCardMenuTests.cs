@@ -232,8 +232,8 @@ public class OpenCardMenuTests
     {
         await using AnswerDesk desk = new();
         IRenderedComponent<DynamicComponent> cut = await OpenAStoryAsync(desk);
-        desk.HoldNext("SetAllChaptersReadAsync", new KeyNotFoundException());
-        Press("Mark all read")(cut);
+        desk.HoldNext("SetChapterReadAsync", new KeyNotFoundException());
+        MarkTheChapter(cut);
         StoryCard card = await TypeInTheFirstCardsMenuAsync(desk, cut);
         desk.Answers[nameof(IStoryReadService.GetStoryByIdAsync)] = null;
 
@@ -260,6 +260,8 @@ public class OpenCardMenuTests
         return cut;
     }
 
+    private static void MarkTheChapter(IRenderedComponent<DynamicComponent> cut) => cut.Find("[aria-label='Mark read or unread']").Click();
+
     [Theory]
     [InlineData("the read after a chapter's refusal", true)]
     [InlineData("the read after a recommendation's refusal", true)]
@@ -273,8 +275,8 @@ public class OpenCardMenuTests
         await TypeInTheFirstCardsMenuAsync(desk, cut);
         async Task refuseAMarkAsync()
         {
-            desk.RefuseNext("SetAllChaptersReadAsync", new KeyNotFoundException());
-            Press("Mark all read")(cut);
+            desk.RefuseNext("SetChapterReadAsync", new KeyNotFoundException());
+            MarkTheChapter(cut);
             await desk.SettleAsync();
         }
         async Task refuseARecommendationAsync()
@@ -295,7 +297,7 @@ public class OpenCardMenuTests
         {
             case "the read after a chapter's refusal": await refuseAMarkAsync(); break;
             case "the read after a recommendation's refusal": await refuseARecommendationAsync(); break;
-            case "the read after a chapter is marked": Press("Mark all read")(cut); break;
+            case "the read after a chapter is marked": MarkTheChapter(cut); break;
             case "the read after the story's own buttons have saved":
                 Raise<UserStoryInteractionPanel>(p => p.OnStateSaved.InvokeAsync(UserStoryInteractionStateDto.AllFalse(Entity)))(cut);
                 break;

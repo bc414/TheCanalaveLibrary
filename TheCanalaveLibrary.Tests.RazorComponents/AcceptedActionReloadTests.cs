@@ -1086,11 +1086,16 @@ public class AcceptedActionReloadTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(page, page == typeof(PollsPage) ? [] : new Route { ["BlogPostId"] = 7 });
         await desk.SettleAsync();
         opened = true;
+        void press()
+        {
+            Press(button)(cut);
+            if (button == "Close now") Press("Close poll")(cut);
+        }
 
-        if (renamedAfter) Press(button)(cut);
+        if (renamedAfter) press();
         RaiseNth<PollView>(renamedAfter ? 0 : 1, p => p.OnEditRequested.InvokeAsync(p.Poll))(cut);
         SaveThePoll(cut);
-        if (!renamedAfter) Press(button)(cut);
+        if (!renamedAfter) press();
         await cut.InvokeAsync(listGiven.SetResult);
         await cut.InvokeAsync(ownGiven.SetResult);
 

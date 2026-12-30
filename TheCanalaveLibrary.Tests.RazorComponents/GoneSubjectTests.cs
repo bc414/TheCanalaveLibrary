@@ -140,7 +140,7 @@ public class GoneSubjectTests
         {
             "SetLikeAsync" => Press("♡"),
             "JoinAsync" => Press("Join Group"),
-            "SetAllChaptersReadAsync" => Press("Mark all read"),
+            "SetAllChaptersReadAsync" => Confirm(Press("Mark all read")),
             _ => Raise<RecommendationCard>(c => c.OnReadItLater.InvokeAsync(70)),
         })(cut);
         await desk.SettleAsync();
@@ -269,7 +269,7 @@ public class GoneSubjectTests
 
     [Theory]
     [InlineData(Subject.Post, "SetLikeAsync")]
-    [InlineData(Subject.Story, "SetAllChaptersReadAsync")]
+    [InlineData(Subject.Story, "SetChapterReadAsync")]
     [InlineData(Subject.Chapter, "SetLikeAsync")] // of a comment
     public async Task AReportBeingTyped_StaysOnceItsSubjectIsGone(Subject subject, string write)
     {
@@ -279,7 +279,7 @@ public class GoneSubjectTests
         (subject switch
         {
             Subject.Post => Press("♡"),
-            Subject.Story => Press("Mark all read"),
+            Subject.Story => Click("[aria-label='Mark read or unread']"),
             _ => Raise<CommentItem>(c => c.OnToggleLike.InvokeAsync((c.Comment.CommentId, true))),
         })(cut);
         Press(subject == Subject.Post ? "Report post" : "Report story")(cut);

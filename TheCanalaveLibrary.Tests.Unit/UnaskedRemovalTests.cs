@@ -5,12 +5,13 @@ namespace TheCanalaveLibrary.Tests.Unit;
 
 /// <summary>
 /// A press that takes away what cannot be put back from its page asks first: a vouch's note and a story arc went at one
-/// press (2026-12-26), and a draft on offer, a story's cover and a passkey still did once those two had been put right. The
-/// scan reads text: it sees a press, or an event of a child component, that comes to a removal (a service's or the device's
-/// Delete, Remove, Revoke, Discard or Clear) other than by a confirm dialog, and asks for the reason. On a page of the server
-/// project, which has no circuit, it asks for a <c>ConfirmSubmit</c> anywhere on it. It does not see a removal by another
-/// name, as a saved selection's tags that are overwritten or a picture that another replaces, a press drawn in code, as a
-/// list's Remove on a card, nor what a dialog says. Tier: Unit.
+/// press (2026-12-26), a draft on offer, a story's cover and a passkey still did once those two had been put right, and a
+/// poll's voting ended so for good (2026-12-30). The scan reads text: it sees a press, or an event of a child component, that
+/// comes to a removal (a service's or the device's Delete, Remove, Revoke, Discard or Clear) or a Close other than by a confirm
+/// dialog, and asks for the reason. On a page of the server project, which has no circuit, it asks for a <c>ConfirmSubmit</c>
+/// anywhere on it. It does not see a removal by another name, as a saved selection's tags that are overwritten, a picture that
+/// another replaces or the marks of a story's chapters that are set all at once, a press drawn in code, as a list's Remove on a
+/// card, nor what a dialog says. Tier: Unit.
 /// </summary>
 public class UnaskedRemovalTests
 {
@@ -46,6 +47,7 @@ public class UnaskedRemovalTests
     [Theory]
     [InlineData("<button @onclick=\"() => DropAsync(item)\">Delete</button>", true)]
     [InlineData("<Row OnRemove=\"DropAsync\" />", true)]
+    [InlineData("<button @onclick=\"EndAsync\">Close now</button>", true)]
     [InlineData("<button @onclick=\"() => _pending = item\">Delete</button>", false)]
     [InlineData("<ConfirmDialog IsOpenChanged=\"@(open => { if (!open) _pending = null; })\" OnConfirm=\"() => DropAsync(_pending!)\" />", false)]
     [InlineData("<button @onclick=\"ReadAsync\">Read</button>", false)]
@@ -56,11 +58,13 @@ public class UnaskedRemovalTests
             @code {
                 private Task DropAsync(Item item) => RunAsync(() => Things.DeleteThingAsync(item.Id));
 
+                private Task EndAsync() => RunAsync(() => Things.CloseThingAsync(_id));
+
                 private Task ReadAsync() => Things.GetAsync();
             }
             """).Any().Should().Be(found);
 
-    private const string Removal = @"(?:Delete|Remove|Revoke|Discard|Clear)\w*Async\(";
+    private const string Removal = @"(?:Delete|Remove|Revoke|Discard|Clear|Close)\w*Async\(";
 
     // The methods that a press or a child's event calls outside a confirm dialog, and that come to a removal.
     private static IEnumerable<string> Unasked(string source)

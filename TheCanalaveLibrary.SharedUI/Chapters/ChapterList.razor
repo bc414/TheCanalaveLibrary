@@ -87,16 +87,25 @@
     else if (CanMarkRead)
     {
         <div class="flex items-center justify-end gap-3 px-3 py-2">
-            <button type="button" data-single-click
-                    class="text-xs text-(--color-text-muted) transition-colors hover:text-(--color-action-ink) disabled:opacity-50"
-                    disabled="@(_marksInFlight.Count > 0)"
-                    @onclick="() => MarkAllAsync(true)">Mark all read</button>
             <button type="button"
                     class="text-xs text-(--color-text-muted) transition-colors hover:text-(--color-action-ink) disabled:opacity-50"
                     disabled="@(_marksInFlight.Count > 0)"
-                    @onclick="() => MarkAllAsync(false)">Mark all unread</button>
+                    @onclick="() => _confirmAll = true">Mark all read</button>
+            <button type="button"
+                    class="text-xs text-(--color-text-muted) transition-colors hover:text-(--color-action-ink) disabled:opacity-50"
+                    disabled="@(_marksInFlight.Count > 0)"
+                    @onclick="() => _confirmAll = false">Mark all unread</button>
         </div>
     }
+
+    @{ string mark = _confirmAll == true ? "read" : "unread"; }
+    <ConfirmDialog IsOpen="@(_confirmAll is not null)"
+                   IsOpenChanged="@(open => { if (!open) _confirmAll = null; })"
+                   Title="@($"Mark all {mark}?")"
+                   Message="@($"Every published chapter of this story will be marked {mark}, and how far you have read in each will be forgotten. This cannot be undone.")"
+                   ConfirmText="@($"Mark {mark}")"
+                   IsDestructive="true"
+                   OnConfirm="() => MarkAllAsync(_confirmAll == true)" />
 </div>
 
 @code {
@@ -140,6 +149,7 @@
     private readonly Dictionary<int, (bool IsRead, float Progress)> _readOverrides = []; // post-mark overlay
     private string? _errorMessage;
     private bool _errorMessageIsSessionExpired;
+    private bool? _confirmAll; // the mark that the open dialog would set on every chapter
 
     // Chapters whose mark is being written, 0 for all of them. A press for a chapter among them is ignored, so no
     // refusal answered late stays over what another press saved.

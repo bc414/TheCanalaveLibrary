@@ -107,7 +107,7 @@ public class SecondPressTests
             new(typeof(GroupAdminRescuePanel), group, "AssignGroupAdminAsync", Press("Assign as admin"),
                 Choose("select"), cut => cut.Find("textarea").Input("Asked by mail")),
             new(typeof(ChapterList), Chapters, "SetChapterReadAsync", MarkFirst),
-            new(typeof(ChapterList), Chapters, "SetAllChaptersReadAsync", Press("Mark all read")),
+            new(typeof(ChapterList), Chapters, "SetAllChaptersReadAsync", Confirm(Press("Mark all read"))),
             new(typeof(ChapterEditorPage), chapter, "SetPublishedAsync", Press("Publish")),
             new(typeof(ChapterEditorPage), chapter, "SetPrimaryVersionAsync", Press("Set as default")),
             new(typeof(ChapterEditorPage), chapter, "AddAlternateVersionAsync", Press("+ Add alternate version")),
@@ -233,7 +233,7 @@ public class SecondPressTests
     };
 
     /// <summary>Opens the dialog, unless it is open, and presses its Confirm.</summary>
-    private static Action<IRenderedComponent<DynamicComponent>> Confirm(Action<IRenderedComponent<DynamicComponent>> open) => cut =>
+    internal static Action<IRenderedComponent<DynamicComponent>> Confirm(Action<IRenderedComponent<DynamicComponent>> open) => cut =>
     {
         IRenderedComponent<ConfirmDialog>? dialog() => cut.FindComponents<ConfirmDialog>().FirstOrDefault(d => d.Instance.IsOpen);
         if (dialog() is null) open(cut);
@@ -675,7 +675,7 @@ public class SecondPressTests
     [InlineData(true)]
     [InlineData(false)]
     public Task AChaptersMark_AndMarkAll_WaitForEachOther(bool allFirst) =>
-        WaitsAsync(typeof(ChapterList), Chapters, ("SetChapterReadAsync", MarkFirst), ("SetAllChaptersReadAsync", Press("Mark all read")), allFirst);
+        WaitsAsync(typeof(ChapterList), Chapters, ("SetChapterReadAsync", MarkFirst), ("SetAllChaptersReadAsync", Confirm(Press("Mark all read"))), allFirst);
 
     [Theory]
     [InlineData(true)]

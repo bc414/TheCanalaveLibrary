@@ -402,8 +402,34 @@ public class ChapterListTests : BunitContext
             .Add(c => c.CanMarkRead, true));
 
         cut.FindAll("button").First(b => b.TextContent.Contains("Mark all read")).Click();
+        cut.FindButton("Mark read").Click();
 
         _fakeReadMarks.SetAllCalls.Should().ContainSingle().Which.Should().BeEquivalentTo((StoryId, new[] { 101, 102 }, true));
+    }
+
+    [Theory]
+    [InlineData("read", true)]
+    [InlineData("unread", false)]
+    public async Task MarkAll_AsksFirst_AndSetsTheMarks_OnlyOnceAgreedTo(string mark, bool isRead)
+    {
+        IRenderedComponent<ChapterList> cut = Render<ChapterList>(p => p
+            .Add(c => c.Chapters, [MakeChapter(1, isRead: true), MakeChapter(2, readProgress: 0.4f)])
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.CanMarkRead, true));
+        IEnumerable<bool> marks() => cut.FindAll("[aria-label='Mark read or unread']").Select(b => b.GetAttribute("aria-pressed") == "true");
+
+        await cut.FindButton($"Mark all {mark}").ClickAsync(new());
+        cut.Find("[role=dialog] p").TextContent.Should().Contain($"will be marked {mark},").And.Contain("how far you have read");
+        await cut.FindButton("Cancel").ClickAsync(new());
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        _fakeReadMarks.SetAllCalls.Should().BeEmpty();
+        marks().Should().Equal(true, false);
+
+        await cut.FindButton($"Mark all {mark}").ClickAsync(new());
+        await cut.FindButton($"Mark {mark}").ClickAsync(new());
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        _fakeReadMarks.SetAllCalls.Should().ContainSingle().Which.Should().BeEquivalentTo((StoryId, new[] { 101, 102 }, isRead));
+        marks().Should().Equal(isRead, isRead);
     }
 
     [Fact]
@@ -492,6 +518,7 @@ public class ChapterListTests : BunitContext
             .Add(c => c.OnMarkedRead, () => throw new TimeoutException()));
 
         await cut.FindButton(button).ClickAsync(new());
+        if (button != "") await cut.FindButton("Mark read").ClickAsync(new());
 
         cut.Find("[role=alert]").TextContent.Should()
             .Contain("The mark was saved, but the story's buttons on this page are out of date. Something went wrong on our end. Reload");
@@ -511,6 +538,7 @@ public class ChapterListTests : BunitContext
 
         await cut.Find("[aria-label='Mark read or unread']").ClickAsync(new());
         await cut.FindButton("Mark all unread").ClickAsync(new());
+        await cut.FindButton("Mark unread").ClickAsync(new());
         _fakeReadMarks.ChapterRefusal = new SessionExpiredException();
         await cut.Find("[aria-label='Mark read or unread']").ClickAsync(new());
 

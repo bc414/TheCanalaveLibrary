@@ -404,6 +404,7 @@ public class StoryPageTests : BunitContext
 
         _fakeInteractions.States[1] = UserStoryInteractionStateDto.AllFalse(1) with { HasStarted = true, IsCompleted = true }; // the server after the mark
         await cut.FindComponent<ChapterList>().FindButton(button).ClickAsync(new());
+        if (button != "") await cut.FindButton("Mark read").ClickAsync(new());
 
         CompletedIsLit(cut).Should().BeTrue();
     }

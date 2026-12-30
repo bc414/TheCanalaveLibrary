@@ -823,6 +823,7 @@ public class StaleRowReloadTests : BunitContext
         FailReloads(reloadFails);
 
         await ClickAsync(cut, "Close now");
+        await ClickAsync(cut, "Close poll");
 
         AssertShown(cut, deleted ? Gone : Refused, reloadFails);
         cut.Markup.Should().Contain("Favorite region");
@@ -842,6 +843,7 @@ public class StaleRowReloadTests : BunitContext
         stored = Poll(PollStatus.Closed) with { IsArchived = true };
 
         await ClickAsync(cut, "Close now");
+        await ClickAsync(cut, "Close poll");
 
         AssertShown(cut, Refused, reloadFails: false);
         cut.FindAll("details").Should().BeEmpty("moving the poll among the archived ones would take the refusal with it");

@@ -194,7 +194,7 @@
             }
             @if (Poll.Status == PollStatus.Open)
             {
-                <button type="button" disabled="@_busy" @onclick="CloseAsync"
+                <button type="button" disabled="@_busy" @onclick="() => _confirmClose = true"
                         class="rounded-md bg-(--color-warning)/15 px-2.5 py-1 text-xs text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25 disabled:opacity-50">
                     Close now
                 </button>
@@ -222,6 +222,13 @@
                IsDestructive="true"
                OnConfirm="DeleteAsync"
                OnCancel="() => _confirmDelete = false" />
+
+<ConfirmDialog @bind-IsOpen="_confirmClose"
+               Title="Close poll?"
+               Message="@($"Voting on \"{Poll.PollName}\" will end now. A closed poll cannot be opened again or edited.")"
+               ConfirmText="Close poll"
+               IsDestructive="true"
+               OnConfirm="CloseAsync" />
 
 @code {
     /// <summary>The poll to render. Parent owns the instance; vote/manage actions replace it via <see cref="OnPollChanged"/>.</summary>
@@ -280,6 +287,7 @@
     private bool _busy;
     private PollDto? _from; // the poll as shown when the action on its way was pressed: the host may bring another meanwhile
     private bool _confirmDelete;
+    private bool _confirmClose;
     private bool _gone; // a refused action's re-read found no poll here
     private string? _error;
     private bool _errorIsSessionExpired;

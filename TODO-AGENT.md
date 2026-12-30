@@ -1245,12 +1245,6 @@ next id: TA-0592
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor
 - added: 2026-12-27
 
-### TA-0546 · bug · One press ends a poll's voting for good, or takes the read marks off every chapter of a story, unasked
-- do: `Close now` on a poll asks first, naming the poll and saying that its voting ends and cannot be opened again; `Mark all unread` under a story's chapters asks first, saying that the marks of all the chapters listed go; Cancel leaves each as it was
-- why: `Close now` stands between Edit and Delete, and a closed poll can be neither edited nor opened again, so one press beside the button meant costs its owner every vote still to come; `Mark all unread` stands right beside `Mark all read` and sets each chapter's mark and how far it was read back to nothing, so a reader in the middle of a long story can mark again only what they remember, one chapter at a time; found by reading by TA-0514's correctness reviewer on 2026-12-27, who doubted that they are that item's mistake, since the first takes away nothing stored and the page gives a mark back row by row; `UnaskedRemovalTests` sees neither, both going by another name; older than that item
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor
-- added: 2026-12-27
-
 ### TA-0548 · bug · Delete or Rename of a passkey, or Remove of an outside login, that another tab has removed answers a bare 400
 - do: a press on a passkey's or an outside login's form whose row has gone meanwhile brings the page back as it is now and says that it is no longer there
 - why: the form is named by its row, so once that has gone the page has no form of the name, and the framework answers `Cannot submit the form` in plain text; seen by TA-0514's second look on 2026-12-27 with a script on the running app for the delete of a passkey, the other two by reading; older than that item; TA-0531 is a bare 400 of another cause

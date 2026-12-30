@@ -225,6 +225,7 @@ public class PollViewTests : BunitContext
             .Add(c => c.Poll, shown).Add(c => c.CurrentUserId, 5).Add(c => c.CanManage, true)
             .Add(c => c.OnPollChanged, (PollView.Change change) => raised.Add(change)));
         await cut.FindButton("Close now").ClickAsync(new());
+        await cut.FindButton("Close poll").ClickAsync(new());
         raised.Should().ContainSingle("a read of the host's, begun before the close, is not to pass for a newer one").Which.Should().Be(new PollView.Change(shown, shown));
         cut.Find("[role=alert]").TextContent.Should().Contain("Your action went through").And.Contain("Reload the page");
 
@@ -233,6 +234,31 @@ public class PollViewTests : BunitContext
 
         cut.Markup.Contains("Your action went through, but the poll shown here is out of date").Should().Be(stays);
         cut.SignInLinks().Should().Be(then == "a refused vote" ? 1 : 0);
+    }
+
+    [Fact]
+    public async Task CloseNow_AsksFirst_AndEndsTheVoting_OnlyOnceAgreedTo()
+    {
+        List<object?> closed = [];
+        IPollWriteService polls = ScriptedProxy.Create<IPollWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IPollWriteService.ClosePollAsync), args => { closed.Add(args[0]); return Task.CompletedTask; })
+            .On(nameof(IPollReadService.GetPollAsync), _ => Task.FromResult<PollDto?>(VotedPoll(70) with { Status = PollStatus.Closed }));
+        Services.AddSingleton(polls);
+        IRenderedComponent<PollView> cut = Render<PollView>(p => p
+            .Add(c => c.Poll, VotedPoll(70)).Add(c => c.CurrentUserId, 5).Add(c => c.CanManage, true));
+
+        await cut.FindButton("Close now").ClickAsync(new());
+        cut.Find("[role=dialog] p").TextContent.Should().Contain("\"Favorite region\"").And.Contain("cannot be opened again");
+        await cut.FindButton("Cancel").ClickAsync(new());
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        closed.Should().BeEmpty();
+
+        await cut.FindButton("Close now").ClickAsync(new());
+        await cut.FindButton("Close poll").ClickAsync(new());
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        closed.Should().Equal(7);
+        cut.FindAll("button").Select(b => b.TextContent.Trim()).Should().Equal("Delete");
     }
 
     [Fact]

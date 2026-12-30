@@ -42,7 +42,6 @@ public class SingleClickTests
         ["ModReportsPage.razor ResolveNoActionAsync"] = "sends the same again, or nothing where the report's panel has closed",
         ["ModReportsPage.razor SoftRemoveAsync"] = "sends the same again, or nothing where the report's panel has closed",
         ["ModSpotlightPage.razor GrantAsync"] = "asks for the same slot again",
-        ["PollView.razor CloseAsync"] = "nothing: the poll is not open",
         ["PollView.razor RetractVoteAsync"] = "withdraws the vote, as the first was to",
         ["SeriesCreateEditPage.razor HandleAddAsync"] = "sends the same story again, or nothing where it can no longer be added",
         ["TagAdoptionDetailPage.razor AdoptAllAsync"] = "nothing: the offer is gone",
@@ -85,7 +84,6 @@ public class SingleClickTests
     [InlineData("TheCanalaveLibrary.SharedUI", "BadgeSettingsForm.razor", "Show(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "BlogPostPropertiesForm.razor", "type=\"submit\"")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterList.razor", "ToggleReadAsync(")]
-    [InlineData("TheCanalaveLibrary.SharedUI", "ChapterList.razor", "MarkAllAsync(true)")]
     [InlineData("TheCanalaveLibrary.SharedUI", "ChapterPropertiesForm.razor", "type=\"submit\"")]
     [InlineData("TheCanalaveLibrary.SharedUI", "CustomListPage.razor", "RemoveStoryAsync(")]
     [InlineData("TheCanalaveLibrary.SharedUI", "DraftAutosave.razor", "RestoreAsync(")]
