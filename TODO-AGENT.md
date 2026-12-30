@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0612
+next id: TA-0614
 
 ## Entries
 
@@ -1474,4 +1474,16 @@ next id: TA-0612
 - do: after every move within the site to another page, one of the same kind included, as from a new chapter to its editor or from one story to another, the keyboard's focus goes to the new page's `h1` once that is there, however long the page shows Loading… before it; and it stays where it is where the reader has put it somewhere on the new page meanwhile
 - why: the router's `FocusOnNavigate` looks for the `h1` once, at the first render, when a page that shows Loading… has none, and does not look at all where the new page is of the same type as the one before, so the focus is left on the page's body and a screen reader is not told that another page has opened; seen by TA-0573's correctness reviewer on 2026-12-30 in both render modes from /news to /story/new and from /blog/new to /story/1/chapter/1/edit, while /groups and /news got theirs, the second cause by its finisher in the framework's source; older than that item, which brought it to the moves between the editors' own addresses, Create Chapter, Add alternate version, a version's link and New Story or New Blog Post pressed in an editor, since the whole document was loaded for these before and the focus came to the heading in the chapter's editor; TA-0361 is about pages that have no `h1` at all
 - code: TheCanalaveLibrary.Client/Routes.razor, TheCanalaveLibrary.SharedUI/Layout/NewAtEachAddressAttribute.cs, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
+- added: 2026-12-30
+
+### TA-0612 · bug · Pasted words that have a colour, a font or a heading of another level are gone once the text is saved
+- do: a save takes from a rich text only the look that the site does not keep, never the words: a word with a colour, a background or a font of its own, raised, lowered or in code, a block of code and a table's cells stay as plain text in their place, and a heading of the first level is kept as one of the second and one of the fourth to the sixth as one of the third, as an import has them; what is no text of the page, as a script's or a style's content, still goes whole, and nothing is let through that is not now
+- why: the text editor keeps and shows such formatting when it is pasted, though its toolbar offers none of it, and the save's sanitizer takes out an element it does not allow together with all that is in it, without a word to the writer; seen by TA-0441's builder on 2026-12-30 in WebAssembly in a blog post put into the editor through Quill's own paste call, of which `<h1>`, `<h4>`, the coloured, marked and monospaced words, the sub and superscript, the code and the table left nothing in the database while the plain words around them were stored; every other rich text goes through the same sanitizer, by reading; older than that item
+- code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.Tests.Unit/HtmlSanitizationServiceTests.cs, TheCanalaveLibrary.Server/Import/ImportHtmlNormalizer.cs, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
+- added: 2026-12-30
+
+### TA-0613 · polish · An editor's Preview shows a chapter or a post in a narrower column than its readers get
+- do: Preview of a chapter's and a blog post's text is as wide as the page they are read on, for the writer's own `Max text width`, up to what the window holds
+- why: its dialog is at most 672 pixels wide, which leaves the text about 530, while since TA-0389 the page gives it 800 or whatever its reader has chosen; the lines break elsewhere, nothing else differs; by reading, by TA-0441's builder on 2026-12-30, who left it since the item built beside that one changed the same file
+- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/RichText/ReaderDisplaySettings.cs
 - added: 2026-12-30
