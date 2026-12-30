@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0630
+next id: TA-0631
 
 ## Entries
 
@@ -1505,4 +1505,10 @@ next id: TA-0630
 - do: the description of the vouch's notification in the settings says that a member vouched for you, whoever it is
 - why: it reads `A user you follow vouched for you.`, while `VouchAsync` tells the member of every vouch, whoever gives it, so somebody who turns the setting off turns off more than it says; found by TA-0412's finisher on 2026-12-30 by reading, not driven; the text is seeded, so it needs a migration, as TA-0410's settings may; older than that item
 - code: TheCanalaveLibrary.Server/Data/Configurations/NotificationConfigurations.cs
+- added: 2026-12-30
+
+### TA-0630 · bug · A story's link stored as Other sends its author to Settings to verify an account no one can verify
+- do: under a saved `Also posted on` row of the story form whose platform the site verifies no accounts for, as Other, there is no `Request verification`, no word to verify an account in Settings first and no review status
+- why: the form asks only whether the author's account on the link's platform is verified, so it says `verify your Other account in Settings first`, and /settings offers no Other, so the status beside it reads `Not yet requested` for good; the row's data does not say which platforms have a verification; seen by TA-0433's builder on 2026-12-30 on the running app, the status by its fidelity reviewer by reading, older than that item
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.Core/Stories/StoryExternalLinkDtos.cs, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs
 - added: 2026-12-30
