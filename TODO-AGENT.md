@@ -735,12 +735,6 @@ next id: TA-0610
 - code: TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.Core/Profiles/ReaderSettingsDto.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
 - added: 2026-12-24
 
-### TA-0389 · bug · A chapter is never wider than about 550 pixels, whatever text width the reader has chosen
-- do: a chapter's and a blog post's text is as wide as the reader's `Max text width`, up to what the window holds, the default of 800 included
-- why: the page puts the text in a column of 672 pixels, of which its margins and frame take 120, so every width from 552 to the highest allowed, 1400, looks the same; seen by the newcomer of the use pass of 2026-12-24 in a window of 1700 pixels, the blog post by reading
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor
-- added: 2026-12-24
-
 ### TA-0392 · polish · Too many tries to sign in answer with a bare line of text
 - do: a form of the account pages refused for too many tries answers with a page of the site that says so and how long to wait, with its header and a way back to the form
 - why: the refusal is written as plain text whatever was asked for, so the person who mistyped a password a few times gets a white page with no link and no title; seen twice by the newcomer of the use pass of 2026-12-24, at about the ninth sign-in within a minute
@@ -771,10 +765,10 @@ next id: TA-0610
 - code: TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor
 - added: 2026-12-24
 
-### TA-0399 · bug · With the Dark reading background a blog post is black on black and the editors' buttons can hardly be seen
-- do: with each of the reading backgrounds, all that stands on it can be read at the contrast `.claude/rules/layers/style.md` asks for: a blog post's text, and every text editor's toolbar, its menus and its hint text
-- why: the blog post's page puts the site's own ink on its text, over the reader's, and the editor's stylesheet colours its buttons for a white page; seen by the visitor on a phone of the use pass of 2026-12-24, for whom a post was a black box with nothing to read in it, twice, and with the newcomer for the editors, rgb 68,68,68 on rgb 34,33,29
-- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/RichText/ContentSurface.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.Server/Styles/app.css
+### TA-0399 · bug · With the Dark reading background the editors' buttons can hardly be seen
+- do: with each of the reading backgrounds, all of a text editor that stands on it can be read at the contrast `.claude/rules/layers/style.md` asks for: its toolbar, its menus, its hint text and a link typed in it
+- why: the editor's stylesheet colours its buttons and links for a white page; seen by the visitor on a phone and the newcomer of the use pass of 2026-12-24, rgb 68,68,68 on rgb 34,33,29, and the link in the browser by TA-0441's builder on 2026-12-30, who put right the blog post's text, black on black until then
+- code: TheCanalaveLibrary.SharedUI/RichText/ContentSurface.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.Server/Styles/app.css
 - added: 2026-12-24
 
 ### TA-0402 · polish · Checkboxes and search boxes whose names do not say what they are for
@@ -913,12 +907,6 @@ next id: TA-0610
 - do: a menu that opens from a button shows all its entries also where the button stands in a box that hides or scrolls what goes past its edge: the download menu of every chapter on a story's page, the last one's too; the menu of a saved tag selection, which leaves the button that opened it where it was pressed; and, in the panel that Deep Dive opens on a node and in Explore's list of connections, beside the last one there too, the menu beside a member and a story card's menu with `Add to list` open in it
 - why: the chapters stand in a box that hides what goes past its edge, so of the last chapter's six formats only EPUB could be reached, and the saved selections in one that scrolls, 70 pixels high with one selection, where Rename, Make private and Delete were out of sight with nothing to show it; seen by the visitor on a phone of the use pass of 2026-12-24, both boxes being the same on a wide window by reading; the tree search's places were seen in the browser on 2026-12-30 but for a story's card in Deep Dive's panel, which is by reading: that panel is only as high as a member's card, so `View Profile` showed its upper edge alone and Report lay out of sight, in Explore a story's last `Favorited by` lost most of the menu, and the last story card's, with twelve lists, ended 101 pixels below the box, `+ New list`, `Download` and `View stats` with it; the layer that closes a card's menu at a press beside it lies over the box, so that by reading neither the wheel nor a finger scrolls to the rest; taken out of the bundle of TA-0345, being more than three product files with these places, two of them cards that other pages rest on; tried there for the first two menus: the chapters' box keeps its corners without hiding anything where its first and last row take them, and a saved selection's menu that opens in its row and takes the focus is scrolled to, but the dialog is centred and grows with it, which moved the button up by 65 pixels, so that a second press at the same place fell on `Rename / edit note`; TA-0416 changes the menus of both cards too
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor
-- added: 2026-12-24
-
-### TA-0441 · bug · Headings, quotes, links and paragraph breaks do not show in what people have written
-- do: wherever rich text is shown, in a chapter, a story's description, a blog post, a comment, a message, a profile, a recommendation and the editor's Preview, a heading looks like one, a quote is set apart, a link has the site's link colour and an underline, and paragraphs have a space between them, on every reading background
-- why: the stylesheet's reset takes the browser's own look from these elements, and only the lists were given one back, so a chapter reads as one block of the same text and nobody sees that a word is a link; seen by the visitor on a phone of the use pass of 2026-12-24 in both render modes, the same at every width by reading
-- code: TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor, TheCanalaveLibrary.Server/Styles/app.css, .claude/skills/canalave-conventions/layer4-style.md
 - added: 2026-12-24
 
 ### TA-0442 · bug · A poll's option and a message's subject are cut to one line and can be read whole nowhere
@@ -1218,7 +1206,7 @@ next id: TA-0610
 
 ### TA-0562 · bug · An editor's Preview shows as a link what the save leaves out as one
 - do: in an editor's Preview, which shows what readers will see, a link that the save leaves out is its text alone, such as a pasted `#_ftn1` or `example.com/page`, a typed `chapter2.html`, or one with a scheme other than http, https and mailto
-- why: Preview is given the editor's own markup, which the save has not read yet, so it holds a link to a page of this site that does not exist where the saved text has none, and the writer hears nothing of it, where an import warns; TA-0359's correctness reviewer saw a typed `chapter2.html` as a link in the editor on 2026-12-28 in WebAssembly and as plain text in the comment stored from it, the Preview by reading; one with a scheme that is not allowed was so before that item; a link looks like its text there until TA-0441, and can be followed
+- why: Preview is given the editor's own markup, which the save has not read yet, so it holds a link to a page of this site that does not exist where the saved text has none, and the writer hears nothing of it, where an import warns; TA-0359's correctness reviewer saw a typed `chapter2.html` as a link in the editor on 2026-12-28 in WebAssembly and as plain text in the comment stored from it, the Preview by reading; one with a scheme that is not allowed was so before that item; since TA-0441 it looks like any other link there, and it can be followed
 - code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
 - added: 2026-12-28
 

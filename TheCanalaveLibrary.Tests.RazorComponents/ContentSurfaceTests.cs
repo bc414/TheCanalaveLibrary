@@ -39,6 +39,8 @@ public class ContentSurfaceTests : BunitContext
         style.Should().Contain(expectedBackground,
             "an explicit reader choice overrides the site tokens (user > theme > default)");
         style.Should().Contain("color:", "the override carries its matching ink, not just the ground");
+        style.Contains("--link-ink:").Should().Be(choice == ReadingBackgroundEnum.Dark,
+            "the site's link colour is 2.3:1 on the dark ground, and at least 5.8:1 on the others");
     }
 
     [Fact]

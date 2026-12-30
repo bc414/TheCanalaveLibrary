@@ -102,6 +102,23 @@ public class BlogPostPageTests : BunitContext
             .GetAttribute("href").Should().Be($"/user/{AuthorId}");
     }
 
+    // ── The reader's settings ─────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // under the curtain
+    public void TheText_IsAsWideAsTheReaderChose_AndInTheInkOfTheirBackground(bool hasSpoilers)
+    {
+        _blogService.Post = MakePost(hasSpoilers);
+
+        IRenderedComponent<BlogPostPage> cut = Render<BlogPostPage>(p => p.Add(c => c.BlogPostId, 1)
+            .AddCascadingValue(new ReaderDisplaySettings { TextWidth = 1400, ReadingBackground = ReadingBackgroundEnum.Dark }));
+
+        cut.Find("article").GetAttribute("style").Should().Contain("1400px");
+        cut.FindAll(".rich-text").Single(t => t.TextContent.Contains("The secret ending"))
+            .ParentElement!.GetAttribute("style").Should().Contain(";color:#D9D6CC", "nothing stands between the text and the ground it is on, to give it another ink");
+    }
+
     // ── Like ──────────────────────────────────────────────────────────────────────
 
     [Theory]

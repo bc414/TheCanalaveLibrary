@@ -245,8 +245,8 @@ narrow rendering as settled design.
 Quill.js ships its own CSS (`quill.snow.css`, in `SharedUI/wwwroot/lib/`, as npm has it).
 This stylesheet does not participate in Tailwind's system. Tailwind's Preflight resets may
 interact unexpectedly with Quill's element selectors. Test the editor early in a page context
-with full CSS applied. Override Quill styles via CSS custom properties or a scoped stylesheet
-rather than fighting specificity.
+with full CSS applied. It has no custom properties and is linked after `app.css`, so a rule there
+that goes over one of Quill's own starts at `.ql-container.ql-snow .ql-editor`, which outranks it.
 
 ## Reader Settings as CSS (font-scope boundary)
 
@@ -255,6 +255,13 @@ two components render *all* user-generated content — chapter text, comments, r
 profile bios, private messages — and own their own font via the user's `ReaderSettings` override, not
 the site token. Do not apply `font-*` Tailwind utilities to content rendered inside them; site chrome
 (nav, labels, buttons, headings, page structure) uses the Tailwind font tokens as normal.
+
+**What rich text looks like is `.rich-text` in `app.css`, and the lists' utilities in `RichTextView`.** `prose` does
+nothing here (the typography plugin is not installed), and nothing between a `ContentSurface` and its `RichTextView`
+sets a colour: the ink, and the links' `--link-ink`, are the surface's, by the reader's background.
+
+**A page made for reading takes its column's width from `ReaderDisplaySettings.ReadingColumn`** (`ChapterReadingPage`,
+`BlogPostPage`), since `RichTextView`'s `max-width` cannot make a narrower column wider.
 
 ## Pattern Accumulation
 

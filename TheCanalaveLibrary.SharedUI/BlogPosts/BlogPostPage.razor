@@ -36,6 +36,7 @@ else
 {
     int postId = Post.BlogPostId; // what the buttons below are for: on a circuit, a press on one can come after the page has moved on
     bool isAuthor = _currentUserId.HasValue && _currentUserId == Post.AuthorId;
+    string column = ReaderDisplaySettings.ReadingColumn(Display);
     @if (Post.Rating == Rating.M)
     {
         @* Adult labels on the revealed branch too — the URL is adult regardless of consent. *@
@@ -47,14 +48,14 @@ else
 
     @if (_gone)
     {
-        <div class="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-8">
+        <div class="mx-auto flex flex-col gap-4 px-4 py-8" style="@column">
             <ErrorAlert Message="@_likeError" Messages="@([_voteRefusal ?? ""])" ShowSignIn="@_likeErrorIsSessionExpired" />
             <p class="text-(--color-text-muted)">This post has been removed, or you can no longer see it.</p>
         </div>
     }
     else
     {
-        <article class="mx-auto max-w-2xl px-4 py-8 flex flex-col gap-6">
+        <article class="mx-auto px-4 py-8 flex flex-col gap-6" style="@column">
 
             @* ── Title ─────────────────────────────────────────────────────────── *@
             <h1 class="text-3xl font-bold text-(--color-text)">@Post.Title</h1>
@@ -102,9 +103,7 @@ else
                 <div class="relative select-none">
                     <div class="pointer-events-none blur-md">
                         <ContentSurface Variant="ContentSurfaceVariant.Reading">
-                            <div class="prose prose-sm max-w-none text-(--color-text)">
-                                <RichTextView HtmlContent="@Post.Content" />
-                            </div>
+                            <RichTextView HtmlContent="@Post.Content" />
                         </ContentSurface>
                     </div>
                     <div class="absolute inset-0 flex items-center justify-center">
@@ -129,9 +128,7 @@ else
             else
             {
                 <ContentSurface Variant="ContentSurfaceVariant.Reading">
-                    <div class="prose prose-sm max-w-none text-(--color-text)">
-                        <RichTextView HtmlContent="@Post.Content" />
-                    </div>
+                    <RichTextView HtmlContent="@Post.Content" />
                 </ContentSurface>
             }
 
@@ -182,7 +179,7 @@ else
              Authors manage polls in the edit page; here they render vote-only. ──── *@
         @if (Polls is { Length: > 0 })
         {
-            <div class="mx-auto max-w-2xl px-4 pb-8">
+            <div class="mx-auto px-4 pb-8" style="@column">
                 <CanalaveErrorBoundary Label="polls" Compact="true">
                     <div class="flex flex-col gap-4">
                         @foreach (PollDto poll in Polls)
@@ -203,7 +200,7 @@ else
     <ReportDialog @ref="_reportDialog" OnGone="() => CheckPostAsync()" />
 
     @* ── Comments ─────────────────────────────────────────────────────────────── *@
-    <div class="mx-auto max-w-2xl px-4 pb-8">
+    <div class="mx-auto px-4 pb-8" style="@column">
         <CanalaveErrorBoundary Label="comments" Compact="true">
             <CommentSection BlogPostId="@((int?)BlogPostId)"
                             CurrentUserId="@_currentUserId"
@@ -221,6 +218,8 @@ else
 
     /// <summary>Provided by the router/layout auth cascade. Null on anonymous render.</summary>
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    [CascadingParameter] private ReaderDisplaySettings? Display { get; set; }
 
     // Persisted across the prerender→interactive handoff — the restore-or-fetch guard in
     // OnInitializedAsync skips the refetch when [PersistentState] restored these from the

@@ -219,6 +219,19 @@ public class ChapterReadingPageAttributionTests : BunitContext
         cut.FindAll("a").Single(a => a.TextContent == "Edit this chapter").GetAttribute("href").Should().Be("/story/1/chapter/1/0/edit");
     }
 
+    // Nor is this one. The page's column was narrower than all but the narrowest widths a reader can choose.
+    [Theory]
+    [InlineData(null, "800px")]
+    [InlineData(1400, "1400px")]
+    public void TheColumn_HasRoomForTheTextWidthTheReaderChose(int? chosen, string room)
+    {
+        if (chosen is int width) RenderTree.TryAdd<CascadingValue<ReaderDisplaySettings>>(p => p.Add(c => c.Value, new() { TextWidth = width }));
+
+        IRenderedComponent<ChapterReadingPage> cut = RenderChapterOne("/story/1/1");
+
+        cut.Find("#chapter-body").ParentElement!.GetAttribute("style").Should().Contain(room);
+    }
+
     // Nor is this one; what the report names is in GoneSubjectTests. The report endpoint requires auth.
     [Theory]
     [InlineData(7, true)]

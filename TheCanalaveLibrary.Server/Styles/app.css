@@ -160,6 +160,51 @@ body {
     }
 }
 
+/* Rich text carries no classes, and Tailwind's preflight takes the browser's own look from its elements. RichTextView
+   gives it back here, but for the lists, which it does itself. Sized in em, so that it grows with the reader's font size;
+   --link-ink is ContentSurface's, for a ground on which the site's link colour, and the focus ring in it, cannot be
+   seen. */
+.rich-text {
+    & h2 {
+        font-size: 1.5em;
+        font-weight: 700;
+    }
+
+    & h3 {
+        font-size: 1.25em;
+        font-weight: 700;
+    }
+
+    & a {
+        color: var(--link-ink, var(--color-action-ink));
+        outline-color: currentColor;
+        text-decoration: underline;
+    }
+
+    & blockquote {
+        border-left: 4px solid var(--color-paper-frame);
+        padding-left: 1em;
+    }
+}
+
+/* The space between blocks, none before a list inside an item. In the text editor too, where Quill has none, and 5px
+   about a quote by a rule that only this longer selector outranks: an empty line typed to make the space would double it
+   for readers. */
+:is(.rich-text, .ql-container.ql-snow .ql-editor) {
+    & :is(p, h2, h3, blockquote, ol, ul):not(:first-child, blockquote + blockquote, li > ol, li > ul) {
+        margin-top: 1em;
+    }
+
+    /* Quill writes each line of a quote as a quote of its own: no gap in the bar beside them. */
+    & blockquote {
+        margin-block: 0;
+    }
+
+    & blockquote + blockquote {
+        padding-top: 1em;
+    }
+}
+
 /* Hand-written CSS migrated from the old wwwroot/app.css. Bootstrap-variable-dependent rules
    (--bs-secondary-color, .form-floating, .form-check-input) were dropped. */
 h1:focus {

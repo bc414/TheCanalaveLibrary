@@ -24,4 +24,12 @@ public class ReaderDisplaySettings
     /// reader ownership live in the components that own each concern.
     /// </summary>
     public ReadingBackgroundEnum ReadingBackground { get; set; } = ReadingBackgroundEnum.SiteDefault;
+
+    /// <summary>
+    /// The style of a reading page's column, which has <c>px-4</c> at its sides: wide enough for the reader's text width
+    /// inside ContentSurface's Reading padding and rails, and never narrower than the site's other pages of this kind,
+    /// since a chapter's navigation and the comments stand in it too.
+    /// </summary>
+    public static string ReadingColumn(ReaderDisplaySettings? display) =>
+        $"max-width: max(42rem, {(display ?? new()).TextWidth}px + 7rem + 8px)";
 }
