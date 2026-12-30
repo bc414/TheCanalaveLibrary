@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0584
+next id: TA-0587
 
 ## Entries
 
@@ -1443,4 +1443,23 @@ next id: TA-0584
 - do: in a story's `Also posted on` row, a link stored as Other is named by the site its address leads to, as `example.com`, and not by the word `Other`
 - why: the design has the Other row show the address's site, and the comment on its seed row in StoryConfigurations.cs says the page does, but the read hands over the platform's name and the row prints it, so a reader is not told where the link leads, and two such links of one story read alike; seen by TA-0398's correctness reviewer on 2026-12-30 by reading
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryExternalLinksRow.razor, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Core/Stories/StoryExternalLinkDtos.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs
+- added: 2026-12-30
+
+### TA-0584 · polish · A Move up or Move down button loses the keyboard's focus once its row is the first or the last
+- do: a button that moves a row keeps the keyboard's focus once the move has made its row the first or the last of the list: it stays there, marked `aria-disabled` with the look of a disabled one, and a press on it does nothing, as a chapter's in the story editor's Chapters panel does since TA-0436
+- why: at the end of the list the button is disabled, or in the import's review not drawn at all, and the browser drops the focus with it, so the next Tab may land on the neighbour's Move up, which takes the move back; seen in WebAssembly and on the circuit on 2026-12-30 by TA-0436's correctness reviewer on the chapters, corrected there, and by reading in the places named here, which are older than that item; a series' stories and a group's folders are disabled while the move is on its way too, which is TA-0262's
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor, TheCanalaveLibrary.SharedUI/Import/ImportReviewPanel.razor
+- added: 2026-12-30
+
+### TA-0585 · polish · A few disabled buttons are fainter than the others
+- do: the buttons of a series' stories, of the credits one has given and of the lineage links one has asked for are dimmed by `disabled:opacity-50` when they are disabled, as `layer4-style.md` has it for every one
+- why: they have `disabled:opacity-30`, which that recipe has retired; found by TA-0436's fidelity reviewer on 2026-12-30 by reading, older than that item
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyAcknowledgmentsPage.razor, TheCanalaveLibrary.SharedUI/Stories/MyStoryLineagesPage.razor
+- added: 2026-12-30
+
+### TA-0586 · bug · A chapter moved to the first or the last place of its own arc drops out of the arc
+- do: a chapter moved from one place of an arc to another place of the same arc stays in it, and the arc's range is as it was
+- why: the arc's two ends are moved each by itself, as if the chapter were taken out and then put in, and a place at the arc's edge counts as outside it, so an arc of chapters 1 to 2 whose second chapter is moved up covers only chapter 2 afterwards, and nothing says so; seen by TA-0436's correctness reviewer in WebAssembly on 2026-12-30, older than that item, whose buttons make it one press; `Move_WithinSameArc_LeavesBoundsUnchanged` tries only a move that stays clear of the edges
+- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Tests.Integration/ChapterReorderDeleteTests.cs
+- blocked: goes against Brian's choice of 2026-07-12 that an arc's start and end each move by themselves where the chapter taken out or put in is at or before them, for every arc alike, on record as settled with him in `.claude/audit/Stories.md` under `Feature 8` at commit 4c878031, which does not mention a move inside one arc, 2026-12-30
 - added: 2026-12-30
