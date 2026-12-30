@@ -170,7 +170,9 @@ has the tolerant read and the factory shape). These exception types complete the
 **A create whose answer was lost** is never told as failed, and sent again unchanged from its page it is not stored
 twice. A client service sends what makes something by `PostCreateAsync` or `PostCreateAsJsonAsync`, never by a plain POST
 (`CreatePostTests` of the unit tests finds one); the handler and `CreateOnceMiddleware` do the rest, and the page shows
-the exception's message like any other. What a page puts before that message, and the title over it, go by the default on
+the exception's message like any other. Once the page has changed or deleted what the first one made, one sent after that
+is a create of its own; a new create whose thing its page can change, and a new change of what one makes, let the handler
+see that by the default on the id both carry (`DEFAULTS.md`). What a page puts before that message, and the title over it, go by the default on
 a create that got no answer (`DEFAULTS.md`): `ExceptionPresenter.WasNot(ex, "saved")`, not "was not saved".
 
 **Channel per failure kind** (extends "Feedback channels" above): validation → `InlineAlert`;

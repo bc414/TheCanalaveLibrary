@@ -6,8 +6,9 @@ namespace TheCanalaveLibrary.Core;
 /// server's place. Its message never says that the create failed. A sentence put before it says
 /// <see cref="ExceptionPresenter.WasNot"/>.
 /// </summary>
-/// <param name="recognized">Whether the same create sent again from the page is recognized as this one. It is not where
-/// the page was left, or something of its kind deleted or undone, while it was on its way.</param>
+/// <param name="recognized">Whether the same create sent again from the page is recognized as this one. It is not where,
+/// while it was on its way, the page was left, something of its kind was deleted or undone, or an account action's account
+/// was given another standing.</param>
 public sealed class UnansweredCreateException(bool recognized, Exception? inner = null)
     : Exception("No answer came back from the site, so this may have been saved all the same. "
         + (recognized

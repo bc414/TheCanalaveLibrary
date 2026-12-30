@@ -119,6 +119,92 @@ public sealed class CreateOnceTests(PostgresFixture postgres) : IntegrationTestB
         (await CountAsync($"""SELECT count(*)::int AS "Value" FROM custom_list_entries""")).Should().Be(1);
     }
 
+    // Renamed since, it was told as made and was not there under that name.
+    [Theory]
+    [InlineData("tag")]
+    [InlineData("folder")]
+    public async Task ACreateSentAgain_OnceWhatItMadeWasRenamed_IsStoredAnew_AndOnceSomethingElseWas_IsNot(string kind)
+    {
+        Connection connection = new(Factory.Server.CreateHandler());
+        HttpClient http = connection.NewClient();
+        int groupId = await new ClientGroupWriteService(http).CreateGroupAsync(new() { GroupName = "A group", Description = "<p>Words.</p>" });
+        SetActiveUser(FakeActiveUserContext.Moderator(_authorId));
+        int otherId = await MakeAsync("Other"), firstId = await MakeWithoutAnAnswerAsync("First");
+
+        await RenameAsync(otherId, "Another");
+        await FluentActions.Awaiting(() => RenameAsync(firstId, "Another")).Should().ThrowAsync<CanalaveValidationException>();
+        (await MakeAsync("First")).Should().Be(firstId, "it is there as it was made");
+
+        int secondId = await MakeWithoutAnAnswerAsync("Second");
+        await RenameAsync(secondId, "Third");
+        (await MakeAsync("Second")).Should().Be(await IdOfAsync("Second")).And.NotBe(secondId);
+
+        async Task<int> MakeAsync(string name) => kind == "tag"
+            ? (await new ClientTagWriteService(http).CreateTagAsync(new() { TagName = name, TagTypeId = TagTypeEnum.Genre })).TagId
+            : await new ClientGroupWriteService(http).CreateFolderAsync(new() { GroupId = groupId, Name = name });
+
+        Task RenameAsync(int id, string name) => kind == "tag"
+            ? new ClientTagWriteService(http).UpdateTagAsync(new() { TagId = id, TagName = name, TagTypeId = TagTypeEnum.Genre })
+            : new ClientGroupWriteService(http).RenameFolderAsync(id, name);
+
+        async Task<int> MakeWithoutAnAnswerAsync(string name)
+        {
+            connection.LosesTheAnswer = true;
+            await FluentActions.Awaiting(() => MakeAsync(name)).Should().ThrowAsync<UnansweredCreateException>();
+            connection.LosesTheAnswer = false;
+            return await IdOfAsync(name);
+        }
+
+        Task<int> IdOfAsync(string name) => kind == "tag"
+            ? CountAsync($"""SELECT tag_id AS "Value" FROM tags WHERE tag_name = {name}""")
+            : CountAsync($"""SELECT group_folder_id AS "Value" FROM group_folders WHERE name = {name}""");
+    }
+
+    [Fact]
+    public async Task ACommentSentAgain_OnceItWasLiked_IsStoredOnce_AndOnceItWasEdited_Anew()
+    {
+        Connection connection = new(Factory.Server.CreateHandler());
+        ClientCommentWriteService comments = new(connection.NewClient());
+        PostUserProfileCommentDto comment = new(await SeedUserAsync("other"), ParentCommentId: null, "<p>Thanks!</p>");
+        connection.LosesTheAnswer = true;
+        await FluentActions.Awaiting(() => comments.PostUserProfileCommentAsync(comment)).Should().ThrowAsync<UnansweredCreateException>();
+        connection.LosesTheAnswer = false;
+        int id = await CountAsync($"""SELECT comment_id::int AS "Value" FROM base_comments""");
+
+        await comments.SetLikeAsync(id, true);
+        connection.LosesTheAnswer = true;
+        await FluentActions.Awaiting(() => comments.PostUserProfileCommentAsync(comment)).Should().ThrowAsync<UnansweredCreateException>();
+        connection.LosesTheAnswer = false;
+        (await CountAsync($"""SELECT count(*)::int AS "Value" FROM base_comments""")).Should().Be(1);
+
+        await comments.EditCommentAsync(new() { CommentId = id, CommentText = "<p>Thanks for both!</p>" });
+        (await comments.PostUserProfileCommentAsync(comment)).Should().NotBe(id);
+    }
+
+    // The panel closed without a word, and the account stood as the second one had left it.
+    [Fact]
+    public async Task ASuspensionSentAgain_OnceAnotherHasTakenItsPlace_IsCarriedOut()
+    {
+        Connection connection = new(Factory.Server.CreateHandler());
+        ClientModerationWriteService moderation = new(connection.NewClient());
+        int targetId = await SeedUserAsync("target");
+        SetActiveUser(FakeActiveUserContext.Moderator(_authorId));
+        DateTime march = new(2090, 3, 1, 0, 0, 0, DateTimeKind.Utc), april = march.AddMonths(1);
+        AccountStatusDto untilMarch = new(AccountStatusEnum.Suspended, march), untilApril = new(AccountStatusEnum.Suspended, april);
+        await SuspendAsync(march, shown: new(AccountStatusEnum.Active, null));
+        connection.LosesTheAnswer = true;
+        await FluentActions.Awaiting(() => SuspendAsync(april, untilMarch)).Should().ThrowAsync<UnansweredCreateException>();
+        connection.LosesTheAnswer = false;
+        await SuspendAsync(march, untilApril);
+
+        await SuspendAsync(april, untilMarch);
+
+        (await moderation.GetUserModerationHistoryAsync(targetId))!.SuspendedUntilUtc.Should().Be(april);
+
+        Task SuspendAsync(DateTime until, AccountStatusDto shown) =>
+            moderation.ApplyAccountActionToUserAsync(targetId, 1, ModeratorActionType.SuspendUser, "Spam", shown, until);
+    }
+
     // The browser gives up while the server is still storing, and the next press comes before that has ended.
     [Fact]
     public async Task ACreateGivenUpOnWhileItIsStored_IsWaitedFor_AndAnswersTheNextPress()

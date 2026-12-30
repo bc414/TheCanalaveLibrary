@@ -1366,12 +1366,6 @@ next id: TA-0581
 - code: TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
 - added: 2026-12-28
 
-### TA-0560 · bug · What was made while its answer was lost, then changed, is told as made again when it is sent once more, and nothing is stored
-- do: a create, a suspension among them, that is sent again unchanged from its page after what the first one made was changed there is carried out as a new one or refused, never answered as the first was; and a change of something else between the two presses still leaves a repeat a repeat
-- why: the browser forgets a create whose answer was lost only once something of its kind is deleted or an account is reinstated, so after a suspension whose answer was lost and a second one with another end, the first sent again closes the panel without a word while the second one's end stands: seen by TA-0457's two second looks on 2026-12-28 in WebAssembly on /mod/users/7; by reading, so for a tag and a group's folder that were renamed in between, which are told as made and do not exist; the page shows afterwards what is stored; brought in by TA-0457; to forget at every PUT would bring that item's own fault back wherever something else is edited in between
-- code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.SharedUI/Moderation/ModUsersPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor
-- added: 2026-12-28
-
 ### TA-0561 · bug · A page turn of the news or the groups gives no sign until its page has come
 - do: from the press on, the news and the groups show that a page is being read, by the pager's number as on the other pages or in words, while the rows shown stay as they are until the answer
 - why: with the read held for 1.2 s the pager stood on page 1 with the old rows and no other sign, so on a slow connection the press looks lost: seen by TA-0300's mender on 2026-12-28 in WebAssembly on /groups, the news by reading; brought in by that item, before which `Loading…` took the rows' place

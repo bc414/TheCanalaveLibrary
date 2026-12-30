@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using TheCanalaveLibrary.Core;
 
@@ -23,15 +24,19 @@ namespace TheCanalaveLibrary.Client;
 /// A create (<see cref="ClientHttpHelpers.PostCreateAsync"/>) that gets no answer of the server's throws
 /// <see cref="UnansweredCreateException"/> instead, since it may have been stored. Every create carries a key of its
 /// own, and with it those of the unanswered ones sent to the same address from the same page, by which the server
-/// gives it the answer of the one it repeats.
+/// gives it the answer of the one it repeats. That answer says what the first one made, which nothing here knew until
+/// then: where the page has changed it since, the create is sent once more as a new one.
 /// </summary>
-public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
+public sealed partial class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
 {
     /// <summary>How long a request may take, its answer's body included: <see cref="HttpClient"/>'s own default.</summary>
     public TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(100);
 
-    // The keys of the creates that got no answer, by the address they were sent to.
+    // The keys of the creates that got no answer, by the address they were sent to, its query included.
     private readonly Dictionary<string, List<string>> _unanswered = [];
+
+    // The addresses of the changes sent from the page.
+    private List<string> _changed = [];
 
     /// <summary>Has the unanswered creates forgotten once their page is left: opened again, it shows what is stored, and
     /// what is sent from it then, though it be the same short reply, is meant anew.</summary>
@@ -44,6 +49,7 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
             if (next == page) return;
             page = next;
             _unanswered.Clear();
+            _changed = []; // a create still on its way goes by the page it was sent from
         };
         return this;
     }
@@ -55,12 +61,30 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        // A reinstatement is no DELETE, and undoes what an account action made.
-        if (request.Method == HttpMethod.Delete || request.RequestUri!.AbsolutePath.EndsWith("/reinstate"))
-            ForgetCreatesOfTheKindOf(request.RequestUri!.AbsolutePath);
-        HttpResponseMessage response = request.Options.TryGetValue(ClientHttpHelpers.MakesSomething, out _)
+        string address = request.RequestUri!.AbsolutePath;
+        bool makes = request.Options.TryGetValue(ClientHttpHelpers.MakesSomething, out _);
+        List<string> changed = _changed;
+        // What it undoes or changes counts from here on, since it may be stored before its answer is in, or without one. A
+        // reinstatement is no DELETE, and undoes what an account action made; an action that gives the same account another
+        // standing takes its place, while a second warning stands beside the first.
+        List<KeyValuePair<string, List<string>>> forgotten =
+            request.Method == HttpMethod.Delete || address.EndsWith("/reinstate") ? Forget(a => Kind(a) == Kind(address))
+            : address.EndsWith("/account-action")
+                ? Forget(a => a.StartsWith(address + '?') && Standing(a) != Standing(request.RequestUri.PathAndQuery))
+            : [];
+        bool changes = !makes && request.Method != HttpMethod.Get && !LeavesAsMade().IsMatch(address);
+        if (changes) changed.Add(address);
+        HttpResponseMessage response = makes
             ? await SendCreateAsync(request, cancellationToken)
             : await SendWithinLimitAsync(request, cancellationToken);
+        // Refused, it has changed and undone nothing; not found, what it was meant for is gone.
+        if ((int)response.StatusCode is >= 400 and < 500 and not 404)
+        {
+            if (changes) changed.Remove(address);
+            // Not where the page was left meanwhile, or the same create was sent anew and has a list of its own.
+            if (changed == _changed)
+                foreach ((string create, List<string> keys) in forgotten) _unanswered.TryAdd(create, keys);
+        }
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
             response.Dispose();
@@ -77,18 +101,28 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
 
     // What is deleted or undone may be what an unanswered create had made. The same one sent after that is meant anew, and
     // lost if it were given the first one's answer.
-    private void ForgetCreatesOfTheKindOf(string undone)
+    private List<KeyValuePair<string, List<string>>> Forget(Func<string, bool> undone)
     {
-        foreach (string address in _unanswered.Keys.Where(a => Kind(a) == Kind(undone)).ToList()) _unanswered.Remove(address);
-
-        static string? Kind(string address) => address.Split('/').ElementAtOrDefault(2); // "comments" of "/api/comments/chapter"
+        List<KeyValuePair<string, List<string>>> forgotten = [.. _unanswered.Where(create => undone(create.Key))];
+        foreach ((string address, _) in forgotten) _unanswered.Remove(address);
+        return forgotten;
     }
+
+    private static string? Kind(string address) => address.Split('/', '?').ElementAtOrDefault(2); // "comments" of "/api/comments/chapter"
+
+    // What an account action's address says but for its reason and the standing it was decided on: the action, and a suspension's end.
+    private static string Standing(string address) => ReasonOrShown().Replace(address, "");
+
+    [GeneratedRegex("(reasonId|shown[A-Za-z]+)=[^&]*&?")]
+    private static partial Regex ReasonOrShown();
 
     private async Task<HttpResponseMessage> SendCreateAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        string address = request.RequestUri!.AbsolutePath;
+        string address = request.RequestUri!.PathAndQuery;
         string key = Guid.NewGuid().ToString("N");
+        List<string> changed = _changed;
         if (!_unanswered.TryGetValue(address, out List<string>? earlier)) _unanswered[address] = earlier = [];
+        request.Headers.Remove(UnansweredCreateException.KeyHeader); // there where it is sent once more
         request.Headers.Add(UnansweredCreateException.KeyHeader, string.Join(',', earlier.Prepend(key)));
 
         HttpResponseMessage response;
@@ -106,9 +140,20 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
             using (response) throw Unanswered(new HttpRequestException(null, null, response.StatusCode));
         }
 
-        if (response.Headers.TryGetValues(UnansweredCreateException.KeyHeader, out IEnumerable<string>? repeated))
-            earlier.Remove(repeated.Single());
+        if (response.Headers.TryGetValues(UnansweredCreateException.KeyHeader, out IEnumerable<string>? repeated)
+            && earlier.Remove(repeated.Single())
+            && HasChanged(await response.Content.ReadAsStringAsync(cancellationToken)))
+        {
+            response.Dispose();
+            return await SendCreateAsync(request, cancellationToken);
+        }
         return response;
+
+        // Where its page can change what a create made, the first number in the answer is that thing's id, and so it is in the
+        // change's address. The other creates are answered without a number or, an import and a fanon link, with a count: the
+        // import's page changes only the chapters' order, and the link's sends no change with a number in its address.
+        bool HasChanged(string made) => FirstNumber().Match(made) is { Success: true } id
+            && changed.Any(c => Kind(c) == Kind(address) && FirstNumber().Match(c).Value == id.Value);
 
         UnansweredCreateException Unanswered(Exception ex)
         {
@@ -116,6 +161,13 @@ public sealed class ServerFaultHandler(HttpMessageHandler inner) : DelegatingHan
             return new(recognized: _unanswered.GetValueOrDefault(address) == earlier, ex); // or forgotten while it was on its way
         }
     }
+
+    [GeneratedRegex(@"\d+")]
+    private static partial Regex FirstNumber();
+
+    // What a member does with a thing that leaves it as it was made: a mark of their own on it, or its place among others.
+    [GeneratedRegex("/(like|vote|read|archived|move)$")]
+    private static partial Regex LeavesAsMade();
 
     private async Task<HttpResponseMessage> SendWithinLimitAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)

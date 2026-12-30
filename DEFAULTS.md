@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0096
+next id: DF-0097
 
 ## Entries
 
@@ -515,10 +515,10 @@ next id: DF-0096
 - taken: 2026-12-28
 
 ### DF-0088 · unseen · When a create sent again is taken for the one whose answer was lost
-- default: only where the same member sends the same again, with nothing in it changed, to the same address, within a day and from the page it was first sent from, and nothing of its kind has been deleted from that page since, nor an account reinstated where it is a moderator's account action; it is then answered as the first was and stores nothing, while one that differs in anything is stored as a create of its own
-- why: what is taken for a repeat is told as saved and is not stored, so a thing meant anew would be lost without a word, as one sent once the page was opened again or once what the first had made was deleted or undone; one that differs may be meant for somebody else, as a reply to another member, so it is not refused, and where it was the same text corrected both are seen and one can be deleted
+- default: only where the same member sends the same again, with nothing in it changed, to the same address, within a day and from the page it was first sent from, and only while the page has left what the first one made as it was made: it has not been changed from there by then, as by a new name, an edit or a poll's close, nothing of its kind has been deleted from there, and, where it is a moderator's account action, no account has been reinstated from there and no action that gives another standing, or another end to a suspension, has been sent over the same report, or for the same account from its page; what the site refused takes nothing from it, while what got no answer, or failed on the site's side, counts as done; nor do a like, a vote, a move among others, a group's story filed in another folder, a second warning, an account action over another report or a change of something else take anything from it; it is then answered as the first was and stores nothing, while one that differs in anything, or whose first has been changed, is carried out as a create of its own, or refused as one
+- why: what is taken for a repeat is told as saved and is not stored, so a thing meant anew would be lost without a word, as one sent once the page was opened again or once what the first had made was changed, deleted or undone; one that differs may be meant for somebody else, as a reply to another member, so it is not refused, and where it was the same text corrected both are seen and one can be deleted; a second warning stands beside the first, and a report is resolved by one action alone
 - code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Tests.Integration/CreateOnceTests.cs, TheCanalaveLibrary.Tests.Unit/ServerFaultHandlerTests.cs
-- taken: 2026-12-28
+- taken: 2026-12-29
 
 ### DF-0089 · convention · Where an account page leads when its change is stored but the session could not be renewed after it
 - default: to the sign-in page, which says that the change is stored and that the member has to sign in again, and leads back to where the page would have gone; a page that answers in place says both itself; and a page that leads to the sign-in anyway, as the one for a new password by an emailed link, says nothing of the session
@@ -560,4 +560,10 @@ next id: DF-0096
 - default: for a day and up to an hour more, in the answer kept so that the message sent again is not stored twice; it stays that long even where a moderator has deleted the message meanwhile, goes at once with the sender's account, and is given to nobody but the sender, for the same message sent again
 - why: the answer to a sent message is its whole text, and a repeat must be answered as the first was, after a restart too; deleting it with the message would have every present and later way to delete one remember the copy, and would let the deleted message in again by its own repeat; of everything else that is made the answer holds no private text
 - code: TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Server/Http/CreateAnswerCleanupWorker.cs, TheCanalaveLibrary.Core/Http/CreateAnswer.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
+- taken: 2026-12-29
+
+### DF-0096 · convention · How the browser knows that what a create without an answer had made was changed since
+- default: by its id: a create whose thing can be changed from the page it is sent from is answered with that thing's id as the first number in its answer, and the change has the id as the first number in its address's path; a change that leaves the thing as it was made, as a like or a move does, is listed in the handler; the numbers are compared within the second part of the address, as `groups` of `api/groups/folders`, so a create answered with an id or a count, and an unlisted change with another thing's id first, are not put on one page under the same part where the two can be the same number; a create whose thing its page can at most delete or file elsewhere needs no id in its answer
+- why: the browser learns the id only from the first one's answer, given again to the repeat, and holds it against the addresses of what the page has changed; without the id, or with another number first, a changed thing is told as made and what was meant anew is lost, and where another thing's id is the same number a repeat is stored twice, and nothing fails when one is added so
+- code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs, TheCanalaveLibrary.Tests.Integration/CreateOnceTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-29

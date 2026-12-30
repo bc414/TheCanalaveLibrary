@@ -166,6 +166,79 @@ public class ServerFaultHandlerTests
     }
 
     [Fact]
+    public async Task AnUnansweredAccountAction_IsNamedToTheServer_UntilAnotherIsTakenForTheSameReport()
+    {
+        CannedHandler connection = new(HttpStatusCode.BadGateway, "");
+        ClientModerationWriteService moderation = new(NewClient(new ServerFaultHandler(connection)));
+
+        string first = await KeysOfAsync(5, ModeratorActionType.WarnUser);
+        await KeysOfAsync(55, ModeratorActionType.BanUser);
+        (await KeysOfAsync(5, ModeratorActionType.WarnUser)).Should().EndWith("," + first, "the ban was over another report");
+        await KeysOfAsync(5, ModeratorActionType.BanUser);
+        (await KeysOfAsync(5, ModeratorActionType.WarnUser)).Should().NotContain(",");
+
+        async Task<string> KeysOfAsync(long reportId, ModeratorActionType action)
+        {
+            await FluentActions.Awaiting(() => moderation.ApplyAccountActionAsync(reportId, action, "Spam", new(AccountStatusEnum.Active, null)))
+                .Should().ThrowAsync<UnansweredCreateException>();
+            return connection.LastRequest!.Headers.GetValues(UnansweredCreateException.KeyHeader).Single();
+        }
+    }
+
+    // Nothing was undone, and the warning, or the list, was stored a second time.
+    [Fact]
+    public async Task AnUnansweredCreate_IsStillNamedToTheServer_AfterARefusedActionOrDeletion_OrASecondWarning()
+    {
+        RefusingHandler connection = new();
+        HttpClient http = NewClient(new ServerFaultHandler(connection));
+        ClientModerationWriteService moderation = new(http);
+        ClientCustomListWriteService lists = new(http);
+
+        string warning = await connection.KeysOfAsync(WarnAsync);
+        await RefusedAsync(() => ActAsync(ModeratorActionType.SuspendUser));
+        (await connection.KeysOfAsync(WarnAsync)).Should().EndWith("," + warning);
+        await connection.KeysOfAsync(() => ActAsync(ModeratorActionType.WarnUser, reasonId: 2));
+        (await connection.KeysOfAsync(WarnAsync)).Should().Contain(warning, "a second warning takes nothing from the first");
+        await RefusedAsync(() => moderation.ReinstateUserAsync(7, "By mistake", new(AccountStatusEnum.Warned, null)));
+        (await connection.KeysOfAsync(WarnAsync)).Should().Contain(warning);
+
+        string list = await connection.KeysOfAsync(MakeAsync);
+        await RefusedAsync(() => lists.DeleteListAsync(3));
+        (await connection.KeysOfAsync(MakeAsync)).Should().EndWith("," + list);
+        connection.Refusal = HttpStatusCode.NotFound;
+        await FluentActions.Awaiting(() => lists.DeleteListAsync(3)).Should().ThrowAsync<KeyNotFoundException>();
+        (await connection.KeysOfAsync(MakeAsync)).Should().NotContain(",", "it may be the list that is gone");
+
+        Task WarnAsync() => ActAsync(ModeratorActionType.WarnUser);
+        Task ActAsync(ModeratorActionType action, short reasonId = 1) =>
+            moderation.ApplyAccountActionToUserAsync(7, reasonId, action, "Spam", new(AccountStatusEnum.Warned, null));
+        Task MakeAsync() => lists.CreateListAsync("A list", false);
+        static Task RefusedAsync(Func<Task> write) =>
+            FluentActions.Awaiting(write).Should().ThrowAsync<CanalaveValidationException>();
+    }
+
+    [Fact]
+    public async Task AnUnansweredCreate_IsNotNamed_WhileADeletionIsOnItsWay_NorAfterItsRefusalOnAnotherPage()
+    {
+        Navigation navigation = new();
+        RefusingHandler connection = new();
+        HttpClient http = NewClient(new ServerFaultHandler(connection).ForgettingOnLeaving(navigation));
+        TaskCompletionSource answered = new();
+
+        await connection.KeysOfAsync(MakeAsync);
+        connection.Answered = answered.Task;
+        Task deletion = http.DeleteAsync("api/custom-lists/3");
+        (await connection.KeysOfAsync(MakeAsync)).Should().NotContain(",", "it may have deleted the first one by now");
+        Task secondDeletion = http.DeleteAsync("api/custom-lists/3");
+        navigation.GoTo("http://localhost/messages/7");
+        answered.SetResult();
+        await Task.WhenAll(deletion, secondDeletion);
+        (await connection.KeysOfAsync(MakeAsync)).Should().NotContain(",", "the page was left");
+
+        Task MakeAsync() => new ClientCustomListWriteService(http).CreateListAsync("A list", false);
+    }
+
+    [Fact]
     public async Task ACreateWhosePageWasLeftBeforeItsAnswerWasLost_IsToldToBeLookedFor()
     {
         Navigation navigation = new();
@@ -187,6 +260,34 @@ public class ServerFaultHandlerTests
         {
             Uri = uri;
             NotifyLocationChanged(isInterceptedLink: false);
+        }
+    }
+
+    /// <summary>Loses the answer to every create but a suspension, and refuses that and every other request.</summary>
+    private sealed class RefusingHandler : HttpMessageHandler
+    {
+        private string? _keys;
+
+        public HttpStatusCode Refusal { get; set; } = HttpStatusCode.BadRequest;
+
+        public Task Answered { get; set; } = Task.CompletedTask;
+
+        public async Task<string> KeysOfAsync(Func<Task> create)
+        {
+            await FluentActions.Awaiting(create).Should().ThrowAsync<UnansweredCreateException>();
+            return _keys!;
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Headers.TryGetValues(UnansweredCreateException.KeyHeader, out IEnumerable<string>? keys)
+                && !request.RequestUri!.Query.Contains("SuspendUser"))
+            {
+                _keys = keys.Single();
+                throw new HttpRequestException("Failed to fetch");
+            }
+            await Answered;
+            return new HttpResponseMessage(Refusal);
         }
     }
 
