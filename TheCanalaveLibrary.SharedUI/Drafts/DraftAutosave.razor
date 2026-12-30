@@ -90,6 +90,7 @@
     private Dictionary<string, string?> _loaded = []; // the content as this page loaded it, whatever it has saved since
     private Dictionary<string, string?>? _baseline; // the loaded or last saved content — never worth saving
     private DraftEnvelope? _own;     // what the device holds of the form itself
+    private int _backups, _ownBackup; // the backups sent, and which of them _own is: a restored draft's time may be another clock's
     private bool _saveFailureLogged;
     private bool _tickFailureLogged;
     private CancellationTokenSource? _cts;
@@ -217,10 +218,11 @@
         if (Same(fields, _baseline) || Same(fields, _own?.Fields)) return true;
 
         DraftEnvelope form = new(DateTime.UtcNow, fields);
+        int backup = ++_backups;
         if (await StoreAsync(form))
         {
             if (presses != _presses) return await BackUpAsync(); // that press may have written over it
-            if (!(_own?.SavedAtUtc > form.SavedAtUtc)) _own = form; // one sent after it may have been answered first
+            if (backup > _ownBackup) (_own, _ownBackup) = (form, backup); // one sent after it may have been answered first
             return true;
         }
         if (!_saveFailureLogged)

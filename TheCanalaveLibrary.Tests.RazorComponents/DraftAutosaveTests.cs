@@ -518,6 +518,24 @@ public class DraftBackupTests : BunitContext
         });
     }
 
+    // A circuit dates a draft by the server's clock, WebAssembly by the device's: one may be ahead of the clock that the page runs on.
+    [Fact]
+    public async Task AChangeToARestoredDraft_ThatIsTakenBack_IsBackedUpToo_ThoughTheDraftIsDatedAhead()
+    {
+        _browser.Device[Key] = JsonSerializer.Serialize(
+            new DraftEnvelope(DateTime.UtcNow.AddHours(1), new() { ["Title"] = "", ["Text"] = "draft" }), JsonSerializerOptions.Web);
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        await cut.FindButton("Restore it").ClickAsync(new());
+
+        foreach (string text in new[] { "draft, changed", "draft" })
+        {
+            _browser.Html = text;
+            (await cut.InvokeAsync(() => cut.Instance.KeepAsync())).Should().BeTrue();
+            Kept().Should().Equal(text);
+        }
+    }
+
     [Fact]
     public async Task AScriptWhoseStartIsLost_IsStartedAgain()
     {
