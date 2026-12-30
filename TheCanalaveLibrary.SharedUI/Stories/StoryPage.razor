@@ -253,7 +253,8 @@ else
             }
 
             @* ── "Also posted on" (WU38d) — settled placement: after chapters, before recs *@
-            <StoryExternalLinksRow Links="@Story.ExternalLinks" />
+            <StoryExternalLinksRow Links="@Story.ExternalLinks" OriginalPublishDate="@Story.OriginalPublishDate"
+                                   OriginalLastUpdatedDate="@Story.OriginalLastUpdatedDate" />
         }
 
         @* ── Recommendations ──────────────────────────────────────────────────────── *@

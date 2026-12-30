@@ -22,6 +22,7 @@ public class ServerStoryWriteService(
 
         CleanTyped(newStoryDTO, newStoryDTO.ExternalLinks);
         List<string> validationErrors = newStoryDTO.CanSave();
+        validationErrors.AddRange(StoryValidations.CheckOriginalDates(newStoryDTO.OriginalPublishedDate, newStoryDTO.OriginalLastUpdatedDate));
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
 
@@ -99,6 +100,7 @@ public class ServerStoryWriteService(
     {
         CleanTyped(dto, dto.ExternalLinks);
         List<string> validationErrors = dto.CanSave();
+        validationErrors.AddRange(StoryValidations.CheckOriginalDates(dto.OriginalPublishedDate, dto.OriginalLastUpdatedDate));
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
 

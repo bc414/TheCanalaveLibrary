@@ -1361,7 +1361,7 @@ include/exclude, and FTS.
 |---|---|---|
 | Constraint check | Hidden Gem ≤5 count | `writeDb` (primary, consistency) |
 | Edit form loads read DTO | Editor needs current title | `readDb` (via inherited read method) |
-| Edit-only fields | `OriginalPublishedDate` | `writeDb` via dedicated `GetStoryForEditAsync()` |
+| Edit-only fields | `PostApprovalStatus` | `readDb` via dedicated `GetStoryForEditAsync()` |
 | Display hint | `CommentDto.IsLikedByCurrentUser` | Computed by the **read service** in its projection (per-viewer EXISTS subquery on `CommentLike`, always false for anonymous); the result then flows *down* to the `CommentItem` leaf as a `[Parameter]`. The leaf never injects a service. |
 
 ## Recommendation Write Conventions

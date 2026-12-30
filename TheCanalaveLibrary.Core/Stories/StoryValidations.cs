@@ -105,4 +105,9 @@ public static class StoryValidations
 
         return errorReasons;
     }
+
+    /// <summary>What is wrong with a story's original dates, which <see cref="IEditableStoryProperties"/> does not carry:
+    /// each save asks this beside <see cref="CanSave"/>.</summary>
+    public static List<string> CheckOriginalDates(DateOnly? published, DateOnly? lastUpdated) =>
+        lastUpdated < published ? ["The original last update can't be before the story was originally published."] : [];
 }

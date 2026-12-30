@@ -200,6 +200,20 @@ public class StoryExternalLinkTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
+    public async Task ALinkStoredAsOther_IsNamedOnTheStorysPageByItsAddressesSite()
+    {
+        int storyId = await CreateStoryWithLinksAsync(
+            new StoryExternalLinkEditDto { ExternalPlatformId = 7, Url = "https://example.com/works/123" },
+            new StoryExternalLinkEditDto { ExternalPlatformId = 2, Url = "https://www.fanfiction.net/s/456" },
+            new StoryExternalLinkEditDto { ExternalPlatformId = 7, Url = "https://stories.example.org/9" });
+
+        await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
+        StoryDetailsDTO? details = await scope.ServiceProvider.GetRequiredService<IStoryReadService>().GetStoryByIdAsync(storyId);
+
+        details!.ExternalLinks.Select(l => l.PlatformName).Should().Equal("example.com", "FanFiction.Net", "stories.example.org");
+    }
+
+    [Fact]
     public async Task OneAddress_UnderTwoPlatforms_IsRefusedByName_OnCreateAndOnEdit()
     {
         StoryExternalLinkEditDto link = new() { ExternalPlatformId = 1, Url = "https://archiveofourown.org/works/123" };
@@ -323,5 +337,26 @@ public class StoryExternalLinkTests(PostgresFixture postgres) : IntegrationTestB
         IStoryReadService read = scope.ServiceProvider.GetRequiredService<IStoryReadService>();
         StoryDetailsDTO? details = await read.GetStoryByIdAsync(storyId);
         details!.OriginalPublishDate.Should().Be(new DateOnly(2009, 5, 17));
+        details.OriginalLastUpdatedDate.Should().Be(new DateOnly(2014, 11, 2));
+    }
+
+    [Fact]
+    public async Task AnOriginalLastUpdate_BeforeTheOriginalPublication_IsRefused_OnCreateAndOnEdit()
+    {
+        const string refusal = "The original last update can't be before the story was originally published.";
+        await using AsyncServiceScope scope = Factory.Services.CreateAsyncScope();
+        IStoryWriteService write = scope.ServiceProvider.GetRequiredService<IStoryWriteService>();
+        CreateStoryDTO created = NewStoryDto();
+        (created.OriginalPublishedDate, created.OriginalLastUpdatedDate) = (new DateOnly(2014, 11, 2), new DateOnly(2009, 5, 17));
+
+        (await FluentActions.Awaiting(() => write.CreateStoryAsync(created)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal(refusal);
+
+        StoryUpdateDTO edit = await GetForEditAsync(await CreateStoryWithLinksAsync());
+        (edit.OriginalPublishedDate, edit.OriginalLastUpdatedDate) = (new DateOnly(2014, 11, 2), new DateOnly(2009, 5, 17));
+
+        (await FluentActions.Awaiting(() => UpdateAsync(edit)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal(refusal);
+        (await GetForEditAsync(edit.StoryId)).OriginalPublishedDate.Should().BeNull("a refused save stores nothing");
     }
 }

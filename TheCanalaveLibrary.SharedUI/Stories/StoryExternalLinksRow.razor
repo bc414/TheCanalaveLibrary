@@ -1,6 +1,6 @@
 @namespace TheCanalaveLibrary.SharedUI
 
-@* "Also posted on" links row. Placement is settled: near the bottom of the story
+@* "Also posted on" links row, with the story's original dates under it. Placement is settled: near the bottom of the story
    page — after the chapter list, before recommendations — in subdued metadata styling. It exists
    for awareness (and the anti-theft reporting signal), not to invite clicking away.
 
@@ -12,21 +12,24 @@
    Never-requested / pending / rejected links are deliberately IDENTICAL to the reader (a plain
    link) — reporting is driven by a reader's own outside knowledge that a story belongs to someone
    else, never by this internal state; an "unverified" flag would catch ~nobody and only cast
-   suspicion on slow-but-legitimate authors. No dates anywhere in this UI (considered and rejected
-   as overengineering).
+   suspicion on slow-but-legitimate authors. Nothing here says when a link was reviewed (a sign that
+   the content changed since was considered and rejected as overengineering).
 
    Both link levels open in a new tab (rel=nofollow — author/mod-supplied external URLs).
-   Pure leaf — no service injection. Renders nothing when there are no links. *@
+   Pure leaf — no service injection. Renders nothing when there are no links and no dates. *@
 
-@if (Links.Count > 0)
+@if (Links.Count > 0 || OriginalPublishDate is not null || OriginalLastUpdatedDate is not null)
 {
     <div class="flex flex-col gap-1.5 text-xs text-(--color-text-muted)">
-        <span class="font-medium">Also posted on</span>
+        @if (Links.Count > 0)
+        {
+            <span class="font-medium">Also posted on</span>
+        }
         @foreach (StoryExternalLinkDto link in Links)
         {
             <div class="flex flex-col">
                 <a href="@link.Url" target="_blank" rel="noopener noreferrer nofollow"
-                   class="w-fit text-(--color-action-ink) hover:underline">
+                   class="w-fit max-w-full text-(--color-action-ink) hover:underline">
                     @link.PlatformName<span aria-hidden="true"> ↗</span><span class="sr-only"> (opens in a new tab)</span>
                 </a>
                 @if (link.IsReviewed && link.AuthorAccountHandle is not null && link.AuthorAccountProfileUrl is not null)
@@ -41,9 +44,19 @@
                 }
             </div>
         }
+        @if (OriginalPublishDate is { } published)
+        {
+            <span>Originally published elsewhere @published.ToString("MMM d, yyyy")</span>
+        }
+        @if (OriginalLastUpdatedDate is { } updated)
+        {
+            <span>Last updated elsewhere @updated.ToString("MMM d, yyyy")</span>
+        }
     </div>
 }
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<StoryExternalLinkDto> Links { get; set; } = [];
+    [Parameter] public DateOnly? OriginalPublishDate { get; set; }
+    [Parameter] public DateOnly? OriginalLastUpdatedDate { get; set; }
 }

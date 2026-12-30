@@ -7,7 +7,8 @@ namespace TheCanalaveLibrary.Core;
 /// <see cref="StoryDetailsDTO.ExternalLinks"/> for the story page's low-key links row (WU39,
 /// settled 2026-07-24: no checkmark — <see cref="IsReviewed"/> gates a
 /// muted "reviewed · author's account" sub-line instead, since a checkmark invites the
-/// complacency the whole feature exists to avoid). <see cref="AuthorAccountHandle"/>/
+/// complacency the whole feature exists to avoid). <see cref="PlatformName"/> is the address's own site for a link
+/// stored as "Other" (<see cref="ExternalPlatformSite.LinkName"/>). <see cref="AuthorAccountHandle"/>/
 /// <see cref="AuthorAccountProfileUrl"/> are null unless <see cref="IsReviewed"/> — never-requested,
 /// pending, and rejected links are deliberately indistinguishable to the reader (a plain link);
 /// reporting is driven by a reader's own outside knowledge, never by this internal state.

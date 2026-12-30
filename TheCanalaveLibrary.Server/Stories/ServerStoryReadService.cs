@@ -98,7 +98,7 @@ public class ServerStoryReadService(
                 s.ExternalLinks
                     .OrderBy(el => el.SortOrder).ThenBy(el => el.StoryExternalLinkId)
                     .Select(el => new StoryExternalLinkDto(
-                        el.ExternalPlatform.Name,
+                        ExternalPlatformSite.LinkName(el.ExternalPlatform.Name, el.ExternalPlatform.DomainPattern, el.Url),
                         el.Url,
                         el.VerificationStatus == VerificationStatusEnum.Verified,
                         // WU39: the companion sub-line only appears once the per-link tier is

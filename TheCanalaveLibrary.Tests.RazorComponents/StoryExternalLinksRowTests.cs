@@ -68,6 +68,25 @@ public class StoryExternalLinksRowTests : BunitContext
         cut.Markup.Trim().Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void OriginalDates_ShowWithoutALink_EachByItself(bool published, bool updated)
+    {
+        IRenderedComponent<StoryExternalLinksRow> cut = Render<StoryExternalLinksRow>(p => p
+            .Add(c => c.Links, (IReadOnlyList<StoryExternalLinkDto>)[])
+            .Add(c => c.OriginalPublishDate, published ? new DateOnly(2009, 5, 17) : null)
+            .Add(c => c.OriginalLastUpdatedDate, updated ? new DateOnly(2014, 11, 2) : null));
+
+        string[] shown =
+        [
+            .. published ? ["Originally published elsewhere May 17, 2009"] : Array.Empty<string>(),
+            .. updated ? ["Last updated elsewhere Nov 2, 2014"] : Array.Empty<string>()
+        ];
+        cut.FindAll("span").Select(s => s.TextContent).Should().Equal(shown, "no heading stands over an empty list of links");
+    }
+
     [Fact]
     public void ReviewedLink_ShowsAccountSubLine_NoCheckmark()
     {
@@ -134,7 +153,9 @@ public class StoryExternalLinksRowTests : BunitContext
             LastUpdatedDate = DateTime.UtcNow,
             Status = StoryStatusEnum.InProgress,
             Rating = Rating.E,
-            ExternalLinks = [FfnNotReviewed()]
+            ExternalLinks = [FfnNotReviewed()],
+            OriginalPublishDate = new DateOnly(2009, 5, 17),
+            OriginalLastUpdatedDate = new DateOnly(2014, 11, 2)
         };
         _chapterReadService.ChapterList =
         [
@@ -146,10 +167,13 @@ public class StoryExternalLinksRowTests : BunitContext
 
         int chaptersIndex = cut.Markup.IndexOf("Chapters", StringComparison.Ordinal);
         int linksIndex = cut.Markup.IndexOf("Also posted on", StringComparison.Ordinal);
+        int datesIndex = cut.Markup.IndexOf("Originally published elsewhere May 17, 2009", StringComparison.Ordinal);
         int recsIndex = cut.Markup.IndexOf("Recommendations", StringComparison.Ordinal);
 
         linksIndex.Should().BeGreaterThan(chaptersIndex,
             "settled placement: after the chapter list — a meaningful feature, not a mission-level one");
-        recsIndex.Should().BeGreaterThan(linksIndex, "and before the recommendations section");
+        datesIndex.Should().BeGreaterThan(linksIndex, "the story's original dates stand under its links");
+        cut.Markup.Should().Contain("Last updated elsewhere Nov 2, 2014");
+        recsIndex.Should().BeGreaterThan(datesIndex, "and before the recommendations section");
     }
 }

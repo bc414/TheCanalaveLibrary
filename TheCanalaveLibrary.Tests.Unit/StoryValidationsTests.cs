@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentAssertions;
 using TheCanalaveLibrary.Core;
 
@@ -216,5 +217,21 @@ public class StoryValidationsTests
             .Select(id => new StoryCharacterDto { CharacterTagId = id, Priority = TagPriority.Supporting })];
 
         dto.CanSave().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("2009-05-17", "2009-05-16", false)]
+    [InlineData("2009-05-17", "2009-05-17", true)]
+    [InlineData("2009-05-17", "2014-11-02", true)]
+    [InlineData("2009-05-17", null, true)]
+    [InlineData(null, "2009-05-16", true)]
+    [InlineData(null, null, true)]
+    public void CheckOriginalDates_RefusesOnlyALastUpdateBeforeTheFirstPublication(string? published, string? lastUpdated, bool passes)
+    {
+        List<string> errors = StoryValidations.CheckOriginalDates(Day(published), Day(lastUpdated));
+
+        errors.Should().Equal(passes ? [] : new[] { "The original last update can't be before the story was originally published." });
+
+        static DateOnly? Day(string? text) => text is null ? null : DateOnly.Parse(text, CultureInfo.InvariantCulture);
     }
 }

@@ -849,12 +849,6 @@ next id: TA-0630
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor
 - added: 2026-12-24
 
-### TA-0433 · bug · A story's original dates are asked for and shown nowhere
-- do: a story's `Originally published (elsewhere)` and `Original last update` dates show on its page beside `Also posted on`, and a last update before the first publication is refused
-- why: the form stores them and the story's page is given them, but nothing prints them, though they are kept for display alone; seen by the author of the use pass of 2026-12-24, before and after the story was published
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryExternalLinksRow.razor, TheCanalaveLibrary.Core/Stories/StoryValidations.cs
-- added: 2026-12-24
-
 ### TA-0434 · bug · A story made mature stays in a group and a folder that allow no mature stories
 - do: a story whose rating rises above what a group or a folder allows is shown there no longer, nor is one that a group's lowered limit shuts out, and its author is told on that save which groups it no longer fits
 - why: the limit is asked only as a story is added, so a group that says `Only E and T rated stories can be added` shows a mature one to all who have mature content on and counts it for the rest; seen by the author of the use pass of 2026-12-24 with a story raised from E to M, the group's lowered limit by reading
@@ -1276,12 +1270,6 @@ next id: TA-0630
 - why: `CheckStoryAsync`, `CheckPostAsync` and `CheckChapterAsync` ask only whether the page has moved on, so with the story hidden at the first refusal and back by the second, the first read's answer coming last turns the page to `has been removed` until it is loaded again; found by TA-0575's fidelity reviewer on 2026-12-29 by reading, for the story's page, and by its finisher for the other two, older than that item; rare, and nothing is lost
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor
 - added: 2026-12-29
-
-### TA-0583 · bug · A story's link to a site the list of platforms does not have reads only Other
-- do: in a story's `Also posted on` row, a link stored as Other is named by the site its address leads to, as `example.com`, and not by the word `Other`
-- why: the design has the Other row show the address's site, and the comment on its seed row in StoryConfigurations.cs says the page does, but the read hands over the platform's name and the row prints it, so a reader is not told where the link leads, and two such links of one story read alike; seen by TA-0398's correctness reviewer on 2026-12-30 by reading
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryExternalLinksRow.razor, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Core/Stories/StoryExternalLinkDtos.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs
-- added: 2026-12-30
 
 ### TA-0584 · polish · A Move up or Move down button, and the pager's Previous and Next, lose the keyboard's focus at the end of their list
 - do: a button that moves a row keeps the keyboard's focus once the move has made its row the first or the last of the list: it stays there, marked `aria-disabled` with the look of a disabled one, and a press on it does nothing, as a chapter's in the story editor's Chapters panel does since TA-0436; and so do the pager's Previous and Next once a press has brought the first or the last page
