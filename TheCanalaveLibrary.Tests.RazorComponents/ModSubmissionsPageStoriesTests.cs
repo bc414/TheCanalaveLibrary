@@ -22,6 +22,7 @@ public class ModSubmissionsPageStoriesTests : BunitContext
 
     public ModSubmissionsPageStoriesTests()
     {
+        JSInterop.Mode = JSRuntimeMode.Loose; // SaveHold calls the browser
         Services.AddSingleton<IModerationWriteService>(_moderation);
         Services.AddSingleton<IExternalVerificationWriteService>(new EmptyExternalVerificationWriteService());
     }

@@ -8,9 +8,16 @@
 
 <div class="flex flex-col gap-3">
     <SaveHold Held="@(_held || Held)">
-        <ContentSurface Variant="ContentSurfaceVariant.Input">
-            <EditorView @ref="_editor" Placeholder="Write your message…" />
-        </ContentSurface>
+        @ChildContent
+        <div class="flex flex-col gap-1" role="@(Label is null ? null : "group")" aria-labelledby="@(Label is null ? null : "compose-message-label")">
+            @if (Label is not null)
+            {
+                <span id="compose-message-label" class="text-sm font-medium text-(--color-text)">@Label</span>
+            }
+            <ContentSurface Variant="ContentSurfaceVariant.Input">
+                <EditorView @ref="_editor" Placeholder="Write your message…" />
+            </ContentSurface>
+        </div>
     </SaveHold>
 
     <div class="flex items-center gap-2">
@@ -36,6 +43,13 @@
 </div>
 
 @code {
+    /// <summary>The owner's fields that are sent with the text, above it: held with it from the press of Send.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Shown over the text's box, and names the group it stands in, not the box itself. Not for two boxes on one
+    /// page: its id is the same in each.</summary>
+    [Parameter] public string? Label { get; set; }
+
     /// <summary>Primary button label. Defaults to "Send".</summary>
     [Parameter] public string SendLabel { get; set; } = "Send";
 

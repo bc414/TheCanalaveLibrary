@@ -14,67 +14,63 @@
 <Modal IsOpen="IsOpen" IsOpenChanged="HandleModalIsOpenChanged" Title="New Message" PanelClass="w-full max-w-lg">
     <ChildContent>
         <div class="flex flex-col gap-4">
-            @* Recipient *@
-            <div class="flex flex-col gap-1" role="group" aria-labelledby="compose-recipient-label">
-                <span id="compose-recipient-label" class="text-sm font-medium text-(--color-text)">
-                    To
-                </span>
-                @if (RecipientPreset is not null)
-                {
-                    <div class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
-                        @* alt="" (WU-A11y, 2026-07-31): the adjacent <span> already shows the
-                           username, so an alt matching it would double-announce it to screen
-                           readers. Matches the site-wide avatar convention. *@
-                        <img src="@RecipientPreset.AvatarUrl"
-                             alt=""
-                             class="h-6 w-6 rounded-full object-cover"
-                             data-fallback-src="@ImageDefaults.AvatarUrl" />
-                        <span class="text-sm font-medium text-(--color-text)">@RecipientPreset.Username</span>
-                    </div>
-                }
-                else if (_pickedRecipient is not null)
-                {
-                    <div class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
-                        <img src="@(_pickedRecipient.AvatarUrl ?? ImageDefaults.AvatarUrl)"
-                             alt="" class="h-6 w-6 rounded-full object-cover"
-                             data-fallback-src="@ImageDefaults.AvatarUrl" />
-                        <span class="flex-1 text-sm font-medium text-(--color-text)">@_pickedRecipient.Username</span>
-                        <button type="button" @onclick="ChangeRecipient" disabled="@Busy"
-                                class="text-xs text-(--color-action-ink) hover:underline">
-                            Change
-                        </button>
-                    </div>
-                }
-                else
-                {
-                    <UserPicker OnUserSelected="user => _pickedRecipient = user" Placeholder="Type a username..." />
-                }
-            </div>
+            <MessageComposer @ref="_composer"
+                             Label="Message"
+                             SendLabel="Send"
+                             OnSend="HandleSendAsync"
+                             OnCancel="CancelAsync"
+                             Busy="@Busy">
+                @* Recipient *@
+                <div class="flex flex-col gap-1" role="group" aria-labelledby="compose-recipient-label">
+                    <span id="compose-recipient-label" class="text-sm font-medium text-(--color-text)">
+                        To
+                    </span>
+                    @if (RecipientPreset is not null)
+                    {
+                        <div class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
+                            @* alt="" (WU-A11y, 2026-07-31): the adjacent <span> already shows the
+                               username, so an alt matching it would double-announce it to screen
+                               readers. Matches the site-wide avatar convention. *@
+                            <img src="@RecipientPreset.AvatarUrl"
+                                 alt=""
+                                 class="h-6 w-6 rounded-full object-cover"
+                                 data-fallback-src="@ImageDefaults.AvatarUrl" />
+                            <span class="text-sm font-medium text-(--color-text)">@RecipientPreset.Username</span>
+                        </div>
+                    }
+                    else if (_pickedRecipient is not null)
+                    {
+                        <div class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
+                            <img src="@(_pickedRecipient.AvatarUrl ?? ImageDefaults.AvatarUrl)"
+                                 alt="" class="h-6 w-6 rounded-full object-cover"
+                                 data-fallback-src="@ImageDefaults.AvatarUrl" />
+                            <span class="flex-1 text-sm font-medium text-(--color-text)">@_pickedRecipient.Username</span>
+                            <button type="button" @onclick="ChangeRecipient"
+                                    class="text-xs text-(--color-action-ink) hover:underline">
+                                Change
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <UserPicker OnUserSelected="user => _pickedRecipient = user" Placeholder="Type a username..." />
+                    }
+                </div>
 
-            @* Subject *@
-            <div class="flex flex-col gap-1">
-                <label class="text-sm font-medium text-(--color-text)" for="compose-subject">
-                    Subject
-                </label>
-                <input id="compose-subject"
-                       type="text"
-                       class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) placeholder-(--color-text-muted) focus:border-(--color-action-ink) focus:outline-none"
-                       placeholder="What's this about?"
-                       maxlength="2048"
-                       @bind="Subject"
-                       @bind:event="oninput"
-                       disabled="@Busy" />
-            </div>
-
-            @* Message body *@
-            <div class="flex flex-col gap-1" role="group" aria-labelledby="compose-message-label">
-                <span id="compose-message-label" class="text-sm font-medium text-(--color-text)">Message</span>
-                <MessageComposer @ref="_composer"
-                                 SendLabel="Send"
-                                 OnSend="HandleSendAsync"
-                                 OnCancel="CancelAsync"
-                                 Busy="@Busy" />
-            </div>
+                @* Subject *@
+                <div class="flex flex-col gap-1">
+                    <label class="text-sm font-medium text-(--color-text)" for="compose-subject">
+                        Subject
+                    </label>
+                    <input id="compose-subject"
+                           type="text"
+                           class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) placeholder-(--color-text-muted) focus:border-(--color-action-ink) focus:outline-none"
+                           placeholder="What's this about?"
+                           maxlength="2048"
+                           @bind="Subject"
+                           @bind:event="oninput" />
+                </div>
+            </MessageComposer>
 
             <ErrorAlert Message="@ErrorMessage" ShowSignIn="@ErrorIsSessionExpired" />
         </div>
@@ -100,7 +96,7 @@
     /// <summary>Raised when the user cancels or clicks the backdrop.</summary>
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    /// <summary>Disables inputs, and keeps the modal open, while the owning page is performing the write.</summary>
+    /// <summary>Disables the buttons, and keeps the modal open, while the owning page is performing the write.</summary>
     [Parameter] public bool Busy { get; set; }
 
     /// <summary>Shown when submission fails (permission denied, user not found, etc.).</summary>
@@ -113,7 +109,7 @@
     private UserCardDto? _pickedRecipient;
     private MessageComposer? _composer;
 
-    // Ignored from the press of Send too: whom the message is for is read once the browser has given its text.
+    // Ignored from the press of Send until its answer: whom the message is for is read once the browser has given its text.
     private void ChangeRecipient()
     {
         if (_composer is not { IsSending: true }) _pickedRecipient = null;

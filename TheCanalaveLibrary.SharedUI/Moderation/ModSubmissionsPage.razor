@@ -108,6 +108,7 @@
                                            InputId="@($"reject-reason-{sub.StoryId}")"
                                            MaxLength="ModerationConstants.MaxReasonLength"
                                            Busy="@(_actingStoryId is not null)"
+                                           Held="@(_actingStoryId == sub.StoryId)"
                                            OnConfirm="() => ConfirmRejectAsync(sub.StoryId)" />
                     </div>
                 }
@@ -165,6 +166,7 @@
                                                    InputId="@($"reject-account-reason-{acc.UserExternalIdentityId}")"
                                                    MaxLength="ExternalVerificationConstants.MaxRejectionReasonLength"
                                                    Busy="@(_actingAccountId is not null)"
+                                                   Held="@(_actingAccountId == acc.UserExternalIdentityId)"
                                                    OnConfirm="() => ConfirmRejectAccountAsync(acc.UserExternalIdentityId)" />
                             </div>
                         }
@@ -221,6 +223,7 @@
                                                    InputId="@($"reject-link-reason-{link.StoryExternalLinkId}")"
                                                    MaxLength="ExternalVerificationConstants.MaxRejectionReasonLength"
                                                    Busy="@(_actingLinkId is not null)"
+                                                   Held="@(_actingLinkId == link.StoryExternalLinkId)"
                                                    OnConfirm="() => ConfirmRejectLinkAsync(link.StoryExternalLinkId)" />
                             </div>
                         }

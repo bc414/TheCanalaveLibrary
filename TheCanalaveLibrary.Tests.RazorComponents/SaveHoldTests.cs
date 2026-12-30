@@ -38,7 +38,8 @@ public class SaveHoldTests
         Route comments = new() { ["ChapterId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
         Route user = new() { ["UserId"] = 7 };
         Route chapter = new() { ["StoryId"] = 7, ["ChapterNumber"] = 1, ["VersionOrder"] = 1 };
-        const string editor = "select.ql-header", reason = "textarea[id^='action-reason']";
+        const string editor = "select.ql-header", reason = "textarea[id^='action-reason']", rejection = "textarea[id^='reject-']";
+        Action<IRenderedComponent<DynamicComponent>> giveReason = cut => cut.Find(rejection).Change("A reason");
         Action<IRenderedComponent<DynamicComponent>> submit = cut => cut.Find("form").Submit();
         Action<IRenderedComponent<DynamicComponent>> submitStory = Raise<StoryPropertiesForm>(f => f.OnValidSubmit.InvokeAsync());
 
@@ -52,6 +53,9 @@ public class SaveHoldTests
             new("reply", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "SendMessageAsync", editor, Click("[aria-label='Send Reply']")),
             new("new message", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "StartConversationAsync", $"[role=dialog] {editor}",
                 Press("New"), Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(42, "Someone", null, null, []))), Click("[role=dialog] [aria-label='Send']")),
+            // Whom it is for and its subject go out with its text.
+            new("new message's subject", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "StartConversationAsync", "#compose-subject",
+                Press("New"), Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new(42, "Someone", null, null, []))), Click("[role=dialog] [aria-label='Send']")),
             // An accepted one leaves the conversation, with the reply's box.
             new("archive", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "SetArchivedAsync", editor, Press("Archive")),
             new("vouch", typeof(VouchButton), new() { ["TargetUserId"] = 7, ["IsFollowing"] = true }, "VouchAsync", editor,
@@ -63,6 +67,12 @@ public class SaveHoldTests
             new("warning", typeof(ModUsersPage), user, "ApplyAccountActionToUserAsync", reason,
                 Press("Warn"), cut => cut.Find(reason).Change("A reason"), Press("Confirm")),
             new("no action", typeof(ModReportsPage), [], "ResolveNoActionAsync", "#action-notes", Press("Act"), Press("No action")),
+            new("rejected story", typeof(ModSubmissionsPage), [], "RejectStoryAsync", rejection,
+                Press("Reject"), giveReason, Press("Confirm reject")),
+            new("rejected account", typeof(ModSubmissionsPage), [], "RejectAccountVerificationAsync", rejection,
+                Press("Imports"), Press("Reject"), giveReason, Press("Confirm reject")),
+            new("rejected link", typeof(ModSubmissionsPage), [], "RejectLinkVerificationAsync", rejection,
+                Press("Imports"), PressNth("Reject", 2), giveReason, Press("Confirm reject")),
             new("report", typeof(ReportDialog), [], "SubmitReportAsync", "#report-notes",
                 Raise<ReportDialog>(d => d.OpenAsync(ReportedEntityType.Story, 7)),
                 cut => cut.Find("#report-reason").Change(cut.Find("#report-reason").QuerySelectorAll("option").Last().GetAttribute("value")),
@@ -86,6 +96,8 @@ public class SaveHoldTests
                 Raise<SiteAnnouncementPropertiesForm>(f => f.OnValidSubmit.InvokeAsync())) { Submits = true },
             new("series", typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "UpdateSeriesAsync", "#series-name", Press("Save Changes")),
             new("new series", typeof(SeriesCreateEditPage), [], "CreateSeriesAsync", "#series-name", Press("Create Series")) { StaysHeld = true },
+            new("group", typeof(GroupCreateEditPage), new() { ["GroupId"] = 7 }, "UpdateGroupAsync", "#group-name", Press("Save Changes")) { StaysHeld = true },
+            new("new group", typeof(GroupCreateEditPage), [], "CreateGroupAsync", "#group-description", Press("Create Group")) { StaysHeld = true },
         ];
     }
 
@@ -137,6 +149,24 @@ public class SaveHoldTests
 
         cut.Find("[role=alert]").TextContent.Should().Contain("A reason is required.");
         cut.FindComponent<SaveHold>().Instance.IsHeld().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AReasonForOneRow_IsTypedOnWhileAnotherRowIsApproved()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(ModSubmissionsPage), new Route());
+        await desk.SettleAsync();
+        StorySubmissionQueueItemDto row = cut.FindComponent<ModSubmissionsPage>().Instance.Submissions![0];
+        Change<ModSubmissionsPage>(p => p.Submissions = [row, row with { StoryId = row.StoryId + 1 }])(cut);
+        Press("Reject")(cut);
+        desk.HoldNext(nameof(IModerationWriteService.ApproveStoryAsync));
+
+        PressNth("Approve", 1)(cut);
+        await desk.SettleAsync();
+
+        desk.Held.Should().NotBeNull();
+        IsHeld(cut, "textarea").Should().Be(false, "its panel stays open");
     }
 
     // The sent text is gone from the box while the list of conversations is still being read again.

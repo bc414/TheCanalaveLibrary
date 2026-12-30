@@ -6,18 +6,20 @@
 @if (State.RejectingId == RowId)
 {
     <div class="mt-3 border-t border-(--color-border) pt-3">
-        <label class="mb-1 block text-sm font-medium text-text" for="@InputId">
-            Rejection reason
-        </label>
-        <textarea id="@InputId" rows="2" maxlength="@MaxLength"
-                  class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                  @bind="State.Reason"></textarea>
+        <SaveHold Held="@Held">
+            <label class="mb-1 block text-sm font-medium text-text" for="@InputId">
+                Rejection reason
+            </label>
+            <textarea id="@InputId" rows="2" maxlength="@MaxLength"
+                      class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                      @bind="State.Reason"></textarea>
+        </SaveHold>
         @if (State.Error is not null)
         {
             <div class="mt-1"><ErrorAlert Message="@State.Error" ShowSignIn="@State.ErrorIsSessionExpired" /></div>
         }
         <div class="mt-2 flex gap-2">
-            <button type="button"
+            <button type="button" data-saves
                     class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                     disabled="@Busy"
                     @onclick="OnConfirm">
@@ -46,6 +48,10 @@
     /// <summary>True while the queue's call is in flight — disables Confirm, and Cancel, since an unexpected
     /// failure is said in here, where the reason still is.</summary>
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>True while the call in flight is about this row, whose answer may close the panel: the reason takes no
+    /// typing. A call about another row leaves it open to typing.</summary>
+    [Parameter] public bool Held { get; set; }
 
     [Parameter, EditorRequired] public EventCallback OnConfirm { get; set; }
 
