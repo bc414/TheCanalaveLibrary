@@ -1011,12 +1011,6 @@ next id: TA-0581
 - code: TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor
 - added: 2026-12-24
 
-### TA-0447 · bug · A chapter's title cannot be taken away again
-- do: a chapter saved with its title cleared gets the default title, `Chapter N`, as one created without a title does, and the editor and the chapter list show it
-- why: the form calls the title optional and says that it defaults to `Chapter N`, while a save with the title blank keeps the old one and says nothing, so the author sees an empty title and readers the old one; seen in the browser by TA-0428's builder on 2026-12-24, on a Publish, by reading the same for Save Changes, older than that item
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Core/Chapters/UpdateChapterContentDto.cs
-- added: 2026-12-24
-
 ### TA-0448 · polish · Most disabled buttons keep the ordinary cursor
 - do: every disabled button shows the not-allowed cursor by one rule in `app.css`, beside the focus ring's, and the Disabled recipe in `layer4-style.md` and the classes that repeat the cursor drop it; and the label around a checkbox or a radio that is disabled is dimmed with it and has the same cursor
 - why: the recipe asks for the cursor beside the dimming, and most of the site's `disabled:opacity-50` buttons leave it out; found by TA-0428's fidelity reviewer on 2026-12-24; the labels by TA-0463's second look on 2026-12-25, where those of /settings and Discover stayed bright, with the hand of a link, while the page was held
@@ -1031,12 +1025,6 @@ next id: TA-0581
 ### TA-0452 · polish · The site's own words stand straight on the page background in some places
 - do: no line of the site's own text stands straight on the page background, as `.claude/rules/layers/style.md` has it for wayfinding and empty states: the profile page's empty tabs and its `Verify me elsewhere` line, the comment section's and the recommendation section's loading and empty lines, and the others a search of the pages finds, sit on a plaque or in a container
 - why: these are bare paragraphs in a tab body or section that has no surface of its own; found by TA-0058's fidelity reviewer on 2026-12-24, the profile page's by its markup and the two sections' by its finisher's reading, older than that item, whose own notice stands in a container
-- added: 2026-12-24
-
-### TA-0453 · bug · Clearing a poll's open date in its editor leaves the poll to open when it did before
-- do: a poll without votes whose editor clears `Opens`, which the form says means immediately, is open once saved, on a post's editor and on /polls alike; what stays refused or kept once the poll has votes does not change
-- why: the update reads a missing open date as `keep it`, while the form's label says `blank = immediately`, so the save goes through without a word and the poll stays `Not open yet`; seen by TA-0059's builder on 2026-12-24 on /blog/{id}/edit, where a poll set to open on 2027-06-01 kept that date after `Opens` was cleared and saved; a test of the close date rests on the same reading of a missing date
-- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.Tests.Integration/PollServiceTests.cs
 - added: 2026-12-24
 
 ### TA-0454 · polish · Some buttons are named to a screen reader and to voice control by other words than they show

@@ -477,27 +477,57 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         (await db.Polls.CountAsync()).Should().Be(0);
     }
 
-    [Fact]
-    public async Task UpdatePoll_CloseDateBeforeTheStoredOpenDate_ThrowsValidation()
+    /// <summary>Saves the poll's editor with its open date cleared, which its form says means immediately.</summary>
+    private async Task ClearOpenDateAsync(int pollId, DateTime? closed = null)
     {
-        // A scheduled poll (opens in two days) is still editable; "keep the open date" (null) plus a
-        // close date tomorrow would close it before it opens.
-        DateTime opensAt = DateTime.UtcNow.AddDays(2);
-        int pollId = await CreateSitePollAsync(NewDto(opened: opensAt));
+        PollEditDto dto = NewDto(opened: null, closed: closed);
+        dto.Options = [.. (await GetPollAsync(pollId, _modId, asMod: true)).Options.Select(o => new PollOptionEditDto(o.PollOptionId, o.Text))];
+        using IServiceScope scope = NewScope();
+        await scope.ServiceProvider.GetRequiredService<IPollWriteService>().UpdatePollAsync(pollId, dto);
+    }
 
-        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
-        using (IServiceScope scope = NewScope())
-        {
-            IPollWriteService service = scope.ServiceProvider.GetRequiredService<IPollWriteService>();
-            Func<Task> act = () => service.UpdatePollAsync(pollId, NewDto(opened: null, closed: DateTime.UtcNow.AddDays(1)));
-            await act.Should().ThrowAsync<PollValidationException>()
-                .Where(e => e.Errors.Contains(PollEditDto.CloseBeforeOpenMessage));
-        }
+    [Theory]
+    [InlineData(-2, -3)] // open already, so it keeps its open date
+    [InlineData(2, -1)]  // not open yet, so it would open now
+    public async Task UpdatePoll_CloseDateBeforeTheOpenDateItWouldHave_ThrowsValidation(int openedInDays, int closedInDays)
+    {
+        int pollId = await CreateSitePollAsync(NewDto(opened: DateTime.UtcNow.AddDays(openedInDays)));
+        PollDto before = await GetPollAsync(pollId, _modId, asMod: true);
 
-        using IServiceScope verify = NewScope();
-        ApplicationDbContext db = verify.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        BasePoll stored = await db.Polls.AsNoTracking().SingleAsync(p => p.PollId == pollId);
-        stored.DateClosed.Should().BeNull("the refused update wrote nothing");
+        await FluentActions.Awaiting(() => ClearOpenDateAsync(pollId, closed: DateTime.UtcNow.AddDays(closedInDays)))
+            .Should().ThrowAsync<PollValidationException>()
+            .Where(e => e.Errors.Contains(PollEditDto.CloseBeforeOpenMessage));
+
+        PollDto after = await GetPollAsync(pollId, _modId, asMod: true);
+        (after.DateOpened, after.DateClosed).Should().Be((before.DateOpened, null), "the refused update wrote nothing");
+    }
+
+    // The update took the blank date for "keep the open date", so the poll stayed closed until then without a word.
+    [Fact]
+    public async Task UpdatePoll_WithItsOpenDateCleared_OpensAScheduledPollAtOnce()
+    {
+        int pollId = await CreateSitePollAsync(NewDto(opened: DateTime.UtcNow.AddDays(2)));
+        (await GetPollAsync(pollId, _voterId)).Status.Should().Be(PollStatus.Pending);
+
+        await ClearOpenDateAsync(pollId, closed: DateTime.UtcNow.AddDays(1));
+
+        PollDto poll = await GetPollAsync(pollId, _voterId);
+        poll.Status.Should().Be(PollStatus.Open);
+        (await VoteAsync(pollId, _voterId, [poll.Options[0].PollOptionId])).ConfigLocked.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdatePoll_WithItsOpenDateCleared_LeavesAnOpenPollItsDate(bool voted)
+    {
+        int pollId = await CreateSitePollAsync(NewDto(opened: DateTime.UtcNow.AddDays(-2)));
+        PollDto before = await GetPollAsync(pollId, _voterId);
+        if (voted) await VoteAsync(pollId, _voterId, [before.Options[0].PollOptionId]);
+
+        await ClearOpenDateAsync(pollId);
+
+        (await GetPollAsync(pollId, _voterId)).DateOpened.Should().Be(before.DateOpened);
     }
 
     [Fact]

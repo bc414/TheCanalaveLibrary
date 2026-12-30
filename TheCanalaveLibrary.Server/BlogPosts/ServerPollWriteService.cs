@@ -118,8 +118,9 @@ public class ServerPollWriteService(
             throw new PollValidationException("Closed polls cannot be edited.");
 
         ValidateOrThrow(dto);
-        // dto.DateOpened == null keeps the stored open date, which CanSave cannot see.
-        EnsureClosesAfterOpen(dto.DateClosed, dto.DateOpened ?? poll.DateOpened);
+        // A blank open date means immediately. A poll that is open already keeps its date, as every one with votes is.
+        DateTime opened = dto.DateOpened ?? (poll.DateOpened > now ? now : poll.DateOpened);
+        EnsureClosesAfterOpen(dto.DateClosed, opened);
 
         int[] existingOptionIds = poll.PollOptions.Select(o => o.PollOptionId).ToArray();
         bool hasVotes = existingOptionIds.Length > 0 && await writeDb.PollVotes
@@ -136,7 +137,7 @@ public class ServerPollWriteService(
         if (hasVotes)
         {
             // Config lock (settled 2026-07-12): the three config fields + DateOpened freeze once
-            // any vote exists. dto.DateOpened == null means "keep as-is".
+            // any vote exists.
             List<string> lockErrors = [];
             if (dto.AllowMultiple != poll.AllowMultiple)
                 lockErrors.Add(VoteModeLockedMessage);
@@ -144,7 +145,7 @@ public class ServerPollWriteService(
                 lockErrors.Add("Results visibility is locked once votes exist.");
             if (dto.AnonymityMode != poll.AnonymityMode)
                 lockErrors.Add("Anonymity is locked once votes exist.");
-            if (dto.DateOpened is DateTime opened && opened != poll.DateOpened)
+            if (opened != poll.DateOpened)
                 lockErrors.Add("The open date is locked once votes exist.");
             if (lockErrors.Count > 0) throw new PollValidationException(lockErrors);
         }
@@ -172,7 +173,7 @@ public class ServerPollWriteService(
 
         poll.PollName = dto.PollName.Trim();
         poll.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
-        if (dto.DateOpened is DateTime newOpened) poll.DateOpened = newOpened;
+        poll.DateOpened = opened;
         poll.DateClosed = dto.DateClosed;
         if (!hasVotes)
         {
@@ -415,8 +416,8 @@ public class ServerPollWriteService(
     /// <summary>
     /// The close date must follow the <b>effective</b> open date. <see cref="PollEditDto.CanSave"/>
     /// compares only when both dates are sent, so a create that leaves the open date to "now" with a
-    /// close date already past, or an update that keeps the stored open date and moves the close date
-    /// before it, used to persist <c>date_closed &lt; date_opened</c>. Since WU-SchemaHardening
+    /// close date already past, or an update that leaves it blank and sends a close date before the date
+    /// the poll then has, used to persist <c>date_closed &lt; date_opened</c>. Since WU-SchemaHardening
     /// <c>ck_base_polls_dates</c> refuses that row, so this check is what turns it into a 400 instead
     /// of the constraint's 500. Same message and the same strict <c>&lt;=</c> as <c>CanSave</c>.
     /// </summary>

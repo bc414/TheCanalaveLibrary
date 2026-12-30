@@ -111,9 +111,7 @@ public class ServerChapterWriteService(
             {
                 StoryId          = storyId,
                 ChapterNumber    = lastChapterNumber + 1 + i,
-                Title            = string.IsNullOrWhiteSpace(dto.Title)
-                    ? $"Chapter {lastChapterNumber + 1 + i}"  // spec intent: nullable title defaults to "Chapter N"
-                    : dto.Title,
+                Title            = TitleOrDefault(dto.Title, lastChapterNumber + 1 + i),
                 PrimaryContentId = null,  // set by the second save below
                 IsPublished      = false, // author explicitly publishes via SetPublishedAsync
                 VersionCount     = 1,
@@ -128,7 +126,7 @@ public class ServerChapterWriteService(
                         BottomAuthorsNote = sanitized[i].Bottom,
                         WordCount        = sanitized[i].WordCount,
                         Rating           = dto.Rating,
-                        VersionName      = dto.VersionName,
+                        VersionName      = VersionNameOrNone(dto.VersionName),
                         // Null: the chapter is created unpublished (above), so this version isn't publicly
                         // readable yet. SetPublishedAsync stamps it on the chapter's first publish (owner ruling).
                         PublishDate      = null
@@ -154,6 +152,13 @@ public class ServerChapterWriteService(
 
         return chapterIds;
     }
+
+    /// <summary>The title a chapter is stored with. A blank one is the default the form names (spec: nullable title).</summary>
+    private static string TitleOrDefault(string? title, int chapterNumber) =>
+        string.IsNullOrWhiteSpace(title) ? $"Chapter {chapterNumber}" : title;
+
+    /// <summary>The name a version is stored with. A blank one is none: the pages then call it "Primary" or "Version N".</summary>
+    private static string? VersionNameOrNone(string? name) => string.IsNullOrWhiteSpace(name) ? null : name;
 
     public async Task<long> AddAlternateVersionAsync(int chapterId, CreateChapterDto dto)
     {
@@ -207,7 +212,7 @@ public class ServerChapterWriteService(
                 BottomAuthorsNote = sanitizedBottom,
                 WordCount        = wordCount,
                 Rating           = dto.Rating,
-                VersionName      = dto.VersionName,
+                VersionName      = VersionNameOrNone(dto.VersionName),
                 // Per-version provenance (owner ruling): an alternate of an already-published chapter is publicly
                 // readable at once (ServerChapterReadService serves every version of a published
                 // chapter), so it is stamped now; one on an unpublished chapter waits for its first
@@ -268,11 +273,8 @@ public class ServerChapterWriteService(
             content.BottomAuthorsNote = sanitizedBottom;
             content.WordCount        = ChapterText.CountWords(sanitizedText);
             content.Rating           = dto.Rating;
-            content.VersionName      = dto.VersionName;
-
-            // If a title was supplied, also update the parent chapter's title.
-            if (!string.IsNullOrWhiteSpace(dto.Title))
-                content.Chapter.Title = dto.Title;
+            content.VersionName      = VersionNameOrNone(dto.VersionName);
+            content.Chapter.Title    = TitleOrDefault(dto.Title, content.Chapter.ChapterNumber);
 
             await writeDb.SaveChangesAsync();
             return content.Chapter.StoryId;

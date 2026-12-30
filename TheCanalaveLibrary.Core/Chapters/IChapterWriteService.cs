@@ -41,7 +41,7 @@ public interface IChapterWriteService : IChapterReadService
 
     /// <summary>
     /// Updates the content and metadata of an existing <c>ChapterContent</c> row in place.
-    /// If <c>dto.Title</c> is non-null, also updates the parent <c>Chapter.Title</c>.
+    /// Also stores <c>dto.Title</c> as the parent <c>Chapter.Title</c>, a blank one as its default.
     /// Sanitizes all HTML fields and recomputes word count. Refreshes <c>Story.WordCount</c> and the
     /// author's <c>WordsWritten</c> (published chapters only — editing a draft moves neither).
     /// </summary>

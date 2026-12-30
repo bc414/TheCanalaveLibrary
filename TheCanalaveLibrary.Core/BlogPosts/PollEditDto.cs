@@ -26,7 +26,8 @@ public class PollEditDto
     public string PollName { get; set; } = string.Empty;
     public string? Description { get; set; }
 
-    /// <summary>Null on create = open immediately. A future value schedules the open.</summary>
+    /// <summary>Null = open immediately; on update, a poll that is open already keeps its open date. A future value
+    /// schedules the open.</summary>
     public DateTime? DateOpened { get; set; }
 
     /// <summary>Null = indefinite (open until manually closed).</summary>
@@ -48,7 +49,7 @@ public class PollEditDto
     /// <summary>
     /// Refusal for a close date at or before the open date. <see cref="CanSave"/> can compare only when
     /// both dates are sent; <c>ServerPollWriteService</c> repeats the check against the effective open
-    /// date (now on create, the stored date on update, when <see cref="DateOpened"/> is null), which
+    /// date (now, or an already open poll's stored date, when <see cref="DateOpened"/> is null), which
     /// <c>ck_base_polls_dates</c> backs in the database.
     /// </summary>
     public const string CloseBeforeOpenMessage = "The close date must be after the open date.";

@@ -243,6 +243,43 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
         updated.ChapterText.Should().Contain("one two three four five");
     }
 
+    // The edit took a blank title for "keep the old one", so readers saw it while its author saw none.
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("  ", true)]
+    public async Task UpdateChapterContentAsync_WithItsTitleCleared_GivesTheChapterItsDefaultOne(string? cleared, bool ofAnAlternate)
+    {
+        await CallCreateAsync(NewChapter("The first"));
+        int chapterId = await CallCreateAsync(NewChapter("The second"));
+        long contentId = ofAnAlternate
+            ? await CallAddAlternateAsync(chapterId, NewChapter("Alternate"))
+            : await PrimaryContentIdAsync(chapterId);
+
+        await CallUpdateAsync(new UpdateChapterContentDto { ChapterContentId = contentId, Title = cleared, ChapterText = "<p>text</p>" });
+
+        (await LoadChapterAsync(chapterId)).Chapter.Title.Should().Be("Chapter 2");
+    }
+
+    // A cleared name was stored as an empty one, so the lists showed the version by no name instead of by its number.
+    [Fact]
+    public async Task ABlankVersionName_IsStoredAsNone_OnCreateAlternateAndEdit()
+    {
+        CreateChapterDto named(string name)
+        {
+            CreateChapterDto dto = NewChapter("Named");
+            dto.VersionName = name;
+            return dto;
+        }
+        int chapterId = await CallCreateAsync(named(""));
+        await CallAddAlternateAsync(chapterId, named("  "));
+        long cleared = await CallAddAlternateAsync(chapterId, named("Director's cut"));
+        (await LoadChapterAsync(chapterId)).Versions.Select(v => v.VersionName).Should().Equal(null, null, "Director's cut");
+
+        await CallUpdateAsync(new UpdateChapterContentDto { ChapterContentId = cleared, VersionName = "", ChapterText = "<p>text</p>" });
+
+        (await LoadChapterAsync(chapterId)).Versions.Select(v => v.VersionName).Should().Equal(null, null, null);
+    }
+
     // An untouched note editor hands back <p><br></p>; stored, it drew an empty note box on the
     // reading page. Every save path stores a note with no visible text as no note.
     [Fact]

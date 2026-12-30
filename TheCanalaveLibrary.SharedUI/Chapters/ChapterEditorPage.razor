@@ -151,6 +151,7 @@ else
             @* ── Main form ───────────────────────────────────────────────────────── *@
             <ChapterPropertiesForm @ref="_form"
                                    ViewModel="_viewModel"
+                                   ChapterNumber="@CurrentNumber"
                                    StoryRating="@(EditSource?.StoryRating ?? StoryRating ?? Rating.E)"
                                    IsPrimary="@(_currentVersion?.IsPrimary ?? true)"
                                    VersionCount="@_versionCount"

@@ -11,8 +11,8 @@ public class UpdateChapterContentDto
     public long ChapterContentId { get; set; }
 
     /// <summary>
-    /// Optional — null/blank leaves the chapter's current title unchanged.
-    /// Max 255 characters.
+    /// The chapter's title, whichever version is edited. Blank/null gives it its default, <c>"Chapter {N}"</c>, as on
+    /// <see cref="CreateChapterDto.Title"/>. Max 255 characters.
     /// </summary>
     [MaxLength(255)]
     public string? Title { get; set; }

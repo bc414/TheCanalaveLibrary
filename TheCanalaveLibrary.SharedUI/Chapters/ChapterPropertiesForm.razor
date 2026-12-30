@@ -19,9 +19,11 @@
     @* ── Title ───────────────────────────────────────────────────────────────── *@
     <div class="flex flex-col gap-1">
         <label for="chapter-title" class="text-sm font-semibold text-(--color-text)">Chapter Title <span class="font-normal text-(--color-text-muted)">(optional — defaults to "Chapter N")</span></label>
+        @* The page stays after a publish that saved a blank title. The default shows as the placeholder and is never put in the box,
+           where it would replace a title being typed. *@
         <InputText id="chapter-title" @bind-Value="ViewModel.Title"
-                   class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                   placeholder="Chapter title" />
+                   class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                   placeholder="@(ChapterNumber is { } number ? $"Chapter {number}" : "Chapter title")" />
     </div>
 
     @* ── Top author's note ───────────────────────────────────────────────────── *@
@@ -119,6 +121,9 @@
     [Parameter, EditorRequired] public ChapterEditorViewModel ViewModel { get; set; } = null!;
     [Parameter, EditorRequired] public EventCallback OnValidSubmit { get; set; }
     [Parameter] public string SubmitLabel { get; set; } = "Save Chapter";
+
+    /// <summary>Null for a new chapter, which has no number yet.</summary>
+    [Parameter] public int? ChapterNumber { get; set; }
     [Parameter] public Rating StoryRating { get; set; } = Rating.E;
     [Parameter] public bool IsPrimary { get; set; }
     [Parameter] public int VersionCount { get; set; } = 1;

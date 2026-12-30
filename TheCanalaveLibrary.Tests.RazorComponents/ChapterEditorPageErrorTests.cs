@@ -76,7 +76,8 @@ public class ChapterEditorPageErrorTests : BunitContext
             })
             .On(nameof(IChapterWriteService.GetChapterForEditAsync), _ => _chapterReadFailure is not null
                 ? Task.FromException<ChapterReadingDto?>(_chapterReadFailure)
-                : Task.FromResult<ChapterReadingDto?>(new ChapterReadingDto(ChapterId, StoryId, _number, "Chapter one", "<p>Text.</p>", null, null,
+                : Task.FromResult<ChapterReadingDto?>(new ChapterReadingDto(ChapterId, StoryId, _number,
+                    _saved is { Title: null } ? $"Chapter {_number}" : "Chapter one", "<p>Text.</p>", null, null,
                     WordCount: 3, _rawRating ?? _storyRating, AuthorId: null, "Author", VersionOrder: 1, VersionName: null, PublishDate: null, _published,
                     PreviousChapterNumber: null, NextChapterNumber: null, StoryRating: _storyRating, RawRating: _rawRating)))
             .On(nameof(IChapterWriteService.GetChapterListAsync), _ => Task.FromResult<IReadOnlyList<ChapterListEntryDto>>(
@@ -250,6 +251,30 @@ public class ChapterEditorPageErrorTests : BunitContext
 
         _published.Should().BeTrue();
         _saved.Should().BeNull("nothing was changed since the save, and another tab may have saved since");
+    }
+
+    // The page stays after a publish, so it went on showing no title while readers saw one. The box itself stays empty:
+    // the author may be typing a new title in it when the chapter is read again, which no event has told the page yet.
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Publish_WithTheTitleCleared_ShowsTheDefaultOneThatIsStored_AndPutsNothingInTheBox(string cleared)
+    {
+        IRenderedComponent<ChapterEditorPage> cut = OpenAnAlternate(published: false);
+        cut.Find("#chapter-title").Change(cleared);
+
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
+
+        _savedWhenPutOut!.Title.Should().BeNull();
+        IElement title = cut.Find("#chapter-title");
+        (title.GetAttribute("value"), title.GetAttribute("placeholder")).Should().Be(("", "Chapter 1"));
+        await cut.BackUpDraftAsync();
+        JSInterop.Invocations["canalaveDeviceStore.save"].Should().BeEmpty();
+
+        _saved = null;
+        await cut.FindButton("Unpublish").ClickAsync(new MouseEventArgs());
+        await cut.FindButton("Publish").ClickAsync(new MouseEventArgs());
+        _saved.Should().BeNull();
     }
 
     // The page takes back a rating that the story no longer allows. That is no change of the author's.
