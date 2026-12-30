@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0624
+next id: TA-0625
 
 ## Entries
 
@@ -1511,4 +1511,10 @@ next id: TA-0624
 - do: a save's time grows with the length of its text alone, however many elements stand beside each other in it, or a text with far more of them than a story has is refused with a message before that work is done
 - why: AngleSharp goes through all the elements beside the one that is moved, so the time grows with the square of their number; on the running app a comment of 90,000 `<h1>x</h1>`, 879 KB, took 13.0 s to answer on 2026-12-30, seen by TA-0612's correctness reviewer, and a chapter may be 30 MB; a plain text has the same growth, 1.3 s for 60,000 paragraphs in a throwaway program of its finisher, where TA-0612, which moves what it does not allow where it used to be thrown away, brought 60,000 headings of the first level from 0.3 s to between 5 and 17 s and 60,000 `<span>` in one paragraph from 2.8 s to between 11 and 18 s; it has no small correction, as each way AngleSharp has of replacing an element costs about the same; texts of an ordinary shape are as fast as before, 2000 paragraphs of 20 coloured words each in half a second; only someone who writes such a text by hand causes it, but the server is everyone's
 - code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.Tests.Unit/HtmlSanitizationServiceTests.cs
+- added: 2026-12-30
+
+### TA-0624 · bug · A turn to a page that has gone meanwhile says that there is nothing at all, and takes the pager away
+- do: a page turn of the news, the groups, a profile's posts, a list of stories or the fanon names, whose page has no rows left since others were removed after the list was read, shows the last page there is by then, as a custom list's does; so do the comments and the notifications, which show no rows there
+- why: each of the five shows its words for an empty list, as `No announcements yet`, whenever a read brings no rows, whatever the total it brings with it, and draws the pager only beside rows, so there is no way back but a reload; the comments and the notifications ask for the total too, and so keep the pager over an empty page; by reading, by TA-0313's builder on 2026-12-30, older than that item
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/NewsPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupsPage.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryDeck.razor, TheCanalaveLibrary.SharedUI/Bookshelves/BookshelvesPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor
 - added: 2026-12-30
