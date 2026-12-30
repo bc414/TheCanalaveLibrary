@@ -78,15 +78,14 @@ public interface IChapterWriteService : IChapterReadService
 
     /// <summary>
     /// Moves a chapter from <paramref name="fromNumber"/> to <paramref name="toNumber"/>, the place of the
-    /// chapter <paramref name="toChapterId"/> it was dropped on; both numbers are what the caller's list
-    /// showed. If either chapter no longer holds its number, the list is stale and the move is refused,
-    /// changing nothing.
-    /// Every chapter between the two is renumbered by ±1 (WU45 — drag-to-reorder; creation stays
-    /// append-only). Only <c>Chapter.ChapterNumber</c> changes — content, comments, and read
-    /// state key on the stable <c>ChapterId</c>. Applies silently to published and draft
-    /// chapters alike (link/arc-crossing warnings explicitly waived, WU45 settled). StoryArc
-    /// bounds shift in the same transaction (remove-at-from + insert-at-to composition; an arc
-    /// emptied by the move is auto-deleted). Author-gated. No-op when from == to.
+    /// chapter <paramref name="toChapterId"/>; both numbers are what the caller's list showed. If either
+    /// chapter no longer holds its number, the list is stale and the move is refused, changing nothing.
+    /// Every chapter between the two is renumbered by ±1 (WU45; creation stays append-only). Only
+    /// <c>Chapter.ChapterNumber</c> changes — content, comments, and read state key on the stable
+    /// <c>ChapterId</c>. Applies silently to published and draft chapters alike (link/arc-crossing
+    /// warnings explicitly waived, WU45 settled). StoryArc bounds shift in the same
+    /// transaction (remove-at-from + insert-at-to composition; an arc emptied by the move is
+    /// auto-deleted). Author-gated. No-op when from == to.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Chapter not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>

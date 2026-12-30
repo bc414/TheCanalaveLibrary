@@ -367,12 +367,6 @@ next id: TA-0583
 - why: a browser takes the focus from a control as it is disabled and does not give it back, so a keyboard user starts again from the top of the page after every such press; seen by TA-0203's correctness reviewer in WebAssembly on 2026-12-22 on a story's `Mark all read`, and buttons across the site are disabled the same way
 - added: 2026-12-22
 
-### TA-0264 · bug · The story editor's Chapters panel keeps the old numbers once its arcs panel has found the chapters changed elsewhere
-- do: when a reload of the arcs panel finds that the story's chapters are no longer the ones it held, after a refused save as after an accepted one, the page's Chapters panel reloads too, so that both show the same chapters under the same numbers and its Edit links open the chapters they name; should that reload fail, the Chapters panel says only that its chapters are out of date, never that an action went through
-- why: the arcs panel reloads itself alone, while the Chapters panel passes its own stale refusals on to it; seen by TA-0172's correctness reviewer on the circuit and in WebAssembly on 2026-12-22: after an arc save refused because another tab had renumbered the chapters, the arcs panel listed the new order and the Chapters panel above it the old one, in which the row of one chapter linked to the editor of another
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
-- added: 2026-12-22
-
 ### TA-0270 · bug · A page still says that the session has ended after the reader has signed in again
 - do: once an action has been accepted, a message about something that could not be read again keeps only the word that it is out of date, not that the session has ended nor the Sign in link
 - why: the message is kept whole until what it is about has been read again; seen by TA-0198's second look on 2026-12-22 in WebAssembly on a story's recommendations, with the read answered 401 and a like accepted after it; the comments and the other places that commit corrected by reading; `PageLoader` keeps the message for every page that reads through it, since TA-0318 the recommendations too, so it is the same wherever such a page accepts an action that reads nothing again: a notification marked read, which TA-0318's fidelity reviewer found by reading on 2026-12-24, a list's new name or visibility and a series' stories put in another order, by the reading of its finisher, and another section's save on /settings, a cover or a status change in the story editor and a selection copied from a profile, by the reading of TA-0319's builder on 2026-12-24
@@ -937,12 +931,6 @@ next id: TA-0583
 - do: a story whose rating rises above what a group or a folder allows is shown there no longer, nor is one that a group's lowered limit shuts out, and its author is told on that save which groups it no longer fits
 - why: the limit is asked only as a story is added, so a group that says `Only E and T rated stories can be added` shows a mature one to all who have mature content on and counts it for the rest; seen by the author of the use pass of 2026-12-24 with a story raised from E to M, the group's lowered limit by reading
 - code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupReadService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
-- added: 2026-12-24
-
-### TA-0436 · bug · The chapters of a story cannot be put in another order from the keyboard
-- do: each chapter of the story editor's Chapters panel has Move up and Move down buttons beside the drag, as a series' stories and a group's folders have
-- why: dragging is the only way, and its handle takes no focus, so neither a keyboard nor a screen reader can do it, nor a touch screen where the browser starts no drag; seen by the author of the use pass of 2026-12-24 in the page's markup, the touch screen by reading
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
 - added: 2026-12-24
 
 ### TA-0437 · bug · An author cannot take back the approval of a lineage link to their story

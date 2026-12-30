@@ -8,7 +8,8 @@
    [Authorize] and ServerChapterWriteService author-gates every mutation — the real authority).
 
    Reorder is HTML5 drag-and-drop on the row elements (native Blazor @ondrag* events — no JS
-   library; first-principles per the WU45 settled direction). Moves apply IMMEDIATELY and
+   library; first-principles per the WU45 settled direction), or a row's Move up and Move down, for
+   the keyboard, a screen reader and a touch screen. Moves apply IMMEDIATELY and
    silently — no link-breakage or arc-crossing warning (explicitly waived 2026-07-12); the
    re-rendered list is the feedback. Deletion is destructive → ConfirmDialog (universal shell).
    Arc ranges shift server-side in the same transaction (IChapterWriteService contract), so
@@ -20,7 +21,7 @@
     <div class="mb-2"><ErrorAlert Message="@_errorMessage" Messages="@(Loader.OutOfDateAs("the chapters below are"))"
                                   ShowSignIn="@(_errorMessageIsSessionExpired || Loader.OutOfDateIsSessionExpired)"/></div>
 
-    @if (_isLoading || Chapters is null)
+    @if (Chapters is null)
     {
         <p class="text-sm text-(--color-text-muted)"><em>Loading…</em></p>
     }
@@ -30,9 +31,13 @@
     }
     else
     {
+        ChapterListEntryDto[] chapters = Chapters; // as drawn, which is what a press names
+
         <div class="overflow-hidden rounded-xl border border-(--color-border) bg-(--color-surface)">
-            @foreach (ChapterListEntryDto chapter in Chapters)
+            @for (int i = 0; i < chapters.Length; i++)
             {
+                int index = i;
+                ChapterListEntryDto chapter = chapters[index];
                 <div draggable="@(_moving ? "false" : "true")"
                      class="@RowClasses(chapter.ChapterNumber)"
                      @key="chapter.ChapterId"
@@ -43,18 +48,33 @@
                      @ondrop="() => DropOnAsync(chapter)"
                      @ondrop:preventDefault>
                     <span class="cursor-grab select-none text-(--color-text-muted)" title="Drag to reorder"
-                          aria-label="Drag to reorder">&#8942;&#8942;</span>
+                          aria-hidden="true">&#8942;&#8942;</span>
                     <span class="w-6 shrink-0 text-right text-xs tabular-nums text-(--color-text-muted)">@chapter.ChapterNumber.</span>
-                    <span class="min-w-0 flex-1 truncate text-sm text-(--color-text)">@chapter.Title</span>
-                    @if (!chapter.IsPublished)
-                    {
-                        <span class="shrink-0 rounded bg-(--color-surface) px-1.5 py-0.5 text-xs font-medium text-(--color-text-muted) ring-1 ring-(--color-border)">Draft</span>
-                    }
-                    <a href="/story/@StoryId/chapter/@chapter.ChapterNumber/edit"
-                       class="shrink-0 text-xs text-(--color-action-ink) hover:underline">Edit</a>
-                    <button type="button"
-                            class="shrink-0 rounded px-1.5 py-0.5 text-xs text-(--color-danger) transition-colors hover:bg-(--color-danger)/10"
-                            @onclick="() => RequestDelete(chapter)">Delete</button>
+                    @* On a narrow window the rest goes under the title, which would else be cut to a few letters. *@
+                    <span class="min-w-40 flex-1 truncate text-sm text-(--color-text)">@chapter.Title</span>
+                    <div class="ml-auto flex shrink-0 items-center gap-2">
+                        @if (!chapter.IsPublished)
+                        {
+                            <span class="rounded bg-(--color-surface) px-1.5 py-0.5 text-xs font-medium text-(--color-text-muted) ring-1 ring-(--color-border)">Draft</span>
+                        }
+                        @* Never disabled, at the ends of the list nor while a move is on its way: that would take the keyboard's
+                           focus, which else goes with the row. *@
+                        <button type="button" data-single-click
+                                class="inline-grid size-8 place-items-center rounded text-(--color-text-muted) transition-colors hover:bg-(--color-surface-hover) aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                                aria-label="@($"Move {chapter.Title} up")"
+                                aria-disabled="@(index == 0 ? "true" : null)"
+                                @onclick="() => TradePlacesAsync(chapter, chapters.ElementAtOrDefault(index - 1))">&uarr;</button>
+                        <button type="button" data-single-click
+                                class="inline-grid size-8 place-items-center rounded text-(--color-text-muted) transition-colors hover:bg-(--color-surface-hover) aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                                aria-label="@($"Move {chapter.Title} down")"
+                                aria-disabled="@(index == chapters.Length - 1 ? "true" : null)"
+                                @onclick="() => TradePlacesAsync(chapter, chapters.ElementAtOrDefault(index + 1))">&darr;</button>
+                        <a href="/story/@StoryId/chapter/@chapter.ChapterNumber/edit"
+                           class="text-xs text-(--color-action-ink) hover:underline">Edit</a>
+                        <button type="button"
+                                class="rounded px-1.5 py-0.5 text-xs text-(--color-danger) transition-colors hover:bg-(--color-danger)/10"
+                                @onclick="() => RequestDelete(chapter)">Delete</button>
+                    </div>
                 </div>
             }
         </div>
@@ -82,7 +102,7 @@
     /// <summary>
     /// The chapter rows to manage — loaded by this panel itself on init (self-contained panel,
     /// StoryChapterImport precedent) and re-fetched after every mutation, and when the page calls
-    /// <see cref="ReloadAsync"/> after an import, so the server's
+    /// <see cref="ReloadAsync"/> after a change made or found elsewhere, so the server's
     /// renumbering (and any arc shifts) is what renders, not a local guess.
     /// [PersistentState] carries the prerendered rows across the prerender→interactive handoff
     /// (layer5-wasm.md §"Avoiding the double fetch"); mutations plain-assign, never restore.
@@ -92,12 +112,11 @@
 
     [Inject] private IChapterReadService ChapterReadService { get; set; } = null!;
 
-    private bool _isLoading = true;
     private string? _errorMessage; // the last action's: no reload takes it away
     private bool _errorMessageIsSessionExpired;
     private ChapterListEntryDto? _dragged;
     private int? _dragOverNumber;
-    private bool _moving; // no second drop meanwhile: the refusal of the first would stay over what it saved
+    private bool _moving; // no second move meanwhile: the refusal of the first would stay over what it saved
     private ChapterListEntryDto? _deleteTarget;
 
     private string DeleteMessage => _deleteTarget is null
@@ -109,7 +128,6 @@
     {
         // Restore-or-fetch: skip the fetch when [PersistentState] restored the prerender value.
         if (Chapters is null) await Loader.ShowAsync(ReadChaptersAsync);
-        _isLoading = false;
     }
 
     private PageLoader Loader => field ??= new(Logger, "the chapters of story {StoryId}", () => [StoryId]);
@@ -134,12 +152,11 @@
     }
 
     /// <summary>Reads the chapters again. A failure says that what led here went through, unless what became of that is
-    /// <paramref name="confirmed"/> already: an import by its own panel, a refusal by its message here.</summary>
+    /// <paramref name="confirmed"/> already: an import by its own panel, a refusal by its message here, an arc's save or
+    /// delete by the arcs panel. The rows stay meanwhile, and with them the focus of who moves a chapter by its buttons.</summary>
     public async Task ReloadAsync(bool confirmed = false)
     {
-        _isLoading = true;
         await Loader.ReloadAsync(ReadChaptersAsync, refused: confirmed);
-        _isLoading = false;
         StateHasChanged(); // the page's call renders nothing of this panel by itself
     }
 
@@ -147,22 +164,33 @@
         (_dragOverNumber == chapterNumber && _dragged is not null && _dragged.ChapterNumber != chapterNumber
             ? "bg-(--color-surface-hover) "
             : string.Empty) +
-        "flex items-center gap-2 border-b border-(--color-border) px-3 py-2 last:border-b-0";
+        "flex flex-wrap items-center gap-x-2 border-b border-(--color-border) px-3 py-2 last:border-b-0";
 
-    private async Task DropOnAsync(ChapterListEntryDto target)
+    private Task DropOnAsync(ChapterListEntryDto target)
     {
-        if (_moving || _dragged is not { } dragged || dragged.ChapterNumber == target.ChapterNumber)
-        {
-            _dragged = null;
-            _dragOverNumber = null;
-            return;
-        }
+        ChapterListEntryDto? dragged = _dragged;
+        (_dragged, _dragOverNumber) = (null, null);
+        return dragged is null ? Task.CompletedTask : MoveAsync(dragged, target);
+    }
+
+    // Nothing happens at the end of the list, where there is no neighbour, nor on a second press sent before the browser
+    // had the new order: the two chapters its button was drawn between no longer stand so.
+    private Task TradePlacesAsync(ChapterListEntryDto chapter, ChapterListEntryDto? neighbour)
+    {
+        bool Stands(ChapterListEntryDto drawn) =>
+            Chapters!.Any(c => (c.ChapterId, c.ChapterNumber) == (drawn.ChapterId, drawn.ChapterNumber));
+        return neighbour is not null && Stands(chapter) && Stands(neighbour) ? MoveAsync(chapter, neighbour) : Task.CompletedTask;
+    }
+
+    private async Task MoveAsync(ChapterListEntryDto moved, ChapterListEntryDto target)
+    {
+        if (_moving || moved.ChapterNumber == target.ChapterNumber) return;
         _moving = true;
         try
         {
             ClearRefusal();
             await ChapterWriteService.MoveChapterAsync(
-                dragged.ChapterId, dragged.ChapterNumber, target.ChapterId, target.ChapterNumber);
+                moved.ChapterId, moved.ChapterNumber, target.ChapterId, target.ChapterNumber);
             await OnChaptersChanged.InvokeAsync();
             await ReloadAsync();
         }
@@ -174,14 +202,12 @@
         catch (Exception ex)
         {
             _errorMessage = Logger.UserMessageFor(ex, "Moving chapter {ChapterId} from {From} to {To} failed unexpectedly",
-                dragged.ChapterId, dragged.ChapterNumber, target.ChapterNumber);
+                moved.ChapterId, moved.ChapterNumber, target.ChapterNumber);
             _errorMessageIsSessionExpired = ex is SessionExpiredException;
         }
         finally
         {
             _moving = false;
-            _dragged = null;
-            _dragOverNumber = null;
         }
     }
 
@@ -213,7 +239,7 @@
     }
 
     // Another tab or session already moved or deleted a chapter, renumbering others: keep the refusal and
-    // reload here and in the page's other panels, so the stale rows stop offering Edit, Delete and the drag.
+    // reload here and in the page's other panels, so the stale rows stop offering Edit, Delete and the moves.
     private async Task ReloadAfterRefusalAsync(Exception refusal)
     {
         _errorMessage = ExceptionPresenter.GetUserMessage(refusal);

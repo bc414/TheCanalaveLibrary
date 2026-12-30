@@ -95,6 +95,7 @@ public class StoryEditorPageTests : BunitContext
     private object?[]? _chapterMove;
     private Exception? _chapterMoveFailure;
     private Exception? _chapterListFailure;
+    private int _chapterReadsBeforeFailure; // how many reads of the chapter list still succeed once it fails
     private TaskCompletionSource? _chapterListGate; // when set, a read of the chapter list waits on it
     private Exception? _arcListFailure;
     private Exception? _arcRefusal;
@@ -104,7 +105,7 @@ public class StoryEditorPageTests : BunitContext
     private async Task<IReadOnlyList<ChapterListEntryDto>> ReadChapters()
     {
         if (_chapterListGate is not null) await _chapterListGate.Task;
-        return _chapterListFailure is null ? _chapters : throw _chapterListFailure;
+        return _chapterListFailure is null || _chapterReadsBeforeFailure-- > 0 ? _chapters : throw _chapterListFailure;
     }
 
     private async Task<int> AnswerArc(IReadOnlyList<int> chapterIds)
@@ -1361,6 +1362,36 @@ public class StoryEditorPageTests : BunitContext
         cut.FindAll("[draggable=true]").Should().ContainSingle();
     }
 
+    // Without them the keyboard could not put the chapters in another order.
+    [Theory]
+    [InlineData("Move Three up", new object[] { 13, 3, 12, 2 }, new[] { "One", "Three", "Two" })]
+    [InlineData("Move One down", new object[] { 11, 1, 12, 2 }, new[] { "Two", "One", "Three" })]
+    public async Task AChaptersButtons_MoveItPastItsNeighbour_AndStayInUseMeanwhile(string button, object[] move, string[] after)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _afterChapterWrite = ([.. after.Select((title, i) => _chapters.Single(c => c.Title == title) with { ChapterNumber = i + 1 })], []);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IReadOnlyList<IElement> ends = cut.FindAll("[aria-label^='Move '][aria-disabled=true]");
+        ends.Select(b => b.GetAttribute("aria-label")).Should().Equal("Move One up", "Move Three down");
+        foreach (Func<Task> pressEnd in ends.Select(b => b.AsDrawn()).ToArray()) await pressEnd();
+        _chapterMove.Should().BeNull("there is nowhere to move it");
+        Func<Task> press = cut.Find($"[aria-label='{button}']").AsDrawn();
+
+        _chapterListGate = new TaskCompletionSource();
+        Task moving = press();
+        cut.FindAll("[aria-label^='Move '][disabled]").Should().BeEmpty("the one pressed has the keyboard's focus, at an end of the list too");
+        _chapterListGate.SetResult();
+        await moving;
+
+        _chapterMove.Should().Equal(move);
+        ManagerTitles(cut).Should().Equal(after);
+        PreviewRows(cut).Should().Equal(after.Select((title, i) => $"{i + 1}. {title}"));
+        _chapterMove = null;
+        await press(); // made before the browser had the new order
+        _chapterMove.Should().BeNull("the two chapters its button was drawn between stand otherwise by now");
+        cut.FindComponent<ChapterManagerPanel>().FindAll("[role=alert]").Should().BeEmpty();
+    }
+
     [Fact]
     public void MovingAChapter_TheArcsPanelListsTheNewOrder_AndTheShiftedRange()
     {
@@ -1542,6 +1573,55 @@ public class StoryEditorPageTests : BunitContext
         }
         ArcRange(cut).Should().Equal("1", "2");
         PreviewRows(cut).Should().Equal("1. Two", "2. Three");
+        ManagerTitles(cut).Should().Equal("Two", "Three");
+    }
+
+    // It went on listing the old numbers, by which its Edit link led to another chapter.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task ChaptersThatAnArcsSaveFindsChanged_AreReadAgainByTheChaptersPanelToo(bool refused, bool reloadFails)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two")];
+        _arcs = [new StoryArcDto(5, "Book", 1, 1)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        IRenderedComponent<ChapterManagerPanel> manager = cut.FindComponent<ChapterManagerPanel>();
+        // Another tab swapped the two chapters, or added one, which no arc's save is refused over.
+        _chapters = refused ? [Chapter(12, 1, "Two"), Chapter(11, 2, "One")] : [.. _chapters, Chapter(13, 3, "Three")];
+        if (refused) _arcRefusal = new StoryArcValidationException(["The chapters were renumbered."]);
+        if (reloadFails) (_chapterListFailure, _chapterReadsBeforeFailure) = (new SessionExpiredException(), 1);
+
+        await arcs.FindButton("Save").ClickAsync(new());
+
+        PreviewRows(cut).Should().Equal(refused ? ["1. Two", "2. One"] : ["1. One", "2. Two", "3. Three"]);
+        ManagerTitles(cut).Should().Equal(reloadFails ? ["One", "Two"] : refused ? ["Two", "One"] : ["One", "Two", "Three"]);
+        arcs.FindAll("[role=alert]").Should().HaveCount(refused ? 1 : 0);
+        string[] said = [.. manager.FindAll("[role=alert]").Select(a => a.TextContent)];
+        if (reloadFails) said.Should().ContainSingle().Which.Should().Contain("The chapters below are out of date").And.NotContain("went through");
+        else said.Should().BeEmpty();
+    }
+
+    // As the page next renders, .NET 10 hands the panel what the prerender showed once more.
+    [Fact]
+    public async Task ChaptersThatAnArcsSaveFindsChanged_StayAsRead_AfterARestoredFirstLoad()
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two")];
+        _arcs = [new StoryArcDto(5, "Book", 1, 1)];
+        await this.RestoreDeclarativeStateAsync<StoryArcManagerPanel>(
+            (nameof(StoryArcManagerPanel.Chapters), _chapters), (nameof(StoryArcManagerPanel.Arcs), _arcs));
+        _chapters = [Chapter(12, 1, "Two"), Chapter(11, 2, "One")];
+        IRenderedComponent<StoryArcManagerPanel> arcs = Render<StoryArcManagerPanel>(p => p.Add(c => c.StoryId, StoryId));
+        arcs.FindAll("span.tabular-nums + span").Select(t => t.TextContent).Should().Equal(["One", "Two"], "the restore in this test is real");
+        _arcRefusal = new StoryArcValidationException(["The chapters were renumbered."]);
+        await arcs.FindButton("Save").ClickAsync(new());
+
+        arcs.Render(p => p.Add(c => c.StoryId, StoryId));
+        await arcs.FindButton("Save").ClickAsync(new());
+
+        arcs.FindAll("span.tabular-nums + span").Select(t => t.TextContent).Should().Equal("Two", "One");
+        _arcSavedFrom.Should().Equal([12, 11], "a range picked from the old list would be refused again");
     }
 
     [Theory]

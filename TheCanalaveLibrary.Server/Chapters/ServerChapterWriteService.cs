@@ -432,7 +432,7 @@ public class ServerChapterWriteService(
             bool Holds(int id, int number) => affected.Any(c => c.ChapterId == id && c.ChapterNumber == number);
             if (!Holds(chapterId, fromNumber) || !Holds(toChapterId, toNumber))
                 throw new ChapterValidationException(
-                    ["The chapters were renumbered after this list loaded, so nothing was moved. Drag the chapter again from the updated list."]);
+                    ["The chapters were renumbered after this list loaded, so nothing was moved. Move the chapter again from the updated list."]);
 
             // Compute final numbers, then land them via a negative pass. The unique
             // (story_id, chapter_number) index is checked per-row inside a single UPDATE too, so

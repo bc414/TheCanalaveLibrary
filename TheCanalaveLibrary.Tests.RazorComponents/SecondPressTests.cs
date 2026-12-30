@@ -66,6 +66,8 @@ public class SecondPressTests
         Action<IRenderedComponent<DynamicComponent>> oneRec = Change<RecommendationSection>(s => s.Recs = [Rec]);
         Action<IRenderedComponent<DynamicComponent>> pickStory =
             Raise<StoryTitlePicker>(p => p.OnStorySelected.InvokeAsync(new(1, "A story", "author")));
+        Action<IRenderedComponent<DynamicComponent>> numbered =
+            Change<ChapterManagerPanel>(p => p.Chapters = [.. p.Chapters!.Select((c, i) => c with { ChapterNumber = i + 1 })]);
 
         return
         [
@@ -115,7 +117,8 @@ public class SecondPressTests
             {
                 cut.FindAll("[draggable]")[0].DragStart();
                 cut.FindAll("[draggable]")[1].Drop();
-            }, Change<ChapterManagerPanel>(p => p.Chapters = [.. p.Chapters!.Select((c, i) => c with { ChapterNumber = i + 1 })])),
+            }, numbered),
+            new(typeof(ChapterManagerPanel), story, "MoveChapterAsync", Click("[aria-label^='Move '][aria-label$=' down']"), numbered),
             new(typeof(RecommendationSection), recs, "SetHiddenGemAsync", Click("[aria-label='Designate as Hidden Gem']"), oneRec),
             new(typeof(RecommendationSection), recs, "SetReadItLaterFromRecommendationAsync", card(c => c.OnReadItLater), oneRec),
             new(typeof(ReadItLaterRecommendationCard), new() { ["Rec"] = Rec, ["CurrentUserId"] = AnswerDesk.Viewer },

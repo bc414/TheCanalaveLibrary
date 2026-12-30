@@ -148,7 +148,8 @@ else
                     </div>
                     <div class="mt-8">
                         <CanalaveErrorBoundary Label="arcs" Compact="true">
-                            <StoryArcManagerPanel @ref="_arcManager" StoryId="@StoryId.Value" />
+                            <StoryArcManagerPanel @ref="_arcManager" StoryId="@StoryId.Value"
+                                                  OnChaptersChanged="HandleChaptersFoundChangedAsync" />
                         </CanalaveErrorBoundary>
                     </div>
 
@@ -299,14 +300,18 @@ else
     private int? _loadedStoryId;
     private bool _reloading;
 
-    // The chapter manager, the arcs panel and the import each hold their own chapter list, so a change
-    // made in one reaches the others here. A move or a delete renumbers chapters and shifts arc ranges
-    // server-side; an import only appends chapters.
+    // The chapter manager and the arcs panel each hold their own chapter list, so a change made in one, or
+    // found by it, reaches the other here, and an import both. A move or a delete renumbers chapters and
+    // shifts arc ranges server-side; an import only appends chapters.
     private ChapterManagerPanel? _chapterManager;
     private StoryArcManagerPanel? _arcManager;
 
     private Task HandleChaptersMovedOrDeletedAsync() =>
         _arcManager?.ReloadChaptersAsync(arcsShifted: true) ?? Task.CompletedTask;
+
+    // By the arcs panel, whose own message says what became of the save or the delete that found it.
+    private Task HandleChaptersFoundChangedAsync() =>
+        _chapterManager?.ReloadAsync(confirmed: true) ?? Task.CompletedTask;
 
     private async Task HandleChaptersImportedAsync()
     {

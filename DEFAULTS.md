@@ -137,10 +137,10 @@ next id: DF-0097
 - taken: 2026-12-22
 
 ### DF-0023 · convention · Who passes a chapter change between the story editor's panels that each hold the chapter list
-- default: `StoryEditorPage` is the one place a chapter change made in one of its panels reaches the others: every write in a panel that adds, deletes or renumbers the story's chapters raises a callback to the page once it completes, and the page reloads every other panel that holds the chapter list or the arc ranges
-- why: the chapter manager, the arcs panel and the import each load their own list, so a write that skips the page leaves the others on numbers the server has shifted, where an arc saved or a chapter moved from them is refused, and nothing fails when a new chapter write or panel skips it
+- default: `StoryEditorPage` is the one place a chapter change made in one of its panels, or found by one, reaches the others: every write in a panel that adds, deletes or renumbers the story's chapters raises a callback to the page once it completes, and so does a panel whose own reload finds chapters added, deleted or renumbered elsewhere, and the page reloads every other panel that holds the chapter list or the arc ranges
+- why: the chapter manager and the arcs panel each load their own list, and the import adds to both, so a write, or a reload, that skips the page leaves the others on numbers the server has shifted, where an arc saved or a chapter moved from them is refused and an Edit link opens another chapter, and nothing fails when a new chapter write or panel skips it
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/StoryChapterImport.razor
-- taken: 2026-12-17
+- taken: 2026-12-30
 
 ### DF-0024 · convention · Where a moderator's typed text travels in a request
 - default: every moderator write that carries text the moderator typed, a reason or notes, sends it as the request's JSON body, never in the URL's path or query string; ids, enums, flags and dates may ride the query
