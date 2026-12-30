@@ -287,22 +287,27 @@ public class StoryEditorPageTests : BunitContext
         cut.Markup.Should().Contain("Submitted for review.").And.NotContain("out of date");
     }
 
-    // The Chapters panel would go on showing the chapter as published, beside a refusal that says that none is.
-    [Fact]
-    public async Task ASubmitRefusedForWantOfAPublishedChapter_ReadsTheChaptersAgain_AndKeepsAnUnsavedArc()
+    // The panels would go on listing the chapter another tab took back or deleted, beside a refusal that says none is published.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASubmitRefusedForWantOfAPublishedChapter_BothPanelsReadTheChaptersAgain_AndAnUnsavedArcGoesOnlyIfRenumbered(
+        bool deleted)
     {
         _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two") with { IsPublished = false }];
         _arcs = [new StoryArcDto(5, "Book", 1, 2)];
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
-        cut.FindComponent<StoryArcManagerPanel>().FindAll("input[type=number]")[1].Input("1");
-        _chapters = [Chapter(12, 1, "Two") with { IsPublished = false }]; // another tab deleted the published one
+        cut.FindComponent<StoryArcManagerPanel>().FindAll("input[type=number]")[0].Input("2");
+        if (deleted) (_chapters, _arcs) = ([Chapter(12, 1, "Two") with { IsPublished = false }], [new StoryArcDto(5, "Book", 1, 1)]);
+        else _chapters = [.. _chapters.Select(c => c with { IsPublished = false })];
         _writes.Failure = new StoryValidationException([StoryLifecycle.PublishedChapterRequiredMessage]);
 
         await ClickAsync(cut, "Submit for publication");
 
         cut.Markup.Should().Contain(StoryLifecycle.PublishedChapterRequiredMessage);
-        ManagerTitles(cut).Should().Equal("Two");
-        ArcRange(cut).Should().Equal("1", "1");
+        ManagerRows(cut).Should().HaveCount(_chapters.Count).And.OnlyContain(r => r.TextContent.Contains("Draft"));
+        PreviewRows(cut).Should().Equal(_chapters.Select(c => $"{c.ChapterNumber}. {c.Title}"));
+        ArcRange(cut).Should().Equal(deleted ? ["1", "1"] : ["2", "2"]);
     }
 
     // The press changed the story's status alone, so readers, or the moderator, got what the author had just replaced.

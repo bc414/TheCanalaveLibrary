@@ -156,7 +156,7 @@ else
                     <div class="mt-8">
                         <StoryChapterImport StoryId="@StoryId.Value"
                                             OnChaptersImporting="() => _chapterManager?.ClearRefusal()"
-                                            OnChaptersImported="HandleChaptersImportedAsync" />
+                                            OnChaptersImported="ReloadBothChapterListsAsync" />
                     </div>
 
                     @* Story Lineage management lives on its own owner-wide page (WU42 settled
@@ -301,21 +301,20 @@ else
     private bool _reloading;
 
     // The chapter manager and the arcs panel each hold their own chapter list, so a change made in one, or
-    // found by it, reaches the other here, and an import both. A move or a delete renumbers chapters and
-    // shifts arc ranges server-side; an import only appends chapters.
+    // found by it, reaches the other here, and an import, or a refused submit, both. A move or a delete renumbers
+    // chapters and shifts arc ranges server-side; an import only appends chapters.
     private ChapterManagerPanel? _chapterManager;
     private StoryArcManagerPanel? _arcManager;
 
     private Task HandleChaptersMovedOrDeletedAsync() =>
         _arcManager?.ReloadChaptersAsync(arcsShifted: true) ?? Task.CompletedTask;
 
-    // By the arcs panel, whose own message says what became of the save or the delete that found it, or by a submit refused
-    // for want of a published chapter, which the list may still show. That one leaves the arcs panel as it is: its next save
-    // finds a renumbering by itself and says what was not saved, while a read here would drop its unsaved rows without a word.
+    // By the arcs panel, whose own message says what became of the save or the delete that found it.
     private Task HandleChaptersFoundChangedAsync() =>
         _chapterManager?.ReloadAsync(confirmed: true) ?? Task.CompletedTask;
 
-    private async Task HandleChaptersImportedAsync()
+    // After an import, and after a submit refused for want of a published chapter, which both lists may still show.
+    private async Task ReloadBothChapterListsAsync()
     {
         if (_chapterManager is not null) await _chapterManager.ReloadAsync(confirmed: true);
         if (_arcManager is not null) await _arcManager.ReloadChaptersAsync(arcsShifted: false);
@@ -523,7 +522,7 @@ else
             _lifecycleErrors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
             if (ex is StoryValidationException or KeyNotFoundException) await StatusLoader.ReloadAsync(ReadStatusAsync, refused: true);
-            if (ex is StoryValidationException { Errors: [StoryLifecycle.PublishedChapterRequiredMessage] }) await HandleChaptersFoundChangedAsync();
+            if (ex is StoryValidationException { Errors: [StoryLifecycle.PublishedChapterRequiredMessage] }) await ReloadBothChapterListsAsync();
         }
         finally
         {
