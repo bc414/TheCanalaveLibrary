@@ -95,7 +95,7 @@ function load(storage) {
       page.QuillFunctions.createQuill(box); // Blazored's own call
       if (typedFirst) box.__quill.setContents(typedFirst);
       const start = () => canalaveEditor.start(host, '', 'id', name);
-      return { mayBeSent: start(), start, type: (text) => box.__quill.setContents(text), text: () => box.__quill.text, empty: () => canalaveEditor.loadHtml(host, '') };
+      return { mayBeSent: start(), keptAs: box.__quill.keptAs, start, type: (text) => box.__quill.setContents(text), text: () => box.__quill.text, empty: () => canalaveEditor.loadHtml(host, '') };
     },
     send(name, text) {
       canalaveEditor.sending(name, markup(text));
@@ -114,6 +114,7 @@ test('a kept text is in its own box again, after another conversation and after 
   assert.equal(page.open('reply:1:7', 'Typed').text(), 'Typed', 'a box typed in already');
   const again = load(tab).open('reply:1:7');
   assert.equal(again.text(), 'Half a reply');
+  assert.equal(again.keptAs, 'reply:1:7', 'by which lost-changes.js knows that the text is not lost with the page');
 
   again.type('Half a reply, and more');
   again.start(); // a circuit makes the call again where its answer was lost

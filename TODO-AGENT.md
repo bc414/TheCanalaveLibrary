@@ -1240,12 +1240,6 @@ next id: TA-0600
 - blocked: small, for the batch outside the run, 2026-12-27
 - added: 2026-12-27
 
-### TA-0551 · bug · What was typed on a page is gone once its connection has been away for longer than the server keeps the page
-- do: where a page's circuit is gone by the time its connection returns, what was typed on the page and not saved is there again once the page has come back, or the member is told that it is gone; a long form goes on offering its draft
-- why: the server keeps a page whose connection is away for three minutes, by the framework's default, and after that the browser has it made anew from what it kept of it, or loads it again, so a member whose laptop slept or whose phone was put away finds the fields as they were stored, without a word; a new page seen on 2026-12-27 by TA-0520's builder on /settings, its circuit paused and resumed by a script, where a font size typed before was back to the stored one, the three minutes and the reload by reading; older than that item, which sends a change again only to the circuit that drew the field
-- code: TheCanalaveLibrary.Server/Components/ReconnectModal.razor.js, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js
-- added: 2026-12-27
-
 ### TA-0555 · bug · A change that was stored though its answer was lost is told as failed, and pressed again it is refused as already made or tells somebody again
 - do: in WebAssembly, where a change of something that is there already is sent and no answer to it reaches the browser, the page says that it may have been stored, as it does for a create, and pressing again is answered as the first press was: the moderators' actions, the review of an account's or a link's verification, a story's submission, the answer to a credit or an inspiration, a poll's close and a request for a revision
 - why: TA-0457 has only what makes something say so and be recognized when it is sent again; every other POST, and each PUT and DELETE, still reads `Something went wrong on our end. Please try again.`, and the second press of one that was stored is refused, as `This account is already active.` after a reinstatement, or tells somebody again who has read the first notice, as a second request for the same revision does; most of the others only store the same again; found by TA-0457's builder on 2026-12-28 by reading, the POSTs from the list in `CreatePostTests`, the PUTs and DELETEs not looked at one by one

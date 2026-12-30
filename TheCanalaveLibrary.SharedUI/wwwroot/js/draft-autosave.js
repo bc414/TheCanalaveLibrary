@@ -4,8 +4,8 @@
  * tab or a step back past the document, and none of them waits for a backup begun then.
  */
 (function () {
-    // The one on the page: the changes made in it, how many of them are on the device or saved, and the box being typed in
-    // with its text, of which Blazor hears only once the box is left.
+    // The one on the page: the changes made in it, how many of them are on the device or saved, which was the last in each box,
+    // and the box being typed in with its text, of which Blazor hears only once the box is left.
     let form;
 
     // Once Blazor has changed the text, it has heard of it: a pick empties its search box, which keeps the focus.
@@ -25,7 +25,7 @@
     function hear(e) {
         if (!form || (e.type === 'keydown' && e.key !== 'Enter')) return;
         if (e.composedPath().includes(form.fields) && !e.target.closest('a')) { // a link leaves the form as it is
-            form.changes++;
+            form.changed.set(e.target, ++form.changes);
             if (e.type === 'change') form.typed = undefined;
             if (e.type === 'input') {
                 if ('value' in e.target) [form.typed, form.text] = [e.target, e.target.value]; // an editor has no value
@@ -61,7 +61,7 @@
         // No host: the form has left the page.
         start: function (host, draft) {
             if (!host || form?.host === host) return;
-            form = { host, draft, fields: host.closest('[data-save-hold]'), changes: 0, kept: 0 };
+            form = { host, draft, fields: host.closest('[data-save-hold]'), changes: 0, kept: 0, changed: new WeakMap() };
             // Only once there is a form: some browsers keep no page that listens to it for a step back.
             window.addEventListener('beforeunload', ask);
         },
@@ -74,6 +74,10 @@
             if (form?.host !== host) return;
             if (typing()) keepNow();
             form.kept = form.changes;
-        }
+        },
+        // Whether the text of a box of several lines, or of an editor, is saved or in the form's draft. The draft is taken to have
+        // every such box in the form's own hold: a form within the form whose texts it has not, as a poll's, has one of its own.
+        holds: box => !!form && box.closest('[data-save-hold]') === form.fields
+            && !(form.changed.get(box) > form.kept) && !(typing() && form.typed === box)
     };
 })();

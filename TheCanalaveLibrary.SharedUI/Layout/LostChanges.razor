@@ -1,4 +1,5 @@
 @namespace TheCanalaveLibrary.SharedUI
+@using System.Text.Json
 @using Microsoft.JSInterop
 @using Microsoft.JSInterop.Infrastructure
 @implements IDisposable
@@ -6,16 +7,31 @@
 @inject IToastService Toasts
 
 @* Answers lost-changes.js, which by that knows which fields' changes have reached the circuit, and tells the user where it
-   put one back. Renders nothing; mounted once in Routes.razor. *@
+   put one back, and what went with a circuit that was gone when its connection came back. Mounted once in Routes.razor. *@
+
+<NoticeDialog @ref="_notice" Title="Your connection was away" OnClose="ForgetAsync"
+              TextNote="Look where you wrote it whether it was saved after all. If not, copy it before you close this: it is kept only here." />
 
 @code {
+    private const string LoadedAnew =
+        "Your connection was away for too long, so the page you had open was loaded anew, without what you had typed or picked on it and not saved.";
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
     private DotNetObjectReference<LostChanges>? _self;
+    private NoticeDialog _notice = default!;
+    private bool _givenBack;
+
+    private sealed record Lost(string[] Html, string[] Text);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || OperatingSystem.IsBrowser()) return; // in WebAssembly no change is lost
+        if (!firstRender) return;
         _self = DotNetObjectReference.Create(this);
-        await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => _self is not null, "canalaveLostChanges.start", _self);
+        int? member = AuthState is null ? null : (await AuthState).User.GetUserId();
+        // In WebAssembly too, where the page may have been loaded anew; there no change is lost.
+        await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => _self is not null, "canalaveLostChanges.start",
+            _self, $"lost:{member?.ToString() ?? "anon"}", !OperatingSystem.IsBrowser());
     }
 
     [JSInvokable] public void Answer() { }
@@ -24,6 +40,28 @@
     [JSInvokable] public void SayNotSaved() => Toasts.Show(
         "Your connection dropped, and what you had just picked was not saved. It is back as it was, so please pick it again.",
         duration: TimeSpan.FromMinutes(1));
+
+    // The browser keeps it until it is closed here: the page can have come back with nobody there, and its connection go again.
+    [JSInvokable] public async Task GiveBack(IJSStreamReference kept)
+    {
+        await using IJSStreamReference _ = kept;
+        await using Stream json = await kept.OpenReadStreamAsync(16 * 1024 * 1024); // more than a tab stores for a site
+        Lost lost = (await JsonSerializer.DeserializeAsync<Lost>(json, JsonSerializerOptions.Web))!;
+        if (_givenBack) return; // the answer to the start was lost, and it was made again
+        _givenBack = true;
+
+        (string? Html, string? Text)[] texts =
+        [
+            .. lost.Html.Where(h => RichTextContent.NullIfBlank(h) is not null).Select(h => (h, (string?)null)),
+            .. lost.Text.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => ((string?)null, t)),
+        ];
+        if (texts.Length == 0) _notice.Show($"{LoadedAnew} Where a long form has kept a draft, it offers you that.", isSessionExpired: false);
+        for (int i = 0; i < texts.Length; i++)
+            _notice.Show(i == 0 ? $"{LoadedAnew} This text was in one of its boxes." : "This text was in another of its boxes.",
+                isSessionExpired: false, texts[i].Html, texts[i].Text);
+    }
+
+    private Task ForgetAsync() => JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => _self is not null, "canalaveLostChanges.closed");
 
     public void Dispose()
     {

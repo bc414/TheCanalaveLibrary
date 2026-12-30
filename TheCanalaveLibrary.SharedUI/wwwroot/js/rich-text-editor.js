@@ -47,6 +47,7 @@ window.canalaveEditor = {
             canalaveEditor.loadHtml(host, text);
             quill.mayBeSent = unanswered;
         }
+        quill.keptAs = name; // for lost-changes.js
         quill.on('text-change', () => canalaveEditor.store(name, quill.getText().trim() && quill.root.innerHTML));
     },
     // The tab may refuse its storage, or have no room left: the text is then in its box alone.

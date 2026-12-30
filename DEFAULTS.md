@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0100
+next id: DF-0102
 
 ## Entries
 
@@ -569,9 +569,9 @@ next id: DF-0100
 - taken: 2026-12-29
 
 ### DF-0097 · unseen · Who can read what the site keeps on a device of a member who has signed out there
-- default: on the site that member alone, be it a draft, an unsent reply in Messages, a tree of the tree search or the last filter of Discover; a log-out takes none of it off the device, where it stands as plain text until the member's own later use replaces or removes it, if ever, a reply no longer than its tab (DF-0099), so whoever looks into the browser's own storage there can read it
-- why: a draft is on that one device alone, and a reply in that one tab, and a device emptied at the log-out would take from the member what was typed and not posted; to read it there takes the browser's developer tools, since no page offers it to another
-- code: TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- default: on the site that member alone, be it a draft, an unsent reply in Messages, a text to be given back since its page's circuit was gone (DF-0100), a tree of the tree search or the last filter of Discover; a log-out takes none of it off the device, where it stands as plain text until the member's own later use replaces or removes it, if ever, a reply (DF-0099) and a text to be given back no longer than their tab, so whoever looks into the browser's own storage there can read it
+- why: a draft is on that one device alone, and a reply or a text to be given back in that one tab, and a device emptied at the log-out would take from the member what was typed and not posted; to read it there takes the browser's developer tools, since no page offers it to another
+- code: TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
 - taken: 2026-12-30
 
 ### DF-0098 · convention · When a write spends its member's allowance
@@ -584,4 +584,16 @@ next id: DF-0100
 - default: in the storage of the browser tab it was typed in, under the member's id and the conversation's, until it is emptied or the site has answered that it was sent, and no longer than the tab, which includes one that the browser opens again after it was closed, or copies; never on the server, nor on the device beyond the tab, as a draft is; one whose answer never came is not dropped, and is back in its box with a word that it may have been sent
 - why: kept by the page alone it would go at every full load, as at an account page, the mature-content gate or the sign-in after a session has ended, while in a draft's place a private message's text would stay on a shared computer with no end (who can read it in the tab: DF-0097); a text whose send a full load has stopped is nowhere else, while put back without a word it could be sent twice; the cost is that it goes with its tab
 - code: TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.Tests.Unit/rich-text-editor.test.mjs
+- taken: 2026-12-30
+
+### DF-0100 · unseen · What becomes of what is typed on a page whose circuit is gone when its connection comes back
+- default: the member is told on the page that takes its place, and each text of an editor or of a box of several lines is given back there, to copy, as one that may not have been saved, unless its draft or its tab keeps it, which offers it or has it in its box again; so is a text that a refused save had already given back (DF-0032) and that is nowhere else; a single line and a pick are told of alone, nothing is put back in the page's fields, and a page on which nothing was typed or picked says nothing; until the member closes that word, it and the texts are kept in the storage of the browser tab, under their id, and shown on each page that is loaded or drawn anew, with what is lost meanwhile
+- why: put back by itself a text could go over one stored elsewhere meanwhile, or in the box of another row, and a save could then store it unseen, while the browser cannot tell a text that was saved in place from one that was not; the page may have to be loaded anew, and its member to sign in, before anybody can be told, or it comes back with nobody there and its connection goes again; the cost is that a member whose tab refuses its storage is told nothing, and that one who closes the word without copying the text has lost it
+- code: TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor, TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js, TheCanalaveLibrary.SharedUI/wwwroot/js/draft-autosave.js, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.Tests.Unit/lost-changes.test.mjs, TheCanalaveLibrary.Tests.RazorComponents/LostChangesTests.cs, .claude/skills/canalave-conventions/error-handling.md
+- taken: 2026-12-30
+
+### DF-0101 · convention · How the browser knows which texts typed within a long form its draft leaves out
+- default: an editor or a box of several lines that stands within a long form and that the form's draft does not hold, as those of a poll's form on a post's editor, stands in a `SaveHold` of its own; every other one in the long form's `SaveHold` counts as held by the draft once the form is backed up
+- why: a text that counts as held is not given back once the page's circuit is gone (DF-0100), so one that the draft leaves out would be lost without a word; the browser cannot see what a draft holds, and `SaveHoldTests` of the unit tests takes a form that is listed as held by its page, whether or not the page's draft has it
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/draft-autosave.js, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.Tests.Unit/SaveHoldTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-30

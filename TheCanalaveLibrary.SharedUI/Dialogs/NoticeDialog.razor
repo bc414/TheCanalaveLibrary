@@ -15,7 +15,7 @@
 *@
 
 @* A click beside the dialog, which it can come up under, closes it only where no text goes with it. *@
-<Modal IsOpen="@(_notices.Count > 0)" IsOpenChanged="(bool _) => { if (!_notices.Exists(n => n.HasText)) Close(); }"
+<Modal IsOpen="@(_notices.Count > 0)" IsOpenChanged="(bool _) => _notices.Exists(n => n.HasText) ? Task.CompletedTask : Close()"
        Title="@Title" PanelClass="max-w-lg w-full max-h-full overflow-y-auto">
     <ChildContent>
         <div class="flex flex-col gap-3">
@@ -24,17 +24,19 @@
                 <ErrorAlert Message="@notice.Message" ShowSignIn="@notice.IsSessionExpired" />
                 @if (notice.HasText)
                 {
-                    <p class="text-sm text-(--color-text)">@TextNote</p>
+                    <p class="text-sm text-(--color-text)">@(TextNote ?? "What you wrote is kept only here. Copy it before you close this or leave the page.")</p>
                 }
                 @if (notice.Html is not null)
                 {
                     <ContentSurface Variant="ContentSurfaceVariant.Inline">
-                        <RichTextView HtmlContent="@notice.Html" />
+                        <div data-only-here="@(TextNote is null)">
+                            <RichTextView HtmlContent="@notice.Html" />
+                        </div>
                     </ContentSurface>
                 }
                 @if (notice.Text is not null)
                 {
-                    <p class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) whitespace-pre-line">@notice.Text</p>
+                    <p data-only-here="@(TextNote is null)" class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) whitespace-pre-line">@notice.Text</p>
                 }
             }
         </div>
@@ -51,8 +53,11 @@
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
 
-    /// <summary>What becomes of a text that is given back, for a host that keeps it elsewhere too.</summary>
-    [Parameter] public string TextNote { get; set; } = "What you wrote is kept only here. Copy it before you close this or leave the page.";
+    /// <summary>What becomes of a text that is given back, for a host that keeps it elsewhere too. Without it the text is
+    /// marked <c>data-only-here</c>, by which <c>lost-changes.js</c> gives it back again where the page's circuit is gone.</summary>
+    [Parameter] public string? TextNote { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
 
     private sealed record Notice(string Message, bool IsSessionExpired, string? Html, string? Text)
     {
@@ -77,7 +82,11 @@
         StateHasChanged();
     }
 
-    private void Close() => _notices.Clear();
+    private Task Close()
+    {
+        _notices.Clear();
+        return OnClose.InvokeAsync();
+    }
 
     public void Dispose() => _pageLeft = true;
 }

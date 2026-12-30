@@ -28,7 +28,7 @@ function open() {
   const element = (within, is = {}) => {
     const it = { ...is };
     it.fire = (type, more) => fire(type, { type, target: it, composedPath: () => [it, ...(within ? [within] : [])], ...more });
-    it.closest = (selector) => (selector === is.name ? it : null);
+    it.closest = (selector) => (selector === is.name ? it : selector === '[data-save-hold]' ? within : null);
     it.dispatchEvent = (event) => {
       page.sent.push(`${event.type}: ${it.value}`); // as Blazor's own listener does, ahead of the script's
       it.fire(event.type);
@@ -53,6 +53,8 @@ function open() {
     return form;
   };
   page.beside = element(null);
+  page.inPoll = element({ name: 'the fields of a form within the form' });
+  page.holds = api.holds;
   page.type = (box, text) => {
     if ('value' in box) box.value = text;
     page.document.activeElement = box;
@@ -217,6 +219,30 @@ test('a save has what was typed since looked at, and kept', async () => {
   form.saved();
   await page.answer(true);
   assert.ok(!page.asksBeforeItGoes());
+});
+
+test('the draft holds what is typed in the form once it is kept, and nothing of a form beside or within it', async () => {
+  const page = open();
+  assert.ok(!page.holds(page.beside), 'there is no form');
+  const form = page.show();
+  page.type(form.editor);
+  assert.ok(!page.holds(form.editor), 'not on the device yet');
+
+  page.pauses();
+  await page.answer(true);
+
+  assert.deepEqual([form.editor, page.beside, page.inPoll].map(page.holds), [true, false, false]);
+
+  const notes = form.box();
+  page.type(notes, 'A note');
+  assert.deepEqual([form.editor, notes].map(page.holds), [true, false], 'the pause is not over');
+  page.pauses();
+  await page.answer(true);
+  assert.deepEqual([form.editor, notes].map(page.holds), [true, false], 'Blazor hears of it only once the box is left');
+  page.leave(notes); // as for the dialog that says that the connection is away
+  assert.deepEqual([form.editor, notes].map(page.holds), [true, false], 'its backup has no answer yet');
+  await page.answer(true);
+  assert.deepEqual([form.editor, notes].map(page.holds), [true, true]);
 });
 
 test('a start whose answer was lost forgets nothing when it is made again', () => {

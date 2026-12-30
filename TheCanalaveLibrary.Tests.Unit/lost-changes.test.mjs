@@ -1,4 +1,5 @@
-// What lost-changes.js sends again or puts back once a dropped connection is back, and when ReconnectModal lets go of the page.
+// What lost-changes.js sends again or puts back once a dropped connection is back, what it gives back of a page whose circuit
+// was gone by then, and when ReconnectModal lets go of the page.
 // LostChangesTests runs this file.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ const dialog = read('TheCanalaveLibrary.Server/Components/ReconnectModal.razor.j
 
 /** A page on a circuit, whose browser hands it the changes and the questions in `page.sent` while `page.up`. */
 function open(onCircuit = true) {
-  const page = { sent: [], said: [], up: true, answering: true, waiting: [], modalOpen: false };
+  const page = { sent: [], said: [], given: [], up: true, answering: true, waiting: [], modalOpen: false, fields: [], editors: [], notices: [], tab: new Map() };
   let stateChanged;
   const heard = {};
   const window = { addEventListener: (type, listener) => (heard[type] = listener) };
@@ -20,25 +21,45 @@ function open(onCircuit = true) {
       addEventListener: (type, listener) => type === 'components-reconnect-state-changed' && (stateChanged = listener),
       showModal: () => (page.modalOpen = true),
       close: () => (page.modalOpen = false),
+      get open() { return page.modalOpen; },
     }),
+    querySelectorAll: (selector) =>
+      selector === '.ql-container' ? page.editors : selector === '[data-only-here]' ? page.notices : page.fields.filter((field) => field.isConnected),
     addEventListener: () => {},
   };
-  const context = { window, document, Event: class { constructor(type) { this.type = type; } } };
+  const context = {
+    window,
+    document,
+    Event: class { constructor(type) { this.type = type; } },
+    canalaveDraftAutosave: { holds: (box) => !!box.inDraft },
+    canalaveEditor: { kept: (name) => page.tab.get(name) ?? null, store: (name, text) => (text ? page.tab.set(name, text) : page.tab.delete(name)) },
+    Blob: class { constructor(parts) { this.text = parts.join(''); } },
+    DotNet: { createJSStreamReference: (blob) => ({ stream: blob.text }) },
+  };
   runInNewContext(script, context);
   runInNewContext(dialog, context);
 
   page.circuit = {
-    invokeMethodAsync: (method) => {
+    invokeMethodAsync: (method, lost) => {
       if (!page.up) return new Promise(() => {}); // lost, and so never answered
       if (page.gone) return Promise.reject(new Error('gone'));
-      if (method !== 'Answer') page.said.push(method);
+      if (method === 'GiveBack') page.given.push(JSON.parse(lost.stream));
+      else if (method !== 'Answer') page.said.push(method);
       return page.answering ? Promise.resolve() : new Promise((answer) => page.waiting.push(answer));
     },
   };
-  if (onCircuit) window.canalaveLostChanges.start(page.circuit);
-  /** `is` may have `mark`, the field's data-stores-at-once. */
+  /** The page is drawn on a circuit or in WebAssembly, for the first time or anew. */
+  page.start = (member = 'lost:1', circuit = onCircuit) => {
+    page.gone = false;
+    window.canalaveLostChanges.start(page.circuit, member, circuit);
+    return page.settled();
+  };
+  page.leaves = () => heard.pagehide();
+  page.closes = window.canalaveLostChanges.closed;
+  /** `is` may have `mark`, the field's data-stores-at-once, and `inDraft`. */
   page.field = (name, is = {}) => {
     const field = { name, value: '', isConnected: true, ...is };
+    page.fields.push(field);
     field.getAttribute = () => field.mark;
     field.hasAttribute = () => field.mark !== undefined;
     field.dispatchEvent = (event) => {
@@ -65,6 +86,9 @@ function open(onCircuit = true) {
     stateChanged({ detail: { state: 'hide' } });
   };
   page.settled = () => new Promise(setImmediate);
+  /** An editor that opened with `loaded`. */
+  page.editor = (loaded, html, is = {}) => page.editors.push({ loadedHtml: loaded, ...is, __quill: { root: { innerHTML: html }, keptAs: is.keptAs } });
+  page.start();
   return page;
 }
 
@@ -212,4 +236,120 @@ test('a page in WebAssembly, where nothing is lost, is left alone', async () => 
   page.comesBack();
   await page.settled();
   assert.deepEqual(page.sent, ['title input: Heard', 'title change: Heard']);
+});
+
+/** The connection comes back once the circuit has gone, and the page is drawn anew without what was on it. */
+async function outlives(page) {
+  page.drops();
+  page.gone = true;
+  page.comesBack();
+  await page.settled();
+  assert.ok(!page.modalOpen);
+  page.fields.length = page.editors.length = page.notices.length = 0;
+}
+
+test('a page whose circuit has gone gives back the texts that nothing else keeps, and to its member alone', async () => {
+  const page = open();
+  page.field('title').fill('Mine');
+  page.field('description', { localName: 'textarea' }).fill('Two\nlines');
+  page.field('note', { localName: 'textarea', inDraft: true }).fill('In the draft');
+  page.editor('<p>Stored</p>', '<p>Stored, and more</p>');
+  page.editor('<p>Stored</p>', '<p>Stored</p>');
+  page.editor('', '<p>In the draft</p>', { inDraft: true });
+  page.editor('', '<p>A reply</p>', { keptAs: 'reply:1:7' });
+  page.editor('', '<p>A reply the tab refused to keep</p>', { keptAs: 'reply:1:8' });
+  page.tab.set('reply:1:7', '<p>A reply</p>');
+  await page.settled();
+
+  await outlives(page);
+  await page.start('lost:2');
+  assert.deepEqual(page.given, [], 'somebody else has signed in');
+  page.up = false;
+  await page.start();
+  page.up = true;
+  await page.start('lost:1', false); // loaded anew, in WebAssembly
+
+  assert.deepEqual(page.given, [{ html: ['<p>Stored, and more</p>', '<p>A reply the tab refused to keep</p>'], text: ['Two\nlines'] }]);
+});
+
+test('what was given back is given back again on the next page, with what was lost since, until its member has closed it', async () => {
+  const page = open();
+  page.field('note', { localName: 'textarea' }).fill('First');
+  await outlives(page);
+  await page.start();
+  await outlives(page); // with nobody there, so nothing more was typed
+  await page.start();
+  page.editor('', '<p>Second</p>');
+  await outlives(page);
+  await page.start();
+  assert.deepEqual(page.given, [{ html: [], text: ['First'] }, { html: [], text: ['First'] }, { html: ['<p>Second</p>'], text: ['First'] }]);
+
+  page.closes();
+  await page.start();
+  assert.equal(page.given.length, 3);
+});
+
+test('a text that a refused save had given back, and that is nowhere else, is given back again', async () => {
+  const page = open();
+  page.notices.push({ localName: 'div', firstElementChild: { innerHTML: '<p>A comment</p>' } }, { localName: 'p', textContent: 'A reason\nof two lines' });
+  await outlives(page);
+  await page.start();
+  assert.deepEqual(page.given, [{ html: ['<p>A comment</p>'], text: ['A reason\nof two lines'] }]);
+});
+
+test('a page loaded anew while its connection is down gives them back, and one that is left with its connection does not', async () => {
+  const page = open();
+  page.field('description', { localName: 'textarea' }).fill('Typed');
+  await page.settled();
+  page.leaves();
+  assert.equal(page.tab.size, 0);
+
+  page.drops();
+  page.leaves();
+  page.leaves(); // the browser had kept it for a step back
+  page.up = true;
+  await page.start('lost:1', false);
+  assert.deepEqual(page.given, [{ html: [], text: ['Typed'] }]);
+
+  page.closes();
+  page.leaves();
+  assert.equal(page.tab.size, 0, 'in WebAssembly nothing is lost');
+});
+
+test('the user is told of what was only a line, a pick or in a draft, and not of what the page has let go of or stored', async () => {
+  const told = async (work) => {
+    const page = open();
+    work(page);
+    await outlives(page);
+    await page.start();
+    return page.given;
+  };
+
+  for (const work of [
+    (page) => page.field('title').fill('Mine'),
+    (page) => tick(page.field('box', { type: 'checkbox', checked: true })),
+    (page) => page.editor('', '<p>In the draft</p>', { inDraft: true }),
+    (page) => {
+      page.up = false; // not stored
+      tick(page.field('box', { type: 'checkbox', checked: false, mark: 'False' }));
+    },
+  ]) assert.deepEqual(await told(work), [{ html: [], text: [] }]);
+
+  for (const work of [
+    () => {},
+    (page) => page.field('untouched', { value: 'Stored' }),
+    (page) => {
+      const box = page.field('box');
+      box.fill('Sent');
+      box.value = '';
+    },
+    (page) => (page.field('left').fill('Typed on the page before'), (page.fields[0].isConnected = false)),
+  ]) assert.deepEqual(await told(work), []);
+
+  const page = open();
+  tick(page.field('box', { type: 'checkbox', checked: false, mark: 'False' }));
+  await page.settled();
+  await outlives(page);
+  await page.start();
+  assert.deepEqual(page.given, [], 'its change was itself the save, and has arrived');
 });
