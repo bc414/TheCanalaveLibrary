@@ -51,7 +51,7 @@ public class ClientStoryLifecycleServiceTests
         var handler = new CannedHandler(HttpStatusCode.BadRequest, """{"detail":"This submission was already handled."}""");
         ClientModerationWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.ApproveStoryAsync(5);
+        Func<Task> act = () => svc.ApproveStoryAsync(5, null);
 
         (await act.Should().ThrowAsync<ModerationValidationException>())
             .Which.Errors.Should().Equal("This submission was already handled.");

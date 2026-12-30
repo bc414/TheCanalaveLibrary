@@ -50,7 +50,7 @@ public sealed class ClientModerationWriteService(HttpClient http)
     public async Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
         string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null)
     {
-        string query = $"?action={action}&{ShownQuery(shown)}{DateQuery("suspendedUntilUtc", suspendedUntilUtc)}";
+        string query = $"?action={action}&{ShownQuery(shown)}{DateQuery("&suspendedUntilUtc", suspendedUntilUtc)}";
         HttpResponseMessage response = await Http.PostCreateAsJsonAsync(
             $"api/moderation/reports/{reportId}/account-action{query}", reason);
         await ThrowIfWriteFailedAsync(response);
@@ -59,7 +59,7 @@ public sealed class ClientModerationWriteService(HttpClient http)
     public async Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId,
         ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null)
     {
-        string query = $"?reasonId={reasonId}&action={action}&{ShownQuery(shown)}{DateQuery("suspendedUntilUtc", suspendedUntilUtc)}";
+        string query = $"?reasonId={reasonId}&action={action}&{ShownQuery(shown)}{DateQuery("&suspendedUntilUtc", suspendedUntilUtc)}";
         HttpResponseMessage response = await Http.PostCreateAsJsonAsync(
             $"api/moderation/users/{targetUserId}/account-action{query}", reason);
         await ThrowIfWriteFailedAsync(response);
@@ -73,10 +73,10 @@ public sealed class ClientModerationWriteService(HttpClient http)
     }
 
     private static string ShownQuery(AccountStatusDto shown) =>
-        $"shownStatus={shown.Status}{DateQuery("shownUntilUtc", shown.SuspendedUntilUtc)}";
+        $"shownStatus={shown.Status}{DateQuery("&shownUntilUtc", shown.SuspendedUntilUtc)}";
 
     private static string DateQuery(string name, DateTime? date) =>
-        date is DateTime d ? $"&{name}={Uri.EscapeDataString(d.ToString("o"))}" : "";
+        date is DateTime d ? $"{name}={Uri.EscapeDataString(d.ToString("o"))}" : "";
 
     public async Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes)
     {
@@ -85,17 +85,17 @@ public sealed class ClientModerationWriteService(HttpClient http)
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task ApproveStoryAsync(int storyId)
+    public async Task ApproveStoryAsync(int storyId, DateTime? submittedShown)
     {
         HttpResponseMessage response = await Http.PostAsync(
-            $"api/moderation/submissions/{storyId}/approve", content: null);
+            $"api/moderation/submissions/{storyId}/approve{DateQuery("?submittedShown", submittedShown)}", content: null);
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task RejectStoryAsync(int storyId, string reason)
+    public async Task RejectStoryAsync(int storyId, string reason, DateTime? submittedShown)
     {
         HttpResponseMessage response = await Http.PostAsJsonAsync(
-            $"api/moderation/submissions/{storyId}/reject", reason);
+            $"api/moderation/submissions/{storyId}/reject{DateQuery("?submittedShown", submittedShown)}", reason);
         await ThrowIfWriteFailedAsync(response);
     }
 

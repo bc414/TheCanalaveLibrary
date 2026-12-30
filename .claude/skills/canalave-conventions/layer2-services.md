@@ -1871,7 +1871,8 @@ case). Reject is unguarded, so a moderator can always clear the queue.
 exception ("reload" for the author, "already handled" for a moderator) instead of overwriting. This closes
 double-approve, approve-vs-withdraw and the author's own lost update. The author's move off `Rejected` is
 also conditional on the moderator's reason being the one the page showed, since the reason is shown only
-until then (`DEFAULTS.md` DF-0069). Approve wraps the status flip and the
+until then, and approve and reject on `SubmittedDate` being the one the queue showed, since a story
+submitted anew is `PendingApproval` again (`DEFAULTS.md` DF-0069). Approve wraps the status flip and the
 author's `ApprovedStorySubmissions + 1` in one `WriteTransaction` (0 rows → throw, nothing incremented); the
 `StoryApproved` notification stays best-effort after commit. No optimistic-concurrency token.
 

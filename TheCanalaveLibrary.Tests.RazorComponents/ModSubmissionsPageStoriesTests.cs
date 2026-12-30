@@ -91,6 +91,59 @@ public class ModSubmissionsPageStoriesTests : BunitContext
         cut.Markup.Should().Contain("No pending submissions.");
     }
 
+    private static readonly DateTime First = new(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Second = new(2026, 9, 2, 0, 0, 0, DateTimeKind.Utc);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASubmissionMadeAnewSince_IsRefused_AndShownAsItIsNow_ForTheNextDecision(bool reject)
+    {
+        async Task DecideAsync(IRenderedComponent<ModSubmissionsPage> page)
+        {
+            await page.FindButton(reject ? "Reject" : "Approve").ClickAsync(new());
+            if (!reject) return;
+            page.Find("textarea").Change("Spam.");
+            await page.FindButton("Confirm reject").ClickAsync(new());
+        }
+        _moderation.Queue = [Row(1, First)];
+        IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
+        _moderation.ApproveBehavior = _moderation.RejectBehavior = () =>
+        {
+            _moderation.Queue = [Row(1, Second)];
+            throw new ModerationValidationException(["Submitted again."]);
+        };
+
+        await DecideAsync(cut);
+
+        cut.Markup.Should().Contain("Submitted again.").And.Contain("submitted 2026-09-02");
+        cut.FindAll("#reject-reason-1").Should().BeEmpty("the reason was typed about the earlier submission");
+        if (reject) cut.Markup.Should().Contain("Spam.", "it is given back");
+
+        _moderation.ApproveBehavior = _moderation.RejectBehavior = () => { };
+        await DecideAsync(cut);
+
+        _moderation.Decided.Should().Equal(First, Second);
+    }
+
+    [Theory]
+    [InlineData(true)]  // by the refused approval of its own row
+    [InlineData(false)] // by the approval of another
+    public async Task AReasonTypedAboutASubmissionSinceMadeAnew_IsGivenBack(bool ownRow)
+    {
+        _moderation.Queue = [Row(1, First), Row(2, First)];
+        IRenderedComponent<ModSubmissionsPage> cut = Render<ModSubmissionsPage>();
+        await cut.FindButton("Reject").ClickAsync(new());
+        cut.Find("textarea").Change("Spam.");
+        _moderation.Queue = [Row(1, Second), Row(2, First)];
+        if (ownRow) _moderation.ApproveBehavior = () => throw new ModerationValidationException(["Submitted again."]);
+
+        await cut.FindAll("button").Where(b => b.TextContent.Trim() == "Approve").ElementAt(ownRow ? 0 : 1).ClickAsync(new());
+
+        cut.FindAll("#reject-reason-1").Should().BeEmpty("the reason was typed about the earlier submission, so confirmed there it could only be refused");
+        cut.Markup.Should().Contain("\"Pending 1\" is no longer waiting here, or has changed.").And.Contain("Spam.");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -248,14 +301,18 @@ public class ModSubmissionsPageStoriesTests : BunitContext
             return Task.FromResult(Queue);
         }
 
-        public Task ApproveStoryAsync(int storyId)
+        public List<DateTime?> Decided { get; } = [];
+
+        public Task ApproveStoryAsync(int storyId, DateTime? submittedShown)
         {
+            Decided.Add(submittedShown);
             ApproveBehavior();
             return Task.CompletedTask;
         }
 
-        public Task RejectStoryAsync(int storyId, string reason)
+        public Task RejectStoryAsync(int storyId, string reason, DateTime? submittedShown)
         {
+            Decided.Add(submittedShown);
             RejectBehavior();
             return Task.CompletedTask;
         }

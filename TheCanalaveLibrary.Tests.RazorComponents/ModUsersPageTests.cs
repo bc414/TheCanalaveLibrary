@@ -336,8 +336,8 @@ public class ModUsersPageTests : BunitContext
         public Task ClaimReportAsync(long reportId) => throw new NotImplementedException();
         public Task ResolveNoActionAsync(long reportId, string? actionNotes) => throw new NotImplementedException();
         public Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false) => throw new NotImplementedException();
-        public Task ApproveStoryAsync(int storyId) => throw new NotImplementedException();
-        public Task RejectStoryAsync(int storyId, string reason) => throw new NotImplementedException();
+        public Task ApproveStoryAsync(int storyId, DateTime? submittedShown) => throw new NotImplementedException();
+        public Task RejectStoryAsync(int storyId, string reason, DateTime? submittedShown) => throw new NotImplementedException();
 
         public Task ApplyAccountActionAsync(long reportId, ModeratorActionType action,
             string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null) =>

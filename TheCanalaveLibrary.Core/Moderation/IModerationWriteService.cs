@@ -138,8 +138,11 @@ public interface IModerationWriteService : IModerationReadService
     /// taken down (a taken-down story's status is frozen), its <c>PostApprovalStatus</c> is not an
     /// entry status (InProgress/Completed/OpenBeta), or its author is not live (deleted, banned, or
     /// suspended with a null or future end date).</para>
+    /// <para>The approval holds only for the submission of <paramref name="submittedShown"/>, the
+    /// <see cref="StorySubmissionQueueItemDto.SubmittedDate"/> the moderator's queue showed: where the story has been
+    /// submitted anew since, nothing is stored or sent (<see cref="ModerationValidationException"/>, saying so).</para>
     /// </summary>
-    Task ApproveStoryAsync(int storyId);
+    Task ApproveStoryAsync(int storyId, DateTime? submittedShown);
 
     /// <summary>
     /// Rejects a <c>PendingApproval</c> story: sets <c>StoryStatusId = Rejected</c>, records the
@@ -148,9 +151,10 @@ public interface IModerationWriteService : IModerationReadService
     /// <para>Throws <see cref="KeyNotFoundException"/> for an unknown story and
     /// <see cref="ModerationValidationException"/> when the reason is over-long, or the story is no longer
     /// <c>PendingApproval</c> or is taken down (rejecting would overwrite the takedown's own reason and
-    /// date).</para>
+    /// date), or it was submitted anew since <paramref name="submittedShown"/>, as
+    /// <see cref="ApproveStoryAsync"/> says.</para>
     /// </summary>
-    Task RejectStoryAsync(int storyId, string reason);
+    Task RejectStoryAsync(int storyId, string reason, DateTime? submittedShown);
 
     /// <summary>
     /// Revokes (<paramref name="canAutoApprove"/> = false) or restores a user's

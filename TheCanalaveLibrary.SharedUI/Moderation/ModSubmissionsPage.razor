@@ -19,6 +19,8 @@
    still PendingApproval and refuse with a ModerationValidationException otherwise ("already
    handled" — another moderator or an author withdraw got there first), on which the queue reloads;
    approve also refuses a non-live author or an unpublishable "Status when published" (reject it).
+   Each holds only for the submission its row showed, by its date: submitted anew since, it is refused
+   the same way.
    Taken-down stories never appear (their status is frozen). Rows are ordered and dated by
    SubmittedDate (WU-StoryLifecycle).
 
@@ -92,13 +94,13 @@
                                 <button type="button" data-single-click
                                         class="rounded-md bg-(--color-success)/15 px-3 py-1 text-sm text-(--color-success) ring-1 ring-(--color-success)/30 transition-colors hover:bg-(--color-success)/25 disabled:opacity-50"
                                         disabled="@(_actingStoryId is not null)"
-                                        @onclick="() => ApproveAsync(sub.StoryId)">
+                                        @onclick="() => ApproveAsync(sub)">
                                     Approve
                                 </button>
                                 <button type="button"
                                         class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50"
                                         disabled="@(_actingStoryId is not null)"
-                                        @onclick="() => OpenReject(_storyReject, sub.StoryId, _actingStoryId)">
+                                        @onclick="() => OpenStoryReject(sub)">
                                     Reject
                                 </button>
                             </div>
@@ -267,6 +269,7 @@
 
     private int? _actingStoryId;
     private readonly RejectReasonState _storyReject = new();
+    private StorySubmissionQueueItemDto? _storyToReject; // as its row was when the panel was opened: a reload may change it
 
     // ── Imports tab state (WU39) — two independent queues ────────────
     [PersistentState]
@@ -318,7 +321,9 @@
         StorySubmissionQueueItemDto[] submissions = await ModerationService.GetPendingSubmissionsAsync();
         return () =>
         {
-            if (!submissions.Any(s => s.StoryId == _storyReject.RejectingId)) GiveBackReason(_storyReject, StoryToReject);
+            // Gone, or submitted anew since: the reason was typed about the submission the row showed.
+            if (!submissions.Any(s => s.StoryId == _storyReject.RejectingId && s.SubmittedDate == _storyToReject?.SubmittedDate))
+                GiveBackReason(_storyReject, StoryToReject);
             Submissions = submissions;
         };
     }
@@ -348,7 +353,7 @@
     private NoticeDialog _notice = null!;
 
     // What each open panel is about, for a notice to name.
-    private string StoryToReject => $"\"{Submissions?.FirstOrDefault(s => s.StoryId == _storyReject.RejectingId)?.Title}\"";
+    private string StoryToReject => $"\"{_storyToReject?.Title}\"";
     private string AccountToReject => $"The {_accountToReject?.PlatformName} account of {_accountToReject?.UserName}";
     private string LinkToReject => PendingLinks?.FirstOrDefault(l => l.StoryExternalLinkId == _linkReject.RejectingId) is { } link
         ? $"The {link.PlatformName} link of \"{link.StoryTitle}\"" : "";
@@ -393,22 +398,28 @@
 
     // ── Stories tab ───────────────────────────────────────────────────────────────
 
-    private async Task ApproveAsync(int storyId)
+    private void OpenStoryReject(StorySubmissionQueueItemDto shown)
     {
-        if (_actingStoryId is not null || Submissions?.Any(s => s.StoryId == storyId) is not true) return;
-        _actingStoryId = storyId;
+        if (_actingStoryId is null) _storyToReject = shown;
+        OpenReject(_storyReject, shown.StoryId, _actingStoryId);
+    }
+
+    private async Task ApproveAsync(StorySubmissionQueueItemDto shown)
+    {
+        if (_actingStoryId is not null || Submissions?.Any(s => s.StoryId == shown.StoryId) is not true) return;
+        _actingStoryId = shown.StoryId;
         _storyReject.SetError(null);
         _actionErrors.Remove(SubmissionTab.Stories);
         try
         {
-            await ModerationService.ApproveStoryAsync(storyId);
-            if (_storyReject.RejectingId == storyId) _storyReject.Cancel(); // given up for the approval
+            await ModerationService.ApproveStoryAsync(shown.StoryId, shown.SubmittedDate);
+            if (_storyReject.RejectingId == shown.StoryId) _storyReject.Cancel(); // given up for the approval
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            // A guard refused (already handled elsewhere, deleted by its author, non-live author,
-            // unpublishable status): show why, and reload so a row already moved or gone disappears.
+            // A guard refused (already handled elsewhere, submitted anew, deleted by its author, non-live author,
+            // unpublishable status): show why, and reload so a row already moved or gone disappears, or is as it is now.
             _actionErrors[SubmissionTab.Stories] = (ExceptionPresenter.GetUserMessage(ex), false);
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync, refused: true);
         }
@@ -428,7 +439,7 @@
         _actionErrors.Remove(SubmissionTab.Stories);
         try
         {
-            await ModerationService.RejectStoryAsync(storyId, _storyReject.Reason!);
+            await ModerationService.RejectStoryAsync(storyId, _storyReject.Reason!, _storyToReject!.SubmittedDate);
             _storyReject.Cancel();
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync);
         }

@@ -332,7 +332,7 @@ public class SecondPressTests
 
         return
         [
-            new(typeof(ModSubmissionsPage), [], "ApproveStoryAsync", "ApproveAsync", c => [of<ModSubmissionsPage>(c).Submissions![0].StoryId], noStories),
+            new(typeof(ModSubmissionsPage), [], "ApproveStoryAsync", "ApproveAsync", c => [of<ModSubmissionsPage>(c).Submissions![0]], noStories),
             new(typeof(ModSubmissionsPage), [], "RejectStoryAsync", "ConfirmRejectAsync", c => [of<ModSubmissionsPage>(c).Submissions![0].StoryId], noStories,
                 Press("Reject"), GiveReason),
             new(typeof(ModSubmissionsPage), [], "ApproveAccountVerificationAsync", "ApproveAccountAsync",

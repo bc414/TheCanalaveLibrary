@@ -331,6 +331,23 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
         (await StoryTakedownReasonAsync(storyId)).Should().Be(FreeText);
     }
 
+    // The submission's date goes to the page and back as text, to the microsecond the database keeps.
+    [Fact]
+    public async Task ApproveSubmission_NeedsTheDateTheQueueShowed()
+    {
+        int modId = await SeedUserAsync("mod");
+        int storyId = await SeedStoryAsync(await SeedUserAsync("author"), status: StoryStatusEnum.PendingApproval);
+        SetActiveUser(FakeActiveUserContext.Moderator(modId));
+        ClientModerationWriteService client = ModeratorClient();
+        StorySubmissionQueueItemDto shown = (await client.GetPendingSubmissionsAsync()).Single(s => s.StoryId == storyId);
+
+        await client.Invoking(c => c.ApproveStoryAsync(storyId, submittedShown: null))
+            .Should().ThrowAsync<ModerationValidationException>().WithMessage("*submitted again*");
+        await client.ApproveStoryAsync(storyId, shown.SubmittedDate);
+
+        (await client.GetPendingSubmissionsAsync()).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task SetAutoApprove_BindsTheReasonFromTheBody()
     {

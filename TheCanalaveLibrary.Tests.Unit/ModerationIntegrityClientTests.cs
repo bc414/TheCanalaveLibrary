@@ -137,7 +137,8 @@ public class ModerationIntegrityClientTests
             "/api/moderation/reports/9/account-action?action=WarnUser&shownStatus=Active" },
         { "user account action", (svc, text) => svc.ApplyAccountActionToUserAsync(42, 3, ModeratorActionType.BanUser, text, new(AccountStatusEnum.Warned, null)),
             "/api/moderation/users/42/account-action?reasonId=3&action=BanUser&shownStatus=Warned" },
-        { "reject", (svc, text) => svc.RejectStoryAsync(5, text), "/api/moderation/submissions/5/reject" },
+        { "reject", (svc, text) => svc.RejectStoryAsync(5, text, new(2027, 1, 31, 12, 0, 0, DateTimeKind.Utc)),
+            "/api/moderation/submissions/5/reject?submittedShown=2027-01-31T12%3A00%3A00.0000000Z" },
         { "auto-approve", (svc, text) => svc.SetCanAutoApproveAsync(42, false, 3, text),
             "/api/moderation/users/42/auto-approve?enabled=False&reasonId=3" },
     };

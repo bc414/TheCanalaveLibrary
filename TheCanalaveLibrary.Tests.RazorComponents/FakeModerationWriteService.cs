@@ -41,10 +41,10 @@ public class FakeModerationWriteService : IModerationWriteService
         ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null) =>
         throw new NotImplementedException("FakeModerationWriteService.ApplyAccountActionToUserAsync not expected in this test.");
 
-    public Task ApproveStoryAsync(int storyId) =>
+    public Task ApproveStoryAsync(int storyId, DateTime? submittedShown) =>
         throw new NotImplementedException("FakeModerationWriteService.ApproveStoryAsync not expected in this test.");
 
-    public Task RejectStoryAsync(int storyId, string reason) =>
+    public Task RejectStoryAsync(int storyId, string reason, DateTime? submittedShown) =>
         throw new NotImplementedException("FakeModerationWriteService.RejectStoryAsync not expected in this test.");
 
     public Task SetCanAutoApproveAsync(int targetUserId, bool canAutoApprove, short reasonId, string reason) =>

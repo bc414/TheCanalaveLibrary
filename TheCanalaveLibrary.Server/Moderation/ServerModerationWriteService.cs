@@ -592,7 +592,10 @@ public class ServerModerationWriteService(
     private const string SubmissionTakenDown =
         "This story is under a moderator takedown, so it can't be approved or rejected unless the takedown is reversed.";
 
-    public async Task ApproveStoryAsync(int storyId)
+    private const string SubmittedAnew =
+        "This story has been submitted again since you saw it here, so nothing was done. Look at it again before you decide.";
+
+    public async Task ApproveStoryAsync(int storyId, DateTime? submittedShown)
     {
         // The moderator is not recorded on the story, and the outcome notification is null-sourced
         // (owner ruling); the id only keeps a moderator approving their own story from notifying themselves.
@@ -603,6 +606,7 @@ public class ServerModerationWriteService(
             .Select(s => new
             {
                 s.StoryStatusId,
+                s.SubmittedDate,
                 s.AuthorId,
                 s.IsTakenDown,
                 PostApprovalStatus = s.StoryDetail.PostApprovalStatus,
@@ -612,12 +616,14 @@ public class ServerModerationWriteService(
             .SingleOrDefaultAsync()
             ?? throw new KeyNotFoundException($"Story {storyId} was not found.");
 
-        // Owner-ruled guards, all user-facing (400) rather than the InvalidOperationException → 401 they
-        // replaced. Order: already handled → taken down → unpublishable target → non-live author.
+        // Owner-ruled guards, but for submitted anew, all user-facing (400) rather than the InvalidOperationException →
+        // 401 they replaced. Order: already handled → taken down → submitted anew → unpublishable target → non-live author.
         if (story.StoryStatusId != StoryStatusEnum.PendingApproval)
             throw new ModerationValidationException([SubmissionAlreadyHandled]);
         if (story.IsTakenDown)
             throw new ModerationValidationException([SubmissionTakenDown]);
+        if (story.SubmittedDate != submittedShown)
+            throw new ModerationValidationException([SubmittedAnew]);
 
         // Closes the approve-into-Draft hole: PostApprovalStatus stays editable while queued, so it
         // is re-validated here, not only at submit.
@@ -643,14 +649,14 @@ public class ServerModerationWriteService(
 
         // Status flip + the author's monotonic trust record commit together: there is no recompute
         // to heal a split (layer2-services.md §"Records of a decision are not counters"). The flip is
-        // conditional on PendingApproval, so a second moderator or an author withdraw in between
-        // affects 0 rows → nothing is incremented.
+        // conditional on PendingApproval and on the submission's date, so a second moderator or an author
+        // withdraw in between, also one followed by a new submission, affects 0 rows → nothing is incremented.
         DateTime now = DateTime.UtcNow;
         await WriteTransaction.RunAsync(writeDb, async () =>
         {
             int affected = await writeDb.Stories
                 .Where(s => s.StoryId == storyId && s.StoryStatusId == StoryStatusEnum.PendingApproval
-                            && !s.IsTakenDown)
+                            && s.SubmittedDate == story.SubmittedDate && !s.IsTakenDown)
                 .ExecuteUpdateAsync(u => u
                     .SetProperty(s => s.StoryStatusId, approvedStatus)
                     // Owner ruling: first publication only — a previously published story keeps its date.
@@ -669,7 +675,7 @@ public class ServerModerationWriteService(
                 "StoryApproved", storyId);
     }
 
-    public async Task RejectStoryAsync(int storyId, string reason)
+    public async Task RejectStoryAsync(int storyId, string reason, DateTime? submittedShown)
     {
         int modId = ActiveUser.RequireModerator(); // see ApproveStoryAsync
         reason = PlainText.Stored(reason, "The reason"); // stored set-based below
@@ -677,7 +683,7 @@ public class ServerModerationWriteService(
 
         var story = await writeDb.Stories
             .Where(s => s.StoryId == storyId)
-            .Select(s => new { s.StoryStatusId, s.AuthorId, s.IsTakenDown })
+            .Select(s => new { s.StoryStatusId, s.SubmittedDate, s.AuthorId, s.IsTakenDown })
             .SingleOrDefaultAsync()
             ?? throw new KeyNotFoundException($"Story {storyId} was not found.");
 
@@ -688,14 +694,16 @@ public class ServerModerationWriteService(
         // lists such a row (GetPendingSubmissionsAsync keeps the IsTakenDown filter on).
         if (story.IsTakenDown)
             throw new ModerationValidationException([SubmissionTakenDown]);
+        if (story.SubmittedDate != submittedShown)
+            throw new ModerationValidationException([SubmittedAnew]);
 
         // Rejected is reachable only from PendingApproval (owner ruling) — enforced by the conditional update
-        // itself, so a race with an approve, a withdraw or a takedown can't reject a row it no longer
-        // applies to. No live-author guard here: a moderator must always be able to clear the queue.
+        // itself, so a race with an approve, a withdraw, a new submission or a takedown can't reject a row it no
+        // longer applies to. No live-author guard here: a moderator must always be able to clear the queue.
         DateTime now = DateTime.UtcNow;
         int affected = await WriteTransaction.RunAsync(writeDb, () => writeDb.Stories
             .Where(s => s.StoryId == storyId && s.StoryStatusId == StoryStatusEnum.PendingApproval
-                        && !s.IsTakenDown)
+                        && s.SubmittedDate == story.SubmittedDate && !s.IsTakenDown)
             .ExecuteUpdateAsync(u => u
                 .SetProperty(s => s.StoryStatusId, StoryStatusEnum.Rejected)
                 .SetProperty(s => s.TakedownReason, reason)

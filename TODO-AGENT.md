@@ -1294,12 +1294,6 @@ next id: TA-0589
 - code: TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Email.razor
 - added: 2026-12-28
 
-### TA-0559 · bug · Approve or Reject of a story on a page read earlier answers a submission made since
-- do: Approve and Reject on /mod/submissions hold only for the submission the queue showed, which its date names; where the story has been submitted anew since, nothing is stored or sent, the moderator is told so, and the queue is read again with a typed reason kept
-- why: both name the story by id and ask only that it waits for approval, so once another moderator has rejected it and its author has sent it again, an Approve on a page read before that publishes the new submission, and has the author's next stories published without a review, though that moderator has seen neither the rejection nor the new submission; found by reading on 2026-12-28 by TA-0543's correctness reviewer and its finisher, not run; older than that item
-- code: TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.SharedUI/Moderation/ModSubmissionsPage.razor
-- added: 2026-12-28
-
 ### TA-0561 · bug · A page turn of the news or the groups gives no sign until its page has come
 - do: from the press on, the news and the groups show that a page is being read, by the pager's number as on the other pages or in words, while the rows shown stay as they are until the answer
 - why: with the read held for 1.2 s the pager stood on page 1 with the old rows and no other sign, so on a slow connection the press looks lost: seen by TA-0300's mender on 2026-12-28 in WebAssembly on /groups, the news by reading; brought in by that item, before which `Loading…` took the rows' place

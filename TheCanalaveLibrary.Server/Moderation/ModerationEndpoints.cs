@@ -148,16 +148,17 @@ public static class ModerationEndpoints
                     EndpointHelpers.NoContentAsync(() => moderation.SetCanAutoApproveAsync(userId, enabled, reasonId, reason)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
-        // Submission approval — edge RequireModerator policy + service gate.
+        // Submission approval — edge RequireModerator policy + service gate. submittedShown is the date the
+        // moderator's queue showed, which names the submission.
 
         group.MapPost("/submissions/{storyId:int}/approve",
-                (IModerationWriteService moderation, int storyId) =>
-                    EndpointHelpers.NoContentAsync(() => moderation.ApproveStoryAsync(storyId)))
+                (IModerationWriteService moderation, int storyId, DateTime? submittedShown) =>
+                    EndpointHelpers.NoContentAsync(() => moderation.ApproveStoryAsync(storyId, submittedShown)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         group.MapPost("/submissions/{storyId:int}/reject",
-                (IModerationWriteService moderation, int storyId, [FromBody] string reason) =>
-                    EndpointHelpers.NoContentAsync(() => moderation.RejectStoryAsync(storyId, reason)))
+                (IModerationWriteService moderation, int storyId, [FromBody] string reason, DateTime? submittedShown) =>
+                    EndpointHelpers.NoContentAsync(() => moderation.RejectStoryAsync(storyId, reason, submittedShown)))
             .RequireAuthorization(AuthorizationPolicies.RequireModerator);
 
         return app;

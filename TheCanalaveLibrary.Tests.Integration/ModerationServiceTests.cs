@@ -1087,6 +1087,47 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADecision_OnASubmissionThatHasGivenWayToANewOne_IsRefused_AndHoldsForTheNewOneOnceShown(bool reject)
+    {
+        int authorId = await SeedUserAsync("SubmitsAgain");
+        int storyId = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
+        async Task<DateTime?> QueueShowsAsync() =>
+            (await GetMod().GetPendingSubmissionsAsync()).Single(s => s.StoryId == storyId).SubmittedDate;
+        Task DecideAsync(DateTime? submittedShown) => reject
+            ? GetMod().RejectStoryAsync(storyId, "Second look.", submittedShown)
+            : GetMod().ApproveStoryAsync(storyId, submittedShown);
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        DateTime? shown = await QueueShowsAsync();
+        // Another moderator rejects it, and its author sends it again.
+        SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("OtherMod")));
+        await GetMod().RejectStoryAsync(storyId, "First look.", shown);
+        SetActiveUser(authorId);
+        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.Draft, "First look.");
+        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.PendingApproval, null);
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await FluentActions.Awaiting(() => DecideAsync(shown))
+            .Should().ThrowAsync<ModerationValidationException>().WithMessage("*submitted again*");
+
+        (Story story, User author) = await LoadStoryAndAuthorAsync(storyId, authorId);
+        story.StoryStatusId.Should().Be(StoryStatusEnum.PendingApproval);
+        story.TakedownReason.Should().NotBe("Second look.");
+        author.ApprovedStorySubmissions.Should().Be(0);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Notifications
+                    .Where(n => n.RecipientUserId == authorId).Select(n => n.NotificationTypeId).ToListAsync())
+                .Should().Equal([NotificationTypeEnum.StoryRejected], "of the first submission alone");
+
+        await DecideAsync(await QueueShowsAsync());
+
+        (story, _) = await LoadStoryAndAuthorAsync(storyId, authorId);
+        story.StoryStatusId.Should().Be(reject ? StoryStatusEnum.Rejected : StoryStatusEnum.InProgress);
+    }
+
+    [Theory]
     [InlineData(StoryStatusEnum.Draft)]     // the approve-into-Draft hole
     [InlineData(StoryStatusEnum.OnHiatus)]  // defined, but not an entry status
     public async Task ApproveStoryAsync_NonEntryPostApprovalStatus_Throws_StatusUnchanged(StoryStatusEnum postApproval)
@@ -1432,6 +1473,28 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         (Story story, _) = await LoadStoryAndAuthorAsync(storyId, authorId);
         story.StoryStatusId.Should().Be(StoryStatusEnum.InProgress, "published work is never rejected");
         story.TakedownReason.Should().BeNull("the losing reject writes nothing");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADecision_IsNotStoredOnASubmissionMadeBetweenItsReadAndItsWrite(bool reject)
+    {
+        int authorId = await SeedUserAsync("SubmitsMidDecision");
+        int storyId = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
+        InterleavingCommandInterceptor submittedAnew = new(ConnectionString, "UPDATE stories",
+            $"UPDATE stories SET submitted_date = submitted_date + interval '1 minute' WHERE story_id = {storyId}");
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await ActThroughInterceptorAsync(submittedAnew, mod => mod
+            .Invoking(m => reject ? m.RejectStoryAsync(storyId, "Too late.") : m.ApproveStoryAsync(storyId))
+            .Should().ThrowAsync<ModerationValidationException>().WithMessage("*already handled*"));
+
+        submittedAnew.Fired.Should().BeTrue();
+        (Story story, User author) = await LoadStoryAndAuthorAsync(storyId, authorId);
+        story.StoryStatusId.Should().Be(StoryStatusEnum.PendingApproval);
+        story.TakedownReason.Should().BeNull();
+        author.ApprovedStorySubmissions.Should().Be(0);
     }
 
     [Fact]

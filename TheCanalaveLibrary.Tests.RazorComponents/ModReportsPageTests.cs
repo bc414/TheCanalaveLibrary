@@ -230,8 +230,8 @@ public class ModReportsPageTests : BunitContext
         public Task ApplyAccountActionToUserAsync(int targetUserId, short reasonId, ModeratorActionType action, string reason, AccountStatusDto shown, DateTime? suspendedUntilUtc = null) => throw new NotImplementedException();
         public Task ReinstateUserAsync(int targetUserId, string reason, AccountStatusDto shown) => throw new NotImplementedException();
         public Task AssignGroupAdminAsync(int groupId, int targetUserId, string notes) => throw new NotImplementedException();
-        public Task ApproveStoryAsync(int storyId) => throw new NotImplementedException();
-        public Task RejectStoryAsync(int storyId, string reason) => throw new NotImplementedException();
+        public Task ApproveStoryAsync(int storyId, DateTime? submittedShown) => throw new NotImplementedException();
+        public Task RejectStoryAsync(int storyId, string reason, DateTime? submittedShown) => throw new NotImplementedException();
         public Task SetCanAutoApproveAsync(int targetUserId, bool canAutoApprove, short reasonId, string reason) => throw new NotImplementedException();
     }
 }
