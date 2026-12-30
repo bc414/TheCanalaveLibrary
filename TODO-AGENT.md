@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0610
+next id: TA-0612
 
 ## Entries
 
@@ -1462,4 +1462,16 @@ next id: TA-0610
 - do: where the script that follows how far a chapter is read, or the one that counts a view of a story, fails to start, the failure is logged as a warning with the story's or chapter's id, or the catch says why it is silent in the form the logging convention asks for
 - why: both catches hold only a comment that JavaScript is not there while the server prerenders, when `OnAfterRenderAsync` does not run at all, so a script that is broken or missing leaves nothing to find it by; found by TA-0345's lean reviewer on 2026-12-30, by reading, older than that item
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
+- added: 2026-12-30
+
+### TA-0610 · polish · Edit and Remove beside a link in the text editor cannot be reached by the keyboard
+- do: in a text editor, what stands beside a link the caret is in, Edit and Remove, can be reached and pressed by the keyboard, and so can Save beside the box that the address is typed in
+- why: Quill makes that small panel itself, and its Edit, Save and Remove are links without an address, which the keyboard passes over; Enter saves, and the toolbar's Link button takes a link off, so only a changed address needs the mouse; seen in the page's markup by TA-0573's builder on 2026-12-30, not driven with a screen reader; older than that item, which gave the box itself its name
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
+- added: 2026-12-30
+
+### TA-0611 · polish · After a move within the site the keyboard's focus is on nothing where the next page first shows Loading, or is another page of the same kind
+- do: after every move within the site to another page, one of the same kind included, as from a new chapter to its editor or from one story to another, the keyboard's focus goes to the new page's `h1` once that is there, however long the page shows Loading… before it; and it stays where it is where the reader has put it somewhere on the new page meanwhile
+- why: the router's `FocusOnNavigate` looks for the `h1` once, at the first render, when a page that shows Loading… has none, and does not look at all where the new page is of the same type as the one before, so the focus is left on the page's body and a screen reader is not told that another page has opened; seen by TA-0573's correctness reviewer on 2026-12-30 in both render modes from /news to /story/new and from /blog/new to /story/1/chapter/1/edit, while /groups and /news got theirs, the second cause by its finisher in the framework's source; older than that item, which brought it to the moves between the editors' own addresses, Create Chapter, Add alternate version, a version's link and New Story or New Blog Post pressed in an editor, since the whole document was loaded for these before and the focus came to the heading in the chapter's editor; TA-0361 is about pages that have no `h1` at all
+- code: TheCanalaveLibrary.Client/Routes.razor, TheCanalaveLibrary.SharedUI/Layout/NewAtEachAddressAttribute.cs, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor
 - added: 2026-12-30
