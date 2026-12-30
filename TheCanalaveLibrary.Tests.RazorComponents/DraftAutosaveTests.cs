@@ -776,6 +776,76 @@ public class DraftBackupTests : BunitContext
         (_title, _browser.Html).Should().Be((title, text));
     }
 
+    // What was typed had been backed up before the restore failed, and the form was left as it was loaded, so that no later
+    // backup takes the place of that one: it came back on the next visit though discarded, or came twice.
+    [Theory]
+    [InlineData(0, Loaded)]
+    [InlineData(1, "typed")]
+    public async Task ADiscardAfterARestoreThatFailedPartway_LeavesTheOtherOfferAloneOnTheDevice(int discarded, string left)
+    {
+        _browser.Device[Key] = JsonSerializer.Serialize(
+            new DraftEnvelope(DateTime.UtcNow, new() { ["Title"] = "the draft's", ["Text"] = Loaded }), JsonSerializerOptions.Web);
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        _browser.Html = "typed";
+        await KeepAsync(cut);
+        _browser.Lose("canalaveEditor.loadHtml", answerAlone: true);
+        await cut.FindButton("Restore it").ClickAsync(new());
+        Offers(cut).Should().Be(2);
+
+        await DiscardAsync(cut, discarded);
+
+        await KeepAsync(cut);
+        Kept().Should().Equal(left);
+    }
+
+    // Else the next visit offered the same text twice.
+    [Fact]
+    public async Task ARestoreTakenBackInTheForm_LeavesWhatIsOnOfferAndInTheFormOnTheDeviceOnce()
+    {
+        IRenderedComponent<DraftAutosave> cut = await RestoreAndTakeBackAsync();
+        Kept().Should().Equal("typed");
+
+        _browser.Html = "typed on";
+        await KeepAsync(cut);
+        Kept().Should().Equal("typed on", "typed");
+    }
+
+    [Theory]
+    [InlineData("typed")]
+    [InlineData(Loaded)]
+    public async Task WhatIsOnOfferAndWasInTheFormAgain_IsGoneOnceDiscarded_UnlessTheFormStillHoldsIt(string form)
+    {
+        IRenderedComponent<DraftAutosave> cut = await RestoreAndTakeBackAsync();
+        _browser.Html = form;
+        await KeepAsync(cut);
+
+        await DiscardAsync(cut, 0);
+
+        await KeepAsync(cut);
+        Offers(cut).Should().Be(0);
+        Kept().Should().Equal(form == Loaded ? [] : [form]);
+    }
+
+    /// <summary>Restores a draft over what was typed, and takes it back in the form, as by Ctrl+Z.</summary>
+    private async Task<IRenderedComponent<DraftAutosave>> RestoreAndTakeBackAsync()
+    {
+        await LeaveADraftAsync("draft");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        _browser.Html = "typed";
+        await cut.FindButton("Restore it").ClickAsync(new());
+        _browser.Html = "typed";
+        await KeepAsync(cut);
+        return cut;
+    }
+
+    private static async Task DiscardAsync(IRenderedComponent<DraftAutosave> cut, int offer)
+    {
+        await cut.FindAll("button").Where(b => b.TextContent.Trim() == "Discard").ElementAt(offer).ClickAsync(new());
+        await cut.FindComponent<ConfirmDialog>().FindButton("Discard").ClickAsync(new());
+    }
+
     // As where a story's tags cannot be read: the form is as it was, and the same text on offer beside it would only puzzle.
     [Fact]
     public async Task ARestoreThatFailsBeforeAnythingIsPutInTheForm_OffersNothingMore()

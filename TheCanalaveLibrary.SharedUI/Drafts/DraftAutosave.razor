@@ -252,11 +252,12 @@
         return false;
     }
 
-    // Leaves the device with the form's own backup, where it has one, and every draft still on offer.
+    // Leaves the device with the form's own backup, where it has one, and every draft still on offer. One that the form holds
+    // too, as once a restore is taken back in it, is there once: the next visit would offer the same text twice.
     private async Task<bool> StoreAsync(DraftEnvelope? form)
     {
         string key = await StoredKeyAsync();
-        List<DraftEnvelope> drafts = form is null ? [.. _offers] : [form, .. _offers];
+        List<DraftEnvelope> drafts = form is null ? [.. _offers] : [form, .. _offers.Where(o => !Same(o.Fields, form.Fields))];
         if (drafts.Count > 0) return await Store.SaveAsync(key, drafts[0] with { Others = drafts[1..] });
         await Store.ClearAsync(key);
         return true;
@@ -335,6 +336,9 @@
         _restoreError = null;
         _presses++; // this write takes the place of a backup still on its way, which is then made again
         _offers.Remove(draft);
+        // The form's own backup may be of the same text, which the next visit would offer again. Where the form still holds that
+        // text, the next backup stores it anew.
+        if (Same(draft.Fields, _own?.Fields)) _own = null;
         await StoreAsync(_own);
     }
 
