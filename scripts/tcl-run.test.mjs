@@ -293,6 +293,8 @@ test('a smaller fault that the item brought in is mended at once, and nothing th
   assert.deepEqual(of(mended), ['build', 'second', 'mend', 'second'], 'once, whatever the second of them sees');
   assert.match(mended.prompt('mend:TA-0001'), /passed it, and saw these smaller faults[^]*no sign that it loads[^]*the item stands as it is/);
   assert.doesNotMatch(mended.prompt('mend:TA-0001'), /undone and built afresh/);
+  assert.doesNotMatch(mended.prompt('second:TA-0001'), /a failed one is undone/);
+  assert.match(nth(mended, 'second:TA-0001', 1), /the mender has reported it[^]*what the mend brought in only when you pass it/, 'nothing is reported twice, or after it is gone');
   assert.deepEqual([mended.result.accounted[0].outcome, mended.result.accounted[0].commit, loose(mended)], ['committed', 'm1', 1]);
 
   const left = await run([pass(small)], mendOf('failed', ''));
