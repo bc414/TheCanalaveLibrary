@@ -373,12 +373,6 @@ next id: TA-0579
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor
 - added: 2026-12-22
 
-### TA-0269 · bug · A refused arc's message stays over a row that a chapter change has rebuilt
-- do: when a moved, deleted or imported chapter makes the story editor's arcs panel build an arc's row anew, the message of that row's refused save goes with the row it was about
-- why: the panel keeps the message whatever happens to the row, a choice TA-0198's commit records after TA-0068, so it speaks of a range that is no longer there; seen by its second look on 2026-12-22 in WebAssembly, `End chapter must not be before the start chapter.` over a row rebuilt as 4 to 5
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
-- added: 2026-12-23
-
 ### TA-0270 · bug · A page still says that the session has ended after the reader has signed in again
 - do: once an action has been accepted, a message about something that could not be read again keeps only the word that it is out of date, not that the session has ended nor the Sign in link
 - why: the message is kept whole until what it is about has been read again; seen by TA-0198's second look on 2026-12-22 in WebAssembly on a story's recommendations, with the read answered 401 and a like accepted after it; the comments and the other places that commit corrected by reading; `PageLoader` keeps the message for every page that reads through it, since TA-0318 the recommendations too, so it is the same wherever such a page accepts an action that reads nothing again: a notification marked read, which TA-0318's fidelity reviewer found by reading on 2026-12-24, a list's new name or visibility and a series' stories put in another order, by the reading of its finisher, and another section's save on /settings, a cover or a status change in the story editor and a selection copied from a profile, by the reading of TA-0319's builder on 2026-12-24
@@ -765,12 +759,6 @@ next id: TA-0579
 - code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.Server/ContentGate/StatusCodePage.razor, TheCanalaveLibrary.Server/Components/Layout/MainLayout.razor
 - added: 2026-12-24
 
-### TA-0387 · bug · A new story does not start at the rating its author has set as their default
-- do: the form of a new story opens with the author's `Default story rating`, by the Write menu as by a full load, and an edit keeps the story's own
-- why: nothing reads the setting, so the form always opens at E; seen by the newcomer of the use pass of 2026-12-24, who had saved M, and confirmed by a search for `DefaultStoryRating`
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesViewModel.cs
-- added: 2026-12-24
-
 ### TA-0388 · bug · The setting to collapse comment threads does nothing
 - do: /settings no longer offers `Collapse comment threads by default`, and its stored field goes, since the site folds no thread
 - why: only the settings form reads the choice, which is on by default; folding threads was never built, and `.claude/rules/cross-cutting/product.md` leaves such a feature unbuilt until someone asks; seen by the newcomer and the reader of the use pass of 2026-12-24, for whom a chapter's comments were the same with it on and off
@@ -1106,12 +1094,6 @@ next id: TA-0579
 - code: TheCanalaveLibrary.Server/Series/ServerSeriesReadService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListReadService.cs
 - added: 2026-12-24
 
-### TA-0464 · bug · A story's refused submit still shows once a later save is refused by the form itself
-- do: in the story editor, a press of Save Changes takes away what an earlier press of a lifecycle button left there, also where the form's own check refuses the save, as DF-0037 asks of two controls of one component
-- why: the page clears it in `HandleValidSubmit`, which runs only once the form's check has passed; seen by TA-0428's second look on the circuit on 2026-12-24 at /story/10/edit, where `The story was not submitted, because your changes could not be saved. Title is required` stood on beside the field's own message, and where the author has put the first reason right it names one that no longer holds
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor
-- added: 2026-12-24
-
 ### TA-0465 · polish · The path of an automatic tree search does not name its root where that is a mature story the reader has opened
 - do: the path under a result names the story the search starts from wherever the page's header does, a mature one the viewer has revealed too; any other story the viewer may not see stays an ellipsis
 - why: the labels come from `GetNodeDisplaysAsync`, whose rating filter does not look at reveals, while the root honours them by `.claude/rules/features/content-gate.md`; seen by TA-0019's second look on 2026-12-24 on /discover/story/4, where the header named the story and the path showed `…`
@@ -1358,12 +1340,6 @@ next id: TA-0579
 - do: where a page's circuit is gone by the time its connection returns, what was typed on the page and not saved is there again once the page has come back, or the member is told that it is gone; a long form goes on offering its draft
 - why: the server keeps a page whose connection is away for three minutes, by the framework's default, and after that the browser has it made anew from what it kept of it, or loads it again, so a member whose laptop slept or whose phone was put away finds the fields as they were stored, without a word; a new page seen on 2026-12-27 by TA-0520's builder on /settings, its circuit paused and resumed by a script, where a font size typed before was back to the stored one, the three minutes and the reload by reading; older than that item, which sends a change again only to the circuit that drew the field
 - code: TheCanalaveLibrary.Server/Components/ReconnectModal.razor.js, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js
-- added: 2026-12-27
-
-### TA-0554 · bug · A link of a story whose address was changed says that its review is pending, after a save
-- do: after a save in the story editor each link shows the review state of the address it has now: one whose address was changed shows none and offers `Request verification`, also where its review was asked for on this visit
-- why: `ReadLinksAsync` first gives each row the state of its own address and then puts back, by the link's old id, that of every review asked for on the visit, so a row that has been given another address keeps `Pending moderator review` and a disabled button; seen by TA-0425's second look on 2026-12-27 in WebAssembly on /story/1/edit, where one address was moved to another row and its own row given a new one; nothing is stored wrongly and loading the page again puts it right; brought in by that item, before which the reload after a save did so
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-27
 
 ### TA-0555 · bug · A change that was stored though its answer was lost is told as failed, and pressed again it is refused as already made or tells somebody again

@@ -515,6 +515,9 @@ public class GoneSubjectTests
         int sent = desk.Calls.Count(c => c.StartsWith(write));
         cut.Find("form").Submit(); // Enter in the title
         desk.Calls.Count(c => c.StartsWith(write)).Should().Be(sent);
+        cut.Find("input[id$='title']").Change("");
+        cut.Find("form").Submit();
+        Alerts(cut).Should().Contain(noLongerTheirs ? ExceptionPresenter.PermissionMessage : Refusal, "it says why nothing is saved");
     }
 
     [Theory]

@@ -88,6 +88,8 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
 
     public SavedTagSelectionSortEnum SavedTagSelectionSort { get; set; } = SavedTagSelectionSortEnum.DateCreatedDesc;
 
+    public Rating DefaultStoryRating { get; set; } = Rating.T;
+
     /// <summary>How many times a page read the viewer's settings (anonymous viewers must
     /// never call it — the WASM client's read is auth-required).</summary>
     public int GetMySettingsCalls { get; private set; }
@@ -120,7 +122,7 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
             Privacy: new PrivacySettingsDto(
                 ProfileVisibility.Public, true, SocialInteractionPermission.Public,
                 SocialInteractionPermission.UsersOnly, true, false, false),
-            Author: new AuthorSettingsDto(Rating.T));
+            Author: new AuthorSettingsDto(DefaultStoryRating));
     }
 
     public Task UpdateProfileAsync(UpdateProfileDto dto) => Task.CompletedTask;

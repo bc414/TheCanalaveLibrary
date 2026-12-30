@@ -44,11 +44,13 @@ public class StoryEditorPageTests : BunitContext
 
     private readonly FakeStoryReadService _reads = new();
     private readonly ScriptedStoryWriteService _writes = new();
+    private readonly FakeUserSettingsService _settings = new();
 
     public StoryEditorPageTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddLogging();
+        Services.AddSingleton<IUserSettingsService>(_settings);
         Services.AddSingleton<IStoryReadService>(_reads);
         Services.AddSingleton<IStoryWriteService>(_writes);
         EmptyExternalVerificationWriteService verification = new();
@@ -64,8 +66,7 @@ public class StoryEditorPageTests : BunitContext
         // _afterChapterWrite the stored state, as its transaction would.
         IChapterWriteService chapters = ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy chapterScript);
         chapterScript
-            .On(nameof(IChapterReadService.GetChapterListAsync),
-                _ => _chapterListFailure is null ? Task.FromResult(_chapters) : Task.FromException<IReadOnlyList<ChapterListEntryDto>>(_chapterListFailure))
+            .On(nameof(IChapterReadService.GetChapterListAsync), _ => ReadChapters())
             .On(nameof(IChapterWriteService.DeleteChapterAsync),
                 _ => _chapterDeleteFailure is null ? ApplyChapterWrite() : Task.FromException(_chapterDeleteFailure))
             .On(nameof(IChapterWriteService.MoveChapterAsync),
@@ -94,10 +95,17 @@ public class StoryEditorPageTests : BunitContext
     private object?[]? _chapterMove;
     private Exception? _chapterMoveFailure;
     private Exception? _chapterListFailure;
+    private TaskCompletionSource? _chapterListGate; // when set, a read of the chapter list waits on it
     private Exception? _arcListFailure;
     private Exception? _arcRefusal;
     private TaskCompletionSource? _arcGate; // when set, an arc's save waits on it
     private IReadOnlyList<int>? _arcSavedFrom; // the chapters the last arc save said it was picked from
+
+    private async Task<IReadOnlyList<ChapterListEntryDto>> ReadChapters()
+    {
+        if (_chapterListGate is not null) await _chapterListGate.Task;
+        return _chapterListFailure is null ? _chapters : throw _chapterListFailure;
+    }
 
     private async Task<int> AnswerArc(IReadOnlyList<int> chapterIds)
     {
@@ -641,6 +649,26 @@ public class StoryEditorPageTests : BunitContext
         cut.SignInLinks().Should().Be(0);
     }
 
+    // The form's own check, after which the page's handler of a save does not run.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASaveTheFormRefuses_TakesWhatALifecycleButtonLeftAway(bool moveRefused)
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.PendingApproval);
+        _writes.Result = StoryStatusEnum.Draft;
+        if (moveRefused) _writes.Failure = new SessionExpiredException();
+        string left = moveRefused ? new SessionExpiredException().Message : "Moved back to draft.";
+        await ClickAsync(cut, "Withdraw");
+        cut.Markup.Should().Contain(left);
+        await cut.Find("#story-title").ChangeAsync(new() { Value = "" });
+
+        await cut.Find("form").SubmitAsync();
+
+        cut.Markup.Should().Contain("Title is required").And.NotContain(left);
+        cut.SignInLinks().Should().Be(0);
+    }
+
     [Fact]
     public async Task ForbiddenTransition_RendersTheForbiddenState()
     {
@@ -867,6 +895,20 @@ public class StoryEditorPageTests : BunitContext
         await transition;
         cut.WaitForAssertion(() => cut.Find("#story-cover-art").HasAttribute("disabled").Should().BeFalse());
         SubmitButton(cut).HasAttribute("disabled").Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true, false, Rating.M)]
+    [InlineData(true, true, Rating.E)] // the settings cannot be read, as once the session has expired
+    [InlineData(false, false, Rating.E)] // an edit keeps the story's own
+    public void ANewStory_StartsAtTheAuthorsDefaultRating(bool isNew, bool settingsFail, Rating opensAt)
+    {
+        _settings.DefaultStoryRating = Rating.M;
+        if (settingsFail) _settings.GetMySettingsException = new SessionExpiredException();
+
+        IRenderedComponent<StoryEditorPage> cut = isNew ? Render<StoryEditorPage>() : RenderEditor(StoryStatusEnum.Draft);
+
+        cut.Find("#story-rating").GetAttribute("value").Should().Be(opensAt.ToString());
     }
 
     [Fact]
@@ -1544,6 +1586,98 @@ public class StoryEditorPageTests : BunitContext
             .And.Contain(ExceptionPresenter.GetUserMessage(_arcRefusal));
     }
 
+    // Left there, it spoke of a range that the row, built anew, no longer showed.
+    [Theory]
+    [InlineData("Save", false, false)]
+    [InlineData("Save", true, true)] // refused while the chapters are read again, so nobody has read it yet
+    [InlineData("Delete", false, true)] // about the arc, which is still there
+    public async Task DeletingAChapter_TakesTheRefusalOfAnArcsSaveAway_WithItsRow(string button, bool refusedMeanwhile, bool stays)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 3)];
+        _afterChapterWrite = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three")], [new StoryArcDto(5, "Book", 1, 2)]);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        ArcTitles(arcs)[0].Input("Not saved");
+        _arcRefusal = new SessionExpiredException();
+        PressOnArc(arcs, "Save");
+        if (button == "Delete") PressOnArc(arcs, button);
+        arcs.SignInLinks().Should().Be(1);
+
+        if (refusedMeanwhile) _chapterListGate = new TaskCompletionSource();
+        Task deleting = DeleteFirstChapterAsync(cut);
+        if (refusedMeanwhile) PressOnArc(arcs, button);
+        _chapterListGate?.SetResult();
+        await deleting;
+
+        ArcTitles(arcs)[0].GetAttribute("value").Should().Be("Book");
+        ArcRange(cut).Should().Equal("1", "2");
+        arcs.SignInLinks().Should().Be(stays ? 1 : 0);
+        arcs.FindAll("[role=alert]").Should().HaveCount(stays ? 1 : 0);
+    }
+
+    // The refusal's own reload has already taken the row away, and says what was not saved.
+    [Theory]
+    [InlineData(true)] // the story's one arc was deleted in another tab
+    [InlineData(false)] // the chapters were renumbered there
+    public async Task ARefusalThatTookItsRowAway_GoesOnceAChapterChangeBuildsTheRowsAnew(bool deleted)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 3)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        ArcTitles(arcs)[0].Input("Book, renamed");
+        if (deleted) _arcs = [];
+        else (_chapters, _arcs) = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three"), Chapter(11, 3, "One")], [new StoryArcDto(5, "Book", 1, 2)]);
+        _arcRefusal = deleted ? new KeyNotFoundException() : new StoryArcValidationException(["The chapters were renumbered."]);
+        arcs.FindButton("Save").Click();
+
+        await ImportAsync(cut);
+        arcs.Markup.Should().Contain("was not saved.", "an import builds no row anew");
+        _chapterListFailure = new SessionExpiredException();
+        await ImportAsync(cut);
+        arcs.Markup.Should().Contain("was not saved.", "nor does a reload that fails");
+        _chapterListFailure = null;
+        _afterChapterWrite = ([.. _chapters.Skip(1).Select((c, i) => c with { ChapterNumber = i + 1 })], deleted ? [] : [new StoryArcDto(5, "Book", 1, 1)]);
+        await DeleteFirstChapterAsync(cut);
+
+        arcs.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    // The refused save reads the chapters again by itself, and until they have come its message is as much its row's.
+    [Theory]
+    [InlineData(false)] // a chapter is deleted meanwhile
+    [InlineData(true)] // another arc's delete is refused meanwhile, whose message is about an arc that is still there
+    public async Task ARefusedArcSave_WhileItReadsTheChaptersAgain_IsAboutItsRowAlone(bool deleteRefused)
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
+        _arcs = [new StoryArcDto(5, "Book", 2, 2), new StoryArcDto(6, "Next", 3, 3)];
+        _afterChapterWrite = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three")], [new StoryArcDto(5, "Book", 1, 1), new StoryArcDto(6, "Next", 2, 2)]);
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
+        IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        _arcRefusal = new StoryArcValidationException(["Arcs cannot overlap."]);
+        _chapterListGate = new TaskCompletionSource();
+        Task saving = arcs.FindButton("Save").ClickAsync(new());
+        arcs.Markup.Should().Contain("Arcs cannot overlap.");
+
+        if (deleteRefused)
+        {
+            _arcRefusal = new SessionExpiredException();
+            arcs.FindAll("button").Last(b => b.TextContent == "Delete").Click();
+            arcs.FindComponent<ConfirmDialog>().FindButton("Delete").Click();
+            _chapterListGate.SetResult();
+            await saving;
+        }
+        Task deleting = DeleteFirstChapterAsync(cut);
+        _chapterListGate.TrySetResult();
+        await saving;
+        await deleting;
+
+        ArcRange(cut).Should().Equal("1", "1", "2", "2");
+        arcs.Markup.Should().NotContain("Arcs cannot overlap.");
+        arcs.SignInLinks().Should().Be(deleteRefused ? 1 : 0);
+    }
+
     [Fact]
     public async Task AnImport_AfterAnotherTabRenumbered_ReloadsTheArcsToo()
     {
@@ -1731,6 +1865,45 @@ public class StoryEditorPageTests : BunitContext
             ("https://a.test/asked", VerificationStatusEnum.Unverified, true, null),
             ("https://a.test/unsaved", VerificationStatusEnum.Unverified, false, null));
         cut.Markup.Should().Contain("Pending moderator review").And.NotContain("Not yours.");
+    }
+
+    // The first row's address, its review asked for on this visit, goes to the second row, and the first gets a new one.
+    [Fact]
+    public async Task ASave_ShowsTheReviewOfTheAddressEachLinkHasByThen()
+    {
+        IExternalVerificationWriteService verification =
+            ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy script);
+        script
+            .On(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync), _ => Task.FromResult<IReadOnlyList<ExternalAccountDto>>(
+                [new(7, "Other", "https://a.test/me", "me", VerificationStatusEnum.Verified, null)]))
+            .On(nameof(IExternalVerificationWriteService.RequestLinkVerificationAsync), _ => Task.CompletedTask);
+        Services.AddSingleton<IExternalVerificationReadService>(verification);
+        Services.AddSingleton(verification);
+        static StoryExternalLinkEditDto link(int id, string name, bool requested = false) =>
+            new() { StoryExternalLinkId = id, ExternalPlatformId = 7, Url = $"https://a.test/{name}", VerificationRequested = requested };
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress,
+            with: dto => dto.ExternalLinks = [link(11, "asked"), link(12, "other"), link(13, "last")]);
+        void type(int row, string name) => cut.FindAll("input[placeholder='https://…']")[row].Change($"https://a.test/{name}");
+        IReadOnlyList<IElement> requests() => cut.FindAll("[aria-label='Request verification']");
+        IEnumerable<string> reviews() => requests().Select(b => b.PreviousElementSibling!.TextContent);
+        const string none = "Not yet requested", pending = "Pending moderator review";
+        _reads.EditDto!.ExternalLinks = [link(11, "asked", requested: true), link(12, "other"), link(13, "last")];
+        await requests()[0].ClickAsync(new());
+        type(1, "asked");
+        type(0, "new");
+        _reads.EditDto.ExternalLinks = [link(14, "new"), link(11, "asked", requested: true), link(13, "last")];
+
+        await cut.Find("form").SubmitAsync();
+
+        reviews().Should().Equal(none, pending, none);
+        requests().Select(b => b.HasAttribute("disabled")).Should().Equal(false, true, false);
+
+        // The links are read again while the first one's address is changed, which is then put back.
+        type(0, "typed");
+        _reads.EditDto.ExternalLinks = [link(14, "new"), link(11, "asked", requested: true), link(13, "last", requested: true)];
+        await requests()[^1].ClickAsync(new());
+        type(0, "new");
+        reviews().Should().Equal(none, pending, pending);
     }
 
     // The first request's answer could not be read, so the second's read shows the new status of both.

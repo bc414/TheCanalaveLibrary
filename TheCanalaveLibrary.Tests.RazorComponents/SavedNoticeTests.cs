@@ -78,12 +78,12 @@ public class SavedNoticeTests
         cut.FindAll("[data-saved]").Should().BeEmpty("it was refused");
     }
 
-    // The form itself refuses it, below a word of the last one's success.
+    // The form itself refuses it, below a word of the last one's success or beside a refusal whose reason may be put right by now.
     [Theory]
-    [InlineData(typeof(StoryEditorPage), "StoryId", "#story-title")]
-    [InlineData(typeof(BlogPostEditorPage), "BlogPostId", "#blogpost-title")]
-    [InlineData(typeof(SiteAnnouncementEditorPage), "BlogPostId", "#site-announcement-title")]
-    public async Task ASaveWithoutATitle_TakesTheWordOfTheLastOneAway(Type page, string id, string title)
+    [InlineData(typeof(StoryEditorPage), "StoryId", "#story-title", "UpdateStoryAsync")]
+    [InlineData(typeof(BlogPostEditorPage), "BlogPostId", "#blogpost-title", "UpdateBlogPostAsync")]
+    [InlineData(typeof(SiteAnnouncementEditorPage), "BlogPostId", "#site-announcement-title", "UpdateSiteBlogPostAsync")]
+    public async Task ASaveWithoutATitle_TakesTheWordOfTheLastOneAway(Type page, string id, string title, string write)
     {
         await using AnswerDesk desk = new();
         IRenderedComponent<DynamicComponent> cut = desk.Open(page, new Route { [id] = 7 });
@@ -98,6 +98,19 @@ public class SavedNoticeTests
 
         cut.FindAll("[data-saved]").Should().BeEmpty();
         desk.Calls.Should().ContainSingle(c => c.StartsWith("Update"));
+
+        cut.Find(title).Change("Typed");
+        desk.RefuseNext(write, new SessionExpiredException());
+        Save(cut);
+        await desk.SettleAsync();
+        cut.Markup.Should().Contain(new SessionExpiredException().Message);
+
+        cut.Find(title).Change("");
+        Save(cut);
+        await desk.SettleAsync();
+
+        cut.Markup.Should().NotContain(new SessionExpiredException().Message);
+        desk.Calls.Count(c => c.StartsWith("Update")).Should().Be(2);
     }
 
     // The page loaded anew compared the form with what was stored by then.

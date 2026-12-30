@@ -9,7 +9,7 @@
        the author has no published stories. Null = suppress the picker entirely.
    Mirrors StoryPropertiesForm (no tags, no cover). *@
 
-<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="@(() => ViewModel.SavedMessage = null)"
+<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="HandleInvalidSubmit"
           FormName="blog-post-properties-form" class="flex flex-col gap-6">
     <DataAnnotationsValidator />
 
@@ -142,5 +142,11 @@
     private async Task HandleValidSubmit()
     {
         if (ViewModel.Gone is null) await OnValidSubmit.InvokeAsync();
+    }
+
+    // Once it is gone, the refusal that said so stays beside it.
+    private void HandleInvalidSubmit()
+    {
+        if (ViewModel.Gone is null) ViewModel.ClearServerErrors();
     }
 }

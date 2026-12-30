@@ -9,6 +9,7 @@
 @inject IExternalVerificationWriteService ExternalVerificationWriteService
 @inject ITagReadService TagReadService
 @inject IFanonReadService FanonReadService
+@inject IUserSettingsService UserSettingsService
 @inject DeviceStore DeviceStore
 @inject NavigationManager NavigationManager
 @inject ILogger<StoryEditorPage> Logger
@@ -130,7 +131,8 @@ else
                                      OnRemoveCover="HandleRemoveCoverAsync"
                                      SubmitLabel="@(StoryId.HasValue ? "Save Changes" : "Create Story")"
                                      ReaderUrl="@(_statusFrozen ? null : $"/story/{StoryId}")"
-                                     OnValidSubmit="HandleValidSubmit" />
+                                     OnValidSubmit="HandleValidSubmit"
+                                     OnInvalidSubmit="ClearLifecycleMessages" />
 
                 @* ── Bulk chapter import (WU38d) — edit mode only (needs a story id) ── *@
                 @if (StoryId.HasValue)
@@ -285,6 +287,10 @@ else
     /// </summary>
     [PersistentState] public HashSet<short>? VerifiedPlatformIds { get; set; }
 
+    /// <summary>The rating a new story starts at, from the author's settings. Create mode only; null while it could not be
+    /// read.</summary>
+    [PersistentState] public Rating? DefaultStoryRating { get; set; }
+
     // The route this instance last saw: null = /story/new, an id = its edit route. The router reuses the
     // instance for a move to another of these routes without re-running OnInitializedAsync, so such a
     // move reloads the document, which starts every field of this editor fresh. Until it unloads, the
@@ -403,6 +409,19 @@ else
 
             VerifiedPlatformIds ??= await LoadVerifiedPlatformIdsAsync();
         }
+        else
+        {
+            try
+            {
+                DefaultStoryRating ??= (await UserSettingsService.GetMySettingsAsync()).Author.DefaultStoryRating;
+            }
+            catch (Exception ex)
+            {
+                // A preference never keeps the form shut.
+                Logger.LogWarning(ex, "Reading the author's default story rating failed; the form of a new story keeps its own");
+            }
+            _viewModel.Rating = DefaultStoryRating ?? _viewModel.Rating;
+        }
 
         _isLoading = false;
     }
@@ -450,9 +469,7 @@ else
         bool submits = target == StoryStatusEnum.PendingApproval;
         bool? saved = null; // false: there was nothing to save
         _transitioning = true;
-        _lifecycleNotice = null;
-        _lifecycleErrors.Clear();
-        _lifecycleErrorIsSessionExpired = false;
+        ClearLifecycleMessages();
 
         try
         {
@@ -508,6 +525,15 @@ else
         if (saved is not null) await ReadLinksAfterSaveAsync();
     }
 
+    // Before each status move, and at every press of the form's button: a submit saves the same form, and its refusal may be
+    // about that.
+    private void ClearLifecycleMessages()
+    {
+        _lifecycleNotice = null;
+        _lifecycleErrors.Clear();
+        _lifecycleErrorIsSessionExpired = false;
+    }
+
     // A save gives each new link an id, by which its review is asked for, and a moderator may have answered another's since
     // the page read it. One whose read failed is read again.
     private async Task ReadLinksAfterSaveAsync()
@@ -540,9 +566,7 @@ else
 
         _viewModel.IsLoading = true;
         _viewModel.ClearServerErrors();
-        _lifecycleNotice = null;
-        _lifecycleErrors.Clear(); // a submit saves the same form, and its refusal may be about that
-        _lifecycleErrorIsSessionExpired = false;
+        ClearLifecycleMessages();
         // On a circuit the text comes a round trip later, when the address may already name another story, or a new one.
         int? storyId = StoryId;
 
@@ -907,7 +931,9 @@ else
                     (row.StoryExternalLinkId, row.VerificationStatus, row.VerificationRequested, row.RejectionReason) =
                         (link.StoryExternalLinkId, link.VerificationStatus, link.VerificationRequested, link.RejectionReason);
             foreach ((int id, StoryExternalLinkEditDto row) in _linksAsked)
-                if (saved?.ExternalLinks.Find(l => l.StoryExternalLinkId == id) is { } link)
+                // By the address it was given since, it stands for another link, and has that one's review.
+                if (row.StoryExternalLinkId != 0 && row.StoryExternalLinkId != id) _linksAsked.Remove(id);
+                else if (saved?.ExternalLinks.Find(l => l.StoryExternalLinkId == id) is { } link)
                     (row.VerificationStatus, row.VerificationRequested, row.RejectionReason) =
                         (link.VerificationStatus, link.VerificationRequested, link.RejectionReason);
         };

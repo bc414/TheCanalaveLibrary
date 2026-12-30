@@ -129,8 +129,9 @@
     // late stays over what the other press saved.
     private readonly HashSet<ArcRowModel> _rowsInFlight = [];
     private ArcRowModel? _pendingDelete;
-    private List<string> _errorMessages = []; // the last action's: no reload takes it away
+    private List<string> _errorMessages = []; // the last action's: a reload takes it away only with the row it is about
     private bool _errorMessagesIsSessionExpired;
+    private ArcRowModel? _refusedRow; // the row whose refused save the messages are about, if any
     private string? _reloadError; // a failed reload's own, which only the next one takes away
     private bool _reloadErrorIsSessionExpired;
     private bool _arcsOutOfDate; // until a read asked to bring the arcs too has: one may fail, or be overtaken by one that was not
@@ -157,17 +158,25 @@
     }
 
     /// <summary>
-    /// The page's call after chapters change outside this panel, and this panel's when an arc turns out to be
-    /// gone. A move or a delete also shifted the arc ranges server-side, so <paramref name="arcsShifted"/> reads
-    /// the arcs again. Unsaved rows stay unless the chapters turn out to be renumbered, here or in another tab:
-    /// then every row is the server's, since an unsaved range was picked from the old numbers.
+    /// The page's call after chapters change outside this panel. A move or a delete also shifted the arc ranges
+    /// server-side, so <paramref name="arcsShifted"/> reads the arcs again. Unsaved rows stay unless the chapters turn
+    /// out to be renumbered, here or in another tab: then every row is the server's, since an unsaved range was picked
+    /// from the old numbers, and the message of a row's refused save goes with the row.
     /// </summary>
-    public Task ReloadChaptersAsync(bool arcsShifted) =>
-        // Alone, the failure would say nothing of the chapters having changed.
-        ReloadAsync(arcsShifted, "The chapters and arcs shown here are out of date. ");
+    public async Task ReloadChaptersAsync(bool arcsShifted)
+    {
+        (List<string> shown, ArcRowModel? refused, int builds) = (_errorMessages, _refusedRow, _builds);
+        await ReloadAsync(arcsShifted);
+        // One given while the reload was on its way has not been read yet. The builds are asked too, since the refusal's own
+        // reload may have taken the row away already, and this one may have failed.
+        if (_errorMessages != shown || _builds == builds || refused is null || _rows.Contains(refused)) return;
+        (_errorMessages, _errorMessagesIsSessionExpired) = ([], false);
+        StateHasChanged();
+    }
 
     // It takes an earlier failed reload's message away, so it also reads the arcs if that one left them old.
-    private async Task ReloadAsync(bool arcsToo, string outOfDate)
+    // Alone, a failure would say nothing of the chapters having changed.
+    private async Task ReloadAsync(bool arcsToo, string outOfDate = "The chapters and arcs shown here are out of date. ")
     {
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
         _arcsOutOfDate |= arcsToo;
@@ -211,8 +220,11 @@
     private static int[] ChapterIds(IReadOnlyList<ChapterListEntryDto>? chapters) =>
         [.. (chapters ?? []).Select(c => c.ChapterId)];
 
+    private int _builds; // counts the times the rows were built from the arcs
+
     private void BuildRowsFromArcs(bool keepUnsaved)
     {
+        _builds++;
         List<ArcRowModel> unsaved = keepUnsaved ? _rows.FindAll(r => r.IsUnsaved) : [];
         _rows.Clear();
         foreach (StoryArcDto arc in Arcs ?? [])
@@ -263,7 +275,7 @@
         }
         catch (Exception ex)
         {
-            await ShowErrorAsync(ex, "Saving", row.StoryArcId);
+            await ShowErrorAsync(ex, "Saving", row.StoryArcId, row);
             // The reload has taken the row away, and what was typed in it.
             if (row.IsUnsaved && !_rows.Contains(row))
                 _errorMessages = [$"The arc \"{row.Title}\", chapters {row.Start} to {row.End}, was not saved.", .. _errorMessages];
@@ -302,18 +314,19 @@
     private Task ReloadArcsAfterActionAsync()
     {
         _accepted = true;
-        return ReloadChaptersAsync(arcsShifted: true);
+        return ReloadAsync(arcsToo: true);
     }
 
-    private async Task ShowErrorAsync(Exception ex, string operation, int? arcId)
+    private async Task ShowErrorAsync(Exception ex, string operation, int? arcId, ArcRowModel? refusedRow = null)
     {
         Logger.LogUnexpected(ex, "{Operation} arc {StoryArcId} of story {StoryId} failed unexpectedly", operation, arcId, StoryId);
         _errorMessages = [.. ExceptionPresenter.GetUserMessages(ex)];
         _errorMessagesIsSessionExpired = ex is SessionExpiredException;
+        _refusedRow = refusedRow; // before the reload below, during which another arc's action may be refused
 
         // The arc is gone: another tab deleted it, or moved or deleted the chapters it covered, renumbering the rest.
         // A failed reload is added after the refusal, never instead of it.
-        if (arcId is not null && ex is KeyNotFoundException) await ReloadChaptersAsync(arcsShifted: true);
+        if (arcId is not null && ex is KeyNotFoundException) await ReloadAsync(arcsToo: true);
         // Its range may have been picked from numbers another tab changed; the reload keeps the rows if not.
         else if (ex is StoryArcValidationException)
             await ReloadAsync(arcsToo: false, "The chapters and arcs shown here may be out of date. ");

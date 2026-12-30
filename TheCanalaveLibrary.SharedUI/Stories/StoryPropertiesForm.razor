@@ -13,7 +13,7 @@
      - InitialTagsByType seeds TagSelectors on first render (edit mode). Null = create mode (empty).
      - InitialCharacters/SettingDetails/Pairings/GenrePriorities seed structured data in edit mode. *@
 
-<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="@(() => ViewModel.SavedMessage = null)"
+<EditForm Model="@ViewModel" OnValidSubmit="HandleValidSubmit" OnInvalidSubmit="HandleInvalidSubmit"
           FormName="story-properties-form" class="flex flex-col gap-6">
     <DataAnnotationsValidator />
 
@@ -297,6 +297,10 @@
 @code {
     [Parameter, EditorRequired] public StoryPropertiesViewModel ViewModel { get; set; } = null!;
     [Parameter] public EventCallback OnValidSubmit { get; set; }
+
+    /// <summary>Raised by a press that the form's own check refuses, for the page to take away what it says of an earlier
+    /// action outside the form.</summary>
+    [Parameter] public EventCallback OnInvalidSubmit { get; set; }
 
     /// <summary>
     /// Shows the "Status when published" select (bound to <c>ViewModel.PostApprovalStatus</c>). The
@@ -720,4 +724,10 @@
         ExternalPlatforms.FirstOrDefault(p => p.ExternalPlatformId == platformId)?.Name ?? "this platform";
 
     private async Task HandleValidSubmit() => await OnValidSubmit.InvokeAsync();
+
+    private async Task HandleInvalidSubmit()
+    {
+        ViewModel.ClearServerErrors();
+        await OnInvalidSubmit.InvokeAsync();
+    }
 }
