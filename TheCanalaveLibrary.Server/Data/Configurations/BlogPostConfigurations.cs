@@ -84,8 +84,8 @@ public sealed class BasePollConfiguration : IEntityTypeConfiguration<BasePoll>
 
         // TPT Inheritance setup. A poll never closes before it opens. Declared on
         // the base table's ToTable: EF puts it on base_polls only (probed WU-SchemaHardening), not on
-        // the child tables, which lack the columns. ServerPollWriteService checks the effective open
-        // date first, so a bad pair is a PollValidationException, not this constraint's 500.
+        // the child tables, which lack the columns. A save never gets this far with a bad pair:
+        // PollEditDto.CanSave refuses a closing time that has passed or is not after the open date sent.
         builder.ToTable("base_polls", t =>
         {
             t.HasCheckConstraint("ck_base_polls_dates", "date_closed IS NULL OR date_closed >= date_opened");

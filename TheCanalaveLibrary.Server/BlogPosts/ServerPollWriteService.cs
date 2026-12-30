@@ -51,9 +51,8 @@ public class ServerPollWriteService(
     {
         int userId = ActiveUser.RequireModerator();
 
-        ValidateOrThrow(dto);
         DateTime now = DateTime.UtcNow;
-        EnsureClosesAfterOpen(dto.DateClosed, dto.DateOpened ?? now);
+        ValidateOrThrow(dto, now);
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         SitePoll poll = new() { IsArchived = false };
@@ -79,9 +78,8 @@ public class ServerPollWriteService(
         if (post.AuthorId != userId)
             throw new UnauthorizedAccessException("You can only add polls to your own blog posts.");
 
-        ValidateOrThrow(dto);
         DateTime now = DateTime.UtcNow;
-        EnsureClosesAfterOpen(dto.DateClosed, dto.DateOpened ?? now);
+        ValidateOrThrow(dto, now);
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         BlogPostPoll poll = new() { BlogPostId = blogPostId };
@@ -117,10 +115,9 @@ public class ServerPollWriteService(
         if (PollRules.StatusFor(poll.DateOpened, poll.DateClosed, now) == PollStatus.Closed)
             throw new PollValidationException("Closed polls cannot be edited.");
 
-        ValidateOrThrow(dto);
+        ValidateOrThrow(dto, now);
         // A blank open date means immediately. A poll that is open already keeps its date, as every one with votes is.
         DateTime opened = dto.DateOpened ?? (poll.DateOpened > now ? now : poll.DateOpened);
-        EnsureClosesAfterOpen(dto.DateClosed, opened);
 
         int[] existingOptionIds = poll.PollOptions.Select(o => o.PollOptionId).ToArray();
         bool hasVotes = existingOptionIds.Length > 0 && await writeDb.PollVotes
@@ -403,28 +400,14 @@ public class ServerPollWriteService(
 
     /// <summary>Cleans the texts first, as the context would only at the save: the options must differ as they are
     /// stored, and an edit compares each text with the stored one to tell whether its voters are told.</summary>
-    private static void ValidateOrThrow(PollEditDto dto)
+    private static void ValidateOrThrow(PollEditDto dto, DateTime now)
     {
         dto.PollName = PlainText.Clean(dto.PollName);
         dto.Description = PlainText.Stored(dto.Description, "Description"); // CanSave takes a blank one, stored as none
         dto.Options = [.. dto.Options.Select(o => o with { Text = PlainText.Clean(o.Text) })];
 
-        List<string> errors = dto.CanSave();
+        List<string> errors = dto.CanSave(now);
         if (errors.Count > 0) throw new PollValidationException(errors);
-    }
-
-    /// <summary>
-    /// The close date must follow the <b>effective</b> open date. <see cref="PollEditDto.CanSave"/>
-    /// compares only when both dates are sent, so a create that leaves the open date to "now" with a
-    /// close date already past, or an update that leaves it blank and sends a close date before the date
-    /// the poll then has, used to persist <c>date_closed &lt; date_opened</c>. Since WU-SchemaHardening
-    /// <c>ck_base_polls_dates</c> refuses that row, so this check is what turns it into a 400 instead
-    /// of the constraint's 500. Same message and the same strict <c>&lt;=</c> as <c>CanSave</c>.
-    /// </summary>
-    private static void EnsureClosesAfterOpen(DateTime? dateClosed, DateTime effectiveOpened)
-    {
-        if (dateClosed is DateTime closed && closed <= effectiveOpened)
-            throw new PollValidationException(PollEditDto.CloseBeforeOpenMessage);
     }
 
     private void ApplyCreate(BasePoll poll, PollEditDto dto, int ownerId, DateTime now)

@@ -47,18 +47,10 @@ public class PollEditDto
     public Dictionary<int, int> RemovedOptionVotes { get; set; } = [];
 
     /// <summary>
-    /// Refusal for a close date at or before the open date. <see cref="CanSave"/> can compare only when
-    /// both dates are sent; <c>ServerPollWriteService</c> repeats the check against the effective open
-    /// date (now, or an already open poll's stored date, when <see cref="DateOpened"/> is null), which
-    /// <c>ck_base_polls_dates</c> backs in the database.
-    /// </summary>
-    public const string CloseBeforeOpenMessage = "The close date must be after the open date.";
-
-    /// <summary>
     /// Tier-2 validation (mirrors <c>BlogPostValidations</c>' CanSave pattern).
-    /// Returns an empty list when saveable.
+    /// Returns an empty list when saveable at <paramref name="nowUtc"/>.
     /// </summary>
-    public List<string> CanSave()
+    public List<string> CanSave(DateTime nowUtc)
     {
         List<string> errors = [];
 
@@ -89,8 +81,12 @@ public class PollEditDto
             != texts.Count(t => t.Length > 0))
             errors.Add("Options must be unique within the poll.");
 
-        if (DateOpened is DateTime opened && DateClosed is DateTime closed && closed <= opened)
-            errors.Add(CloseBeforeOpenMessage);
+        // Saved, it would end the voting for good, which only the poll's own Close now does, once it has asked. Said
+        // before the open date is looked at: whoever typed the time on their own clock is told the time in UTC.
+        if (DateClosed <= nowUtc)
+            errors.Add($"The closing time has already passed. It is in UTC, where it is now {nowUtc:MMM d, yyyy HH:mm}.");
+        else if (DateClosed <= DateOpened) // with no open date sent, the poll is open by now, before any time to come
+            errors.Add("The close date must be after the open date.");
 
         return errors;
     }

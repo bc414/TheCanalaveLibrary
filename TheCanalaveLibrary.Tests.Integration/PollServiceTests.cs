@@ -441,62 +441,49 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
             .Where(e => e.Message.Contains("locked"));
     }
 
-    // ── Close date vs. the effective open date (WU-SchemaHardening, ck_base_polls_dates) ──
-    // PollEditDto.CanSave compares only when both dates are sent. These two paths used to persist
-    // date_closed < date_opened; since the CHECK they would be its raw 500. The service now answers 400.
+    // ── A closing time already past ──
+    // Saved, it ended the voting for good: a closed poll can be neither edited nor opened again.
 
-    [Fact]
-    public async Task CreatePoll_CloseDateInThePast_WithNoOpenDate_ThrowsValidation()
+    private const string ClosingTimePassed = "The closing time has already passed. It is in UTC, *";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreatePoll_ClosingTimePassed_ThrowsValidation(bool onBlogPost)
     {
-        Func<Task> act = () => CreateSitePollAsync(NewDto(closed: DateTime.UtcNow.AddDays(-1)));
-
-        await act.Should().ThrowAsync<PollValidationException>()
-            .Where(e => e.Errors.Contains(PollEditDto.CloseBeforeOpenMessage),
-                "the open date defaults to now, and the close date is before it");
-
-        using IServiceScope scope = NewScope();
-        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        (await db.Polls.CountAsync()).Should().Be(0);
-    }
-
-    [Fact]
-    public async Task CreateBlogPostPoll_CloseDateInThePast_WithNoOpenDate_ThrowsValidation()
-    {
-        // The blog-post create path carries its own copy of the check (WU-SchemaHardening review fixes,
-        // 2026-10-13: only the site-poll path was tested).
+        PollEditDto dto = NewDto(opened: DateTime.UtcNow.AddDays(-2), closed: DateTime.UtcNow.AddDays(-1));
         int blogPostId = await SeedProfileBlogPostAsync(_authorId);
 
-        Func<Task> act = () => CreateBlogPollAsync(blogPostId, NewDto(closed: DateTime.UtcNow.AddDays(-1)));
-
-        await act.Should().ThrowAsync<PollValidationException>()
-            .Where(e => e.Errors.Contains(PollEditDto.CloseBeforeOpenMessage),
-                "the open date defaults to now, and the close date is before it");
+        await FluentActions.Awaiting(() => onBlogPost ? CreateBlogPollAsync(blogPostId, dto) : CreateSitePollAsync(dto))
+            .Should().ThrowAsync<PollValidationException>().WithMessage(ClosingTimePassed);
 
         using IServiceScope scope = NewScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         (await db.Polls.CountAsync()).Should().Be(0);
     }
 
-    /// <summary>Saves the poll's editor with its open date cleared, which its form says means immediately.</summary>
-    private async Task ClearOpenDateAsync(int pollId, DateTime? closed = null)
+    /// <summary>Saves the poll's editor with these dates; no open date means immediately, as its form says.</summary>
+    private async Task SaveDatesAsync(int pollId, DateTime? opened, DateTime? closed = null)
     {
-        PollEditDto dto = NewDto(opened: null, closed: closed);
+        PollEditDto dto = NewDto(opened: opened, closed: closed);
         dto.Options = [.. (await GetPollAsync(pollId, _modId, asMod: true)).Options.Select(o => new PollOptionEditDto(o.PollOptionId, o.Text))];
         using IServiceScope scope = NewScope();
         await scope.ServiceProvider.GetRequiredService<IPollWriteService>().UpdatePollAsync(pollId, dto);
     }
 
     [Theory]
-    [InlineData(-2, -3)] // open already, so it keeps its open date
-    [InlineData(2, -1)]  // not open yet, so it would open now
-    public async Task UpdatePoll_CloseDateBeforeTheOpenDateItWouldHave_ThrowsValidation(int openedInDays, int closedInDays)
+    [InlineData(-2, -1, false)]
+    [InlineData(-2, -3, true)] // open already, so it keeps its open date
+    [InlineData(2, -1, true)]  // not open yet, so it would open now
+    public async Task UpdatePoll_ClosingTimePassed_ThrowsValidation(int openedInDays, int closedInDays, bool openDateCleared)
     {
         int pollId = await CreateSitePollAsync(NewDto(opened: DateTime.UtcNow.AddDays(openedInDays)));
         PollDto before = await GetPollAsync(pollId, _modId, asMod: true);
 
-        await FluentActions.Awaiting(() => ClearOpenDateAsync(pollId, closed: DateTime.UtcNow.AddDays(closedInDays)))
-            .Should().ThrowAsync<PollValidationException>()
-            .Where(e => e.Errors.Contains(PollEditDto.CloseBeforeOpenMessage));
+        await FluentActions
+            .Awaiting(() => SaveDatesAsync(
+                pollId, openDateCleared ? null : before.DateOpened, closed: DateTime.UtcNow.AddDays(closedInDays)))
+            .Should().ThrowAsync<PollValidationException>().WithMessage(ClosingTimePassed);
 
         PollDto after = await GetPollAsync(pollId, _modId, asMod: true);
         (after.DateOpened, after.DateClosed).Should().Be((before.DateOpened, null), "the refused update wrote nothing");
@@ -509,7 +496,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         int pollId = await CreateSitePollAsync(NewDto(opened: DateTime.UtcNow.AddDays(2)));
         (await GetPollAsync(pollId, _voterId)).Status.Should().Be(PollStatus.Pending);
 
-        await ClearOpenDateAsync(pollId, closed: DateTime.UtcNow.AddDays(1));
+        await SaveDatesAsync(pollId, opened: null, closed: DateTime.UtcNow.AddDays(1));
 
         PollDto poll = await GetPollAsync(pollId, _voterId);
         poll.Status.Should().Be(PollStatus.Open);
@@ -525,7 +512,7 @@ public class PollServiceTests(PostgresFixture postgres) : IntegrationTestBase(po
         PollDto before = await GetPollAsync(pollId, _voterId);
         if (voted) await VoteAsync(pollId, _voterId, [before.Options[0].PollOptionId]);
 
-        await ClearOpenDateAsync(pollId);
+        await SaveDatesAsync(pollId, opened: null);
 
         (await GetPollAsync(pollId, _voterId)).DateOpened.Should().Be(before.DateOpened);
     }

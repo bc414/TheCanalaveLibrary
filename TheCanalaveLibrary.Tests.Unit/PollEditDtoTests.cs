@@ -9,6 +9,8 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// </summary>
 public class PollEditDtoTests
 {
+    private static readonly DateTime Now = new(2026, 7, 12, 12, 0, 0, DateTimeKind.Utc);
+
     private static PollEditDto Valid() => new()
     {
         PollName = "Favorite starter?",
@@ -16,14 +18,14 @@ public class PollEditDtoTests
     };
 
     [Fact]
-    public void CanSave_ValidDto_NoErrors() => Valid().CanSave().Should().BeEmpty();
+    public void CanSave_ValidDto_NoErrors() => Valid().CanSave(Now).Should().BeEmpty();
 
     [Fact]
     public void CanSave_MissingName_Errors()
     {
         PollEditDto dto = Valid();
         dto.PollName = "  ";
-        dto.CanSave().Should().ContainSingle(e => e.Contains("name"));
+        dto.CanSave(Now).Should().ContainSingle(e => e.Contains("name"));
     }
 
     [Fact]
@@ -31,7 +33,7 @@ public class PollEditDtoTests
     {
         PollEditDto dto = Valid();
         dto.PollName = new string('x', 257);
-        dto.CanSave().Should().NotBeEmpty();
+        dto.CanSave(Now).Should().NotBeEmpty();
     }
 
     [Fact]
@@ -39,7 +41,7 @@ public class PollEditDtoTests
     {
         PollEditDto dto = Valid();
         dto.Options.RemoveAt(1);
-        dto.CanSave().Should().Contain(e => e.Contains("two options"));
+        dto.CanSave(Now).Should().Contain(e => e.Contains("two options"));
     }
 
     [Fact]
@@ -47,7 +49,7 @@ public class PollEditDtoTests
     {
         PollEditDto dto = Valid();
         dto.Options.Add(new PollOptionEditDto(null, "   "));
-        dto.CanSave().Should().Contain(e => e.Contains("blank"));
+        dto.CanSave(Now).Should().Contain(e => e.Contains("blank"));
     }
 
     [Fact]
@@ -55,16 +57,40 @@ public class PollEditDtoTests
     {
         PollEditDto dto = Valid();
         dto.Options.Add(new PollOptionEditDto(null, "Turtwig"));
-        dto.CanSave().Should().Contain(e => e.Contains("unique"));
+        dto.CanSave(Now).Should().Contain(e => e.Contains("unique"));
     }
 
     [Fact]
     public void CanSave_CloseBeforeOpen_Errors()
     {
         PollEditDto dto = Valid();
-        dto.DateOpened = new DateTime(2026, 7, 12, 12, 0, 0, DateTimeKind.Utc);
-        dto.DateClosed = dto.DateOpened.Value.AddHours(-1);
-        dto.CanSave().Should().Contain(e => e.Contains("close date"));
+        dto.DateOpened = Now.AddHours(3);
+        dto.DateClosed = Now.AddHours(2);
+        dto.CanSave(Now).Should().Equal("The close date must be after the open date.");
+    }
+
+    [Theory]
+    [InlineData(null, -1)]
+    [InlineData(null, 0)]  // a poll is closed from its closing time on
+    [InlineData(-3, -1)]
+    [InlineData(-1, -3)]   // before the open date too
+    [InlineData(3, -1)]
+    public void CanSave_ClosingTimePassed_SaysThatItIsInUtc(int? openedInHours, int closedInHours)
+    {
+        PollEditDto dto = Valid();
+        dto.DateOpened = openedInHours is int hours ? Now.AddHours(hours) : null;
+        dto.DateClosed = Now.AddHours(closedInHours);
+        dto.CanSave(Now).Should().Equal("The closing time has already passed. It is in UTC, where it is now Jul 12, 2026 12:00.");
+    }
+
+    [Fact]
+    public void CanSave_ClosingTimeToCome_IsValid()
+    {
+        PollEditDto dto = Valid();
+        dto.DateClosed = Now.AddMinutes(1);
+        dto.CanSave(Now).Should().BeEmpty();
+        dto.DateOpened = Now.AddHours(-1);
+        dto.CanSave(Now).Should().BeEmpty();
     }
 
     [Theory]
@@ -75,7 +101,7 @@ public class PollEditDtoTests
         PollEditDto dto = Valid();
         dto.ResultsVisibility = (PollResultsVisibility)value;
         dto.AnonymityMode = (PollAnonymityMode)value;
-        dto.CanSave().Should().Equal(
+        dto.CanSave(Now).Should().Equal(
             "Choose a valid setting for when results are visible.", "Choose a valid setting for voter names.");
     }
 
@@ -86,6 +112,6 @@ public class PollEditDtoTests
         PollEditDto dto = Valid();
         dto.DateOpened = null;
         dto.DateClosed = null;
-        dto.CanSave().Should().BeEmpty();
+        dto.CanSave(Now).Should().BeEmpty();
     }
 }
