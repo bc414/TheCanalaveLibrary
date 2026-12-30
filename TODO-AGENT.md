@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0587
+next id: TA-0589
 
 ## Entries
 
@@ -904,9 +904,9 @@ next id: TA-0587
 - added: 2026-12-24
 
 ### TA-0427 · bug · An author setting up one story runs into the limit on creations, and a refused form uses it up too
-- do: a create refused for what its form holds, an empty name or a blank poll, spends none of the author's allowance; and the allowance lets an author make in one sitting a story with its first chapters, a second version, its arcs, a series, a post and a poll
-- why: a story, a chapter, a version, an arc, a series, a post, a poll, a list and a group all draw on one allowance of five, given back one every two minutes, and it is spent before the form is looked at; seen by the author of the use pass of 2026-12-24 with two accounts, who was told `You're doing that a little too fast` after about five creations of any kind and still refused two minutes later; a recommendation draws on it too, by reading
-- code: TheCanalaveLibrary.Server/Security/ServerWriteRateLimitService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, .claude/skills/canalave-conventions/security.md
+- do: a create refused for what its form holds, an empty name or a blank poll, spends none of the author's allowance, nor does a request for review of an outside account that is refused for its address or its handle; and the allowance lets an author make in one sitting a story with its first chapters, a second version, its arcs, a series, a post and a poll
+- why: a story, a chapter, a version, an arc, a series, a post, a poll, a list and a group all draw on one allowance of five, given back one every two minutes, and it is spent before the form is looked at; seen by the author of the use pass of 2026-12-24 with two accounts, who was told `You're doing that a little too fast` after about five creations of any kind and still refused two minutes later; a recommendation draws on it too, by reading; requests for review have an allowance of their own of five, spent as early: seen by TA-0398's second look on 2026-12-30 on /settings, where three refused requests and two accepted ones had the next one told to wait 120 seconds
+- code: TheCanalaveLibrary.Server/Security/ServerWriteRateLimitService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerBlogPostWriteService.cs, TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, .claude/skills/canalave-conventions/security.md
 - added: 2026-12-24
 
 ### TA-0430 · bug · A closed poll tells those who did not vote that they will see its results after they vote
@@ -1445,10 +1445,10 @@ next id: TA-0587
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryExternalLinksRow.razor, TheCanalaveLibrary.Server/Stories/ServerStoryReadService.cs, TheCanalaveLibrary.Core/Stories/StoryExternalLinkDtos.cs, TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs
 - added: 2026-12-30
 
-### TA-0584 · polish · A Move up or Move down button loses the keyboard's focus once its row is the first or the last
-- do: a button that moves a row keeps the keyboard's focus once the move has made its row the first or the last of the list: it stays there, marked `aria-disabled` with the look of a disabled one, and a press on it does nothing, as a chapter's in the story editor's Chapters panel does since TA-0436
-- why: at the end of the list the button is disabled, or in the import's review not drawn at all, and the browser drops the focus with it, so the next Tab may land on the neighbour's Move up, which takes the move back; seen in WebAssembly and on the circuit on 2026-12-30 by TA-0436's correctness reviewer on the chapters, corrected there, and by reading in the places named here, which are older than that item; a series' stories and a group's folders are disabled while the move is on its way too, which is TA-0262's
-- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor, TheCanalaveLibrary.SharedUI/Import/ImportReviewPanel.razor
+### TA-0584 · polish · A Move up or Move down button, and the pager's Previous and Next, lose the keyboard's focus at the end of their list
+- do: a button that moves a row keeps the keyboard's focus once the move has made its row the first or the last of the list: it stays there, marked `aria-disabled` with the look of a disabled one, and a press on it does nothing, as a chapter's in the story editor's Chapters panel does since TA-0436; and so do the pager's Previous and Next once a press has brought the first or the last page
+- why: at the end of the list the button is disabled, or in the import's review not drawn at all, and the browser drops the focus with it, so the next Tab may land on the neighbour's Move up, which takes the move back; seen in WebAssembly and on the circuit on 2026-12-30 by TA-0436's correctness reviewer on the chapters, corrected there, and by reading in the places named here, which are older than that item; a series' stories and a group's folders are disabled while the move is on its way too, which is TA-0262's; the pager by TA-0436's second look on 2026-12-30, by reading alone
+- code: TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Profiles/BadgeSettingsForm.razor, TheCanalaveLibrary.SharedUI/Import/ImportReviewPanel.razor, TheCanalaveLibrary.SharedUI/Pagination/PaginationControls.razor
 - added: 2026-12-30
 
 ### TA-0585 · polish · A few disabled buttons are fainter than the others
@@ -1462,4 +1462,17 @@ next id: TA-0587
 - why: the arc's two ends are moved each by itself, as if the chapter were taken out and then put in, and a place at the arc's edge counts as outside it, so an arc of chapters 1 to 2 whose second chapter is moved up covers only chapter 2 afterwards, and nothing says so; seen by TA-0436's correctness reviewer in WebAssembly on 2026-12-30, older than that item, whose buttons make it one press; `Move_WithinSameArc_LeavesBoundsUnchanged` tries only a move that stays clear of the edges
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Tests.Integration/ChapterReorderDeleteTests.cs
 - blocked: goes against Brian's choice of 2026-07-12 that an arc's start and end each move by themselves where the chapter taken out or put in is at or before them, for every arc alike, on record as settled with him in `.claude/audit/Stories.md` under `Feature 8` at commit 4c878031, which does not mention a move inside one arc, 2026-12-30
+- added: 2026-12-30
+
+### TA-0587 · bug · The blog post editor says that the changes were saved beside its word that the post is gone
+- do: once a new poll's refusal shows that the post is gone, or no longer the author's, the editor takes away `Your changes were saved.` and its link to the post, as a refused save of the post does
+- why: the poll's catch in `BlogPostEditorPage` sets `Gone` and leaves `SavedMessage`; seen by TA-0387's second look on 2026-12-29 on the circuit at /blog/3/edit, where the post was saved, deleted from elsewhere and then given a poll; older than that item, and nothing is lost
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor
+- blocked: small, for the batch outside the run, 2026-12-30
+- added: 2026-12-30
+
+### TA-0588 · polish · The editor of a chapter saved with its title cleared may name another default title than the one readers see
+- do: while a chapter's title box is empty after a save that stored the default title, the page says which title is stored, also once the chapter has another number
+- why: the default is stored by the number held at the save and does not follow a later move, while the box's placeholder names the number held now, so a chapter published with a cleared title and then moved from 2 to 4 in another tab shows `Chapter 4` to its author and `Chapter 2` to its readers, and a second Publish stores nothing: seen by TA-0447's second look on 2026-12-30 at /story/1/chapter/2/edit; brought in by that item, which put the number in the placeholder; it takes a move in another tab, a load of the page shows the stored title, and nothing is lost
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
 - added: 2026-12-30
