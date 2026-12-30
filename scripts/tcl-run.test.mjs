@@ -242,7 +242,7 @@ test('bugs come from one running list: one found meanwhile comes after those in 
   assert.equal(free.result.next.phase, 'consolidate-2');
 });
 
-test('small fixes on the same pages are one item, each told apart from the others, and a mender may take out one of them', async () => {
+test('small fixes on the same pages or in one area are one item, each told apart from the others, and a mender may take out one of them', async () => {
   const entries = ['TA-0001', 'TA-0002', 'TA-0003', 'TA-0004'].map((id) => ({ id, kind: 'bug', title: id, blocked: false }));
   const priority = [{ cause: 'On the story page: TA-0001 is cut off; TA-0002 is not told.', ids: ['TA-0001', 'TA-0002'], sites: [], bundle: true },
     { cause: 'One cause.', ids: ['TA-0003', 'TA-0004'], sites: [], bundle: false }];
@@ -404,6 +404,8 @@ test('a bundle is offered first beside an item that is none, and the lander may 
   const p = l.prompt('pair:TA-0001');
   assert.ok(p.indexOf('entry TA-0003 ') < p.indexOf('entry TA-0002 '), 'the bundle comes first');
   assert.match(p, /take the earliest bundle, and where no bundle does one of about the same size/);
+  assert.match(l.prompt('build:TA-0001'), /no entry of your item \(TA-0001\) names .*an entry of the other item \(TA-0003, TA-0004\) names/, 'every fix of the bundle keeps its files');
+  assert.match(l.prompt('build:TA-0003'), /no entry of your item \(TA-0003, TA-0004\) names .*an entry of the other item \(TA-0001\) names/);
   assert.match(l.prompt('land:TA-0001+TA-0003'), /But TA-0003 is a bundle/);
   assert.deepEqual(l.calls.filter((c) => c.label.startsWith('build:')).map((c) => `${c.label.slice(6)} ${c.effort}`), ['TA-0001 xhigh', 'TA-0003 medium', 'TA-0002 medium', 'TA-0003 xhigh']);
   assert.equal(l.labels.filter((x) => x.startsWith('land:')).length, 1, 'the fix taken out is never landed beside another, where its bundle\'s commit would be taken for its own');

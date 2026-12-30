@@ -41,11 +41,13 @@ What the units and skills cannot say because it is a rejection or a reason, and 
   throughout, the order until then, the usage that is doubled until 2027-01-03 would end with what every visitor
   meets still unfixed. Of two groups alike within a step, the one people meet in normal use goes ahead
   (chosen 2026-12-27).
-- **Small bugs on the same pages are worked in one item, the expansion skill's bundles:** about two
-  fifths of what a small fix costs goes into agents reading the rules and the code anew, which fixes on the same
-  pages can share. A bundle takes nothing marked for the batch outside the run. One sweep over many bugs was weighed and not taken, as reviewers miss more in a large mixed change
-  and one bad fix holds up the rest; nor is a reviewer dropped, and what can lose or expose something is never
-  bundled, though a bundle may be worked beside it (chosen 2026-12-28).
+- **Small bugs on the same pages or in the same area of the site are worked in one item, the expansion skill's
+  bundles:** about two fifths of what a small fix costs goes into agents reading the rules and the code anew,
+  which such fixes can share. The same pages alone, the rule until 2026-12-30, left most small bugs without a
+  partner. A bundle takes nothing marked for the batch outside the run. One sweep over many bugs was weighed and
+  not taken, as reviewers miss more in a large mixed change and one bad fix holds up the rest; nor is a reviewer
+  dropped, and what can lose or expose something is never bundled, though a bundle may be worked beside it
+  (chosen 2026-12-30).
 - **From 2027-01-04 the triage picks the builder's effort by group, and until then every builder has extra high,**
   since the doubled usage would go unused and what bundles save is then measured by itself: extra high for what can lose or expose something and for a
   large fix, medium for a small one and for a bundle, since on Opus 5.6 medium was cheaper on small fixes alone

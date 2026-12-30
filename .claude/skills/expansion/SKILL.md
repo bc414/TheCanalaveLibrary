@@ -33,11 +33,13 @@ built; this file adds how TCL runs the pass.
   missed are corrected only when they add no more than about five product files, and otherwise all go
   in that entry, for a builder and three reviewers of their own: one second look alone reads what a
   finisher adds (TA-0207's nine files brought a way to lose a draft, and the item was undone).
-- **Small fixes on the same pages are worked as one item, a bundle.** The triage puts together two to four
-  fixes that the same agent would read the same pages for, none of the order's first step, each small: one to
-  three product files, the right answer plain from the entry, its mistake in no other place, and nothing of
-  stored data, sign-in, permissions, who sees what, the safety of links, a migration or a control that other
-  pages rest on. They share the reading, the reviews, the check and the commit, never their code: each is
+- **Small fixes on the same pages or in one area of the site are worked as one item, a bundle.** The triage puts
+  together two to four fixes for which the same agent would read the same code or the same rules: on the same
+  pages, among the pages of one feature, such as the moderators', or of one kind of layout or control across
+  pages, such as layouts on a phone. None is of the order's first step, together they name about eight product
+  files at most, and each is small: one to three product files, the right answer plain from the entry, its
+  mistake in no other place, and nothing of stored data, sign-in, permissions, who sees what, the safety of
+  links, a migration or a control that other pages rest on. They share the reading, the reviews, the check and the commit, never their code: each is
   corrected in its own terms and has the tests it would have alone, the commit's message says of each what was
   wrong and what was done, and a reviewer judges each by itself and names the entry a finding is about. An
   entry that is not real or already done goes in the same commit, which says why. A fix that fails, or turns
