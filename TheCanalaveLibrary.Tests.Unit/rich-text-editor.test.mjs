@@ -171,6 +171,22 @@ test('a text whose answer never came is in its box again, which says that it may
   }
 });
 
+// The refusal took the word with it, and the text could be sent twice (2026-12-30).
+test('a refusal leaves the word that an earlier send of the same text may have stored it', () => {
+  const tab = new Map(), page = load(tab), box = page.open('reply:1:7');
+  box.type('A reply');
+  page.send('reply:1:7', 'A reply')(null);
+
+  const answer = page.send('reply:1:7', 'A reply\ufeff'); // no change of the text, as above
+  answer(false);
+  answer(false); // made again
+  assert.equal(load(tab).open('reply:1:7').mayBeSent, true);
+
+  box.type('Another');
+  page.send('reply:1:7', 'Another')(false);
+  assert.equal(load(tab).open('reply:1:7').mayBeSent, false);
+});
+
 test('what is typed while the text before it is on its way stays once that one is sent', () => {
   const page = load(new Map());
   page.open('reply:1:7').type('A reply');

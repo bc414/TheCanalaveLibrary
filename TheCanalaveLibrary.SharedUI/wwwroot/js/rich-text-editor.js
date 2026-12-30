@@ -64,16 +64,19 @@ window.canalaveEditor = {
         } catch { }
     },
     // The kept texts being sent, each behind its name: a box opened meanwhile stays empty, or the text could be sent twice from it.
-    onItsWay: new Set(),
+    // With each is what to keep of it once it is refused.
+    onItsWay: new Map(),
     // The '?' before the text stays until the answer or an edit: the page may be gone by then, and the text may have been sent.
     sending: function (name, html) {
+        // A refusal says nothing of an earlier send of the text that got no answer.
+        canalaveEditor.onItsWay.set(name + html, canalaveEditor.kept(name)?.[0] === '?' ? '?' + html : html);
         canalaveEditor.store(name, '?' + html); // also since the editor's markup can have changed without its text
-        canalaveEditor.onItsWay.add(name + html);
     },
     // `sent` is null where no answer will come. What was typed in such a box since is still to be sent.
     answered: function (name, html, sent) {
+        const left = sent ? '' : canalaveEditor.onItsWay.get(name + html); // none where a circuit makes the call again
         canalaveEditor.onItsWay.delete(name + html);
-        if (sent !== null && [html, '?' + html].includes(canalaveEditor.kept(name))) canalaveEditor.store(name, sent ? '' : html);
+        if (sent !== null && left !== undefined && [html, '?' + html].includes(canalaveEditor.kept(name))) canalaveEditor.store(name, left);
     },
     forget: function (id) {
         canalaveEditor.hosts.delete(id);
