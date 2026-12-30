@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0607
+next id: TA-0610
 
 ## Entries
 
@@ -1474,4 +1474,22 @@ next id: TA-0607
 - do: on a circuit, `Report story` on a story's page, pressed as a link or a step back leads to another story, opens the report of the story it was pressed on; and a yes to a question never answers another one that has taken its place: `Delete` and `Overwrite` of a saved tag selection once the same was asked about another, and `Mark read` and `Mark unread` of all of a story's chapters once the other was
 - why: the button goes by the story that is open by the time the press comes, and each question is one dialog that its host points at the next row, so within a round trip its button answers a question that the member has not seen; the same mistake as on the pages TA-0603 corrected, by a name of the markup's own for the first and a `@key` on the dialog for the others, and left there because the entries of the item built beside it name these three files; by its builder's reading on 2026-12-30, while the same on the pages corrected failed in a component test; older than that item; `LatePressTests` of the unit tests lists the first as still to be corrected
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.Tests.Unit/LatePressTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LatePressTests.cs
+- added: 2026-12-30
+
+### TA-0607 · bug · What an author wrote about a tag is only a hover title on a story's card and on a tag's adoption page
+- do: the author's note on a tag and the name they gave it, which a star on a chip of a story's card stands for, and the note that `has a note` stands for on the page for adopting a tag, open by a tap and by the keyboard as by the mouse, and a screen reader has the note there, as on the story's page
+- why: both are a hover title alone, and a screen reader is told at most that there is a note; found by TA-0443's builder on 2026-12-30 by a search, by reading, older than that item; from a card the story's page, which has them, is one press away; a card's chip is to become a link (TA-0468), so its note needs a place of its own
+- code: TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Fanon/TagAdoptionDetailPage.razor
+- added: 2026-12-30
+
+### TA-0608 · bug · The rest of a story's short description cannot be read on a touch screen or by the keyboard
+- do: the whole short description of a story can be read by a tap and by the keyboard as by the mouse, from its card or on the story's page
+- why: a card cuts it to three lines and has the rest as a hover title alone, and the story's page does not show it, though it may be 500 letters long: at 375 pixels one of 490 letters showed 58 of its 231 pixels; seen in the browser by TA-0443's correctness reviewer on 2026-12-30, older than that item; a screen reader has the whole text
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
+- added: 2026-12-30
+
+### TA-0609 · polish · A reading place or a view that the browser's script could not start counting is dropped without a trace
+- do: where the script that follows how far a chapter is read, or the one that counts a view of a story, fails to start, the failure is logged as a warning with the story's or chapter's id, or the catch says why it is silent in the form the logging convention asks for
+- why: both catches hold only a comment that JavaScript is not there while the server prerenders, when `OnAfterRenderAsync` does not run at all, so a script that is broken or missing leaves nothing to find it by; found by TA-0345's lean reviewer on 2026-12-30, by reading, older than that item
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-30
