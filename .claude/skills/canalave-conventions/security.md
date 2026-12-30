@@ -245,6 +245,9 @@ framework itself emits `Content-Security-Policy: frame-ancestors 'none'` from th
   where that is the account's present one, and ends where it is an older one or the browser holds no session of the member's
   any more. Only the browser can tell: a copy of the old cookie, a thief's say, has pages open in the same session, and
   those are to end.
+- **What an open page sends with nobody there does not make its session last longer,** or a computer left on would never sign
+  its member out. So a new request that a page sends by itself is added to `IsSentByAnOpenPageItself`, and a page loads
+  itself anew only once somebody uses it (`ReconnectModal.razor.js`), since the site cannot tell that load from a person's.
 - **A log-out ends its own session alone, everywhere at once** (`EndedSessions`), as does another member's sign-in in the
   same browser. The stamp stays, so what tells the session is a claim: `SignInWithClaimsAsync` gives it, and whatever
   makes the session's claims anew passes it on. An open page on a circuit is itself signed out only later

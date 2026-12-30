@@ -8,6 +8,28 @@ retryButton.addEventListener("click", retry);
 const resumeButton = document.getElementById("components-resume-button");
 resumeButton.addEventListener("click", resume);
 
+// Nothing a page on the server sends by itself makes the session last longer (OnCheckSlidingExpiration in Program.cs), and a
+// page that is loaded anew does. So that load waits here for somebody, or a computer left on would never sign its member out,
+// and a page in use says so, or its member would be signed out in the middle of it.
+let lastUsed = Date.now(); // somebody has just opened the page
+let sayUsedFrom = lastUsed + 1800000; // the site renews a session no sooner
+let reloadOnceUsed = false;
+for (const sign of ["pointerdown", "pointermove", "keydown", "wheel", "visibilitychange"]) {
+    window.addEventListener(sign, event => {
+        if (document.visibilityState !== "visible") return; // the tab was left, not come back to
+        if (sign === "pointermove" && !event.movementX && !event.movementY) return; // the page moved under a still pointer
+        lastUsed = Date.now();
+        if (reloadOnceUsed) {
+            reloadOnceUsed = false;
+            location.reload();
+        } else if (lastUsed >= sayUsedFrom) {
+            sayUsedFrom = lastUsed + 1800000;
+            // Not heard while the connection is down: said again when the page is used ten seconds later.
+            fetch("/Account/SessionStamp?used", { cache: "no-store" }).catch(() => sayUsedFrom = lastUsed + 10000);
+        }
+    }, true);
+}
+
 async function handleReconnectStateChanged(event) {
     if (event.detail.state === "show") {
         reconnectModal.showModal();
@@ -18,7 +40,8 @@ async function handleReconnectStateChanged(event) {
     } else if (event.detail.state === "failed") {
         document.addEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
     } else if (event.detail.state === "rejected") {
-        location.reload();
+        if (Date.now() - lastUsed < 60000) location.reload();
+        else reloadOnceUsed = true;
     }
 }
 

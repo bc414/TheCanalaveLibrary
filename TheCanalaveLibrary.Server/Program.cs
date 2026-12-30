@@ -192,10 +192,14 @@ builder.Services.ConfigureApplicationCookie(options =>
             return;
         }
 
-        // The stamp check would renew the session here, see OnCheckSlidingExpiration. Whoever asks compares the stamp.
-        if (http.Request.Path == IdentityRevalidatingAuthenticationStateProvider.SessionStampPath) return;
+        bool byItself = IdentityRevalidatingAuthenticationStateProvider.IsSentByAnOpenPageItself(http.Request);
+        // Whoever asks compares the stamp. Refused here, a question that was sent just before a new password was set could
+        // take away the cookie that this gave the browser. With `used` it renews the session, so there the stamp is checked.
+        if (byItself && http.Request.Path == IdentityRevalidatingAuthenticationStateProvider.SessionStampPath) return;
 
         await SecurityStampValidator.ValidatePrincipalAsync(context);
+        // The stamp check renews the session it finds good, see OnCheckSlidingExpiration.
+        if (byItself) context.ShouldRenew = false;
 
         // The page that asks to sign in is a second run of the refused request, under another path.
         PathString path = http.Features.Get<IStatusCodeReExecuteFeature>()?.OriginalPath ?? http.Request.Path;
@@ -207,11 +211,11 @@ builder.Services.ConfigureApplicationCookie(options =>
             context.RejectPrincipal();
         }
     };
-    // An open page has its browser ask for the session's stamp by itself every half hour: renewed by that, the session of a
-    // page that nobody uses would never run out.
+    // An open page has its browser ask for the session's stamp by itself every half hour, connects again by itself and is
+    // drawn anew then: renewed by any of that, the session of a page that nobody uses would never run out.
     options.Events.OnCheckSlidingExpiration = context =>
     {
-        if (context.Request.Path == IdentityRevalidatingAuthenticationStateProvider.SessionStampPath) context.ShouldRenew = false;
+        if (IdentityRevalidatingAuthenticationStateProvider.IsSentByAnOpenPageItself(context.Request)) context.ShouldRenew = false;
         return Task.CompletedTask;
     };
     options.Events.OnRedirectToLogin = async context =>

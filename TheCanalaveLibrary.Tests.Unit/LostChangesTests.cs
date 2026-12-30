@@ -12,6 +12,9 @@ public class LostChangesTests
     [Fact]
     public Task TheScriptSendsALostChangeAgain() => SingleClickTests.ScriptTestPasses("lost-changes.test.mjs");
 
+    [Fact]
+    public Task APageThatNobodyUsesDoesNotRenewItsSession() => SingleClickTests.ScriptTestPasses("reconnect-modal.test.mjs");
+
     /// <summary>Without it what was typed is lost as before, and nothing else fails.</summary>
     [Fact]
     public void EveryPageHasIt() => Read("TheCanalaveLibrary.Client/Routes.razor").Should().Contain("<LostChanges />");

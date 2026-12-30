@@ -164,6 +164,16 @@ internal sealed class IdentityRevalidatingAuthenticationStateProvider(
     /// sign-in in it, sealed.</summary>
     public const string SessionStampPath = "/Account/SessionStamp";
 
+    /// <summary>Whether an open page can send this with nobody there: its question about the session, its circuit's connection,
+    /// which Blazor makes anew by itself, or what it needs to be drawn, as it is anew after that. A page that somebody uses
+    /// asks with `used` (ReconnectModal).</summary>
+    public static bool IsSentByAnOpenPageItself(HttpRequest request) =>
+        request.Path.StartsWithSegments("/_blazor")
+        || (request.Path == SessionStampPath && !request.Query.ContainsKey("used"))
+        // An image, a font, a script. The browser says so itself, and the address does not: a missing image is no file's.
+        // The others are a page that is loaded, what a script asks for, and a browser too old to say.
+        || request.Headers["Sec-Fetch-Dest"].ToString() is not ("document" or "empty" or "");
+
     /// <summary>Its purpose is not the cookie's own, so what a page's script can read here never passes for a cookie.</summary>
     public static TicketDataFormat SealedAnswers(IDataProtectionProvider dataProtection) =>
         new(dataProtection.CreateProtector(typeof(IdentityRevalidatingAuthenticationStateProvider).FullName!));

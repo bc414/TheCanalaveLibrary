@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0094
+next id: DF-0095
 
 ## Entries
 
@@ -548,4 +548,10 @@ next id: DF-0094
 - default: a page that runs on the server does, keeping what is typed in it where the page has not been signed out yet, only where its own browser gives back the sign-in it holds by then, sealed by the site for that one question, and that is the same member's, not ended, and has the account's present stamp; another member's sign-in, one made in another browser, the stamp alone and an answer to an earlier question leave it refusing
 - why: without it a log-out by mistake costs what is typed in every other open tab, while whoever kept a page of an ended session, on a shared computer or with a stolen cookie, knows the stamp and can have the page's browser answer anything, so only what the site has sealed for a live session's cookie shows whose browser it is
 - code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Identity/EndedSessionCircuitHandler.cs, TheCanalaveLibrary.Server/Identity/SignInsMade.cs, TheCanalaveLibrary.Server/Identity/IdentityComponentsEndpointRouteBuilderExtensions.cs, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
+- taken: 2026-12-28
+
+### DF-0094 · unseen · Whether what an open page does with nobody there makes its member's session last longer
+- default: it does not: nothing that a page on the server sends by itself renews the session, whether it asks about the session, connects again or fetches what it is then drawn with, and one whose circuit is gone is loaded anew only for somebody who uses it; a page that somebody uses does renew it, for as long as they do
+- why: on a computer left on, a page that nobody touches would keep its member signed in there for as long as its connection drops now and then, and the site cannot tell a load that a page makes by itself from a person's; the cost is that a page whose circuit is gone goes on showing what it showed, private content included, until somebody touches it, and that one who only looks at it has to move the mouse or press Retry
+- code: TheCanalaveLibrary.Server/Identity/IdentityRevalidatingAuthenticationStateProvider.cs, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Components/ReconnectModal.razor.js, TheCanalaveLibrary.Tests.Integration/CircuitSessionTests.cs
 - taken: 2026-12-28

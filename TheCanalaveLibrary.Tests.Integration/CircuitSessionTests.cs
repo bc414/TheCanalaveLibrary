@@ -202,8 +202,14 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         page.IsSignedOut.Should().BeFalse();
     }
 
-    [Fact]
-    public async Task WhatAnOpenPageAsksItsBrowserByItself_DoesNotKeepTheSessionFromRunningOut()
+    [Theory]
+    [InlineData("GET", "/Account/SessionStamp", "empty", HttpStatusCode.OK, "/", "document")]
+    [InlineData("POST", "/_blazor/negotiate?negotiateVersion=1", "empty", HttpStatusCode.OK, "/Account/SessionStamp?used", "empty")]
+    // What it is drawn anew with once its connection is back.
+    [InlineData("GET", "/fonts/mulish-italic-var.woff2", "font", HttpStatusCode.OK, "/", null)]
+    [InlineData("GET", "/sprites/themes/pokemon/animated/missing.webp", "image", HttpStatusCode.NotFound, "/api/notifications/unread-count", "empty")]
+    public async Task WhatAnOpenPageSendsByItself_DoesNotKeepTheSessionFromRunningOut_AndWhatSomebodyDoesThereDoes(
+        string method, string byItself, string wantedFor, HttpStatusCode answer, string bySomebody, string? wantedForThem)
     {
         int userId = await SeedUserAsync("idle");
         using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId);
@@ -215,11 +221,40 @@ public sealed class CircuitSessionTests(PostgresFixture postgres, EndedSessionTe
         });
         DateTimeOffset? runsOut = TimesOf(browser).ExpiresUtc;
 
-        (await browser.Client.GetStringAsync("/Account/SessionStamp")).Should().NotBeEmpty();
+        using (HttpResponseMessage sent = await SendAsync(method, byItself, wantedFor))
+        {
+            sent.StatusCode.Should().Be(answer);
+            (await sent.Content.ReadAsStringAsync()).Should().NotBeEmpty();
+        }
         TimesOf(browser).ExpiresUtc.Should().Be(runsOut);
 
-        (await browser.Client.GetAsync("/")).Dispose();
-        TimesOf(browser).ExpiresUtc.Should().BeAfter(runsOut!.Value.AddDays(7), "a page that is opened does renew it");
+        (await SendAsync("GET", bySomebody, wantedForThem)).Dispose();
+        TimesOf(browser).ExpiresUtc.Should().BeAfter(runsOut!.Value.AddDays(7));
+
+        Task<HttpResponseMessage> SendAsync(string method, string path, string? destination)
+        {
+            HttpRequestMessage request = new(new(method), path);
+            if (destination is not null) request.Headers.Add("Sec-Fetch-Dest", destination);
+            return browser.Client.SendAsync(request);
+        }
+    }
+
+    [Theory]
+    [InlineData("POST", "/_blazor/negotiate?negotiateVersion=1")]
+    [InlineData("GET", "/Account/SessionStamp?used")] // or it would renew the session
+    public async Task AnOpenPageWithAnOldStamp_IsRefusedOnceItsCheckIsDue(string method, string path)
+    {
+        int userId = await SeedUserAsync("stale");
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        TimesOf(browser, times => times.IssuedUtc = DateTimeOffset.UtcNow.AddMinutes(-31));
+        using (IServiceScope scope = host.Factory.Services.CreateScope())
+        {
+            UserManager<User> users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+            (await users.UpdateSecurityStampAsync((await users.FindByIdAsync(userId.ToString()))!)).Succeeded.Should().BeTrue();
+        }
+
+        (await browser.Client.SendAsync(new(new(method), path))).Dispose();
+        (await browser.Client.GetStringAsync("/Account/SessionStamp")).Should().BeEmpty("the refusal takes the cookie away");
     }
 
     [Theory]
