@@ -22,15 +22,13 @@ public class OnOffButtonTests
     {
         ["AddToCustomListMenuInner.razor ToggleAsync"] = "stores nothing: it opens and closes the lists",
         ["CreateMenu.razor Toggle"] = "stores nothing: it opens and closes the menu",
-        ["GroupCreateEditPage.razor HandleSubmitAsync"] = "saves the form, which is a new group's or a stored one's by the page's address",
         ["GroupPage.razor ToggleAddStory"] = "stores nothing: it opens and closes the search",
         ["ImportReviewPanel.razor () => row.Expanded = !row.Expanded"] = "stores nothing: it opens and closes the preview",
         ["MatureDisclosureLine.razor () => _expanded = !_expanded"] = "stores nothing: it opens and closes the list",
-        ["ModUsersPage.razor OpenAutoApproveChange"] = "stores nothing: it opens a form that says which way it goes",
+        ["ModUsersPage.razor () => OpenAutoApproveChange(userId)"] = "stores nothing: it opens a form that says which way it goes",
         ["NotificationBellInner.razor Toggle"] = "stores nothing: it opens and closes the notifications",
         ["RecommendationCard.razor () => OnReadItLater.InvokeAsync(Rec.RecommendationId)"] = "only saves the story: once it is, the button takes no press",
         ["ReportDialog.razor Cancel"] = "closes the dialog, whichever it says",
-        ["SeriesCreateEditPage.razor HandleSubmitAsync"] = "saves the form, which is a new series' or a stored one's by the page's address",
         ["StoryCard.razor ToggleDownload"] = "stores nothing: it opens and closes the menu",
         ["StoryCard.razor ToggleMenu"] = "stores nothing: it opens and closes the menu",
         ["StoryChapterImport.razor () => _open = !_open"] = "stores nothing: it opens and closes the panel",
@@ -54,19 +52,24 @@ public class OnOffButtonTests
     [InlineData("<button @onclick=\"() => SetAsync(row)\" aria-pressed=\"@row.IsOn\">Pick</button>", false)]
     [InlineData("<button @onclick=\"SaveAsync\">@(_busy ? \"Saving…\" : \"Save\")</button>", false)]
     [InlineData("<button class=\"@(_isOn ? \"bright\" : \"dim\")\" @onclick=\"SaveAsync\">Save</button>", false)]
+    [InlineData("@page \"/things/{ThingId:int}\"\n@{ int thingId = Thing.ThingId; }<button @onclick=\"() => Toggle(thingId)\">@(_isOn ? \"Turn off\" : \"Turn on\")</button>", true)]
+    [InlineData("@page \"/things/{ThingId:int}\"\n@{ int thingId = Thing.ThingId; }<button @onclick=\"() => SetAsync(thingId, !isOn)\">@(_isOn ? \"Turn off\" : \"Turn on\")</button>", false)]
     public void TheScanSeesAPressThatNamesNothing(string button, bool found) => PressesNamingNothing(button).Any().Should().Be(found);
 
     // What a press calls, for each button that says one of two things and whose press names nothing the markup has named.
     private static IEnumerable<string> PressesNamingNothing(string source)
     {
+        string ownIds = LatePressTests.OwnIds(source);
         foreach (Match button in Regex.Matches(source, @"(?s)<button\b.*?</button>"))
         {
             string says = Regex.Replace(button.Value, @"\bclass=""[^""]*""", "");
             if (!Regex.IsMatch(says, @"\baria-(?:pressed|expanded)=|\? ""(?!true"")[^""…]+"" : ""[^""…]+""")) continue;
 
             string press = Regex.Match(says, @"@onclick=""([^""]*)""").Groups[1].Value;
-            // A field or a parameter is read when the press comes; a name of the markup's own is what the button was drawn with.
-            bool namesOne = Regex.IsMatch(press, @"(?<![\w.])[a-z]\w*(?![\w(])") && !Regex.IsMatch(press, @"([\w.]+) = !\1\b");
+            // A field or a parameter is read when the press comes; a name of the markup's own is what the button was drawn with,
+            // but the page's own id does not say which of the two things the button said.
+            bool namesOne = Regex.IsMatch(Regex.Replace(press, $@"\((?:{ownIds})\)", "()"), @"(?<![\w.])[a-z]\w*(?![\w(])")
+                && !Regex.IsMatch(press, @"([\w.]+) = !\1\b");
             if (press.Length > 0 && !namesOne) yield return press;
         }
     }

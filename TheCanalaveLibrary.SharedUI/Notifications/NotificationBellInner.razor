@@ -97,7 +97,7 @@
                 <div class="flex flex-col py-1">
                     @foreach (var n in _preview)
                     {
-                        <NotificationItem Notification="n" OnActivate="() => ActivateAsync(n)" />
+                        <NotificationItem @key="n.NotificationId" Notification="n" OnActivate="() => ActivateAsync(n)" />
                     }
                 </div>
             }

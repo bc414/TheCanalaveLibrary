@@ -79,7 +79,7 @@
                         <Authorized Context="modContext">
                             @if (group.LinkedTargetTag is null)
                             {
-                                @if (_linkingGroupKey == groupKey)
+                                @if (_linkPanel is { } panel && panel.GroupKey == groupKey)
                                 {
                                     <div class="flex flex-col gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) p-3">
                                         <p class="text-sm font-medium text-(--color-text)">Link “@group.Name” to a tag</p>
@@ -99,9 +99,9 @@
                                                         <span>@tag.TagName</span>
                                                     </ResultTemplate>
                                                 </CanalaveTypeahead>
-                                                @if (_pickedTarget is not null)
+                                                @if (panel.PickedTarget is not null)
                                                 {
-                                                    <TagChip Tag="_pickedTarget" OnRemove="@(() => _pickedTarget = null)" />
+                                                    <TagChip Tag="panel.PickedTarget" OnRemove="@(() => panel.PickedTarget = null)" />
                                                 }
                                             </div>
                                             @* The create path stays DISARMED until the moderator types a name
@@ -110,24 +110,24 @@
                                                named after the group. Browser-caught 2026-07-26. *@
                                             <div class="flex items-center gap-2 text-xs text-(--color-text-muted)">
                                                 <span>— or create it now:</span>
-                                                <input type="text" @bind="_newTagName" placeholder="New tag name" maxlength="100"
-                                                       disabled="@(_pickedTarget is not null)"
+                                                <input type="text" @bind="panel.NewTagName" placeholder="New tag name" maxlength="100"
+                                                       disabled="@(panel.PickedTarget is not null)"
                                                        class="rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-xs text-(--color-text) disabled:opacity-50" />
                                                 <span>(fanon, child of @group.BaseTag.TagName, no custom names)</span>
                                             </div>
                                         </SaveHold>
                                         <ErrorAlert Message="@_linkError" ShowSignIn="@_linkErrorIsSessionExpired" />
                                         <div class="flex items-center gap-2">
-                                            <button type="button" data-single-click data-saves @onclick="() => ConfirmLinkAsync(group)"
-                                                    disabled="@(_inFlight.Contains(groupKey) || (_pickedTarget is null && string.IsNullOrWhiteSpace(_newTagName)))"
+                                            <button type="button" data-single-click data-saves @onclick="() => ConfirmLinkAsync(group, panel)"
+                                                    disabled="@(_inFlight.Contains(groupKey) || (panel.PickedTarget is null && string.IsNullOrWhiteSpace(panel.NewTagName)))"
                                                     class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
-                                                @(_pickedTarget is not null
-                                                    ? $"Link to “{_pickedTarget.TagName}” and notify"
-                                                    : string.IsNullOrWhiteSpace(_newTagName)
+                                                @(panel.PickedTarget is not null
+                                                    ? $"Link to “{panel.PickedTarget.TagName}” and notify"
+                                                    : string.IsNullOrWhiteSpace(panel.NewTagName)
                                                         ? "Pick or name a tag first"
-                                                        : $"Create “{_newTagName.Trim()}” and notify")
+                                                        : $"Create “{panel.NewTagName.Trim()}” and notify")
                                             </button>
-                                            <button type="button" @onclick="() => _linkingGroupKey = null"
+                                            <button type="button" @onclick="() => CancelLink(panel)"
                                                     class="rounded-md border border-(--color-border) px-3 py-1.5 text-sm text-(--color-text) hover:bg-(--color-surface-hover) transition-colors">
                                                 Cancel
                                             </button>
@@ -204,11 +204,19 @@
     private readonly Dictionary<string, ReadFailure> _expandFailures = []; // by group, as _expanded
     private readonly Dictionary<string, FanonGroupStoriesDto?> _expanded = [];
 
-    // Mod link-panel state
-    private string? _linkingGroupKey;
-    private TagChipDto? _pickedTarget;
-    private string _newTagName = "";
-    private int _linkPanels; // counts the panel's openings: opened again for one group, it is another, without the name typed in the first
+    /// <summary>One opening of a group's link panel, with what is picked or typed in it: opened again for the same group it is
+    /// another, without the name typed in the first. Its button hands it on, since on a circuit a press on it can come once
+    /// another group's panel is open: it links this group, to the tag picked here.</summary>
+    private sealed class LinkPanel(string groupKey)
+    {
+        public string GroupKey => groupKey;
+        public TagChipDto? PickedTarget;
+        // Deliberately NOT pre-filled — see the create-path comment in the markup.
+        public string NewTagName = "";
+        public bool Closed; // by its Cancel, or since its link is stored, not by another group's: a later press on it does nothing
+    }
+
+    private LinkPanel? _linkPanel; // the open one
     private string? _linkError;
     private bool _linkErrorIsSessionExpired;
     private NoticeDialog _notice = null!; // a refusal's, once its panel is closed, another group's is open or its row is gone
@@ -246,7 +254,7 @@
         _loads++; // a move to a slug that is no axis loads nothing, and still drops what is in flight
         _search = "";
         _asked = _shown = ("", 1);
-        _linkingGroupKey = null;
+        _linkPanel = null;
         _notifyGroupKey = null;
         (_reloadError, _reloadErrorIsSessionExpired) = (null, false);
 
@@ -362,13 +370,15 @@
 
     private void OpenLinkPanel(string key)
     {
-        _linkPanels++;
-        _linkingGroupKey = key;
-        _pickedTarget = null;
-        // Deliberately NOT pre-filled — see the create-path comment in the markup.
-        _newTagName = "";
+        _linkPanel = new(key);
         _linkError = null;
         _linkErrorIsSessionExpired = false;
+    }
+
+    private void CancelLink(LinkPanel panel)
+    {
+        panel.Closed = true;
+        if (_linkPanel == panel) _linkPanel = null;
     }
 
     private async Task<IEnumerable<TagChipDto>> SearchTargetTags(string term) =>
@@ -376,24 +386,25 @@
 
     private void OnTargetPicked(TagChipDto tag)
     {
-        _pickedTarget = tag;
+        if (_linkPanel is not { } panel) return;
+        panel.PickedTarget = tag;
         // The create path is mutually exclusive with an explicit pick.
-        _newTagName = "";
+        panel.NewTagName = "";
     }
 
-    private async Task ConfirmLinkAsync(FanonGroupDto group)
+    private async Task ConfirmLinkAsync(FanonGroupDto group, LinkPanel panel)
     {
-        // The panel confirmed in: when the link answers, another group's may be open, or none after a move.
-        if (_linkingGroupKey is not { } panel || !_inFlight.Add(panel)) return;
-        (int opened, string axisSlug, string? newTagName) = (_linkPanels, AxisSlug, _pickedTarget is null ? _newTagName.Trim() : null);
-        _linkError = null;
-        _linkErrorIsSessionExpired = false;
-        if (_notifyGroupKey == panel) _notifyGroupKey = null; // the unlinked group's leftover notify refusal
+        // As the press comes another group's may be open, and when the link answers another group's, or none after a move.
+        if (panel.Closed || !_inFlight.Add(panel.GroupKey)) return;
+        (string axisSlug, string? newTagName) = (AxisSlug, panel.PickedTarget is null ? panel.NewTagName.Trim() : null);
+        if (_linkPanel == panel) (_linkError, _linkErrorIsSessionExpired) = (null, false);
+        if (_notifyGroupKey == panel.GroupKey) _notifyGroupKey = null; // the unlinked group's leftover notify refusal
         try
         {
             await FanonWriteService.LinkGroupAsync(new FanonLinkCreateDto(group.Name, group.BaseTag.TagId,
-                _pickedTarget?.TagId, newTagName));
-            if (_linkingGroupKey == panel) _linkingGroupKey = null;
+                panel.PickedTarget?.TagId, newTagName));
+            panel.Closed = true;
+            if (_linkPanel?.GroupKey == panel.GroupKey) _linkPanel = null;
             if (axisSlug == AxisSlug) await ReloadAfterActionAsync();
         }
         catch (Exception ex) when (axisSlug != AxisSlug)
@@ -406,13 +417,13 @@
                 ? await ReloadAfterRefusalAsync(ex)
                 : (Logger.UserMessageFor(ex, "Linking fanon group {Name} failed", group.Name), ex is SessionExpiredException);
             // Linked by another moderator meanwhile, the row stays and its panel goes.
-            if (_linkingGroupKey == panel && opened == _linkPanels && Listed(group) is { LinkedTargetTag: null })
+            if (_linkPanel == panel && Listed(group) is { LinkedTargetTag: null })
                 (_linkError, _linkErrorIsSessionExpired) = (message, isSessionExpired);
             else _notice.Show($"\"{group.Name}\" {ExceptionPresenter.WasNot(ex, "linked")}. {message}", isSessionExpired, text: newTagName);
         }
         finally
         {
-            _inFlight.Remove(panel);
+            _inFlight.Remove(panel.GroupKey);
         }
     }
 
@@ -423,7 +434,7 @@
         _notifyError = null;
         _notifyErrorIsSessionExpired = false;
         string axisSlug = AxisSlug;
-        if (_linkingGroupKey == groupKey) _linkingGroupKey = null; // left open when another moderator linked the group
+        if (_linkPanel?.GroupKey == groupKey) _linkPanel = null; // left open when another moderator linked the group
         try
         {
             await FanonWriteService.NotifyNewAuthorsAsync(group.Name, group.BaseTag.TagId);

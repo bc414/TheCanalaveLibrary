@@ -115,19 +115,43 @@ public class DraftAutosaveTests : BunitContext
         IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "current" });
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("Discard"));
 
-        IRenderedComponent<ConfirmDialog> question = cut.FindComponent<ConfirmDialog>();
+        IRenderedComponent<ConfirmDialog> question() => cut.FindComponent<ConfirmDialog>(); // each draft's is its own
         cut.FindButton("Discard").Click();
-        question.Find("p").TextContent.Should().Contain("text of your draft").And.Contain("gone for good");
-        question.FindButton("Cancel").Click();
-        question.FindAll("button").Should().BeEmpty();
+        question().Find("p").TextContent.Should().Contain("text of your draft").And.Contain("gone for good");
+        question().FindButton("Cancel").Click();
+        question().FindAll("button").Should().BeEmpty();
         cut.Markup.Should().Contain("unsaved draft");
         JSInterop.Invocations.Should().NotContain(i => i.Identifier == "canalaveDeviceStore.clear");
 
         cut.FindButton("Discard").Click();
-        question.FindButton("Discard").Click();
+        question().FindButton("Discard").Click();
 
         cut.WaitForAssertion(() => JSInterop.VerifyInvoke("canalaveDeviceStore.clear"));
         cut.Markup.Should().NotContain("unsaved draft");
+    }
+
+    // On a circuit the browser shows the first question, and takes a press on it, until it has the answer to the click since.
+    [Fact]
+    public async Task AYesToTheQuestionAboutOneDraft_IsNoneToTheNextOnes()
+    {
+        DraftEnvelope older = new(DateTime.UtcNow.AddDays(-2), new() { ["Title"] = "older" });
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(JsonSerializer.Serialize(
+            new DraftEnvelope(DateTime.UtcNow.AddMinutes(-5), new() { ["Title"] = "newer" }, [older]), JsonSerializerOptions.Web));
+        JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true).SetResult(true);
+        IRenderedComponent<DraftAutosave> cut = RenderAutosave(new() { ["Title"] = "current" });
+        string[] offers() => [.. cut.FindAll("div[role=alert]").Select(o => o.TextContent)];
+        void ask(int nth) => cut.FindAll("div[role=alert]")[nth].QuerySelectorAll("button")[1].Click();
+        cut.WaitForAssertion(() => offers().Should().HaveCount(2));
+        string[] both = offers();
+        ask(0);
+        Func<Task> press = cut.FindComponent<ConfirmDialog>().FindButton("Discard").AsDrawn();
+        ask(1);
+
+        await press();
+        offers().Should().Equal(both);
+
+        cut.FindComponent<ConfirmDialog>().FindButton("Discard").Click();
+        cut.WaitForAssertion(() => offers().Should().Equal(both[0]));
     }
 
     [Fact]

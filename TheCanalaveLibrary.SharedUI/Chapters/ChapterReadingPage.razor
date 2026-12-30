@@ -153,11 +153,12 @@ else
             }
             else if (_currentUserId is not null)
             {
+                int storyId = Chapter.StoryId; // on a circuit, a press can come once another story's chapter is open
                 @* The story as a whole: a chapter is nothing a report can be about. *@
                 <div class="mb-6 text-sm">
                     <button type="button"
                             class="text-(--color-text-muted) hover:text-danger hover:underline"
-                            @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.Story, Chapter.StoryId)">
+                            @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.Story, storyId)">
                         Report story
                     </button>
                 </div>

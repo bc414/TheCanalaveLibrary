@@ -27,6 +27,7 @@
     }
     else
     {
+        int tagId = TagId; // what the buttons below are for: on a circuit, a press on one can come after the page has moved on
         <div class="flex items-center justify-between gap-3">
             <h1 class="inline-flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">
                 Adopt <TagChip Tag="Page.TargetTag" />
@@ -77,8 +78,8 @@
                         }
                         else
                         {
-                            <button type="button" data-single-click @onclick="() => AdoptOneAsync(row.StoryId)"
-                                    disabled="@_inFlight.Contains((TagId, EveryStory))"
+                            <button type="button" data-single-click @onclick="() => AdoptOneAsync(tagId, row.StoryId)"
+                                    disabled="@_inFlight.Contains((tagId, EveryStory))"
                                     class="ml-auto rounded-md bg-(--color-action) px-3 py-1 text-xs font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
                                 Adopt
                             </button>
@@ -89,7 +90,7 @@
 
             @if (Page.Rows.Count(r => !r.Collides) > 1)
             {
-                <button type="button" @onclick="AdoptAllAsync" disabled="@Adopting"
+                <button type="button" @onclick="() => AdoptAllAsync(tagId)" disabled="@Adopting(tagId)"
                         class="self-start rounded-md bg-(--color-action) px-4 py-1.5 text-sm font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50 transition-colors">
                     Adopt on all @Page.Rows.Count(r => !r.Collides) stories
                 </button>
@@ -99,14 +100,14 @@
         <div class="border-t border-(--color-border) pt-3">
             @if (Page.IsDismissed)
             {
-                <button type="button" @onclick="() => SetDismissedAsync(false)"
+                <button type="button" @onclick="() => SetDismissedAsync(tagId, false)"
                         class="text-xs text-(--color-action-ink) hover:underline">
                     Restore — this IS my character/setting after all
                 </button>
             }
             else
             {
-                <button type="button" @onclick="() => SetDismissedAsync(true)"
+                <button type="button" @onclick="() => SetDismissedAsync(tagId, true)"
                         class="text-xs text-(--color-text-muted) hover:text-(--color-action-ink) hover:underline">
                     Not my character/setting — dismiss (reversible)
                 </button>
@@ -159,35 +160,36 @@
     // one for a story adopted already, which the browser may not show yet: its "0 rows" would replace the adoption's result.
     private readonly HashSet<(int TagId, int? StoryId)> _inFlight = [];
     private const int EveryStory = 0;
-    private bool Adopting => _inFlight.Any(a => a.TagId == TagId && a.StoryId is not null);
+    private bool Adopting(int tagId) => _inFlight.Any(a => a.TagId == tagId && a.StoryId is not null);
 
-    private async Task AdoptOneAsync(int storyId)
+    // Whether the tag's page still offers it. Of a page that was left, the server alone knows.
+    private bool Offers(int tagId, Func<TagAdoptionRowDto, bool> row) => tagId != TagId || Page?.Rows.Any(r => !r.Collides && row(r)) is true;
+
+    private async Task AdoptOneAsync(int tagId, int storyId)
     {
-        if (_inFlight.Contains((TagId, EveryStory)) || Page?.Rows.Any(r => r.StoryId == storyId && !r.Collides) is not true) return;
-        await RunAsync("Tag adoption", storyId, async () => await FanonWriteService.AdoptAsync(TagId, storyId));
+        if (_inFlight.Contains((tagId, EveryStory)) || !Offers(tagId, r => r.StoryId == storyId)) return;
+        await RunAsync("Tag adoption", tagId, storyId, async () => await FanonWriteService.AdoptAsync(tagId, storyId));
     }
 
-    private async Task AdoptAllAsync()
+    private async Task AdoptAllAsync(int tagId)
     {
-        if (Adopting || Page?.Rows.Any(r => !r.Collides) is not true) return;
-        await RunAsync("Tag adoption", EveryStory, async () => await FanonWriteService.AdoptAllAsync(TagId));
+        if (Adopting(tagId) || !Offers(tagId, _ => true)) return;
+        await RunAsync("Tag adoption", tagId, EveryStory, async () => await FanonWriteService.AdoptAllAsync(tagId));
     }
 
-    private Task SetDismissedAsync(bool dismissed) =>
-        RunAsync(dismissed ? "Dismissing a tag adoption" : "Restoring a tag adoption", null, async () =>
+    private Task SetDismissedAsync(int tagId, bool dismissed) =>
+        RunAsync(dismissed ? "Dismissing a tag adoption" : "Restoring a tag adoption", tagId, null, async () =>
         {
-            await FanonWriteService.SetDismissedAsync(TagId, dismissed);
+            await FanonWriteService.SetDismissedAsync(tagId, dismissed);
             return _lastResult;
         });
 
-    /// <summary>Runs an action on the tag shown and shows its result, or its refusal, and the offer after it: none
-    /// of them once the page has moved on to another tag.</summary>
-    private async Task RunAsync(string operation, int? storyId, Func<Task<AdoptResultDto?>> action)
+    /// <summary>Runs an action on a tag and shows its result, or its refusal, and the offer after it: none of them
+    /// where the page shows another tag by then.</summary>
+    private async Task RunAsync(string operation, int tagId, int? storyId, Func<Task<AdoptResultDto?>> action)
     {
-        int tagId = TagId;
         if (!_inFlight.Add((tagId, storyId))) return;
-        _error = null;
-        _errorIsSessionExpired = false;
+        if (tagId == TagId) (_error, _errorIsSessionExpired) = (null, false);
         try
         {
             AdoptResultDto? result = await action();

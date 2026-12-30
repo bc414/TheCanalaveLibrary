@@ -96,7 +96,8 @@
         </div>
     }
 
-    <ConfirmDialog IsOpen="@(_pendingDelete is not null)"
+    @* Keyed on what it asks about, so that a press on the question about one arc never answers the next one's. *@
+    <ConfirmDialog @key="_pendingDelete" IsOpen="@(_pendingDelete is not null)"
                    IsOpenChanged="@(open => { if (!open) _pendingDelete = null; })"
                    Title="Delete arc?"
                    Message="@($"\"{_pendingDelete?.Saved?.Title}\" will be deleted. Its chapters stay in the story.")"

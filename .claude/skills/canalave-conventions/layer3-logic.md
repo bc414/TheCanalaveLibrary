@@ -380,16 +380,17 @@ private async Task LoadDataAsync()
   later load has begun, which would otherwise put the error boundary over what the page shows by then. It
   reads the count as the load begins, so a load counts itself before its first await, and hands its number
   to the loads it calls, which count nothing of their own.
-- **A write's answer asks whether what was written to is still shown**: capture the route's id, or the open
-  editor's, and everything typed, before the first await; after it change the page, leave it, or close the
-  editor only when the id is still the one shown. A refusal that comes once its dialog or panel is closed is
+- **A write's answer asks whether what was written to is still shown**: the button hands on the id, or the open
+  editor's own object, never the handler the one shown as the press comes (`layer3.5-structure.md` "A Button Hands On
+  What It Was Drawn For"), and the handler copies what is typed there before the first await; after it change the page,
+  leave it, or close the editor only when that is still the one shown. A refusal that comes once its dialog or panel is closed is
   told in a `NoticeDialog`, which gives back what was typed there (`layer3.5-structure.md` "Container Composite"); once the
   page shows something else and has no place for it, log it (`LogUnshown`, which logs
   a typed refusal too, since no one is shown it) in a first `catch (Exception ex) when (…)` clause. The busy
   flag is reset by the move and cleared by a write only for its own entity.
 - **A write that ends in a navigation asks too whether its page is still there**: a handler outlives its page, and would
   take the reader off the page they have opened since. `Dispose` marks the page as left in what the handler asks
-  already: it counts `_loads` once more (`SeriesCreateEditPage`), or sets `_reloading` in an editor that reloads the
+  already: it counts `_loads` once more (`GroupCreateEditPage`), or sets `_reloading` in an editor that reloads the
   document for a move (`BlogPostEditorPage`); where the handler asks only for the entity's id, a `_left` of its own
   (`CustomListPage`). It goes on by `Nav.GoOnTo`, not `NavigateTo`, unless it loads the whole document: the header's bell
   tells the site's moves from the reader's by it, and a notification pressed since the save still opens. Of two

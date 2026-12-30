@@ -118,10 +118,10 @@
     @* ── Action panel (shown below table when a report is being actioned) ────────── *@
     @* Account actions swap in the shared AccountActionPanel, which owns the reason field, the
        Suspend end-date and its UTC Kind re-tag. Content actions keep the notes box below. *@
-    @if (_activeReport is not null && _pendingAccountAction is { } pendingAction)
+    @if (_panel is not null && _pendingAccountAction is { } pendingAction)
     {
-        <AccountActionPanel TargetLabel="@_activeReport.TargetLabel"
-                            Standing="_activeReport.AccountStanding"
+        <AccountActionPanel TargetLabel="@_panel.Report.TargetLabel"
+                            Standing="_panel.Report.AccountStanding"
                             Action="pendingAction"
                             Busy="_acting"
                             ErrorMessage="@_actionError"
@@ -129,15 +129,16 @@
                             OnConfirm="ConfirmAccountActionAsync"
                             OnCancel="CancelAccountAction" />
     }
-    else if (_activeReport is not null)
+    else if (_panel is { } panel)
     {
+        ReportQueueItemDto report = panel.Report;
         <div class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) p-4">
             <h2 class="mb-3 text-base font-semibold text-text">
-                Act on: @_activeReport.TargetLabel
+                Act on: @report.TargetLabel
             </h2>
 
-            @{ bool isBanned = _activeReport.AccountStanding?.Status == AccountStatusEnum.Banned; }
-            @if (_activeReport.AccountOnlyForAdmins)
+            @{ bool isBanned = report.AccountStanding?.Status == AccountStatusEnum.Banned; }
+            @if (report.AccountOnlyForAdmins)
             {
                 <p class="mb-3 text-sm text-(--color-text-muted)">The account behind this report is an administrator's. Only an administrator can warn, suspend or ban it.@(isBanned ? " It is banned already, so \"Ban user\" only closes this report." : "")</p>
             }
@@ -147,7 +148,7 @@
                     <label class="mb-1 block text-sm font-medium text-text" for="action-notes">Notes / reason</label>
                     <textarea id="action-notes" rows="3"
                               class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                              @bind="_actionNotes"></textarea>
+                              @bind="panel.Notes"></textarea>
                 </div>
             </SaveHold>
 
@@ -160,50 +161,50 @@
                 <button type="button" data-saves
                         class="rounded bg-(--color-action) px-3 py-1 text-sm text-(--color-text) hover:bg-(--color-action-hover)"
                         disabled="@_acting"
-                        @onclick="ResolveNoActionAsync">
+                        @onclick="() => ResolveNoActionAsync(panel)">
                     No action
                 </button>
                 @* A User-typed report is resolved with an account action, never a removal: the service
                    refuses it (owner ruling — no bulk-closing a user's reports — and the floor:
                    removal must be unreachable for a target it cannot act on), so the control is hidden. *@
-                @if (_activeReport.EntityType != ReportedEntityType.User)
+                @if (report.EntityType != ReportedEntityType.User)
                 {
                     <button type="button" data-saves
                             class="rounded-md bg-(--color-warning)/15 px-3 py-1 text-sm text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
                             disabled="@_acting"
-                            @onclick="SoftRemoveAsync">
+                            @onclick="() => SoftRemoveAsync(panel)">
                         Hide content
                     </button>
                 }
                 @* Account actions land on the person behind the report — the reported user, or the
                    reported content's author (resolved server-side, WU-UserModeration). *@
-                @if (!_activeReport.AccountOnlyForAdmins)
+                @if (!report.AccountOnlyForAdmins)
                 {
                     <button type="button"
                             class="rounded-md bg-(--color-warning)/15 px-3 py-1 text-sm text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
                             disabled="@_acting"
-                            @onclick="() => OpenAccountAction(ModeratorActionType.WarnUser)">
+                            @onclick="() => OpenAccountAction(panel, ModeratorActionType.WarnUser)">
                         Warn user
                     </button>
                     <button type="button"
                             class="rounded-md bg-(--color-danger)/15 px-3 py-1 text-sm text-(--color-danger) ring-1 ring-(--color-danger)/30 transition-colors hover:bg-(--color-danger)/25"
                             disabled="@_acting"
-                            @onclick="() => OpenAccountAction(ModeratorActionType.SuspendUser)">
+                            @onclick="() => OpenAccountAction(panel, ModeratorActionType.SuspendUser)">
                         Suspend user
                     </button>
                 }
-                @if (!_activeReport.AccountOnlyForAdmins || isBanned)
+                @if (!report.AccountOnlyForAdmins || isBanned)
                 {
                     <button type="button"
                             class="rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong)"
                             disabled="@_acting"
-                            @onclick="() => OpenAccountAction(ModeratorActionType.BanUser)">
+                            @onclick="() => OpenAccountAction(panel, ModeratorActionType.BanUser)">
                         Ban user
                     </button>
                 }
                 <button type="button"
                         class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text hover:bg-(--color-surface-hover)"
-                        @onclick="CloseActionPanel">
+                        @onclick="() => { if (panel == _panel) CloseActionPanel(); }">
                     Cancel
                 </button>
             </div>
@@ -222,8 +223,16 @@
     private bool _showResolved;
     private bool _queueHasResolved; // what the shown queue was loaded with
 
-    private ReportQueueItemDto? _activeReport;
-    private string? _actionNotes;
+    /// <summary>One opening of a report's action panel. Its buttons hand it on, since on a circuit a press on one can come once
+    /// another report's panel is open: it is for this report, with the notes typed here.</summary>
+    private sealed class ActionPanel(ReportQueueItemDto report)
+    {
+        public ReportQueueItemDto Report = report; // as the queue was read last
+        public string? Notes;
+        public bool Closed; // by its Cancel, or since its report is resolved, not by another's Act: a later press on it does nothing
+    }
+
+    private ActionPanel? _panel; // the open one
 
     // Non-null while the account-action panel is showing instead of the content-action panel.
     private ModeratorActionType? _pendingAccountAction;
@@ -259,7 +268,7 @@
         {
             (Reports, _queueHasResolved) = (reports, withResolved);
             // The open panel shows the account's standing as it was read last.
-            if (_activeReport is { } active) _activeReport = reports.FirstOrDefault(r => r.ReportId == active.ReportId) ?? active;
+            if (_panel is { } panel) panel.Report = reports.FirstOrDefault(r => r.ReportId == panel.Report.ReportId) ?? panel.Report;
             (_readError, _readErrorIsSessionExpired) = ([], false);
         };
     }
@@ -282,25 +291,25 @@
     /// <summary>The reload after a refused action, since another moderator may have resolved the report first. The
     /// refusal stays in the panel while its report is still open; once it is not, the report's panel closes, also one
     /// opened anew meanwhile, and a notice gives the refusal.</summary>
-    private async Task ReloadAfterRefusalAsync(ReportQueueItemDto report, int panel, Exception refusal, string? typed)
+    private async Task ReloadAfterRefusalAsync(ReportQueueItemDto report, int opened, Exception refusal, string? typed)
     {
         await Loader.ReloadAsync(ReadQueueAsync, refused: true);
-        if (_activeReport?.ReportId == report.ReportId
+        if (_panel is { } panel && panel.Report.ReportId == report.ReportId
             && Reports?.Any(r => r.ReportId == report.ReportId && r.Status is ReportStatusEnum.Open or ReportStatusEnum.UnderReview) != true)
         {
             // Notes typed before the account action's panel took their place, or in the panel opened anew.
-            if (typed != _actionNotes) typed = $"{typed}\n\n{_actionNotes}".Trim();
+            if (typed != panel.Notes) typed = $"{typed}\n\n{panel.Notes}".Trim();
             CloseActionPanel();
         }
-        ShowRefusal(report, panel, refusal, ExceptionPresenter.GetUserMessage(refusal), typed);
+        ShowRefusal(report, opened, refusal, ExceptionPresenter.GetUserMessage(refusal), typed);
     }
 
     // In the panel it was sent from, or, once that has gone, in a notice that says what was not done and gives back the
     // notes or the reason typed there.
-    private void ShowRefusal(ReportQueueItemDto report, int panel, Exception refusal, string message, string? typed)
+    private void ShowRefusal(ReportQueueItemDto report, int opened, Exception refusal, string message, string? typed)
     {
         bool isSessionExpired = refusal is SessionExpiredException;
-        if (panel == _panels)
+        if (opened == _panels)
             (_actionError, _actionErrorIsSessionExpired) = (message, isSessionExpired);
         else
             _notice.Show($"Your action on the report of \"{report.TargetLabel}\" {ExceptionPresenter.WasNot(refusal, "taken")}. {message}", isSessionExpired, text: typed);
@@ -337,8 +346,7 @@
     private void OpenActionPanel(ReportQueueItemDto report)
     {
         _panels++;
-        _activeReport = report;
-        _actionNotes = null;
+        _panel = new(report);
         _pendingAccountAction = null;
         ClearErrors();
     }
@@ -347,53 +355,58 @@
     private void CloseActionPanel()
     {
         _panels++;
-        _activeReport = null;
-        _actionNotes = null;
+        _panel?.Closed = true;
+        _panel = null;
         _pendingAccountAction = null;
         (_actionError, _actionErrorIsSessionExpired) = (null, false);
     }
 
     // What an accepted action closes: Cancel and another report's Act stay open to a click while it is sent, and
     // the panel then open stays. One opened anew for the same report goes, since that is resolved.
-    private void CloseActionPanelOf(ReportQueueItemDto report, int panel)
+    private void CloseActionPanelOf(ActionPanel acted, int opened)
     {
-        if (_activeReport?.ReportId != report.ReportId) return;
-        if (panel != _panels && !string.IsNullOrWhiteSpace(_actionNotes))
-            _notice.Show($"Your action on the report of \"{report.TargetLabel}\" was taken, without these notes.", isSessionExpired: false, text: _actionNotes);
+        acted.Closed = true;
+        if (_panel is not { } panel || panel.Report.ReportId != acted.Report.ReportId) return;
+        if (opened != _panels && !string.IsNullOrWhiteSpace(panel.Notes))
+            _notice.Show($"Your action on the report of \"{panel.Report.TargetLabel}\" was taken, without these notes.", isSessionExpired: false, text: panel.Notes);
         CloseActionPanel();
     }
 
-    private async Task ResolveNoActionAsync()
+    // The count of the panel a button stands in, which none has once another report's was opened before the press came.
+    private int OpenedAs(ActionPanel panel) => panel == _panel ? _panels : -1;
+
+    private async Task ResolveNoActionAsync(ActionPanel panel)
     {
-        if (_acting || _activeReport is not { } report) return; // answered, its panel is closed
-        (int panel, string? notes) = (_panels, _actionNotes);
+        if (_acting || panel.Closed) return;
+        (ReportQueueItemDto report, int opened, string? notes) = (panel.Report, OpenedAs(panel), panel.Notes);
         _acting = true;
         ClearErrors();
         try
         {
             await ModerationService.ResolveNoActionAsync(report.ReportId, notes);
-            CloseActionPanelOf(report, panel);
+            CloseActionPanelOf(panel, opened);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            await ReloadAfterRefusalAsync(report, panel, ex, notes);
+            await ReloadAfterRefusalAsync(report, opened, ex, notes);
         }
         catch (Exception ex)
         {
-            ShowRefusal(report, panel, ex, Logger.UserMessageFor(ex, "Resolving a report (no action) failed unexpectedly"), notes);
+            ShowRefusal(report, opened, ex, Logger.UserMessageFor(ex, "Resolving a report (no action) failed unexpectedly"), notes);
         }
         finally { _acting = false; }
     }
 
-    private async Task SoftRemoveAsync()
+    private async Task SoftRemoveAsync(ActionPanel panel)
     {
-        if (_acting || _activeReport is not { } report) return;
-        (int panel, string? notes) = (_panels, _actionNotes);
+        if (_acting || panel.Closed) return;
+        (ReportQueueItemDto report, int opened, string? notes) = (panel.Report, OpenedAs(panel), panel.Notes);
         ClearErrors();
         if (string.IsNullOrWhiteSpace(notes))
         {
-            _actionError = "A removal reason is required.";
+            ModerationValidationException required = new(["A removal reason is required."]);
+            ShowRefusal(report, opened, required, required.Message, typed: null);
             return;
         }
 
@@ -401,16 +414,16 @@
         try
         {
             await ModerationService.ResolveWithRemovalAsync(report.ReportId, notes);
-            CloseActionPanelOf(report, panel);
+            CloseActionPanelOf(panel, opened);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            await ReloadAfterRefusalAsync(report, panel, ex, notes);
+            await ReloadAfterRefusalAsync(report, opened, ex, notes);
         }
         catch (Exception ex)
         {
-            ShowRefusal(report, panel, ex, Logger.UserMessageFor(ex, "Resolving a report (removal) failed unexpectedly"), notes);
+            ShowRefusal(report, opened, ex, Logger.UserMessageFor(ex, "Resolving a report (removal) failed unexpectedly"), notes);
         }
         finally { _acting = false; }
     }
@@ -422,9 +435,10 @@
     // report. Before WU-UserModeration the service demanded a User-targeted report, so the Warn
     // control here threw for every report the app can actually produce.
 
-    private void OpenAccountAction(ModeratorActionType action)
+    private void OpenAccountAction(ActionPanel panel, ModeratorActionType action)
     {
-        if (_acting) return; // `disabled` reaches a circuit's browser a round trip late, and the notes on their way stay in their panel
+        if (_acting || panel.Closed) return; // `disabled` reaches a circuit's browser a round trip late, and the notes on their way stay in their panel
+        if (panel != _panel) (_panel, _panels) = (panel, _panels + 1); // pressed after another report's Act: the later press opens its own again
         _pendingAccountAction = action;
         ClearErrors();
     }
@@ -440,8 +454,9 @@
 
     private async Task ConfirmAccountActionAsync(AccountActionPanel.Submission submission)
     {
-        if (_acting || _activeReport is not { } report || _pendingAccountAction is not { } action) return;
-        int panel = _panels;
+        // The open report's: the panel it is confirmed in goes with that one, and takes no press once it has gone.
+        if (_acting || _panel is not { } panel || _pendingAccountAction is not { } action) return;
+        (ReportQueueItemDto report, int opened) = (panel.Report, _panels);
 
         // With no account to show the service has none to act on, and says so.
         AccountStatusDto shown = submission.Shown ?? new(AccountStatusEnum.Active, null);
@@ -451,16 +466,16 @@
         {
             await ModerationService.ApplyAccountActionAsync(
                 report.ReportId, action, submission.Reason, shown, submission.SuspendedUntilUtc);
-            CloseActionPanelOf(report, panel);
+            CloseActionPanelOf(panel, opened);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
-            await ReloadAfterRefusalAsync(report, panel, ex, submission.Reason);
+            await ReloadAfterRefusalAsync(report, opened, ex, submission.Reason);
         }
         catch (Exception ex)
         {
-            ShowRefusal(report, panel, ex, Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly"), submission.Reason);
+            ShowRefusal(report, opened, ex, Logger.UserMessageFor(ex, "Applying an account action failed unexpectedly"), submission.Reason);
         }
         finally { _acting = false; }
     }

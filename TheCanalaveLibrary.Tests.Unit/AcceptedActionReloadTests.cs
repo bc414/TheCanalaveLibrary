@@ -37,7 +37,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// Nor does the re-read take what is typed or picked on the page and not yet saved: another control's action set a new
 /// folder's rating back to the group's, the spotlight's settings to the stored ones and a poll's ticks to the vote sent,
 /// and dropped a story's new links and its other arcs' edits (2026-12-22). The scan sees a field the component itself
-/// binds to a control. It does not see a property bound through another object, as an arc's row and a poll's ticks are,
+/// binds to a control, and one of an object that it holds in a field. It does not see one of a row, as an arc's, nor a poll's ticks,
 /// nor what a child component edits, as the links are.
 /// </para>
 /// Tier: Unit.
@@ -159,6 +159,8 @@ public class AcceptedActionReloadTests
     [Theory]
     [InlineData("_typed = 1;", true)]
     [InlineData("(_all, _typed) = (all, 1);", true)]
+    [InlineData("_form.Text = \"\";", true)]
+    [InlineData("_form.Error = \"\";", false)]
     [InlineData("Show();", true)]
     [InlineData("_all = all;", false)]
     [InlineData("if (_typed == 1) return;", false)]
@@ -176,6 +178,7 @@ public class AcceptedActionReloadTests
     private static string ComponentWith(string body, string load = "") => $$"""
             @inject IThings Things
             <input @bind="_typed" />
+            <input @bind="form.Text" />
             <button @onclick="Handle">Go</button>
             @code {
                 private PageLoader Loader => field ??= new(Logger, "things", () => []);
@@ -260,7 +263,8 @@ public class AcceptedActionReloadTests
     private static IEnumerable<string> ReloadsReplacingInput(string source)
     {
         (_, string services, List<(string Name, string Body)> methods) = UncaughtRefusalTests.Component(source);
-        string bound = string.Join('|', Regex.Matches(source, @"@bind(?:-Value)?=""@?(_\w+)").Select(m => m.Groups[1].Value).Append("(?!)"));
+        string bound = string.Join('|', Regex.Matches(source, @"@bind(?:-Value)?=""@?(_\w+)").Select(m => m.Groups[1].Value)
+            .Concat(Regex.Matches(source, @"@bind(?:-Value)?=""@?[a-z]\w*\.(\w+)").Select(m => $@"_\w+\.{m.Groups[1].Value}")).Append("(?!)"));
         HashSet<string> run = RunByAWrite(services, methods);
         List<(string Name, string Body)> reads = methods.FindAll(m => run.Contains(m.Name) && Regex.IsMatch(m.Body, $@"\b(?:{services})\.Get\w+\("));
         HashSet<string> reloading = [.. reads.Select(m => m.Name), .. RunBy(reads, methods)];

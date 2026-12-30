@@ -51,7 +51,7 @@ else if (Header is null)
 }
 else
 {
-    int bannersUserId = Header.UserId; // a Follow pressed on this banner may be answered once another profile is shown
+    int bannersUserId = Header.UserId; // a press on this banner or its tab may come, or be answered, once another profile is shown
     <SocialMetaTags Title="@OgTitle" Description="@OgDescription" ImageUrl="@OgImageUrl" Url="@OgUrl" OgType="profile"/>
 
     @* Former ProfileDesktop composite, folded in 2026-07-18 (WU-ResponsiveMerge — single
@@ -69,7 +69,8 @@ else
            and a @ref inside a tab branch is null on the others. *@
         <ReportDialog @ref="_reportDialog" OnGone="CheckProfileAsync" />
 
-        <ConfirmDialog IsOpen="@(_notedVouch is not null)"
+        @* Keyed on what it asks about, so that a press on the question about one vouch never answers the next one's. *@
+        <ConfirmDialog @key="_notedVouch?.User.UserId" IsOpen="@(_notedVouch is not null)"
                        IsOpenChanged="@(open => { if (!open) _notedVouch = null; })"
                        Title="Remove vouch?"
                        Message="@($"Your vouch for {_notedVouch?.User.Username} has a note. Removing the vouch deletes the note for good.")"
@@ -108,7 +109,7 @@ else
                         <div class="flex justify-end px-4 pb-3 md:px-6">
                             <button type="button"
                                     class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
-                                    @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.User, Header.UserId)">
+                                    @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.User, bannersUserId)">
                                 Report user
                             </button>
                         </div>
@@ -217,7 +218,7 @@ else
                             {
                                 @* Report: signed-in non-owners only — the report
                                    endpoint requires auth, and the card hides it on own posts. *@
-                                <BlogPostCard Post="@post"
+                                <BlogPostCard @key="post.BlogPostId" Post="@post"
                                              IsOwner="@_isOwner"
                                              EditHref="@(_isOwner ? $"/blog/{post.BlogPostId}/edit" : null)"
                                              OnReport="@(_currentUserId is not null && !_isOwner
@@ -283,7 +284,7 @@ else
                                         <button type="button" data-single-click
                                                 class="shrink-0 rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50"
                                                 disabled="@_copied.Contains(selection.Id)"
-                                                @onclick="() => HandleCopyTagSelectionAsync(selection.Id)">
+                                                @onclick="() => HandleCopyTagSelectionAsync(bannersUserId, selection.Id)">
                                             @(_copied.Contains(selection.Id) ? "Added to your filters" : "Add to my filters")
                                         </button>
                                     }
@@ -968,11 +969,10 @@ else
     /// refusal shows on the card whose button caused it, never as a toast, or above the cards once
     /// that card is gone.
     /// </summary>
-    private async Task HandleCopyTagSelectionAsync(int sourceId)
+    private async Task HandleCopyTagSelectionAsync(int userId, int sourceId)
     {
         if (_copied.Contains(sourceId) || !_copiesInFlight.Add(sourceId)) return;
-        int userId = UserId;
-        ClearCopyRefusal();
+        if (userId == UserId) ClearCopyRefusal();
         try
         {
             await TagSelectionWriteService.CopyPublicSelectionAsync(sourceId);

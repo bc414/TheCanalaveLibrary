@@ -356,6 +356,7 @@ public class GivenBackTextTests
         IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(GroupFolderManagementPage), new Route { ["GroupId"] = 7 });
         await desk.SettleAsync();
         bool isRename = write == "RenameFolderAsync";
+        string folder = cut.FindComponent<GroupFolderManagementPage>().Instance.Group!.FolderTree[0].Name;
         if (isRename) Press("Rename")(cut);
         cut.Find(isRename ? "input[aria-label^='Rename ']" : "#new-folder-name").Input(Typed);
         desk.RefuseNext(write, noLongerAdmin ? new UnauthorizedAccessException() : new KeyNotFoundException());
@@ -364,7 +365,7 @@ public class GivenBackTextTests
         Press(isRename ? "Save" : "Create Folder")(cut);
         await desk.SettleAsync();
 
-        cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(isRename ? "The folder's new name was not saved." : "The new folder was not created.");
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain(isRename ? $"The new name of \"{folder}\" was not saved." : "The new folder was not created.");
         GivenBack(cut).Should().Equal(Typed);
         cut.FindAll("input").Should().NotContain(i => i.GetAttribute("value") == Typed);
     }

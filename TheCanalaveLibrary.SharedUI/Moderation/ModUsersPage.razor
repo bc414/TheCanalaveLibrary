@@ -181,21 +181,22 @@
             }
 
             <div class="flex gap-2">
+                @{ int userId = _history.UserId; } @* whom the buttons are for: on a circuit, a press on one can come after the page has moved on *@
                 @if (_history is { IsOwnAccount: false, OnlyForAdmins: false })
                 {
                     <button type="button"
                             class="rounded-md bg-(--color-warning)/15 px-2 py-0.5 text-xs text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
-                            @onclick="() => OpenAccountAction(ModeratorActionType.WarnUser)">
+                            @onclick="() => OpenAccountAction(userId, ModeratorActionType.WarnUser)">
                         Warn
                     </button>
                     <button type="button"
                             class="rounded-md bg-(--color-danger)/15 px-2 py-0.5 text-xs text-(--color-danger) ring-1 ring-(--color-danger)/30 transition-colors hover:bg-(--color-danger)/25"
-                            @onclick="() => OpenAccountAction(ModeratorActionType.SuspendUser)">
+                            @onclick="() => OpenAccountAction(userId, ModeratorActionType.SuspendUser)">
                         Suspend
                     </button>
                     <button type="button"
                             class="rounded-md bg-danger px-2 py-0.5 text-xs text-white transition-colors hover:bg-(--color-danger-strong)"
-                            @onclick="() => OpenAccountAction(ModeratorActionType.BanUser)">
+                            @onclick="() => OpenAccountAction(userId, ModeratorActionType.BanUser)">
                         Ban
                     </button>
                 }
@@ -205,7 +206,7 @@
                 {
                     <button type="button"
                             class="rounded-md bg-(--color-success)/15 px-2 py-0.5 text-xs text-(--color-success) ring-1 ring-(--color-success)/30 transition-colors hover:bg-(--color-success)/25"
-                            @onclick="() => OpenAccountAction(ModeratorActionType.ReinstateUser)">
+                            @onclick="() => OpenAccountAction(userId, ModeratorActionType.ReinstateUser)">
                         Reinstate
                     </button>
                 }
@@ -215,7 +216,7 @@
                 {
                     <button type="button"
                             class="rounded-md bg-(--color-warning)/15 px-2 py-0.5 text-xs text-(--color-warning) ring-1 ring-(--color-warning)/30 transition-colors hover:bg-(--color-warning)/25"
-                            @onclick="OpenAutoApproveChange">
+                            @onclick="() => OpenAutoApproveChange(userId)">
                         @(_history.CanAutoApprove ? "Revoke auto-approve" : "Restore auto-approve")
                     </button>
                 }
@@ -474,8 +475,9 @@
 
     // ── Account actions ───────────────────────────────────────────────────────
 
-    private void OpenAccountAction(ModeratorActionType action)
+    private void OpenAccountAction(int userId, ModeratorActionType action)
     {
+        if (userId != UserId) return; // never on the member whose page is open by then
         if (_pendingAction != action) _panels++; // pressed again it stays open as it was, its answer still to come
         _pendingAction = action;
         _actionError = null;
@@ -555,8 +557,9 @@
 
     // ── Auto-approve (WU-StoryLifecycle, owner ruling) ──────────────────────────────────
 
-    private void OpenAutoApproveChange()
+    private void OpenAutoApproveChange(int userId)
     {
+        if (userId != UserId) return;
         CancelAutoApproveChange();
         _autoApproveTo = _history is { CanAutoApprove: false };
     }

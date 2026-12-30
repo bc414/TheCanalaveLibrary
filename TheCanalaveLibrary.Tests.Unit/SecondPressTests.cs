@@ -54,6 +54,8 @@ public class SecondPressTests
     [InlineData("if (Blocked) return; _busy = true; await Things.LikeAsync(1);", false)]
     [InlineData("if (_viewModel.IsLoading) return; _viewModel.IsLoading = true; await Things.LikeAsync(1);", false)]
     [InlineData("if (_viewModel.IsNew) return; _viewModel.IsLoading = true; await Things.LikeAsync(1);", true)]
+    [InlineData("if (form.Busy) return; form.Busy = true; await Things.LikeAsync(1);", false)]
+    [InlineData("if (form.IsNew) return; form.Busy = true; await Things.LikeAsync(1);", true)]
     [InlineData("if (!_inFlight.Add(1)) return; await Things.LikeAsync(1);", false)]
     [InlineData("if (_new) { if (!_inFlight.Add(1)) return; await Things.LikeAsync(1); }", false)]
     [InlineData("if (_inFlight.Count > 0) return; _inFlight.Add(1); await Things.LikeAsync(1);", false)]
@@ -116,11 +118,11 @@ public class SecondPressTests
         static bool IsStillOpen(string text, string method) => Regex.Matches(text, $@"\b{method}\(")
             .Any(call => text[call.Index..] is var from && from.Count(c => c == '(') > from.Count(c => c == ')'));
 
-        // A field its own condition reads, or a property there does.
+        // A field its own condition reads, or a property there does, or the mark of the form it was handed.
         bool ReturnsOnWhatItSets(string text) => Regex.Matches(text, @"\bif \(([^;]*?)\)\s*(?:\{(?:(?!\bif\b)[^{}])*)?return(?: false)?;")
             .Select(returns => returns.Groups[1].Value)
             .Select(condition => condition + string.Concat(methods.Where(m => Regex.IsMatch(condition, $@"\b{m.Name}\b")).Select(m => m.Body)))
-            .SelectMany(condition => Regex.Matches(condition, @"\b_\w+(?:\.IsLoading)?"))
+            .SelectMany(condition => Regex.Matches(condition, @"\b(?:_\w+(?:\.IsLoading)?|[a-z]\w*\.\w*Busy\b)"))
             .Any(field => Regex.IsMatch(text, $@"\b{Regex.Escape(field.Value)}(?:\s*= |\.Add\()"));
     }
 }

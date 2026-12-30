@@ -158,7 +158,8 @@
                OnConfirm="HandleDeleteConfirmAsync" />
 
 @* ── Remove (author) confirmation dialog — WU-RecLifecycle ────────────────────── *@
-<ConfirmDialog @bind-IsOpen="_showRemoveConfirm"
+@* Keyed on what it asks about, so that a press on the question about one recommendation never answers the next one's. *@
+<ConfirmDialog @key="_pendingRemove?.RecommendationId" @bind-IsOpen="_showRemoveConfirm"
                Title="Remove recommendation"
                Message="Remove this recommendation from your story? It will be hidden, and the recommender won't be able to edit or resubmit it. You can unblock it later if you change your mind."
                ConfirmText="Remove"

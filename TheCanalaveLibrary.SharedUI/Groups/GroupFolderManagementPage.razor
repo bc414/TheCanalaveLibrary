@@ -111,7 +111,8 @@
                 </div>
             </div>
 
-            <ConfirmDialog @bind-IsOpen="_confirmOpen" Title="Delete folder?" IsDestructive="true"
+            @* Keyed on what it asks about, so that a press on the question about one folder never answers the next one's. *@
+            <ConfirmDialog @key="_pendingDeleteId" @bind-IsOpen="_confirmOpen" Title="Delete folder?" IsDestructive="true"
                            ConfirmText="Delete folder" CancelText="Cancel" OnConfirm="HandleDeleteConfirmedAsync">
                 <p class="text-(--color-text)">
                     Deleting "@_pendingDeleteName" removes the folder and unfiles any stories in it.
@@ -152,9 +153,16 @@
     private int? _newParentFolderId;
     private List<(int Id, string Label)> _parentOptions = [];
 
+    /// <summary>One opening of a folder's rename box. Its buttons hand it on, since on a circuit a press on them can come once
+    /// another folder's box is open: it is for this folder, with the name typed here.</summary>
+    private sealed class Rename(GroupFolderDto folder)
+    {
+        public GroupFolderDto Folder => folder;
+        public string Name = folder.Name;
+    }
+
     // Inline-rename state — transient.
-    private int? _editingFolderId;
-    private string _editName = string.Empty;
+    private Rename? _rename; // the open box
     private IReadOnlyList<string> _renameErrors = []; // the open rename's own, which its Cancel takes away
     private bool _renameErrorsIsSessionExpired;
 
@@ -234,8 +242,7 @@
         ClearErrors();
         _newName = string.Empty;
         _newParentFolderId = null;
-        _editingFolderId = null;
-        _editName = string.Empty;
+        _rename = null;
         _confirmOpen = false;
         _pendingDeleteId = null;
         _pendingDeleteName = string.Empty;
@@ -352,52 +359,63 @@
     private void BeginRename(GroupFolderDto folder)
     {
         if (_busy) return;
-        _editingFolderId = folder.GroupFolderId;
-        _editName = folder.Name;
+        _rename = new(folder);
         ClearRenameErrors();
     }
 
-    private void CancelRename()
+    private void CancelRename(Rename rename)
     {
-        if (_busy) return;
-        _editingFolderId = null;
-        _editName = string.Empty;
+        if (_busy || _rename != rename) return;
+        _rename = null;
+        rename.Name = string.Empty; // so a Save pressed on it after this saves nothing
         ClearRenameErrors();
     }
 
-    private async Task HandleRenameAsync(int folderId)
+    private async Task HandleRenameAsync(Rename rename)
     {
-        if (_busy || string.IsNullOrWhiteSpace(_editName)) return;
+        if (_busy || string.IsNullOrWhiteSpace(rename.Name)) return;
 
-        (int load, string name) = (_loads, _editName);
+        (int load, int folderId, string name) = (_loads, rename.Folder.GroupFolderId, rename.Name);
         ClearErrors();
         _busy = true;
         try
         {
             await GroupService.RenameFolderAsync(folderId, name);
             if (load != _loads) return;
-            if (_editName == name) _editingFolderId = null; // more typed meanwhile is still to be saved
+            if (rename.Name == name) CloseRename(rename); // more typed meanwhile is still to be saved
             await Loader.ReloadAsync(ReadFoldersAsync);
         }
         catch (Exception ex) when (load != _loads) { LogLeftBehind(ex, "Renaming a folder"); }
-        catch (GroupValidationException ex) { _renameErrors = ex.Errors; }
+        catch (GroupValidationException ex) { ShowRenameRefusal(rename, ex.Errors, isSessionExpired: false); }
         catch (UnauthorizedAccessException)
         {
             _forbidden = true;
-            _notice.Show("The folder's new name was not saved.", isSessionExpired: false, text: _editName);
+            _notice.Show($"The new name of \"{rename.Folder.Name}\" was not saved.", isSessionExpired: false, text: rename.Name);
         }
         catch (KeyNotFoundException)
         {
-            _notice.Show("The folder's new name was not saved. That folder no longer exists.", isSessionExpired: false, text: _editName);
-            _editingFolderId = null;
+            CloseRename(rename);
+            ShowRenameRefusal(rename, ["That folder no longer exists."], isSessionExpired: false);
             await Loader.ReloadAsync(ReadFoldersAsync, refused: true);
         }
         catch (Exception ex)
         {
-            _renameErrors = [Logger.UserMessageFor(ex, "Renaming folder {FolderId} in group {GroupId} failed unexpectedly", folderId, GroupId)];
-            _renameErrorsIsSessionExpired = ex is SessionExpiredException;
+            ShowRenameRefusal(rename, [Logger.UserMessageFor(ex, "Renaming folder {FolderId} in group {GroupId} failed unexpectedly", folderId, GroupId)],
+                ex is SessionExpiredException);
         }
         finally { if (load == _loads) _busy = false; }
+    }
+
+    // Another folder's may have been opened before the press that saved this one came.
+    private void CloseRename(Rename rename)
+    {
+        if (_rename == rename) _rename = null;
+    }
+
+    private void ShowRenameRefusal(Rename rename, IReadOnlyList<string> why, bool isSessionExpired)
+    {
+        if (_rename == rename) (_renameErrors, _renameErrorsIsSessionExpired) = (why, isSessionExpired);
+        else _notice.Show($"The new name of \"{rename.Folder.Name}\" was not saved. {string.Join(' ', why)}", isSessionExpired, text: rename.Name);
     }
 
     private void BeginDelete(GroupFolderDto folder)
@@ -491,17 +509,17 @@
                 GroupFolderDto folder = folders[index];
                 <li @key="folder.GroupFolderId" class="flex flex-col gap-1">
                     <div class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
-                        @if (_editingFolderId == folder.GroupFolderId)
+                        @if (_rename is { } rename && rename.Folder.GroupFolderId == folder.GroupFolderId)
                         {
-                            <input type="text" @bind="_editName" @bind:event="oninput"
+                            <input type="text" @bind="rename.Name" @bind:event="oninput"
                                    maxlength="@GroupConstants.MaxFolderNameLength"
                                    aria-label="@($"Rename {folder.Name}")"
                                    class="flex-1 rounded-md border border-(--color-border) bg-(--color-surface) px-2 py-1 text-sm text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)" />
-                            <button type="button" @onclick="() => HandleRenameAsync(folder.GroupFolderId)" disabled="@(_busy || string.IsNullOrWhiteSpace(_editName))"
+                            <button type="button" @onclick="() => HandleRenameAsync(rename)" disabled="@(_busy || string.IsNullOrWhiteSpace(rename.Name))"
                                     class="rounded-md bg-(--color-action) px-3 py-1 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
                                 Save
                             </button>
-                            <button type="button" @onclick="CancelRename" disabled="@_busy"
+                            <button type="button" @onclick="() => CancelRename(rename)" disabled="@_busy"
                                     class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50">
                                 Cancel
                             </button>

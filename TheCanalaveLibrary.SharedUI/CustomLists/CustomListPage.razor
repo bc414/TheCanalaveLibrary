@@ -38,25 +38,26 @@ else if (Detail is null)
 }
 else
 {
+    int listId = ListId; // what the buttons below are for: on a circuit, a press on one can come after the page has moved on
     <PageTitle>@Detail.ListName &mdash; Lists</PageTitle>
 
     <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 md:px-6">
 
         @* ── Header ─────────────────────────────────────────────────────────────── *@
         <div class="flex flex-col gap-2">
-            @if (_renaming)
+            @if (_rename is { } rename)
             {
                 <div class="flex flex-wrap items-center gap-2">
                     <input class="min-w-0 flex-1 rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-lg font-bold text-text"
                            maxlength="@CustomListValidations.MaxListNameLength"
-                           aria-label="List name" @bind="_renameValue" @bind:event="oninput" />
+                           aria-label="List name" @bind="rename.Name" @bind:event="oninput" />
                     <button type="button"
                             class="shrink-0 rounded-md bg-(--color-action) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
-                            aria-label="Save name" disabled="@(_inFlight.Contains((ListId, "rename")))"
-                            @onclick="SaveRenameAsync">Save</button>
+                            aria-label="Save name" disabled="@(_inFlight.Contains((listId, "rename")))"
+                            @onclick="() => SaveRenameAsync(rename)">Save</button>
                     <button type="button"
                             class="shrink-0 rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
-                            aria-label="Cancel rename" @onclick="CancelRename">Cancel</button>
+                            aria-label="Cancel rename" @onclick="() => CancelRename(rename)">Cancel</button>
                 </div>
             }
             else
@@ -80,22 +81,22 @@ else
                     bool isPublic = Detail.IsPublic; // what its button says: on a circuit, a press on it can come after it has changed
                     <button type="button"
                             class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
-                            aria-label="Rename list" @onclick="StartRename">Rename</button>
+                            aria-label="Rename list" @onclick="() => StartRename(listId)">Rename</button>
                     <button type="button"
                             class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-sm text-text transition-colors hover:bg-(--color-surface-hover)"
                             aria-label="@(Detail.IsPublic ? "Make private" : "Make public")"
-                            @onclick="() => SetVisibilityAsync(!isPublic)">
+                            @onclick="() => SetVisibilityAsync(listId, !isPublic)">
                         @(Detail.IsPublic ? "Make private" : "Make public")
                     </button>
                     <button type="button"
                             class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-sm text-(--color-danger) transition-colors hover:bg-(--color-surface-hover)"
-                            aria-label="Delete list" @onclick="() => _confirmingDelete = true">Delete</button>
+                            aria-label="Delete list" @onclick="() => _confirmingDelete = listId == ListId">Delete</button>
                 }
                 else if (_currentUserId is not null)
                 {
                     <button type="button"
                             class="rounded-md bg-(--color-mission) px-3 py-1 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover)"
-                            aria-label="Clone list" @onclick="CloneAsync">
+                            aria-label="Clone list" @onclick="() => CloneAsync(listId)">
                         Clone to my lists
                     </button>
                 }
@@ -195,11 +196,17 @@ else
         if (_goneBehindMenu) (Detail, _goneBehindMenu) = (null, false);
     }
 
-    private bool _renaming;
-    private string _renameValue = "";
-    // Counts the box's openings and closings: Cancel and Rename stay open to a click while a name is being saved, so its
-    // refusal may come once the box is closed, or open with another name.
-    private int _renames;
+    /// <summary>One opening of the rename box. Cancel and Rename stay open to a click while a name is being saved, so its
+    /// refusal may come once the box is closed, or open with another name; and a Save pressed as the page moved on is for
+    /// this list, with the name typed here.</summary>
+    private sealed class Rename(int listId, string name)
+    {
+        public int ListId => listId;
+        public string Name = name;
+        public bool Cancelled; // so a Save pressed on it after this stores nothing
+    }
+
+    private Rename? _rename; // the open box
     private NoticeDialog _notice = null!; // a refused rename's, once its box has gone
     private bool _confirmingDelete;
 
@@ -223,9 +230,9 @@ else
         if (!_initialized || ListId == _loadedListId) return;
         _sort = CustomListSortEnum.DateAddedDesc;
         _page = 1;
-        CancelRename();
+        CloseRename();
         _confirmingDelete = false;
-        _cloned = false;
+        if (_cloned == ListId) _cloned = null;
         _errors = null;
         _errorsIsSessionExpired = false;
         // Also for a list gone back to before the next was read: opened anew, it is read again before it is shown.
@@ -322,41 +329,44 @@ else
 
     // ── Owner actions ─────────────────────────────────────────────────────────────
 
-    private void StartRename()
+    private void StartRename(int listId)
     {
-        if (Detail is null) return; // another action has just found the list gone
-        CancelRename(); // offered while the box is open, too: what was typed there goes, and its message with it
-        _renameValue = Detail.ListName;
-        _renaming = true;
+        if (listId != ListId || Detail is null) return; // the page has moved on, or another action has just found the list gone
+        CloseRename(); // offered while the box is open, too: what was typed there goes, and its message with it
+        _rename = new(listId, Detail.ListName);
     }
 
-    private void CancelRename()
+    private void CancelRename(Rename rename)
     {
-        _renames++;
-        _renaming = false;
+        rename.Cancelled = true;
+        if (_rename == rename) CloseRename();
+    }
+
+    private void CloseRename()
+    {
+        _rename = null;
         if (_refused == "rename") (_errors, _errorsIsSessionExpired) = (null, false);
     }
 
-    private async Task SaveRenameAsync()
+    private async Task SaveRenameAsync(Rename rename)
     {
-        (int listId, int rename, string name) = (ListId, _renames, _renameValue);
-        if (!_inFlight.Add((listId, "rename"))) return;
-        _errors = null;
-        _errorsIsSessionExpired = false;
+        (int listId, string name) = (rename.ListId, rename.Name);
+        if (rename.Cancelled || !_inFlight.Add((listId, "rename"))) return;
+        if (listId == ListId) (_errors, _errorsIsSessionExpired) = (null, false);
         try
         {
             await CustomListService.RenameListAsync(listId, name);
             if (listId != ListId || Detail is null) return;
             _savedName = name.Trim();
             Detail = Detail with { ListName = _savedName };
-            if (_renameValue == name) _renaming = false; // opened anew or typed in meanwhile, the box stays
+            if (_rename?.Name == name) _rename = null; // opened anew or typed in meanwhile, the box stays
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
         catch (Exception ex)
         {
             await ReloadAfterRefusalAsync(ex); // first, since the box goes with a list that is gone
             if (listId != ListId) LogLeftBehind(ex, listId);
-            else if (rename != _renames || Detail is null || _goneBehindMenu)
+            else if (rename != _rename || Detail is null || _goneBehindMenu)
                 _notice.Show($"The list's new name was not saved. {Logger.UserMessageFor(ex, "Renaming list {ListId} failed unexpectedly", listId)}",
                     ex is SessionExpiredException, text: name);
             else
@@ -368,12 +378,11 @@ else
         finally { _inFlight.Remove((listId, "rename")); }
     }
 
-    private async Task SetVisibilityAsync(bool isPublic)
+    private async Task SetVisibilityAsync(int listId, bool isPublic)
     {
-        int listId = ListId;
-        if (Detail is null || Detail.IsPublic == isPublic || !_inFlight.Add((listId, "visibility"))) return;
-        _errors = null;
-        _errorsIsSessionExpired = false;
+        bool isShown = listId == ListId;
+        if (isShown && (Detail is null || Detail.IsPublic == isPublic) || !_inFlight.Add((listId, "visibility"))) return;
+        if (isShown) (_errors, _errorsIsSessionExpired) = (null, false);
         try
         {
             await CustomListService.SetListVisibilityAsync(listId, isPublic);
@@ -509,21 +518,20 @@ else
 
     // ── Viewer action ─────────────────────────────────────────────────────────────
 
-    private bool _cloned; // and the copy is on its way to open here
+    // The list last cloned, until it is opened anew: a press before the browser shows the copy would make another.
+    private int? _cloned;
 
-    private async Task CloneAsync()
+    private async Task CloneAsync(int listId)
     {
-        int listId = ListId;
-        // A press before the browser shows the copy would make another, of this list or, once it is here, of the copy itself.
-        if (_cloned || _shown.ListId != listId || IsOwner || !_inFlight.Add((listId, "clone"))) return;
-        _errors = null;
-        _errorsIsSessionExpired = false;
+        bool isShown = listId == ListId;
+        if (_cloned == listId || isShown && (_shown.ListId != listId || IsOwner) || !_inFlight.Add((listId, "clone"))) return;
+        if (isShown) (_errors, _errorsIsSessionExpired) = (null, false);
         try
         {
             int newListId = await CustomListService.CloneListAsync(listId);
+            _cloned = listId;
             Toasts.Show("List cloned — it's yours now, private until you publish it.", ToastLevel.Success);
             if (_left || listId != ListId) return;
-            _cloned = true;
             Nav.GoOnTo($"/lists/{newListId}");
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }

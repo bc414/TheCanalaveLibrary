@@ -317,8 +317,9 @@ public class SecondPressTests
     {
         static T of<T>(object component) => (T)component;
         static object?[] nothing(object component) => [];
-        static object?[] firstArc(object component) =>
-            [((System.Collections.IList)component.GetType().GetField("_rows", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(component)!)[0]];
+        static object held(object component, string field) =>
+            component.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(component)!;
+        static object?[] firstArc(object component) => [((System.Collections.IList)held(component, "_rows"))[0]];
         static GroupDetailDto withFolders(params int[] ids) => new(7, "A group", null, GroupAudienceType.Standard, Rating.M, AnswerDesk.Viewer, null, 1,
             new(2026, 1, 1), [.. ids.Select(id => new GroupFolderDto(id, 7, null, $"Folder {id}", Rating.M, id, [], []))], [], 1);
         (string, object?) noCredits = ("GetManageDataForUserAsync", new StoryAcknowledgmentManageDto([], []));
@@ -356,12 +357,12 @@ public class SecondPressTests
             new(typeof(MyStoryLineagesPage), [], "DeleteLineageAsync", "HandleRemoveAsync", c => [of<MyStoryLineagesPage>(c).ManageData!.Outgoing[0]], noLineage),
             new(typeof(GroupAdminRescuePanel), new() { ["GroupId"] = 7 }, "AssignGroupAdminAsync", "AssignAsync", nothing, null,
                 Choose("select"), cut => cut.Find("textarea").Input("Asked by mail")),
-            new(typeof(CustomListPage), new() { ["ListId"] = 7 }, "CloneListAsync", "CloneAsync", nothing, null, AsAnothersList),
+            new(typeof(CustomListPage), new() { ["ListId"] = 7 }, "CloneListAsync", "CloneAsync", _ => [7], null, AsAnothersList),
             new(typeof(MyListsPage), [], "CreateListAsync", "CreateListAsync", nothing, null, Type("[aria-label='New list name']", "A list")),
             new(typeof(AddToCustomListMenuInner), new() { ["StoryId"] = 7 }, "CreateListAsync", "CreateAndAddAsync", nothing, null,
                 Click("[aria-label='Add to list']"), Click("[aria-label='New list']"), Type("[aria-label='New list name']", "A list")),
             new(typeof(ProfilePage), new() { ["UserId"] = 7, ["Tab"] = "tag-selections" }, "CopyPublicSelectionAsync", "HandleCopyTagSelectionAsync",
-                c => [of<ProfilePage>(c).TagSelectionItems![0].Id], null),
+                c => [7, of<ProfilePage>(c).TagSelectionItems![0].Id], null),
             new(typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "StartConversationAsync", "HandleSubmitComposeAsync",
                 _ => [("Someone", "A subject", "<p>Text</p>")], null, Press("New")),
             new(typeof(RecommendationSection), AcceptedActionReloadTests.AuthorsRecs, "UnblockAsync", "HandleUnblockAsync",
@@ -379,12 +380,12 @@ public class SecondPressTests
                 ("GetRecentGrantsAsync", Array.Empty<SpotlightSlotAdminDto>())),
             new(typeof(PollView), new() { ["Poll"] = poll, ["CanManage"] = true }, "ClosePollAsync", "CloseAsync", nothing,
                 ("GetPollAsync", poll with { Status = PollStatus.Closed })),
-            new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "AdoptAsync", "AdoptOneAsync", c => [of<TagAdoptionDetailPage>(c).Page!.Rows[0].StoryId], adopted),
-            new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "AdoptAllAsync", "AdoptAllAsync", nothing, adopted),
+            new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "AdoptAsync", "AdoptOneAsync", c => [7, of<TagAdoptionDetailPage>(c).Page!.Rows[0].StoryId], adopted),
+            new(typeof(TagAdoptionDetailPage), new() { ["TagId"] = 7 }, "AdoptAllAsync", "AdoptAllAsync", _ => [7], adopted),
             new(typeof(SettingsPage), [], "SubmitAccountForVerificationAsync", "HandleSubmitExternalAccountAsync",
                 _ => [new AddExternalAccountRequest(1, "https://example.org/me", "me", null)], ("GetMyExternalAccountsAsync", AnAccount(VerificationStatusEnum.Unverified))),
             new(typeof(SeriesCreateEditPage), new() { ["SeriesId"] = 7 }, "SwapStoriesAsync", "HandleSwapAsync",
-                c => [of<SeriesCreateEditPage>(c).Members![0].StoryId, of<SeriesCreateEditPage>(c).Members![1].StoryId], null),
+                c => [held(c, "_opening"), of<SeriesCreateEditPage>(c).Members![0].StoryId, of<SeriesCreateEditPage>(c).Members![1].StoryId], null),
             new(typeof(GroupFolderManagementPage), new() { ["GroupId"] = 7 }, "SwapFoldersAsync", "HandleSwapAsync",
                 c => [of<GroupFolderManagementPage>(c).Group!.FolderTree[0], of<GroupFolderManagementPage>(c).Group!.FolderTree[1]],
                 ("GetByIdAsync", withFolders(2, 1, 3)), Change<GroupFolderManagementPage>(p => p.Group = withFolders(1, 2, 3))),
@@ -581,7 +582,7 @@ public class SecondPressTests
         await desk.SettleAsync();
         AsAnothersList(cut);
         CustomListDetailDto list = cut.FindComponent<CustomListPage>().Instance.Detail!;
-        Func<Task> pressAsync = Pressing(desk, cut, cut.Instance.Instance!, "CloneAsync");
+        Func<Task> pressAsync = Pressing(desk, cut, cut.Instance.Instance!, "CloneAsync", 7);
         int cloned() => desk.Calls.Count(c => c.StartsWith("CloneListAsync("));
         await pressAsync();
 

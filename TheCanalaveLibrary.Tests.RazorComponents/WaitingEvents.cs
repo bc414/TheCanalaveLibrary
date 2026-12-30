@@ -51,13 +51,15 @@ internal static class WaitingEvents
 
     /// <summary>Clicks the button as it is drawn now, whenever it is called: the browser of a circuit shows a button as it was
     /// for as long as an answer is on its way, and a press on it runs the handler it was drawn with, which bUnit lets go with
-    /// the next render.</summary>
+    /// the next render. Once the component that drew the button has left the page Blazor drops the press, and so does this.</summary>
     public static Func<Task> AsDrawn(this IElement button)
     {
         BunitContext context = button.Owner!.Context.GetService<BunitContext>()!;
-        IDictionary handlers = (IDictionary)typeof(Renderer).GetField("_eventBindings", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(context.Renderer)!;
-        EventCallback click = (EventCallback)((ITuple)handlers[ulong.Parse(button.GetAttribute("blazor:onclick")!)]!)[1]!;
-        return () => Begun(context, context.Renderer.Dispatcher.InvokeAsync(() => click.InvokeAsync(new MouseEventArgs())));
+        IDictionary renderers(string field) => (IDictionary)typeof(Renderer).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(context.Renderer)!;
+        ITuple handler = (ITuple)renderers("_eventBindings")[ulong.Parse(button.GetAttribute("blazor:onclick")!)]!;
+        (int drawnBy, EventCallback click) = ((int)handler[0]!, (EventCallback)handler[1]!);
+        return () => Begun(context, context.Renderer.Dispatcher.InvokeAsync(() =>
+            renderers("_componentStateById").Contains(drawnBy) ? click.InvokeAsync(new MouseEventArgs()) : Task.CompletedTask));
     }
 
     public static Task InvokeAsync<TComponent>(this IRenderedComponent<TComponent> cut, Action work) where TComponent : IComponent =>

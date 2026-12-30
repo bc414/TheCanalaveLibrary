@@ -19,10 +19,13 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// keeps the keyboard's focus on the button, and unkeyed that is the next row's by then, so Enter pressed twice adopted a
 /// tag for a second story and approved a second request (2026-12-26). And no press names its row by its place, since on a
 /// circuit the second one can arrive before the browser has the answer to the first, when another row stands there.</para>
+/// <para>So is a component that is handed a callback, a tag's Remove among them: its button reads its row when the press
+/// comes, and unkeyed that is the row in its place by then, so a report was filed on the first post of the page just turned
+/// to, another on the message sent since, and another notification than the one pressed was marked read (2026-12-30).</para>
 /// <para>The scan reads text: a component keeps something when it has a private field that is written after it is made, and a
 /// loop's rows are those spelled between its braces or drawn by a method of the same file called there. It does not see a
-/// key two rows may share, something kept outside the row by its place, nor a button in a component of the row's own, but
-/// for a tag's Remove; and it sees a press by place only where the loop copies its <c>i</c> and the press hands that copy
+/// key two rows may share, something kept outside the row by its place, nor a button in a component of the row's own that
+/// hands its host nothing; and it sees a press by place only where the loop copies its <c>i</c> and the press hands that copy
 /// on as it is.</para>
 /// Tier: Unit.
 /// </summary>
@@ -38,9 +41,9 @@ public class UnkeyedRowTests
         keeping.Should().Contain(["CharacterEntry", "UserStoryInteractionPanel"]).And.NotContain("TagChip");
 
         string.Join(", ", sources.SelectMany(f => UnkeyedRows(f.Text, keeping).Select(row => $"{f.Name} {row}")))
-            .Should().Be("RecommendationSection.razor <button, TagDirectoryPage.razor <details",
-                "what a row keeps goes with it, whatever is taken off before it; a revision is asked for in the one panel open, which its answer closes, "
-                + "and the tag directory lists every type, so no section moves");
+            .Should().Be("MessageThread.razor <MessageItem, RecommendationSection.razor <button, TagDirectoryPage.razor <details, TagDirectoryPage.razor <TagDirectorySection, TagDirectoryPage.razor <TagDirectorySection",
+                "what a row keeps goes with it, whatever is taken off before it; a thread can hold a message twice, which no key survives, so its Report names the "
+                + "message it was drawn for, a revision is asked for in the one panel open, which its answer closes, and the tag directory lists every type, so no section moves");
     }
 
     [Theory]
@@ -63,6 +66,9 @@ public class UnkeyedRowTests
     [InlineData("<TagChip Tag=\"item\" OnRemove=\"@(() => Remove(item))\" />", true)]
     [InlineData("<TagChip @key=\"item\" Tag=\"item\" OnRemove=\"@(() => Remove(item))\" />", false)]
     [InlineData("<TagChip Tag=\"item\" />", false)]
+    [InlineData("<Leaf Item=\"item\" OnOpen=\"@(_canOpen ? Open : default)\">a</Leaf>", true)]
+    [InlineData("<Leaf @key=\"item.Id\" Item=\"item\" OnOpen=\"@(_canOpen ? Open : default)\">a</Leaf>", false)]
+    [InlineData("<Leaf Item=\"item\"><p title=\"Only\">OnOpen=</p></Leaf>", false)]
     public void TheScanSeesAnUnkeyedRow(string row, bool found)
     {
         foreach (string loop in (string[])["@foreach (Item item in Items.Where(i => i.IsShown))", "@for (int i = 0; i < Items.Count; i++)"])
@@ -132,8 +138,7 @@ public class UnkeyedRowTests
             {
                 "details" or "option" => true,
                 "button" => body[row.Index..Element(body, row.Index).End].Contains("data-single-click"),
-                "TagChip" => body[row.Index..body.IndexOf("/>", row.Index)].Contains("OnRemove="),
-                string component => keeping.Contains(component),
+                string component => keeping.Contains(component) || Regex.IsMatch(body[row.Index..], @"^<\w+(?:[^>""]|""[^""]*"")*?\sOn[A-Z]\w*="),
             };
         }
     }

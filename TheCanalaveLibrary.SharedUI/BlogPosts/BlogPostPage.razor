@@ -34,6 +34,7 @@ else if (_notFound || Post is null)
 }
 else
 {
+    int postId = Post.BlogPostId; // what the buttons below are for: on a circuit, a press on one can come after the page has moved on
     bool isAuthor = _currentUserId.HasValue && _currentUserId == Post.AuthorId;
     @if (Post.Rating == Rating.M)
     {
@@ -109,7 +110,7 @@ else
                     <div class="absolute inset-0 flex items-center justify-center">
                         <button type="button"
                                 class="rounded-md bg-(--color-surface) px-4 py-2 text-sm font-medium text-(--color-text) shadow-medium"
-                                @onclick="HandleSpoilerRevealClick"
+                                @onclick="() => HandleSpoilerRevealClick(postId)"
                                 aria-label="Reveal spoiler">
                             ⚠ Reveal spoiler
                         </button>
@@ -141,7 +142,7 @@ else
                     bool liked = _isLiked; // what the button says: on a circuit, a press on it can come after it has changed
                     <button type="button"
                             disabled="@_likeBusy"
-                            @onclick="() => HandleLikeAsync(!liked)"
+                            @onclick="() => HandleLikeAsync(postId, !liked)"
                             class="flex items-center gap-1.5 text-sm transition-colors disabled:opacity-50 @(_isLiked ? "text-(--color-action-ink)" : "text-(--color-text-muted) hover:text-(--color-action-ink)")">
                         @(_isLiked ? "♥" : "♡") @_likeCount
                     </button>
@@ -167,7 +168,7 @@ else
                 {
                     <button type="button"
                             class="text-sm text-(--color-text-muted) hover:text-danger hover:underline"
-                            @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.BlogPost, Post.BlogPostId)">
+                            @onclick="() => _reportDialog.OpenAsync(ReportedEntityType.BlogPost, postId)">
                         Report post
                     </button>
                 }
@@ -352,12 +353,12 @@ else
         _isLoading = false;
     }
 
-    private void HandleSpoilerRevealClick()
+    private void HandleSpoilerRevealClick(int postId)
     {
         // Completion gate (mirrors CommentItem.HandleRevealClick): reveal immediately when
         // there's nothing to gate on (no linked story) or the viewer finished the linked story;
         // otherwise confirm first. Anonymous viewers count as not-completed.
-        if (Post is null) return;
+        if (Post is null || postId != BlogPostId) return;
         if (Post.StoryId is null || Post.ViewerHasCompletedStory)
             _spoilerRevealed = true;
         else
@@ -378,36 +379,40 @@ else
         }
     }
 
-    private async Task HandleLikeAsync(bool newLiked)
+    private async Task HandleLikeAsync(int postId, bool newLiked)
     {
-        if (_likeBusy || _currentUserId is null || _isLiked == newLiked) return;
+        bool isShown = postId == BlogPostId;
+        if (_currentUserId is null || isShown && (_likeBusy || _isLiked == newLiked)) return;
 
-        int load = _loads;
-        // Optimistic update.
-        _isLiked   = newLiked;
-        _likeCount = newLiked ? _likeCount + 1 : Math.Max(0, _likeCount - 1);
-        _likeError = null;
-        _likeErrorIsSessionExpired = false;
-        _likeBusy  = true;
-        StateHasChanged();
+        int load = isShown ? _loads : -1; // left before the press came, the post's like is answered to nothing here
+        if (isShown)
+        {
+            // Optimistic update.
+            _isLiked   = newLiked;
+            _likeCount = newLiked ? _likeCount + 1 : Math.Max(0, _likeCount - 1);
+            _likeError = null;
+            _likeErrorIsSessionExpired = false;
+            _likeBusy  = true;
+            StateHasChanged();
+        }
 
         try
         {
-            LikeResultDto result = await BlogPostService.SetLikeAsync(BlogPostId, newLiked);
+            LikeResultDto result = await BlogPostService.SetLikeAsync(postId, newLiked);
             if (load != _loads) return;
             _likeCount = result.LikeCount ?? _likeCount;
             _isLiked   = result.IsLiked;
         }
         catch (Exception ex) when (load != _loads)
         {
-            Logger.LogUnshown(ex, "Toggling like on a blog post failed after its page was left");
+            Logger.LogUnshown(ex, "Toggling like on blog post {BlogPostId} failed after its page was left", postId);
         }
         catch (Exception ex)
         {
             // Rollback optimistic update.
             _isLiked   = !newLiked;
             _likeCount = newLiked ? Math.Max(0, _likeCount - 1) : _likeCount + 1;
-            _likeError = Logger.UserMessageFor(ex, "Toggling like on blog post {BlogPostId} failed unexpectedly", BlogPostId);
+            _likeError = Logger.UserMessageFor(ex, "Toggling like on blog post {BlogPostId} failed unexpectedly", postId);
             _likeErrorIsSessionExpired = ex is SessionExpiredException;
             _gone |= ex is KeyNotFoundException; // the comments may have found it gone while this like was on its way
         }

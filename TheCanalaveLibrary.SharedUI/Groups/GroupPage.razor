@@ -46,6 +46,7 @@ else if (Group is null)
 }
 else
 {
+    int groupId = Group.GroupId; // what the buttons below are for: on a circuit, a press on one can come after the page has moved on
     <PageTitle>@(_gone ? "Group not found" : Group.GroupName)</PageTitle>
     <SocialMetaTags Title="@Group.GroupName" Description="@OgDescription" ImageUrl="@OgImageUrl" Url="@OgUrl" OgType="website"/>
     @if (Group.AudienceType == GroupAudienceType.Mature)
@@ -101,17 +102,19 @@ else
                         {
                             @if (_currentUserRole is null)
                             {
-                                <button type="button" @onclick="HandleJoinAsync"
+                                <button type="button" @onclick="() => HandleJoinAsync(groupId)"
                                         class="rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover)">
                                     Join Group
                                 </button>
                             }
                             else
                             {
+                                GroupDetailDto group = Group;
+                                bool isOnlyAdmin = _currentUserRole == GroupRole.Admin && group.AdminCount == 1;
                                 <span class="text-sm text-(--color-text-muted)">
                                     @(_currentUserRole == GroupRole.Admin ? "Admin" : "Member")
                                 </span>
-                                <button type="button" @onclick="HandleLeaveClickedAsync"
+                                <button type="button" @onclick="() => HandleLeaveClickedAsync(group, isOnlyAdmin)"
                                         class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
                                     Leave
                                 </button>
@@ -144,7 +147,6 @@ else
                 {
                     @* The panel is gone once the page moves on, but its assignment still answers: the group goes with it.
                        Its boundary goes too, so its members' read that fails after that never replaces the page. *@
-                    int groupId = Group.GroupId;
                     <CanalaveErrorBoundary Label="group-rescue" Compact="true">
                         <GroupAdminRescuePanel @ref="_rescuePanel"
                                                GroupId="@groupId"
@@ -164,7 +166,7 @@ else
 
         @* The sole admin's Leave confirms first (the owner ruling's recommended rider: warn rather than cure). *@
         <ConfirmDialog @bind-IsOpen="_confirmLastAdminLeaveOpen" Title="Leave as the only admin?" IsDestructive="true"
-                       ConfirmText="Leave group" CancelText="Stay" OnConfirm="HandleLeaveAsync">
+                       ConfirmText="Leave group" CancelText="Stay" OnConfirm="() => HandleLeaveAsync(groupId)">
             <p class="text-(--color-text)">
                 You're this group's only admin. If you leave, it will have no admin until a site moderator
                 assigns one, and no one will be able to edit the group, manage its folders or remove its stories.
@@ -224,7 +226,8 @@ else
                                        ? EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.Story, id))
                                        : default)"
                                    CardOverlay="@AdminStoryOverlay" />
-                        <ConfirmDialog @bind-IsOpen="_confirmRemoveOpen" Title="Remove story?" IsDestructive="true"
+                        @* Keyed on what it asks about, so that a press on the question about one story never answers the next one's. *@
+                        <ConfirmDialog @key="_pendingRemoveGroupStoryId" @bind-IsOpen="_confirmRemoveOpen" Title="Remove story?" IsDestructive="true"
                                        ConfirmText="Remove" CancelText="Cancel" OnConfirm="HandleRemoveConfirmedAsync">
                             <p class="text-(--color-text)">
                                 Remove "@_pendingRemoveStoryTitle" from this group? This can't be undone &mdash;
@@ -254,7 +257,7 @@ else
                                 {
                                     @* Report: signed-in viewers only; IsOwner hides it on
                                        the viewer's own post. No EditHref. *@
-                                    <BlogPostCard Post="post"
+                                    <BlogPostCard @key="post.BlogPostId" Post="post"
                                                   IsOwner="@(_currentUserId is not null && post.AuthorId == _currentUserId)"
                                                   OnReport="@(_currentUserId is not null
                                                       ? EventCallback.Factory.Create<int>(this, id => _reportDialog.OpenAsync(ReportedEntityType.BlogPost, id))
@@ -305,7 +308,7 @@ else
                         }
                         else
                         {
-                            @RenderFolders(Group.FolderTree)
+                            @RenderFolders(groupId, Group.FolderTree)
                         }
                     </div>
                 }
@@ -350,7 +353,7 @@ else
     // Join and Leave's message beside it, when another assignment is sent, and once an admin is assigned.
     private string? _rescueRefusal;
     private GroupAdminRescuePanel? _rescuePanel; // still the last one shown once it has gone
-    private NoticeDialog _notice = null!; // the rescue panel's, once it has gone with the notes typed in it
+    private NoticeDialog _notice = null!; // the rescue panel's, once it has gone with the notes typed in it, and a refused Leave's of a group that was left
 
     // Inline refusals, each beside its controls (error-handling.md: a refusal is never a toast). The
     // message and its Sign-in flag are always set together (Present, the Clear* helpers).
@@ -627,12 +630,14 @@ else
 
     // ── Membership callbacks ──────────────────────────────────────────────────────
 
-    private async Task HandleJoinAsync()
+    private async Task HandleJoinAsync(int groupId)
     {
-        int groupId = GroupId;
         if (!_inFlight.Add((groupId, "membership"))) return;
-        ClearMembershipError();
-        ClearStoryError(); // an add may have been refused for want of the membership
+        if (groupId == GroupId)
+        {
+            ClearMembershipError();
+            ClearStoryError(); // an add may have been refused for want of the membership
+        }
         try
         {
             await GroupService.JoinAsync(groupId);
@@ -651,23 +656,22 @@ else
     /// <summary>
     /// Leave, warned first when the viewer is the group's only admin (the owner ruling's rider: the
     /// group would wait admin-less for a moderator). <c>LeaveAsync</c> itself is unchanged — the owner ruling rejects
-    /// auto-promotion and self-claim, so the warning is the whole remedy on this side.
+    /// auto-promotion and self-claim, so the warning is the whole remedy on this side. Pressed as the page moved on, it
+    /// has no page left to be given on.
     /// </summary>
-    private async Task HandleLeaveClickedAsync()
+    private async Task HandleLeaveClickedAsync(GroupDetailDto group, bool isOnlyAdmin)
     {
-        if (_currentUserRole == GroupRole.Admin && Group?.AdminCount == 1)
-        {
-            _confirmLastAdminLeaveOpen = true;
-            return;
-        }
-        await HandleLeaveAsync();
+        // The other admin may have left since the button was drawn, which the page shown can have read by now.
+        if (group.GroupId == GroupId) isOnlyAdmin |= _currentUserRole == GroupRole.Admin && Group?.AdminCount == 1;
+        if (!isOnlyAdmin) await HandleLeaveAsync(group.GroupId);
+        else if (group.GroupId == GroupId) _confirmLastAdminLeaveOpen = true;
+        else _notice.Show($"You have not left \"{group.GroupName}\", since you're its only admin. To leave it all the same, open its page again.", isSessionExpired: false);
     }
 
-    private async Task HandleLeaveAsync()
+    private async Task HandleLeaveAsync(int groupId)
     {
-        int groupId = GroupId;
         if (!_inFlight.Add((groupId, "membership"))) return;
-        ClearMembershipError();
+        if (groupId == GroupId) ClearMembershipError();
         try
         {
             await GroupService.LeaveAsync(groupId);
@@ -702,7 +706,7 @@ else
     // template form is far less error-prone for that than hand-sequencing OpenElement/
     // AddAttribute calls. Same idiom as GroupFolderManagementPage.RenderFolderTree. ──────────
 
-    private RenderFragment RenderFolders(IReadOnlyList<GroupFolderDto> folders) =>
+    private RenderFragment RenderFolders(int groupId, IReadOnlyList<GroupFolderDto> folders) =>
         @<ul class="flex flex-col gap-1 text-sm">
             @foreach (GroupFolderDto folder in folders)
             {
@@ -736,7 +740,7 @@ else
                                                     aria-label="@($"Remove {story.Title} from {folder.Name}")"
                                                     class="shrink-0 text-(--color-danger) hover:underline disabled:opacity-50"
                                                     disabled="@IsFiling(groupStory.GroupStoryId)"
-                                                    @onclick="() => HandleUnassignAsync(groupStory.GroupStoryId, folder.GroupFolderId)">
+                                                    @onclick="() => HandleUnassignAsync(groupId, groupStory.GroupStoryId, folder.GroupFolderId)">
                                                 &times;
                                             </button>
                                         }
@@ -748,7 +752,7 @@ else
                     @if (folder.Children.Count > 0)
                     {
                         <div class="ml-4">
-                            @RenderFolders(folder.Children)
+                            @RenderFolders(groupId, folder.Children)
                         </div>
                     }
                 </li>
@@ -858,12 +862,11 @@ else
     }
 
     /// <summary>Per-folder × control in the tree — unassigns from exactly that one folder.</summary>
-    private async Task HandleUnassignAsync(int groupStoryId, int groupFolderId)
+    private async Task HandleUnassignAsync(int groupId, int groupStoryId, int groupFolderId)
     {
-        int groupId = GroupId;
         string action = $"file {groupStoryId}";
         if (!_inFlight.Add((groupId, action))) return;
-        ClearFilingErrors();
+        if (groupId == GroupId) ClearFilingErrors();
         try
         {
             await GroupService.UnassignStoryFromFolderAsync(groupStoryId, groupFolderId);

@@ -275,8 +275,8 @@ new ids. The instance↔data identity is preserved.
 
 The key goes on the row's outermost element, spelled in the loop itself: a component keyed inside an
 unkeyed wrapper, or inside a fragment that a method draws (`@RenderRow(row)`), is made anew, and loses
-what it held, when its row moves up. `UnkeyedRowTests` of the unit tests finds a component with state of
-its own, a `<details>`, an `<option>` and a button marked `data-single-click` that a loop draws without such a key. A key
+what it held, when its row moves up. `UnkeyedRowTests` of the unit tests finds a component with state of its own or
+handed a callback, a `<details>`, an `<option>` and a button marked `data-single-click` that a loop draws without such a key. A key
 two rows share fails the render, so a list that grows by "Show more" is keyed only on what it holds once,
 and rows that may share their id are keyed as `StoryCharacterRow` is. Where a page keeps what it holds
 about a row: `DEFAULTS.md`.
@@ -305,7 +305,10 @@ Indicators that a child holds per-item state:
   reused positionally, one recommendation's refusal shows under the next.
 
 A row with a button that takes it off the list or moves it needs one too, whatever the row is made of:
-`DEFAULTS.md`.
+`DEFAULTS.md`. So does a component handed a callback, as `BlogPostCard` and `NotificationItem` are: its button reads the
+row from a parameter when the press comes, and on a circuit that can be once the list has moved, so unkeyed it reports or
+opens the row that stands in its place by then. Where two rows can share their id, the component copies the id beside its
+button instead (`MessageItem`).
 
 The same holds outside a `@foreach`: a **single** slot whose item swaps underneath it (Deep Dive's
 floating panel re-pointing its `StoryCard` and recommendation card at the newly opened node) is
@@ -313,18 +316,16 @@ positional reuse too — key it on the item's id.
 
 ### When `@key` is NOT required (and why)
 
-Two safe categories do **not** require a key, unless a button of theirs takes the row off the list or moves
-it, as `RecommendationCard`'s Unblock and a `TagChip`'s Remove do; `UnkeyedRowTests` sees that of `TagChip`
-alone:
+Two safe categories do **not** require a key, unless they are handed a callback:
 
 **Pure-display leaves** — children whose *only* state is their `[Parameter]`s. Blazor overwrites all
 `[Parameter]` values correctly on every positional reuse, so no bleed is possible. Examples:
-`GroupCard`, `BlogPostCard`, `ConversationListItem`, `MessageItem`. Keying them changes nothing
+`GroupCard`, `ConversationListItem`, a `TagChip` without its Remove. Keying them changes nothing
 observable; prefer to omit so a key's presence signals "this row is more than its place" at a glance.
 
 **Self-healing children** — children that *do* hold a private derived field but recompute it from
 parameters on **every** `OnParametersSet` (no `if (is null)` guard). Example: `NotificationItem`
-recomputes `_composed` unconditionally, so a reused instance fixes itself immediately. No bleed.
+recomputes `_composed` unconditionally, so a reused instance fixes itself immediately. No bleed; its key is for its press.
 
 The aggravating pattern that turns a positional reuse into a bug is exactly the `if (field is null)`
 cache guard — it caches on first render and then ignores all subsequent parameter updates. If you see
@@ -348,6 +349,26 @@ a leaf raises it with the id (`CommentItem.OnToggleLike`). A lambda that names t
 only when the press comes. A row that is a record can be handed on itself, since it still holds what was drawn
 (`AddToCustomListMenuInner`). `OnOffButtonTests` of the unit tests finds a press that hands on nothing; its header says
 what it passes over. In a component test, `AsDrawn` presses a button as it was.
+
+## A Button Hands On What It Was Drawn For
+
+Something else can be open by the time a press comes: another entity, since the router keeps a page for the next address of
+its kind, or another row's panel (what the press does then, and why: `DEFAULTS.md`). So the button hands on what it is for,
+and the handler asks whether that is still shown before it touches the page's messages, flags and rows:
+
+- An id is copied in the markup, as an on/off button's value is (`int groupId = Group.GroupId;`, `GroupPage`).
+- What is typed or picked is never copied, since the press can carry the copy of an earlier render. It stands with its own
+  busy flag in an object made anew for each opening, to which the fields are bound and which the button hands on
+  (`SeriesCreateEditPage`'s `Opening`, `ModReportsPage`'s `ActionPanel`). Whether that object is still the open one also
+  answers what a count of openings would. Its Cancel marks it, so that a Save pressed on it after that stores nothing;
+  another's opening and a move to another address mark nothing (`ModReportsPage`'s `Closed`).
+- A `ConfirmDialog` that a host opens for one row after another has the row as its `@key`: a press goes with the
+  component it was made on, and the next row's question is asked in its place (`MyListsPage`). Never a new form, whose
+  late Save would go with what was typed in it.
+- A component that a loop draws and hands a callback: above, "When `@key` is required".
+
+`LatePressTests` of the unit tests finds a button that hands on nothing on a page with a parameter in its address; its
+header says what it passes over, and the component tests of that name hold the rest.
 
 ## Rich-Text Editor Shells — Separate Leaves, Not a Shared Abstraction
 

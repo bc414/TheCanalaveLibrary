@@ -16,8 +16,9 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// <para>A second scan asks for the mark on a save whose refusal has the page read again and drop what can no longer be had:
 /// a second press is accepted then, for what is left, and takes the refusal with it. A poll was stored so without an option,
 /// a chapter without the rating picked for it (2026-12-26), as a vote and an approval had been before. It passes over a press
-/// that hands something on, as a poll's Vote, a button of a form or a dialog whose save is its host's, and a page that reads
-/// again by code of its own, without <c>refused: true</c>, as <c>GroupAdminRescuePanel</c> does. Tier: Unit.</para>
+/// that hands something on, as a poll's Vote, unless that is the page's own id alone or what a field is bound to, as an open
+/// rename box is, a button of a form or a dialog whose save is its host's, and a page that reads again by code of its own,
+/// without <c>refused: true</c>, as <c>GroupAdminRescuePanel</c> does. Tier: Unit.</para>
 /// </summary>
 public class SingleClickTests
 {
@@ -38,6 +39,7 @@ public class SingleClickTests
     {
         ["CustomListPage.razor CloneAsync"] = "asks for the same copy again, or finds the list gone",
         ["CustomListPage.razor SaveRenameAsync"] = "sends the same name again, or finds the list gone",
+        ["GroupFolderManagementPage.razor HandleRenameAsync"] = "sends the same name again, or finds the folder gone",
         ["GroupPage.razor HandleJoinAsync"] = "finds the group gone",
         ["ModReportsPage.razor ResolveNoActionAsync"] = "sends the same again, or nothing where the report's panel has closed",
         ["ModReportsPage.razor SoftRemoveAsync"] = "sends the same again, or nothing where the report's panel has closed",
@@ -141,9 +143,13 @@ public class SingleClickTests
     [InlineData("<button @onclick=\"SaveAsync\">Save</button>", true)]
     [InlineData("<button data-single-click @onclick=\"SaveAsync\">Save</button>", false)]
     [InlineData("<button @onclick=\"() => SaveNamedAsync(name)\">Save</button>", false)]
+    [InlineData("<input @bind=\"box.Name\" /><button @onclick=\"() => SaveNamedAsync(box)\">Save</button>", true)]
+    [InlineData("@{ int thingId = Thing.ThingId; }<button @onclick=\"() => SaveNamedAsync(thingId)\">Save</button>", true)]
+    [InlineData("@{ int thingId = Thing.ThingId; }<button @onclick=\"() => SaveNamedAsync(thingId, name)\">Save</button>", false)]
     [InlineData("<button @onclick=\"LoadAsync\">Try again</button>", false)]
     public void TheScanSeesASaveWhoseRefusalHasThePageReadAgain(string button, bool found) =>
         UnmarkedReReading($$"""
+            @page "/things/{ThingId:int}"
             @inject IThings Things
             {{button}}
             @code {
@@ -178,12 +184,14 @@ public class SingleClickTests
         }
     }
 
-    // What a press calls, for each button that has no mark, whose press hands on nothing, so that it sends what the page
-    // holds by then, and whose refusal has the page read again.
+    // What a press calls, for each button that has no mark, whose press hands on nothing, the page's own id alone or what a
+    // field is bound to, so that it sends what the page holds by then, and whose refusal has the page read again.
     private static IEnumerable<string> UnmarkedReReading(string source)
     {
         Regex rereading = StaleRowRefusalTests.Reaching(UncaughtRefusalTests.Component(source).Methods, "refused: true");
+        string held = string.Join('|', Regex.Matches(source, @"@bind(?:-Value)?=""@?([a-z]\w*)\.").Select(m => m.Groups[1].Value).Append("(?!)"));
         return Regex.Matches(source, @"(?s)<button\b.*?</button>").Select(b => b.Value).Where(b => !b.Contains("data-single-click"))
-            .Select(b => Regex.Match(b, @"@onclick=""(\w+)""").Groups[1].Value).Where(press => rereading.IsMatch(press));
+            .Select(b => Regex.Match(b, $@"@onclick=""(?:\(\) => )?(\w+)(?:\((?:[^""]*\b(?:{held})\b[^""]*|{LatePressTests.OwnIds(source)})\))?""").Groups[1].Value)
+            .Where(press => press.Length > 0 && rereading.IsMatch(press));
     }
 }

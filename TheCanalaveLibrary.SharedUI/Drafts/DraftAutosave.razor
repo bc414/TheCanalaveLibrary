@@ -52,7 +52,8 @@
     <ErrorAlert Message="@_restoreError" />
 </div>
 
-<ConfirmDialog IsOpen="@(_pendingDiscard is not null)"
+@* Keyed on what it asks about, so that a press on the question about one draft never answers the next one's. *@
+<ConfirmDialog @key="_pendingDiscard" IsOpen="@(_pendingDiscard is not null)"
                IsOpenChanged="@(open => { if (!open) _pendingDiscard = null; })"
                Title="Discard this draft?"
                Message="@($"The text of your draft from {RelativeTime(_pendingDiscard?.SavedAtUtc ?? default)} will be gone for good.")"

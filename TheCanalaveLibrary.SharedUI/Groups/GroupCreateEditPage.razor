@@ -32,23 +32,24 @@
         }
         else
         {
+            Form form = _form; // what the button below is for
             <div class="mx-auto max-w-2xl px-4 py-8">
                 <h1 class="mb-6 inline-block rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">
                     @(GroupId.HasValue ? "Edit Group" : "Create a New Group")
                 </h1>
 
-                @if (_errors.Count > 0)
+                @if (form.Errors.Count > 0)
                 {
-                    <div class="mb-4"><ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" /></div>
+                    <div class="mb-4"><ErrorAlert Messages="@form.Errors" ShowSignIn="@form.ErrorsIsSessionExpired" /></div>
                 }
 
                 <div class="flex flex-col gap-6 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
 
-                    <SaveHold Held="@_busy">
+                    <SaveHold Held="@form.Busy">
                         @* ── Group name ───────────────────────────────────────────── *@
                         <div class="flex flex-col gap-1">
                             <label for="group-name" class="text-sm font-semibold text-(--color-text)">Group Name</label>
-                            <input id="group-name" type="text" @bind="_name" maxlength="@GroupConstants.MaxGroupNameLength"
+                            <input id="group-name" type="text" @bind="form.Name" maxlength="@GroupConstants.MaxGroupNameLength"
                                    class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
                                    placeholder="Enter group name" />
                             <p class="text-xs text-(--color-text-muted)">@GroupConstants.MaxGroupNameLength characters max.</p>
@@ -59,7 +60,7 @@
                             <label for="group-description" class="text-sm font-semibold text-(--color-text)">
                                 Description <span class="font-normal text-(--color-text-muted)">(optional)</span>
                             </label>
-                            <textarea id="group-description" @bind="_description" rows="4" maxlength="@GroupConstants.MaxDescriptionLength"
+                            <textarea id="group-description" @bind="form.Description" rows="4" maxlength="@GroupConstants.MaxDescriptionLength"
                                       class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink) resize-y"
                                       placeholder="Describe what this group is about…"></textarea>
                         </div>
@@ -72,10 +73,10 @@
                                 {
                                     string id = $"audience-{type}";
                                     <label for="@id"
-                                           class="flex items-start gap-3 rounded-lg border @(type == _audienceType ? "border-(--color-action-ink) bg-(--color-action-ink)/5" : "border-(--color-border) bg-(--color-surface)") p-3 cursor-pointer transition-colors hover:border-(--color-action-ink)/50">
+                                           class="flex items-start gap-3 rounded-lg border @(type == form.AudienceType ? "border-(--color-action-ink) bg-(--color-action-ink)/5" : "border-(--color-border) bg-(--color-surface)") p-3 cursor-pointer transition-colors hover:border-(--color-action-ink)/50">
                                         <input type="radio" id="@id" name="audience-type"
-                                               checked="@(type == _audienceType)"
-                                               @onchange="() => _audienceType = type"
+                                               checked="@(type == form.AudienceType)"
+                                               @onchange="() => form.AudienceType = type"
                                                class="mt-0.5 text-(--color-action-ink) focus:ring-(--color-action-ink)" />
                                         <div class="flex flex-col gap-0.5">
                                             <span class="text-sm font-medium text-(--color-text)">@GroupDisplayFormat.AudienceBadgeLabel(type)</span>
@@ -88,22 +89,22 @@
                     </SaveHold>
 
                     @* ── Submit ───────────────────────────────────────────────── *@
-                    @if (_gone)
+                    @if (form.Gone)
                     {
                         <p class="text-sm text-(--color-text)">
                             This group is gone, or you are no longer an admin of it, so it can't be saved. What you typed is still here to copy.
                         </p>
                     }
                     <div class="flex gap-3">
-                        @if (!_gone)
+                        @if (!form.Gone)
                         {
-                            <button type="button" data-saves @onclick="HandleSubmitAsync"
-                                    disabled="@_busy"
+                            <button type="button" data-saves @onclick="() => HandleSubmitAsync(form)"
+                                    disabled="@form.Busy"
                                     class="rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
-                                @(_busy ? "Saving…" : (GroupId.HasValue ? "Save Changes" : "Create Group"))
+                                @(form.Busy ? "Saving…" : (GroupId.HasValue ? "Save Changes" : "Create Group"))
                             </button>
                         }
-                        <a href="@(GroupId.HasValue && !_gone ? $"/group/{GroupId.Value}" : "/groups")"
+                        <a href="@(GroupId.HasValue && !form.Gone ? $"/group/{GroupId.Value}" : "/groups")"
                            class="rounded-md border border-(--color-border) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
                             Cancel
                         </a>
@@ -126,16 +127,27 @@
     // deliberately NOT persisted.
     [PersistentState] public GroupDetailDto? EditSource { get; set; }
 
-    private string _name = string.Empty;
-    private string? _description;
-    private GroupAudienceType _audienceType = GroupAudienceType.Standard;
+    /// <summary>What is typed for one route, on its way and refused. The router keeps this page for the next route, and on a
+    /// circuit a press on the last one's button can still come then: the button hands on the form it was drawn for, so that
+    /// the press saves that group, with what was typed for it.</summary>
+    /// <param name="load">The <see cref="_loads"/> it was opened by: another by now, and the form has been left.</param>
+    private sealed class Form(int? groupId, int load)
+    {
+        public int? GroupId => groupId; // null for a new one
+        public int Load => load;
+        public string Name = string.Empty;
+        public string? Description;
+        public GroupAudienceType AudienceType = GroupAudienceType.Standard;
+        public bool Gone; // so a save of what was typed was refused, and any other would be
+        public bool Busy;
+        public List<string> Errors = [];
+        public bool ErrorsIsSessionExpired;
+    }
+
+    private Form _form = new(null, 0);
 
     private bool _isLoading = true;
     private bool _forbidden;
-    private bool _gone; // so a save of what was typed was refused, and any other would be
-    private bool _busy;
-    private List<string> _errors = [];
-    private bool _errorsIsSessionExpired;
 
     // The route this instance last loaded: null = /group/new, an id = its edit route, seeded with a
     // sentinel no route equals. The router reuses this instance for a move between these routes
@@ -159,15 +171,9 @@
     {
         _loadedGroupId = GroupId;
         int load = ++_loads;
-        _busy = false;
+        _form = new(GroupId, load);
         _isLoading = true;
         _forbidden = false;
-        _gone = false;
-        _errors.Clear();
-        _errorsIsSessionExpired = false;
-        _name = string.Empty;
-        _description = null;
-        _audienceType = GroupAudienceType.Standard;
         if (!firstLoad) EditSource = null; // the restore-or-fetch below is for the prerender's own route only
 
         if (GroupId is int groupId)
@@ -199,33 +205,32 @@
             // disables the prerendered form (HeldControls), so the user cannot have typed anything yet.
             // CORRECTION (2026-12-25): this said that nothing could be typed because the prerendered form was static. It
             // could: a browser takes input in a static form too, and this seeding then put the loaded values over it.
-            _name         = EditSource.GroupName;
-            _description  = EditSource.Description;
-            _audienceType = EditSource.AudienceType;
+            _form.Name         = EditSource.GroupName;
+            _form.Description  = EditSource.Description;
+            _form.AudienceType = EditSource.AudienceType;
         }
 
         _isLoading = false;
     }
 
-    private async Task HandleSubmitAsync()
+    private async Task HandleSubmitAsync(Form form)
     {
-        if (_busy) return;
-        int load = _loads;
-        _errors.Clear();
-        _errorsIsSessionExpired = false;
-        _busy = true;
+        if (form.Busy) return;
+        form.Errors.Clear();
+        form.ErrorsIsSessionExpired = false;
+        form.Busy = true;
 
         try
         {
             string saved;
-            if (GroupId is int groupId)
+            if (form.GroupId is int groupId)
             {
                 await GroupService.UpdateGroupAsync(new UpdateGroupDto
                 {
                     GroupId      = groupId,
-                    GroupName    = _name,
-                    Description  = _description,
-                    AudienceType = _audienceType
+                    GroupName    = form.Name,
+                    Description  = form.Description,
+                    AudienceType = form.AudienceType
                 });
                 saved = $"/group/{groupId}";
             }
@@ -233,25 +238,25 @@
             {
                 int newId = await GroupService.CreateGroupAsync(new CreateGroupDto
                 {
-                    GroupName    = _name,
-                    Description  = _description,
-                    AudienceType = _audienceType
+                    GroupName    = form.Name,
+                    Description  = form.Description,
+                    AudienceType = form.AudienceType
                 });
-                saved = $"/group/{newId}/{StorySlug.Slugify(_name)}";
+                saved = $"/group/{newId}/{StorySlug.Slugify(form.Name)}";
             }
-            if (load == _loads) Nav.GoOnTo(saved);
+            if (form.Load == _loads) Nav.GoOnTo(saved);
         }
-        catch (Exception ex) when (load != _loads)
+        catch (Exception ex) when (form.Load != _loads)
         {
-            Logger.LogUnshown(ex, "Saving a group failed after its page was left");
+            Logger.LogUnshown(ex, "Saving group {GroupId} failed after its page was left", form.GroupId);
         }
         catch (Exception ex)
         {
-            Logger.LogUnexpected(ex, "Saving group {GroupId} failed unexpectedly", GroupId);
-            _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-            _gone = GroupId.HasValue && ex is UnauthorizedAccessException or KeyNotFoundException;
-            _busy = false; // not once saved: a press before the page has gone would save it again
+            Logger.LogUnexpected(ex, "Saving group {GroupId} failed unexpectedly", form.GroupId);
+            form.Errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
+            form.ErrorsIsSessionExpired = ex is SessionExpiredException;
+            form.Gone = form.GroupId.HasValue && ex is UnauthorizedAccessException or KeyNotFoundException;
+            form.Busy = false; // not once saved: a press before the page has gone would save it again
         }
     }
 

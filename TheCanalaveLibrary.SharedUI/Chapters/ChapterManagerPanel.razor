@@ -83,7 +83,8 @@
         </div>
     }
 
-    <ConfirmDialog IsOpen="_deleteTarget is not null"
+    @* Keyed on what it asks about, so that a press on the question about one chapter never answers the next one's. *@
+    <ConfirmDialog @key="_deleteTarget?.ChapterId" IsOpen="_deleteTarget is not null"
                    IsOpenChanged="open => { if (!open) _deleteTarget = null; }"
                    Title="Delete chapter?"
                    Message="@DeleteMessage"

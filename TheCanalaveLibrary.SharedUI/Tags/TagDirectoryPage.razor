@@ -101,8 +101,10 @@ else
            Title="@(_editingTag is null ? "New Tag" : $"Edit: {_editingTag.TagName}")" PanelClass="max-w-lg w-full">
         @* ServerError needs @: string-typed parameters take attribute text LITERALLY (the
            form rendered the text "_editorError" in red on every open — browser pass
-           2026-07-01). Non-string params (EditingTag/Directory) compile as expressions. *@
-        <TagEditorForm Directory="Directory"
+           2026-07-01). Non-string params (EditingTag/Directory) compile as expressions.
+           Keyed on its opening, as the dialog below is on its tag, so that what is typed or pressed for one tag never
+           lands on the next one. *@
+        <TagEditorForm @key="_editors" Directory="Directory"
                        EditingTag="_editingTag"
                        ServerError="@_editorError"
                        ServerErrorIsSessionExpired="@_editorErrorIsSessionExpired"
@@ -112,7 +114,7 @@ else
     </Modal>
 
     @* Delete confirmation modal *@
-    <ConfirmDialog IsOpen="_deleteOpen"
+    <ConfirmDialog @key="_deletingTag?.TagId" IsOpen="_deleteOpen"
                    IsOpenChanged="v => _deleteOpen = v"
                    Title="Delete Tag"
                    Message="@($"Delete \"{_deletingTag?.TagName}\"? This cannot be undone.")"

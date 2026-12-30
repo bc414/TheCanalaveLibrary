@@ -31,24 +31,25 @@
         }
         else
         {
+            Opening opening = _opening; // what each button below is for
             <div class="mx-auto max-w-2xl px-4 py-8 flex flex-col gap-6">
                 <h1 class="mb-2 inline-block rounded-md border border-(--color-border) bg-(--color-surface-raised) px-4 py-1.5 font-display text-xl font-semibold text-(--color-text)">
                     @(SeriesId.HasValue ? "Edit Series" : "Create a New Series")
                 </h1>
 
-                <ErrorAlert Messages="@_errors" ShowSignIn="@_errorsIsSessionExpired" />
-                @if (_gone)
+                <ErrorAlert Messages="@opening.Errors" ShowSignIn="@opening.ErrorsIsSessionExpired" />
+                @if (opening.Gone)
                 {
-                    <ErrorAlert Messages="@([_memberError ?? "", _deleteError ?? ""])" />
+                    <ErrorAlert Messages="@([opening.MemberError ?? "", opening.DeleteError ?? ""])" />
                 }
 
                 @* ── Name / Description form ─────────────────────────────────────── *@
                 <div class="flex flex-col gap-6 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
 
-                    <SaveHold Held="@_busy">
+                    <SaveHold Held="@opening.Busy">
                         <div class="flex flex-col gap-1">
                             <label for="series-name" class="text-sm font-semibold text-(--color-text)">Series Name</label>
-                            <input id="series-name" type="text" @bind="_name" maxlength="@SeriesConstants.MaxNameLength"
+                            <input id="series-name" type="text" @bind="opening.Name" maxlength="@SeriesConstants.MaxNameLength"
                                    class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
                                    placeholder="Enter series name" />
                             <p class="text-xs text-(--color-text-muted)">@SeriesConstants.MaxNameLength characters max.</p>
@@ -58,38 +59,38 @@
                             <label for="series-description" class="text-sm font-semibold text-(--color-text)">
                                 Description <span class="font-normal text-(--color-text-muted)">(optional)</span>
                             </label>
-                            <textarea id="series-description" @bind="_description" rows="4" maxlength="@SeriesConstants.MaxDescriptionLength"
+                            <textarea id="series-description" @bind="opening.Description" rows="4" maxlength="@SeriesConstants.MaxDescriptionLength"
                                       class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink) resize-y"
                                       placeholder="Describe this series…"></textarea>
                         </div>
                     </SaveHold>
 
-                    @if (_gone)
+                    @if (opening.Gone)
                     {
                         <p class="text-sm text-(--color-text)">
                             This series is gone, or no longer yours to change, so it can't be saved. What you typed is still here to copy.
                         </p>
                     }
                     <div class="flex gap-3">
-                        @if (!_gone)
+                        @if (!opening.Gone)
                         {
-                            <button type="button" data-saves @onclick="HandleSubmitAsync"
-                                    disabled="@_busy"
+                            <button type="button" data-saves @onclick="() => HandleSubmitAsync(opening)"
+                                    disabled="@opening.Busy"
                                     class="rounded-md bg-(--color-action) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
-                                @(_busy ? "Saving…" : (SeriesId.HasValue ? "Save Changes" : "Create Series"))
+                                @(opening.Busy ? "Saving…" : (SeriesId.HasValue ? "Save Changes" : "Create Series"))
                             </button>
                         }
-                        <a href="@(SeriesId.HasValue && !_gone ? $"/series/{SeriesId.Value}" : "/series")"
+                        <a href="@(SeriesId.HasValue && !opening.Gone ? $"/series/{SeriesId.Value}" : "/series")"
                            class="rounded-md border border-(--color-border) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
                             Cancel
                         </a>
                     </div>
-                    <SavedNotice Message="@_savedMessage" Href="@($"/series/{SeriesId}")" LinkText="View the series" />
+                    <SavedNotice Message="@opening.SavedMessage" Href="@($"/series/{SeriesId}")" LinkText="View the series" />
 
                 </div>
 
                 @* ── Story membership management — edit mode only ───────────────── *@
-                @if (SeriesId.HasValue && !_gone)
+                @if (SeriesId.HasValue && !opening.Gone)
                 {
                     List<StoryListingDto> members = Members ?? [];
                     List<StoryListingDto> addableStories = AddableStories ?? [];
@@ -97,8 +98,8 @@
                     <div class="flex flex-col gap-4 rounded-xl border border-(--color-border) bg-(--color-surface) p-6">
                         <h2 class="text-lg font-semibold text-(--color-text)">Stories in This Series</h2>
 
-                        <ErrorAlert Message="@_memberError" Messages="@Loader.OutOfDate"
-                                    ShowSignIn="@(_memberErrorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
+                        <ErrorAlert Message="@opening.MemberError" Messages="@Loader.OutOfDate"
+                                    ShowSignIn="@(opening.MemberErrorIsSessionExpired || Loader.OutOfDateIsSessionExpired)" />
 
                         @if (members.Count == 0)
                         {
@@ -114,16 +115,16 @@
                                     <li @key="member.StoryId" class="flex items-center gap-2 rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-2">
                                         <span class="w-6 shrink-0 text-sm text-(--color-text-muted)">@(index + 1).</span>
                                         <span class="flex-1 truncate text-sm text-(--color-text)">@member.Title</span>
-                                        <button type="button" data-single-click @onclick="() => HandleSwapAsync(members[index - 1].StoryId, member.StoryId)"
-                                                disabled="@(index == 0 || _memberBusy)"
+                                        <button type="button" data-single-click @onclick="() => HandleSwapAsync(opening, members[index - 1].StoryId, member.StoryId)"
+                                                disabled="@(index == 0 || opening.MemberBusy)"
                                                 aria-label="Move up"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&uarr;</button>
-                                        <button type="button" data-single-click @onclick="() => HandleSwapAsync(member.StoryId, members[index + 1].StoryId)"
-                                                disabled="@(index == members.Count - 1 || _memberBusy)"
+                                        <button type="button" data-single-click @onclick="() => HandleSwapAsync(opening, member.StoryId, members[index + 1].StoryId)"
+                                                disabled="@(index == members.Count - 1 || opening.MemberBusy)"
                                                 aria-label="Move down"
                                                 class="rounded p-1 text-(--color-text-muted) hover:bg-(--color-surface-hover) disabled:opacity-30">&darr;</button>
-                                        <button type="button" data-single-click @onclick="() => HandleRemoveAsync(member.StoryId)"
-                                                disabled="@_memberBusy"
+                                        <button type="button" data-single-click @onclick="() => HandleRemoveAsync(opening, member.StoryId)"
+                                                disabled="@opening.MemberBusy"
                                                 class="rounded px-2 py-1 text-xs text-(--color-danger) hover:bg-(--color-danger)/10 disabled:opacity-30">Remove</button>
                                     </li>
                                 }
@@ -136,7 +137,7 @@
                             <div class="flex items-end gap-2 border-t border-(--color-border) pt-4">
                                 <div class="flex min-w-0 flex-1 flex-col gap-1">
                                     <label for="series-add-story" class="text-sm font-semibold text-(--color-text)">Add a story</label>
-                                    <select id="series-add-story" @bind="_addStoryId"
+                                    <select id="series-add-story" @bind="opening.AddStoryId"
                                             class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-sm text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)">
                                         <option value="">-- Choose one of your stories --</option>
                                         @foreach (StoryListingDto candidate in addableStories)
@@ -145,8 +146,8 @@
                                         }
                                     </select>
                                 </div>
-                                <button type="button" @onclick="HandleAddAsync"
-                                        disabled="@(_addStoryId is null || _memberBusy)"
+                                <button type="button" @onclick="() => HandleAddAsync(opening)"
+                                        disabled="@(opening.AddStoryId is null || opening.MemberBusy)"
                                         class="rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) hover:bg-(--color-action-hover) disabled:opacity-50">
                                     Add
                                 </button>
@@ -168,11 +169,11 @@
 
                     @* ── Delete series ────────────────────────────────────────────── *@
                     <div class="flex flex-col items-end gap-2">
-                        <button type="button" @onclick="() => _showDeleteConfirm = true"
+                        <button type="button" @onclick="() => opening.ShowDeleteConfirm = true"
                                 class="text-sm text-(--color-danger) hover:underline">
                             Delete this series
                         </button>
-                        <ErrorAlert Message="@_deleteError" ShowSignIn="@_deleteErrorIsSessionExpired" />
+                        <ErrorAlert Message="@opening.DeleteError" ShowSignIn="@opening.DeleteErrorIsSessionExpired" />
                     </div>
                 }
             </div>
@@ -183,7 +184,7 @@
        (WU-AccessGate Phase 1 cleanup). *@
 </AuthorizeView>
 
-<ConfirmDialog @bind-IsOpen="_showDeleteConfirm"
+<ConfirmDialog @bind-IsOpen="_opening.ShowDeleteConfirm"
                Title="Delete series"
                Message="Are you sure you want to delete this series? Your stories themselves will not be deleted — only the grouping. This cannot be undone."
                ConfirmText="Delete"
@@ -196,21 +197,41 @@
 
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
-    // Live form fields — never persisted (editor-page rule: the form/viewmodel stays ephemeral);
-    // repopulated deterministically from LoadedSeries on every pass. The layout disables the
-    // prerendered form (HeldControls), so nothing user-typed can be overwritten by that repopulation.
-    // CORRECTION (2026-12-25): this gave as the reason that the form isn't interactive during prerender. That kept nothing
-    // from being typed: a browser takes input in it all the same, and the repopulation then overwrote it.
-    private string _name = string.Empty;
-    private string? _description;
+    /// <summary>What is typed, picked, on its way and refused on one opening of a route. The router keeps this page for the
+    /// next route, and on a circuit a press on a button of the last one can still come then: each button hands on the opening
+    /// it was drawn for, so that the press is carried out on that series, with what was typed for it.</summary>
+    private sealed class Opening(int? seriesId)
+    {
+        public int? SeriesId => seriesId; // null for a new one
+
+        // Live form fields — never persisted (editor-page rule: the form/viewmodel stays ephemeral);
+        // repopulated deterministically from LoadedSeries on every pass. The layout disables the
+        // prerendered form (HeldControls), so nothing user-typed can be overwritten by that repopulation.
+        // CORRECTION (2026-12-25): this gave as the reason that the form isn't interactive during prerender. That kept nothing
+        // from being typed: a browser takes input in it all the same, and the repopulation then overwrote it.
+        public string Name = string.Empty;
+        public string? Description;
+        public bool Busy;
+        public List<string> Errors = [];
+        public bool ErrorsIsSessionExpired;
+        public string? SavedMessage;
+        public bool Gone; // so an action was refused, and any other would be
+
+        // Story membership management (edit mode only).
+        public int? AddStoryId;
+        public bool MemberBusy;
+        public string? MemberError;
+        public bool MemberErrorIsSessionExpired;
+        public bool ShowDeleteConfirm;
+        public string? DeleteError;
+        public bool DeleteErrorIsSessionExpired;
+    }
+
+    // The one shown, or being loaded: what was asked for on another is answered to nothing here.
+    private Opening _opening = new(null);
 
     private bool _isLoading = true;
     private bool _forbidden;
-    private bool _gone; // so an action was refused, and any other would be
-    private bool _busy;
-    private List<string> _errors = [];
-    private bool _errorsIsSessionExpired;
-    private string? _savedMessage;
     private int? _currentUserId;
 
     // Persisted across the prerender→interactive handoff ([PersistentState]) — the loaded-for-edit
@@ -219,15 +240,6 @@
     [PersistentState] public SeriesDetailDto? LoadedSeries { get; set; }
     [PersistentState] public List<StoryListingDto>? Members { get; set; }
     [PersistentState] public List<StoryListingDto>? AddableStories { get; set; }
-
-    // Story membership management (edit mode only) — transient UI state, ephemeral.
-    private int? _addStoryId;
-    private bool _memberBusy;
-    private string? _memberError;
-    private bool _memberErrorIsSessionExpired;
-    private bool _showDeleteConfirm;
-    private string? _deleteError;
-    private bool _deleteErrorIsSessionExpired;
 
     private bool _initialized;
     // The route this instance last loaded: null = /series/new, an id = its edit route. ONE key for
@@ -262,32 +274,16 @@
 
         _isLoading = true;
         _forbidden = false;
-        _gone = false;
-        _errors.Clear();
-        _errorsIsSessionExpired = false;
-        _savedMessage = null;
-        _addStoryId = null;
-        _memberError = null;
-        _memberErrorIsSessionExpired = false;
-        _deleteError = null;
-        _deleteErrorIsSessionExpired = false;
-        _showDeleteConfirm = false;
-        _busy = false;
-        _memberBusy = false;
         await LoadForRouteAsync(initialLoad: false);
     }
 
-    // Counts the routes this instance has loaded, so that a save asked for on a route it has since left is
-    // answered to nothing here.
-    private int _loads;
-
-    public void Dispose() => _loads++; // a save or a delete answered once the page is left takes the author nowhere
+    public void Dispose() => _opening = new(null); // a save or a delete answered once the page is left takes the author nowhere
 
     private PageLoader Loader => field ??= new(Logger, "series {SeriesId}", () => [SeriesId]);
 
     private Task LoadForRouteAsync(bool initialLoad)
     {
-        _loads++;
+        _opening = new(SeriesId);
         _loadedSeriesId = SeriesId; // record the route at the start of the load (either mode)
         return Loader.ShowAsync(() => ReadForRouteAsync(initialLoad));
     }
@@ -298,8 +294,6 @@
         if (SeriesId is not int seriesId) return () =>
         {
             LoadedSeries = null;
-            _name = string.Empty;
-            _description = null;
             (Members, AddableStories) = ([], []);
             _isLoading = false;
         };
@@ -326,8 +320,8 @@
         return () =>
         {
             LoadedSeries = series;
-            _name = series.Name;
-            _description = series.Description;
+            _opening.Name = series.Name;
+            _opening.Description = series.Description;
             (Members, AddableStories) = (members, addable);
             _isLoading = false;
         };
@@ -356,27 +350,26 @@
     // After a change to the stories: the name and the description being typed stay, also where the series is gone.
     private async Task<Action> ReadStoriesAsync()
     {
-        if (await SeriesService.GetSeriesByIdAsync(SeriesId!.Value) is not { } series) return () => _gone = true;
+        if (await SeriesService.GetSeriesByIdAsync(SeriesId!.Value) is not { } series) return () => _opening.Gone = true;
         (List<StoryListingDto> members, List<StoryListingDto> addable) = await ReadMembersAsync(series.OrderedStoryIds);
         return () =>
         {
             (Members, AddableStories) = (members, addable);
             // Another tab has added the story picked, or deleted it.
-            if (addable.All(s => s.StoryId != _addStoryId)) _addStoryId = null;
+            if (addable.All(s => s.StoryId != _opening.AddStoryId)) _opening.AddStoryId = null;
         };
     }
 
     // ── Name/Description save ───────────────────────────────────────────────────
 
-    private async Task HandleSubmitAsync()
+    private async Task HandleSubmitAsync(Opening opening)
     {
-        if (_busy) return;
-        int load = _loads;
-        int? seriesId = SeriesId;
-        _errors.Clear();
-        _errorsIsSessionExpired = false;
-        _savedMessage = null;
-        _busy = true;
+        if (opening.Busy) return;
+        int? seriesId = opening.SeriesId;
+        opening.Errors.Clear();
+        opening.ErrorsIsSessionExpired = false;
+        opening.SavedMessage = null;
+        opening.Busy = true;
 
         try
         {
@@ -385,10 +378,10 @@
                 await SeriesService.UpdateSeriesAsync(new UpdateSeriesDto
                 {
                     SeriesId    = seriesId.Value,
-                    Name        = _name,
-                    Description = _description
+                    Name        = opening.Name,
+                    Description = opening.Description
                 });
-                if (load == _loads) _savedMessage = SavedNotice.Saved;
+                opening.SavedMessage = SavedNotice.Saved;
             }
             else
             {
@@ -396,19 +389,19 @@
                 // it exists, so this is where membership management picks up.
                 seriesId = await SeriesService.CreateSeriesAsync(new CreateSeriesDto
                 {
-                    Name        = _name,
-                    Description = _description
+                    Name        = opening.Name,
+                    Description = opening.Description
                 });
-                if (load == _loads) Nav.GoOnTo($"/series/{seriesId.Value}/edit");
+                if (opening == _opening) Nav.GoOnTo($"/series/{seriesId.Value}/edit");
             }
         }
-        catch (Exception ex) when (load != _loads)
+        catch (Exception ex) when (opening != _opening)
         {
             Logger.LogUnshown(ex, "Saving series {SeriesId} failed after its page was left", seriesId);
         }
         catch (SeriesValidationException ex)
         {
-            _errors.AddRange(ex.Errors);
+            opening.Errors.AddRange(ex.Errors);
         }
         catch (Exception ex)
         {
@@ -416,107 +409,105 @@
             // above all the create throttle's "wait N seconds" (ContentCreate, owner ruling) and
             // an expired session — and only a genuinely unexpected failure is logged and shown as
             // the generic message with its error id.
-            Logger.LogUnexpected(ex, "Saving series {SeriesId} failed unexpectedly", SeriesId);
-            _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
-            _errorsIsSessionExpired = ex is SessionExpiredException;
-            _gone |= seriesId.HasValue && ex is KeyNotFoundException or UnauthorizedAccessException; // another action may have found it so
+            Logger.LogUnexpected(ex, "Saving series {SeriesId} failed unexpectedly", seriesId);
+            opening.Errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
+            opening.ErrorsIsSessionExpired = ex is SessionExpiredException;
+            opening.Gone |= seriesId.HasValue && ex is KeyNotFoundException or UnauthorizedAccessException; // another action may have found it so
         }
         finally
         {
             // Not once a series is created, whose editor this page is about to become: a press before that would create another.
-            if (load == _loads && seriesId == SeriesId) _busy = false;
+            if (seriesId == opening.SeriesId) opening.Busy = false;
         }
     }
 
     // ── Story membership ────────────────────────────────────────────────────────
 
-    private async Task HandleAddAsync()
+    private async Task HandleAddAsync(Opening opening)
     {
-        if (_addStoryId is not int storyId || !SeriesId.HasValue || _memberBusy) return;
-        int load = _loads;
-        _memberError = null;
-        _memberErrorIsSessionExpired = false;
-        _memberBusy = true;
+        if (opening is not { AddStoryId: int storyId, SeriesId: int seriesId } || opening.MemberBusy) return;
+        opening.MemberError = null;
+        opening.MemberErrorIsSessionExpired = false;
+        opening.MemberBusy = true;
         try
         {
-            await SeriesService.AddStoryAsync(SeriesId.Value, storyId);
-            if (load != _loads) return;
-            if (_addStoryId == storyId) _addStoryId = null; // another may have been picked meanwhile
+            await SeriesService.AddStoryAsync(seriesId, storyId);
+            if (opening != _opening) return;
+            if (opening.AddStoryId == storyId) opening.AddStoryId = null; // another may have been picked meanwhile
             await Loader.ReloadAsync(ReadStoriesAsync);
         }
         catch (Exception ex)
         {
-            await ShowMemberErrorAsync(ex, "Adding a story", load);
+            await ShowMemberErrorAsync(ex, "Adding a story", opening);
         }
         finally
         {
-            if (load == _loads) _memberBusy = false;
+            opening.MemberBusy = false;
         }
     }
 
-    private async Task HandleRemoveAsync(int storyId)
+    private async Task HandleRemoveAsync(Opening opening, int storyId)
     {
-        if (!SeriesId.HasValue || _memberBusy) return;
-        int load = _loads;
-        _memberError = null;
-        _memberErrorIsSessionExpired = false;
-        _memberBusy = true;
+        if (opening.SeriesId is not int seriesId || opening.MemberBusy) return;
+        opening.MemberError = null;
+        opening.MemberErrorIsSessionExpired = false;
+        opening.MemberBusy = true;
         try
         {
-            await SeriesService.RemoveStoryAsync(SeriesId.Value, storyId);
-            if (load == _loads) await Loader.ReloadAsync(ReadStoriesAsync);
+            await SeriesService.RemoveStoryAsync(seriesId, storyId);
+            if (opening == _opening) await Loader.ReloadAsync(ReadStoriesAsync);
         }
         catch (Exception ex)
         {
-            await ShowMemberErrorAsync(ex, "Removing a story", load);
+            await ShowMemberErrorAsync(ex, "Removing a story", opening);
         }
         finally
         {
-            if (load == _loads) _memberBusy = false;
+            opening.MemberBusy = false;
         }
     }
 
     /// <summary>
     /// Exchanges two stories, the first listed right above the second. Names that pair alone: this page's order
     /// may be older than another tab's move. A second click sent before the browser had the new order is dropped,
-    /// since the pair its button was drawn for no longer stands so.
+    /// since the pair its button was drawn for no longer stands so; once the series was left, the server alone can say
+    /// whether it does.
     /// </summary>
-    private async Task HandleSwapAsync(int upperStoryId, int lowerStoryId)
+    private async Task HandleSwapAsync(Opening opening, int upperStoryId, int lowerStoryId)
     {
-        if (!SeriesId.HasValue || Members is null || _memberBusy) return;
+        if (opening.SeriesId is not int seriesId || Members is null || opening.MemberBusy) return;
         int upper = Members.FindIndex(m => m.StoryId == upperStoryId);
-        if (upper < 0 || Members.ElementAtOrDefault(upper + 1)?.StoryId != lowerStoryId) return;
-        int load = _loads;
-        _memberError = null;
-        _memberErrorIsSessionExpired = false;
-        _memberBusy = true;
+        if (opening == _opening && (upper < 0 || Members.ElementAtOrDefault(upper + 1)?.StoryId != lowerStoryId)) return;
+        opening.MemberError = null;
+        opening.MemberErrorIsSessionExpired = false;
+        opening.MemberBusy = true;
         try
         {
             List<StoryListingDto> reordered = [.. Members];
-            await SeriesService.SwapStoriesAsync(SeriesId.Value, upperStoryId, lowerStoryId);
-            if (load != _loads) return;
+            await SeriesService.SwapStoriesAsync(seriesId, upperStoryId, lowerStoryId);
+            if (opening != _opening) return;
             (reordered[upper], reordered[upper + 1]) = (reordered[upper + 1], reordered[upper]);
             Members = reordered;
         }
         catch (Exception ex)
         {
-            await ShowMemberErrorAsync(ex, "Reordering the stories", load);
+            await ShowMemberErrorAsync(ex, "Reordering the stories", opening);
         }
         finally
         {
-            if (load == _loads) _memberBusy = false;
+            opening.MemberBusy = false;
         }
     }
 
-    private async Task ShowMemberErrorAsync(Exception ex, string operation, int load)
+    private async Task ShowMemberErrorAsync(Exception ex, string operation, Opening opening)
     {
-        if (load != _loads)
+        if (opening != _opening)
         {
-            Logger.LogUnshown(ex, "{Operation} in a series failed after its page was left", operation);
+            Logger.LogUnshown(ex, "{Operation} in series {SeriesId} failed after its page was left", operation, opening.SeriesId);
             return;
         }
-        _memberError = Logger.UserMessageFor(ex, "{Operation} in series {SeriesId} failed unexpectedly", operation, SeriesId);
-        _memberErrorIsSessionExpired = ex is SessionExpiredException;
+        opening.MemberError = Logger.UserMessageFor(ex, "{Operation} in series {SeriesId} failed unexpectedly", operation, SeriesId);
+        opening.MemberErrorIsSessionExpired = ex is SessionExpiredException;
         if (ex is not (SeriesValidationException or KeyNotFoundException)) return;
 
         // Another tab changed the series' stories, or deleted the picked one: reload both lists, so neither
@@ -528,24 +519,24 @@
 
     private async Task HandleDeleteConfirmAsync()
     {
-        if (!SeriesId.HasValue) return;
-        int load = _loads;
-        _deleteError = null;
-        _deleteErrorIsSessionExpired = false;
+        Opening opening = _opening; // whose dialog this is: it closes with the opening it asks about
+        if (opening.SeriesId is not int seriesId) return;
+        opening.DeleteError = null;
+        opening.DeleteErrorIsSessionExpired = false;
         try
         {
-            await SeriesService.DeleteSeriesAsync(SeriesId.Value);
-            if (load == _loads) Nav.GoOnTo("/series");
+            await SeriesService.DeleteSeriesAsync(seriesId);
+            if (opening == _opening) Nav.GoOnTo("/series");
         }
-        catch (Exception ex) when (load != _loads)
+        catch (Exception ex) when (opening != _opening)
         {
-            Logger.LogUnshown(ex, "Deleting a series failed after its page was left");
+            Logger.LogUnshown(ex, "Deleting series {SeriesId} failed after its page was left", seriesId);
         }
         catch (Exception ex)
         {
-            _deleteError = Logger.UserMessageFor(ex, "Deleting series {SeriesId} failed unexpectedly", SeriesId);
-            _deleteErrorIsSessionExpired = ex is SessionExpiredException;
-            _gone |= ex is KeyNotFoundException;
+            opening.DeleteError = Logger.UserMessageFor(ex, "Deleting series {SeriesId} failed unexpectedly", seriesId);
+            opening.DeleteErrorIsSessionExpired = ex is SessionExpiredException;
+            opening.Gone |= ex is KeyNotFoundException;
         }
     }
 }
