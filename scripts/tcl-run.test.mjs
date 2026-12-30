@@ -374,6 +374,22 @@ test('a bundle that could not land beside another is worked whole and alone; whe
   assert.ok(builds.slice(4).every((c) => !/Do not build it again/.test(c.prompt)));
 });
 
+test('beside a job of the first step normal use is offered first, a bundle ahead only within its own step', async () => {
+  const group = (n, step, bundle = false) => ({ cause: 'c', ids: bundle ? [`TA-000${n}`, `TA-001${n}`] : [`TA-000${n}`], sites: [], bundle, step, effort: 'xhigh' });
+  const offered = async (priority, args = {}) => {
+    const ids = priority.flatMap((g) => g.ids);
+    const l = await launch({ phase: 'expand', pairs: true, hold: true, priority, sorted: ids, ...args }, (label) => (label === 'queue' ? { entries: ids.map((id) => ({ id, kind: 'bug', title: id, blocked: false })), skipped: '' }
+      : label.startsWith('pair:') ? { stop: true, beside: '', why: '', skipped: '' } : healthy(label)));
+    const p = l.prompt('pair:TA-0001');
+    return `${p.split('The candidates')[1].match(/entry TA-000\d/g).map((x) => x.slice(-1)).join('')}${/take the earliest of the bundles/.test(p) ? ' bundle' : ''}${/one of these is still to change/.test(p) ? ` after ${p.match(/come before any later one: (.*)\./)[1]}` : ''}`;
+  };
+  assert.equal(await offered([group(1, 1), group(2, 1), group(3, 2), group(4, 2, true), group(5, 4, true)]), '4352 bundle after TA-0002 (TA-0002)', 'what of the first step waits is named, so that nothing is built on what it will change');
+  assert.equal(await offered([group(1, 1), group(3, 2), group(5, 4, true)]), '35', 'a late bundle does not go ahead of normal use');
+  assert.equal(await offered([group(1, 1), group(2, 1)]), '2 after TA-0002 (TA-0002)', 'with no later one left, the first step is worked in pairs of its own');
+  assert.equal(await offered([group(2, 2), group(1, 2), group(3, 1)], { urgent: ['TA-0001'] }), '23 after TA-0003 (TA-0003)', 'an urgent one counts as of the first step');
+  assert.equal(await offered([group(1), group(2), group(5, undefined, true)]), '52 bundle', 'an order that names no steps is worked as before');
+});
+
 test('a bundle has no last attempt, though its first entry had one by itself before', async () => {
   const open = new Set(['TA-0001', 'TA-0002', 'TA-0003']);
   const l = await bundle(open, (label) => { if (label.startsWith('finish:')) open.clear(); }, { attempts: { 'TA-0001': 1 } });
@@ -403,7 +419,7 @@ test('a bundle is offered first beside an item that is none, and the lander may 
   });
   const p = l.prompt('pair:TA-0001');
   assert.ok(p.indexOf('entry TA-0003 ') < p.indexOf('entry TA-0002 '), 'the bundle comes first');
-  assert.match(p, /take the earliest bundle, and where no bundle does one of about the same size/);
+  assert.match(p, /take the earliest of the bundles at the head of the list, and where none of them does one of about the same size/);
   assert.match(l.prompt('build:TA-0001'), /no entry of your item \(TA-0001\) names .*an entry of the other item \(TA-0003, TA-0004\) names/, 'every fix of the bundle keeps its files');
   assert.match(l.prompt('build:TA-0003'), /no entry of your item \(TA-0003, TA-0004\) names .*an entry of the other item \(TA-0001\) names/);
   assert.match(l.prompt('land:TA-0001+TA-0003'), /But TA-0003 is a bundle/);
