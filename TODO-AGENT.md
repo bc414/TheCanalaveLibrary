@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0594
+next id: TA-0596
 
 ## Entries
 
@@ -1445,4 +1445,16 @@ next id: TA-0594
 - do: a poll whose closing time has passed when its form is saved is refused, a new one and an edited one, with a word that the time is in UTC; to end the voting at once stays the poll's own `Close now`, which asks first
 - why: the save checks the closing time against the opening alone, and the field takes UTC, so an owner west of it who types the time on their own clock can end the voting with the save, and a closed poll can be neither edited nor opened again, which costs its owner every vote still to come; found by TA-0546's fidelity reviewer on 2026-12-30 by reading, not driven; older than that item
 - code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor
+- added: 2026-12-30
+
+### TA-0594 · bug · A cover picked on the form of a new story goes to the story whose draft is restored over it
+- do: on /story/new, a cover picked for what the form held before a draft took its place is not uploaded for the story of that draft: a restore lets the picked file go and empties the picker, and the author is told that a cover has to be picked again where they had picked one or the draft names one; a picked file of the name that the draft gives its cover stays
+- why: a restore puts back every field but never touches the picked file, so `Create` uploads it for the restored story, whose readers then see another story's cover; the file's name still stands in the picker, by which an author may notice; seen by TA-0545's correctness reviewer on 2026-12-30 in WebAssembly as far as the next backup, which stored the restored story with the other one's file name, the upload at `Create` by reading; older than that item, whose `RestoredDraftTests` leaves the cover out; TA-0073 has the picker clear its file name after a refusal or a removal
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.Tests.RazorComponents/RestoredDraftTests.cs
+- added: 2026-12-30
+
+### TA-0595 · bug · Edit or Reply on another poll, comment or recommendation throws away what is typed in the box that is open
+- do: where a press opens a poll's form, a reply, an edit or a recommendation's composer in place of one that holds something typed and not saved, it asks first, in a dialog that says what goes; one that is untouched makes way as now
+- why: these pages have one such box open at a time, and the press for the next one closes it at once, with no question and no way back, since none of them has a draft; seen by TA-0545's correctness reviewer on 2026-12-30 in WebAssembly on /blog/2/edit, where the name typed for one poll was gone once `Edit` was pressed on the other and showed the stored one when it was opened again; /polls, the comments and the recommendations by reading (`StartEdit`, `SetBox`); older than that item; TA-0591 is a Log out or a reload with a poll's form open, and a comment's box that goes as another page is opened is not this either
+- code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollsPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor
 - added: 2026-12-30
