@@ -252,17 +252,13 @@ public class ServerModerationWriteService(
                 throw new ModerationValidationException(
                     ["User reports are resolved with an account action, not a removal."]);
 
-            // (2) The removal itself (tracked; committed by the save below). Only a hard delete reports a
+            // (2) A hard delete (tracked; committed by the save below). Only it reports a
             // cover path: a soft removal is reversible, so it never touches the blob (owner ruling).
-            int? contentAuthorId;
+            int? contentAuthorId = null;
             string? coverPath = null;
             Func<Task>? moveCounters = null;
             if (hardDelete)
                 (contentAuthorId, coverPath, moveCounters) = await ApplyHardDeleteAsync(type, entityId);
-            else
-            {
-                contentAuthorId = await ApplyRemovalAsync(type, entityId, removalReason);
-            }
 
             // (3) The primary report, tracked as before.
             DateTime now = DateTime.UtcNow;
@@ -305,7 +301,12 @@ public class ServerModerationWriteService(
             // a no-op for Message, which still gets the sibling half.
             await AdjustActiveReportCountAsync(type, entityId, -(1 + closed));
 
-            // (6) Save the removal and the primary report; the caller commits.
+            // (6) A soft removal (tracked). After the counter, whose update holds the content's row: a takedown
+            // that another moderator has stored meanwhile is then seen, and stands.
+            if (!hardDelete)
+                contentAuthorId = await ApplyRemovalAsync(type, entityId, removalReason);
+
+            // (7) Save the removal and the primary report; the caller commits.
             await writeDb.SaveChangesAsync();
 
             return new RemovalOutcome(
@@ -1141,7 +1142,7 @@ public class ServerModerationWriteService(
     /// <summary>
     /// Soft-removes the target by setting <c>IsTakenDown = true</c> and recording removal metadata
     /// via <see cref="IModeratableContent"/>. Returns the content author's user id, or <c>null</c> when
-    /// the entity doesn't exist.
+    /// the entity doesn't exist or is taken down already, which leaves it as it is.
     /// Messages have no takedown columns — falls through to <see cref="ApplyHardDeleteAsync"/>.
     /// User targets never reach here: <see cref="ResolveWithRemovalAsync"/> refuses them (an account
     /// action resolves a User report).
@@ -1155,7 +1156,7 @@ public class ServerModerationWriteService(
             return null; // Unreachable from ResolveWithRemovalAsync (it refuses User targets).
 
         IModeratableContent? entity = await LoadModeratableAsync(type, id);
-        if (entity is null) return null;
+        if (entity is null or { IsTakenDown: true }) return null;
 
         entity.IsTakenDown = true;
         entity.TakedownDate = DateTime.UtcNow;

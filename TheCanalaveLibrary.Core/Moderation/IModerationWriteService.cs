@@ -39,6 +39,9 @@ public interface IModerationWriteService : IModerationReadService
     /// distinct sibling reporter, and the content author. A <c>User</c>-targeted report cannot be
     /// resolved by removal (<see cref="ModerationValidationException"/> — use an account action). Same
     /// length, lock and status guards as <see cref="ResolveNoActionAsync"/>.</para>
+    /// <para>A soft removal of content that is taken down by then is not refused: the standing takedown answers the
+    /// reports, keeping its own reason and date, and its author is not told a second time;
+    /// <paramref name="removalReason"/> is kept on the reports alone.</para>
     /// </summary>
     Task ResolveWithRemovalAsync(long reportId, string removalReason, bool hardDelete = false);
 

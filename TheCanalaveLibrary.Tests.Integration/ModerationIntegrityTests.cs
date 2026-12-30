@@ -18,6 +18,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   reporter hears it with their own report id; no-action and account actions close nothing; a
 ///   same-numbered target of another type is untouched; a claimed sibling closes; a Message target
 ///   closes its siblings with no counter.</item>
+///   <item><b>A standing takedown</b> answers a removal's report: its reason and date stay, the reporters hear the
+///   outcome, the author nothing.</item>
 ///   <item><b>Status guards</b>: a resolved report cannot be resolved again (any path), an
 ///   unknown id is <see cref="KeyNotFoundException"/>, two racing resolves have exactly one winner, a
 ///   User report cannot be removed.</item>
@@ -293,6 +295,68 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
             "a message has no takedown columns — removal hard-deletes it");
         (await db.Reports.SingleAsync(r => r.ReportId == sibling)).ReportStatusId
             .Should().Be(ReportStatusEnum.ResolvedActionTaken, "Message keeps the sibling half of the sibling-report ruling");
+    }
+
+    // ── A standing takedown answers the report ───────────────────────────────────
+
+    [Fact]
+    public async Task Removal_OfContentTakenDownAlready_KeepsThatTakedown_AndTellsOnlyTheReporters()
+    {
+        int authorId = await SeedUserAsync("Author");
+        int storyId = await SeedStoryAsync(authorId);
+        long first = await SubmitAsAsync(await SeedUserAsync("R1"), ReportedEntityType.Story, storyId);
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await Mod().ResolveWithRemovalAsync(first, "Rule 3: spam.");
+        Story takenDown = await LoadStoryAsync(storyId);
+
+        // Reported by members who still had the page open.
+        (int r2, int r3) = (await SeedUserAsync("R2"), await SeedUserAsync("R3"));
+        long second = await SubmitAsAsync(r2, ReportedEntityType.Story, storyId);
+        long sibling = await SubmitAsAsync(r3, ReportedEntityType.Story, storyId);
+        int otherModId = await SeedUserAsync("OtherMod");
+        SetActiveUser(FakeActiveUserContext.Moderator(otherModId));
+        await Mod().ResolveWithRemovalAsync(second, "Rule 5: theft.");
+
+        Story story = await LoadStoryAsync(storyId);
+        (story.IsTakenDown, story.TakedownReason, story.TakedownDate).Should().Be((true, "Rule 3: spam.", takenDown.TakedownDate));
+        story.ActiveReportCount.Should().Be(0);
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = Db(scope);
+        (await db.Reports.Where(r => r.ReportId == second || r.ReportId == sibling).OrderBy(r => r.ReportId)
+                .Select(r => new { r.ReportStatusId, r.ModeratorUserId, r.ActionTaken }).ToListAsync())
+            .Should().Equal(
+                new { ReportStatusId = ReportStatusEnum.ResolvedActionTaken, ModeratorUserId = (int?)otherModId, ActionTaken = (string?)"Rule 5: theft." },
+                new { ReportStatusId = ReportStatusEnum.ResolvedActionTaken, ModeratorUserId = (int?)otherModId, ActionTaken = (string?)$"Closed with report #{second}: Rule 5: theft." });
+        foreach ((int reporter, long reportId) in new[] { (r2, second), (r3, sibling) })
+            (await db.Notifications.CountAsync(n => n.RecipientUserId == reporter
+                    && n.NotificationTypeId == NotificationTypeEnum.ReportResolved && n.RelatedEntityId == reportId))
+                .Should().Be(1, "reporters always learn the outcome (spec §5.21)");
+        (await db.Notifications.CountAsync(n => n.RecipientUserId == authorId
+            && n.NotificationTypeId == NotificationTypeEnum.ContentRemoved)).Should().Be(1, "their story was removed once");
+    }
+
+    [Fact]
+    public async Task Removal_OfContentAnotherModeratorTakesDownMeanwhile_KeepsThatTakedown()
+    {
+        int authorId = await SeedUserAsync("Author");
+        int storyId = await SeedStoryAsync(authorId);
+        long report = await SubmitAsAsync(await SeedUserAsync("R1"), ReportedEntityType.Story, storyId);
+        InterleavingCommandInterceptor otherModHides = new(ConnectionString, "UPDATE stories",
+            $"UPDATE stories SET is_taken_down = true, takedown_reason = 'Rule 3: spam.', takedown_date = now() WHERE story_id = {storyId}");
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        using IServiceScope scope = Factory.Services.CreateScope();
+        (ServerModerationWriteService svc, ApplicationDbContext writeDb) =
+            InterleavingCommandInterceptor.CreateService<ServerModerationWriteService>(scope, ConnectionString, otherModHides);
+        await using (writeDb)
+            await svc.ResolveWithRemovalAsync(report, "Rule 5: theft.");
+
+        otherModHides.Fired.Should().BeTrue();
+        (await LoadStoryAsync(storyId)).TakedownReason.Should().Be("Rule 3: spam.");
+        ApplicationDbContext db = Db(scope);
+        (await db.Reports.SingleAsync(r => r.ReportId == report)).ReportStatusId.Should().Be(ReportStatusEnum.ResolvedActionTaken);
+        (await db.Notifications.AnyAsync(n => n.RecipientUserId == authorId
+            && n.NotificationTypeId == NotificationTypeEnum.ContentRemoved)).Should().BeFalse("the other moderator's removal tells them");
     }
 
     // ── Status guards ────────────────────────────────────────────────────────────
@@ -1087,6 +1151,12 @@ public class ModerationIntegrityTests(PostgresFixture postgres) : IntegrationTes
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         return await Db(scope).Stories.Where(s => s.StoryId == storyId).Select(s => s.ActiveReportCount).SingleAsync();
+    }
+
+    private async Task<Story> LoadStoryAsync(int storyId)
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        return await Db(scope).Stories.AsNoTracking().SingleAsync(s => s.StoryId == storyId);
     }
 
     private async Task<User> LoadUserAsync(int userId)

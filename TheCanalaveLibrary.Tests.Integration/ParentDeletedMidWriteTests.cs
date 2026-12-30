@@ -613,12 +613,13 @@ public class ParentDeletedMidWriteTests(PostgresFixture postgres) : IntegrationT
                 s => s.SwapFoldersAsync(t._folderId, secondId), "The folders were changed after this list loaded*");
         },
 
-        ["the story · ResolveWithRemoval"] = async t =>
+        ["the recommendation · ResolveWithRemoval"] = async t => // a hard delete: Hide content locks its row before reading it
         {
-            long reportId = await t.SeedReportAsync(ReportedEntityType.Story, t._storyId, t._actorId, t._targetId);
-            await t.InterleaveAsync<ServerModerationWriteService>("UPDATE stories", t.DeleteStory, s => s.ResolveWithRemovalAsync(reportId, "stolen"));
+            long reportId = await t.SeedReportAsync(ReportedEntityType.Recommendation, t._recommendationId, t._actorId, t._targetId);
+            await t.InterleaveAsync<ServerModerationWriteService>("UPDATE recommendations", t.DeleteRecommendation,
+                s => s.ResolveWithRemovalAsync(reportId, "stolen", hardDelete: true));
             (await t.CountAsync($"SELECT report_status_id::int AS \"Value\" FROM reports WHERE report_id = {reportId}"))
-                .Should().Be((int)ReportStatusEnum.ResolvedActionTaken, "the story its author deleted is as gone as a taken-down one");
+                .Should().Be((int)ReportStatusEnum.ResolvedActionTaken, "the recommendation its writer deleted is as gone as a removed one");
         },
         ["the reveal · RemoveReveal"] = async t =>
         {

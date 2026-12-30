@@ -2017,6 +2017,9 @@ What `ResolveWithRemovalAsync` closes, why, and the consequences accepted:
   `ApplyRemovalAsync` has no `User` branch).
 - The primary report row is tracked and excluded from the siblings' bulk update (no
   tracked-versus-set collision). Nothing is deleted from `reports`.
+- **A standing takedown answers a report**, as a standing ban does: a soft removal of content taken down
+  by then keeps that takedown's reason and date and tells its author nothing, and the moderator's reason
+  stays on the reports.
 - **A hard delete clears the target's TPT dependents first**, inside the same transaction. See
   §"Hard deletes of content parents".
 

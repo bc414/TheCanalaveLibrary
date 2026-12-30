@@ -874,8 +874,8 @@ next id: TA-0589
 - added: 2026-12-24
 
 ### TA-0420 · bug · The report queue does not show what a moderator has to decide on
-- do: a row of the queue, and the panel in which it is acted on, show whose content is reported, the content itself, a comment, a recommendation or a private message by its text, a link to where it stands, and what the reporter wrote; the panel names the account a warning, a suspension or a ban would land on
-- why: the reporter's notes show only in the reported person's history, which the queue does not link to; a comment and a blog post have no link and no author, a recommendation reads `Recommendation on Story#3` and a message `Private Message #3`, with `Warn on Private Message #3` over the panel; seen by the moderator of the use pass of 2026-12-24 with both staff accounts; that a comment shows its markup is TA-0064's
+- do: a row of the queue, and the panel in which it is acted on, show whose content is reported, the content itself, a comment, a recommendation or a private message by its text, a link to where it stands, whether it is hidden already, and what the reporter wrote; the panel names the account a warning, a suspension or a ban would land on
+- why: the reporter's notes show only in the reported person's history, which the queue does not link to; a comment and a blog post have no link and no author, a recommendation reads `Recommendation on Story#3` and a message `Private Message #3`, with `Warn on Private Message #3` over the panel; seen by the moderator of the use pass of 2026-12-24 with both staff accounts; that a comment shows its markup is TA-0064's; content taken down before stands in the queue like any other, so a moderator who presses Hide content on it writes a reason that, since TA-0558 of 2026-12-30, stays on the reports alone, and is not told so
 - code: TheCanalaveLibrary.Server/Moderation/ServerModerationReadService.cs, TheCanalaveLibrary.Core/Moderation/ModerationDtos.cs, TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.SharedUI/Moderation/AccountActionPanel.razor
 - added: 2026-12-24
 
@@ -1082,7 +1082,7 @@ next id: TA-0589
 
 ### TA-0471 · ruling · A moderator can undo a removal
 - do: from the report that hid it, and from what they see of a hidden story, comment, blog post or recommendation, a moderator can put it back after a confirmation that asks for a reason; the flag goes with its date and reason, the report stays resolved, the moderation history says who put it back and why, and the author is told; a hard delete cannot be undone and offers nothing
-- why: Hide content has no way back, so a removal made by mistake stands until someone edits the database; missed by the moderator of the use pass of 2026-12-24; what a moderator sees of hidden content is TA-0417's
+- why: Hide content has no way back, so a removal made by mistake stands until someone edits the database; missed by the moderator of the use pass of 2026-12-24; what a moderator sees of hidden content is TA-0417's; the report that hid the content is not told apart in what is stored from a later one that the standing takedown answered (TA-0558), whose reason the takedown does not hold
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs
 - source: .claude/rules/features/moderation.md
 - added: 2026-12-24
@@ -1298,12 +1298,6 @@ next id: TA-0589
 - do: the page that sends the confirmation mail again, the one for a forgotten password and both forms of the account's email page say in place that the mail could not be sent and to try again later, with the address still in the form
 - why: none of them catches the failed send, but for the correction of an address on the first; a new member whose confirmation mail could not be sent is led to that first page, and pressing `Resend` while mail is still down shows `Something went wrong displaying this page.`; an address that no account has is answered as sent, so while mail is down the answers also differ by whether an account has the address, which the registration form tells anyway; the first seen by TA-0553's correctness reviewer on 2026-12-28 on the running site, the others by its finisher the same day by reading; older than that item, and nothing is stored or lost
 - code: TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Email.razor
-- added: 2026-12-28
-
-### TA-0558 · bug · Hide content on something that is already taken down replaces that takedown's reason and date, and tells the author of a removal again
-- do: Hide content on a report about content that is taken down by then answers the report by the takedown that stands: it keeps its reason and its date, the report and the others on the same content are resolved as action taken and their reporters told, and the author is not told a second time
-- why: the removal writes the flag, the reason and the date whatever stands, so a moderator's reason gives way to that of a colleague who need not know of it, since the queue does not show that the content is hidden, and is left only in the report that gave it, while the author gets a second notice of one removal; such a report can be filed on purpose, reporting being allowed on what only a takedown hides; seen on the running app through the API on 2026-12-28 by TA-0543's correctness reviewer for a story, and by reading for a comment, a blog post and a recommendation, since they go through the same code; older than that item
-- code: TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
 - added: 2026-12-28
 
 ### TA-0559 · bug · Approve or Reject of a story on a page read earlier answers a submission made since
