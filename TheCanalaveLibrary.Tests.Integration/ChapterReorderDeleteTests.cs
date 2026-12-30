@@ -239,16 +239,22 @@ public class ChapterReorderDeleteTests(PostgresFixture postgres) : IntegrationTe
             "removing at 6 (inside) then inserting at 2 (before) nets Start+1, End+0");
     }
 
-    [Fact]
-    public async Task Move_WithinSameArc_LeavesBoundsUnchanged()
+    [Theory]
+    [InlineData(3, 5)]
+    [InlineData(3, 2)] // up onto the arc's first place
+    [InlineData(5, 6)] // down onto its last
+    [InlineData(2, 6)]
+    [InlineData(6, 2)]
+    public async Task Move_WithinSameArc_LeavesBoundsUnchanged(int from, int to)
     {
         await SeedChaptersAsync(8);
         int arcId = await CreateArcAsync(_storyId, "Book 1", 2, 6);
 
-        await MoveAsync(3, 5);
+        await MoveAsync(from, to);
 
         StoryArcDto arc = (await GetArcsAsync(_storyId)).Single(a => a.StoryArcId == arcId);
-        (arc.StartChapterNumber, arc.EndChapterNumber).Should().Be((2, 6));
+        (arc.StartChapterNumber, arc.EndChapterNumber).Should().Be((2, 6),
+            "a chapter that only changes its place in the arc stays in it");
     }
 
     [Fact]

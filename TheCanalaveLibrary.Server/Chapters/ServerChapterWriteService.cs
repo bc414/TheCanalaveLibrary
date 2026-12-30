@@ -540,9 +540,10 @@ public class ServerChapterWriteService(
         writeDb.Database.ExecuteSqlAsync($"SELECT 1 FROM stories WHERE story_id = {storyId} FOR NO KEY UPDATE");
 
     /// <summary>
-    /// Applies a P→Q move to every arc of the story as the remove-at-P + insert-at-Q composition
+    /// Applies a P→Q move to the story's arcs. An arc that holds both places keeps its range: the same
+    /// chapters fill it in another order. Every other arc takes the remove-at-P + insert-at-Q composition
     /// (WU45 settled rule — Start/End each move independently by whether the change point falls
-    /// at/before them; applied uniformly so no-overlap and ordering invariants are preserved).
+    /// at/before them). Either way no two arcs come to overlap or change order.
     /// An arc emptied by the removal step (its only chapter was moved away) is auto-deleted.
     /// </summary>
     private async Task ShiftArcsForMoveAsync(int storyId, int fromNumber, int toNumber)
@@ -555,6 +556,9 @@ public class ServerChapterWriteService(
         {
             int s = arc.StartChapterNumber;
             int e = arc.EndChapterNumber;
+
+            // Taken out and put back, a chapter that lands on its own arc's first or last place would count as outside it.
+            if (s <= Math.Min(fromNumber, toNumber) && Math.Max(fromNumber, toNumber) <= e) continue;
 
             // Remove at fromNumber…
             if (fromNumber < s) s--;

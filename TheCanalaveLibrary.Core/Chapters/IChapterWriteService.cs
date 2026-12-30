@@ -84,8 +84,8 @@ public interface IChapterWriteService : IChapterReadService
     /// <c>Chapter.ChapterNumber</c> changes — content, comments, and read state key on the stable
     /// <c>ChapterId</c>. Applies silently to published and draft chapters alike (link/arc-crossing
     /// warnings explicitly waived, WU45 settled). StoryArc bounds shift in the same
-    /// transaction (remove-at-from + insert-at-to composition; an arc emptied by the move is
-    /// auto-deleted). Author-gated. No-op when from == to.
+    /// transaction (remove-at-from + insert-at-to composition; an arc that holds both places keeps
+    /// its range; one emptied by the move is auto-deleted). Author-gated. No-op when from == to.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Chapter not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>
