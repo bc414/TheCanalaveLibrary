@@ -108,18 +108,17 @@ public class ChapterListSegmenterTests
     }
 
     [Fact]
-    public void RevealKey_IsStable_AcrossResegmentation()
+    public void ChaptersBroughtOut_StayOut_AndTheOthersFoldAroundThem()
     {
-        var before = ChapterListSegmenter.Build(Chapters(12, readThrough: 6), [], null, Opt);
-        // Reader marks chapter 12 read (out-of-order) — re-run the same pure function.
-        List<ChapterListEntryDto> after12 = [.. Chapters(12, readThrough: 6)];
-        after12[11] = after12[11] with { IsRead = true, ReadProgress = 1f };
-        var after = ChapterListSegmenter.Build(after12, [], null, Opt);
+        // 12 chapters, 1..5 read → without them: run[1..5](read) | rows 6,7 | run[8..10] | rows 11,12.
+        var items = ChapterListSegmenter.Build(Chapters(12, readThrough: 5), [], null, Opt,
+            revealedChapterIds: new HashSet<int> { 1003, 1004, 1009 });
 
-        string beforeKey = before.OfType<ChapterListCollapsedRunItem>().First().Key;
-        string afterKey  = after.OfType<ChapterListCollapsedRunItem>().First().Key;
-        afterKey.Should().Be(beforeKey,
-            "run keys anchor to the first hidden chapter number so revealed state survives");
+        VisibleNumbers(items).Should().Equal([3, 4, 5, 6, 7, 9, 11, 12],
+            "5, which is read, goes with those before it, as a chapter marked read right after them does; 10, unread, does not");
+        items.OfType<ChapterListCollapsedRunItem>()
+            .Select(run => (run.IsReadRun, string.Join(",", run.HiddenRows.Select(r => r.Entry.ChapterNumber))))
+            .Should().Equal((true, "1,2"), (false, "8"), (false, "10"));
     }
 
     // ── "New" badge — strict chain rule ──────────────────────────────────────────

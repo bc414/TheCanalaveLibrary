@@ -5,7 +5,7 @@ namespace TheCanalaveLibrary.Core;
 /// The chapter list is ONE flat sequence — arc headers and collapse expanders are siblings of
 /// chapter rows, not containers around them (validated against Fimfiction's own flat DOM;
 /// owner ruling). The component walks this list in order and applies
-/// its ephemeral view-state (collapsed arcs, revealed runs) at render time.
+/// its ephemeral view-state (collapsed arcs) at render time.
 /// </summary>
 public abstract record ChapterListItem;
 
@@ -27,14 +27,11 @@ public sealed record ChapterListArcHeaderItem(
 /// <summary>
 /// A collapsed run of consecutive chapters in a gap (non-arc) segment — rendered as a counted
 /// expander ("N read chapters hidden. Show" / "N chapters hidden. Show"). The hidden rows ride
-/// inside the item so expansion is pure local view-state (no refetch, no re-walk).
-/// <paramref name="Key"/> is stable across re-segmentation (first hidden chapter number) so a
-/// revealed run stays revealed after a read-state mutation re-runs the segmenter.
+/// inside the item so expansion is pure local view-state (no refetch).
 /// </summary>
 public sealed record ChapterListCollapsedRunItem(
     IReadOnlyList<ChapterListRowItem> HiddenRows,
-    bool IsReadRun,
-    string Key) : ChapterListItem
+    bool IsReadRun) : ChapterListItem
 {
     public int Count => HiddenRows.Count;
 }

@@ -111,6 +111,34 @@ public class StoryPageTests : BunitContext
         return Render<StoryPage>(p => p.Add(c => c.StoryId, story.StoryId));
     }
 
+    // ── What the author wrote of a character or a tag ─────────────────────────────
+
+    [Fact]
+    public void ANoteOnACharacterOrATag_OpensFromItsName_AndANameWithoutOneOpensNothing()
+    {
+        TagChipDto cynthia = MakeTag(1, "Cynthia", TagTypeEnum.Character), bulbasaur = MakeTag(2, "Bulbasaur", TagTypeEnum.Character),
+            lucas = MakeTag(3, "Lucas", TagTypeEnum.Character), warning = MakeTag(4, "Violence", TagTypeEnum.ContentWarning),
+            region = MakeTag(5, "Original Setting", TagTypeEnum.Setting);
+        cynthia.Nuance = "Quieter than usual."; // a character's note rides its chip too, and is told once
+        warning.Nuance = "Chapter 3 only.";
+        region.CustomName = "Aethon";
+        StoryDetailsDTO story = MakeStory(tags: [MakeTag(), warning, region, cynthia, bulbasaur, lucas]);
+        story.Characters =
+        [
+            new(cynthia, TagPriority.Primary, IsOc: false, CustomName: null, cynthia.Nuance),
+            new(bulbasaur, TagPriority.Primary, IsOc: true, CustomName: "Saura", Nuance: null),
+            new(lucas, TagPriority.Primary, IsOc: false, CustomName: null, Nuance: null),
+        ];
+
+        IRenderedComponent<StoryPage> cut = RenderPage(story);
+
+        cut.FindAll("details:has(> summary[title])").Select(d => (
+                d.QuerySelector("summary span span")!.TextContent, d.QuerySelector("p")!.TextContent))
+            .Should().Equal(("Cynthia", "Quieter than usual."), ("Violence", "Chapter 3 only."));
+        foreach (string named in new[] { "(Bulbasaur OC)", "(Original Setting)" })
+            cut.FindAll("span").Should().Contain(s => s.TextContent.Trim() == named && s.Closest("details") == null);
+    }
+
     // ── Publish date (owner ruling: NULL = never published on this site) ─────────────────────
 
     [Fact]

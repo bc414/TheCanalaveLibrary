@@ -143,27 +143,42 @@ else
                     </div>
                 }
 
-                @* Character overlay line (WU-TagFanon 4.1) — custom-named characters, unnamed OCs, and
-                   canon/fanon characters carrying a portrayal note. The * reveals the note on
-                   hover/tap (title) — the intended "OC Bulbasaur *" affordance, finally built. *@
-                @{ var overlayChars = Story.Characters.Where(c => c.IsOc || c.CustomName != null || c.Nuance != null).ToList(); }
-                @if (overlayChars.Count > 0)
+                @* Overlay line (WU-TagFanon 4.1) — characters and other tags the author gave a name of their own,
+                   unnamed OCs, and any character or tag with a note of the author's. The * stands for the note (the
+                   intended "OC Bulbasaur *" affordance): a press, a tap or a key opens it, and a mouse shows it by
+                   hover too. *@
+                @{
+                    var overlays = Story.Characters.Where(c => c.IsOc || c.CustomName != null || c.Nuance != null)
+                        .Concat(Story.Tags.Where(t => t.TagTypeId != TagTypeEnum.Character && (t.CustomName != null || t.Nuance != null))
+                            .Select(t => new CharacterDisplayEntry(t, default, IsOc: false, t.CustomName, t.Nuance)))
+                        .ToList();
+                }
+                @if (overlays.Count > 0)
                 {
-                    <div class="text-sm text-(--color-text-muted)">
-                        @foreach (var ch in overlayChars)
+                    <div class="flex flex-wrap items-baseline gap-x-3 text-sm text-(--color-text-muted)">
+                        @foreach (var entry in overlays)
                         {
-                            <span class="mr-3" title="@ch.Nuance">
-                                <span class="font-medium text-(--color-text)">@(ch.CustomName ?? (ch.IsOc ? $"OC {ch.Chip.TagName}" : ch.Chip.TagName))</span>
-                                @if (ch.CustomName is not null)
-                                {
-                                    <span class="text-xs"> (@ch.Chip.TagName@(ch.IsOc ? " OC" : ""))</span>
-                                }
-                                @if (ch.Nuance is not null)
-                                {
-                                    <span aria-hidden="true"> *</span>
-                                    <span class="sr-only">has a story note: @ch.Nuance</span>
-                                }
-                            </span>
+                            RenderFragment name =
+                                @<span>
+                                    <span class="font-medium text-(--color-text)">@(entry.CustomName ?? (entry.IsOc ? $"OC {entry.Chip.TagName}" : entry.Chip.TagName))</span>
+                                    @if (entry.CustomName is not null)
+                                    {
+                                        <span class="text-xs"> (@entry.Chip.TagName@(entry.IsOc ? " OC" : ""))</span>
+                                    }
+                                </span>;
+                            @if (entry.Nuance is null)
+                            {
+                                @name
+                            }
+                            else
+                            {
+                                <details @key="entry.Chip">
+                                    <summary class="block cursor-pointer list-none rounded-md py-0.5 hover:bg-(--color-surface-hover)" title="@entry.Nuance">
+                                        @name<span aria-hidden="true"> *</span><span class="sr-only"> has a story note</span>
+                                    </summary>
+                                    <p class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 whitespace-pre-line text-(--color-text)">@entry.Nuance</p>
+                                </details>
+                            }
                         }
                     </div>
                 }

@@ -6,8 +6,9 @@
      sprite is parent-inherited at projection time, so the ring + text cover sprite-less and
      assistive-tech viewers (the sprite img is alt="" decorative).
    - Fanon tags carry a ✦ glyph (visible fanon status — IsFanon was previously displayed nowhere).
-   - A per-story CustomName/Nuance overlay carries the * affordance with hover/tap reveal via the
-     title attribute (the intended "OC Bulbasaur *" affordance, generalized to every tag type). *@
+   - A per-story CustomName/Nuance overlay carries the * affordance (the intended "OC Bulbasaur *"
+     affordance, generalized to every tag type). The title attribute shows it to a mouse alone; the
+     story's page spells it out under the chips, for touch and keys too. *@
 
 <span class="@TypeClasses inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm wrap-anywhere @ChildRing" title="@TooltipText">
     @if (Tag.SpriteIdentifier is not null && _themeCtx is not null)

@@ -574,12 +574,6 @@ next id: TA-0606
 - code: TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs, TheCanalaveLibrary.Tests.RazorComponents/ExploreTabTests.cs
 - added: 2026-12-23
 
-### TA-0345 · bug · The chapters a reader has brought out with Show fold away again once a chapter is marked read
-- do: on the story page, the chapters that Show has brought out stay out when a chapter is marked read or unread, whatever that folds away above them, and a chapter that had not been brought out still folds as it does now
-- why: the page remembers an opened run by the number of its first chapter, and a mark moves the place where the run begins, so it counts as another run; seen by TA-0263's finisher on 2026-12-24 in a component test: of twelve unread chapters, with 4 to 9 brought out, marking the first one read folded 5 to 9 away again
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.Core/Chapters/ChapterListSegmenter.cs, TheCanalaveLibrary.Tests.RazorComponents/ChapterListTests.cs
-- added: 2026-12-24
-
 ### TA-0346 · bug · A picture hidden because its file is missing keeps the next one shown in its place hidden too
 - do: a picture whose file is missing hides itself alone: the picture that takes its place on the page, as that of the next story or member explored in the tree search or of the next profile's badge, shows
 - why: `img-fallback.js` hides the element, which the page uses again for the next picture by giving it another address, and nothing shows it again; a picture that loads lazily does not even load while it is hidden; found by TA-0263's finisher in both places, by reading alone; every badge has its file today, while a cover's or an avatar's may be gone
@@ -922,9 +916,9 @@ next id: TA-0606
 - added: 2026-12-24
 
 ### TA-0440 · bug · A menu that opens inside a box of its own is cut off at the box's edge
-- do: the download menu of every chapter on a story's page, the last one's too, and the menu of a saved tag selection show all their entries wherever they are opened
-- why: the chapters stand in a box that hides what goes past its edge, so of the last chapter's six formats only EPUB could be reached, and the saved selections in one that scrolls, 70 pixels high with one selection, where Rename, Make private and Delete were out of sight with nothing to show it; seen by the visitor on a phone of the use pass of 2026-12-24, both boxes being the same on a wide window by reading
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor
+- do: a menu that opens from a button shows all its entries also where the button stands in a box that hides or scrolls what goes past its edge: the download menu of every chapter on a story's page, the last one's too; the menu of a saved tag selection, which leaves the button that opened it where it was pressed; and, in the panel that Deep Dive opens on a node and in Explore's list of connections, beside the last one there too, the menu beside a member and a story card's menu with `Add to list` open in it
+- why: the chapters stand in a box that hides what goes past its edge, so of the last chapter's six formats only EPUB could be reached, and the saved selections in one that scrolls, 70 pixels high with one selection, where Rename, Make private and Delete were out of sight with nothing to show it; seen by the visitor on a phone of the use pass of 2026-12-24, both boxes being the same on a wide window by reading; the tree search's places were seen in the browser on 2026-12-30 but for a story's card in Deep Dive's panel, which is by reading: that panel is only as high as a member's card, so `View Profile` showed its upper edge alone and Report lay out of sight, in Explore a story's last `Favorited by` lost most of the menu, and the last story card's, with twelve lists, ended 101 pixels below the box, `+ New list`, `Download` and `View stats` with it; the layer that closes a card's menu at a press beside it lies over the box, so that by reading neither the wheel nor a finger scrolls to the rest; taken out of the bundle of TA-0345, being more than three product files with these places, two of them cards that other pages rest on; tried there for the first two menus: the chapters' box keeps its corners without hiding anything where its first and last row take them, and a saved selection's menu that opens in its row and takes the focus is scrolled to, but the dialog is centred and grows with it, which moved the button up by 65 pixels, so that a second press at the same place fell on `Rename / edit note`; TA-0416 changes the menus of both cards too
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Tags/SavedTagSelectionLoadFlyoutInner.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Users/UserCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor
 - added: 2026-12-24
 
 ### TA-0441 · bug · Headings, quotes, links and paragraph breaks do not show in what people have written
@@ -937,12 +931,6 @@ next id: TA-0606
 - do: a poll's options are shown whole, before and after voting, and a conversation's subject is shown whole in the conversation itself
 - why: both are shortened with an ellipsis and nothing opens the rest, so a voter chooses between texts they cannot read and neither side of a conversation can read its subject; seen by the visitor on a phone of the use pass of 2026-12-24 at 320, 375 and 667 pixels, any longer text on a wide window by reading
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/PollView.razor, TheCanalaveLibrary.SharedUI/Messaging/MessageThread.razor
-- added: 2026-12-24
-
-### TA-0443 · bug · The note behind a character's star cannot be read on a touch screen
-- do: the author's note on a character, which a star after the name stands for on a story's page, opens by a tap and by the keyboard as by the mouse
-- why: it is only a hover title, though the code means it for a tap too; seen by the visitor on a phone of the use pass of 2026-12-24, signed out and signed in; a screen reader has the note already
-- code: TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-24
 
 ### TA-0444 · bug · An author is asked whether they want a spoiler of their own story

@@ -343,6 +343,40 @@ public class ChapterListTests : BunitContext
     }
 
     [Fact]
+    public async Task ChaptersBroughtOut_StayOut_WhenAMarkMovesWhereTheirRunBegins()
+    {
+        IRenderedComponent<ChapterList> cut = Render<ChapterList>(p => p
+            .Add(c => c.Chapters, ManyChapters(12))
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.CanMarkRead, true));
+        int[] listed() => [.. Enumerable.Range(1, 12).Where(n => cut.FindAll($"a[href='/story/{StoryId}/{n}']").Count > 0)];
+        async Task markAsync(int row) => await cut.FindAll("[aria-label='Mark read or unread']")[row].ClickAsync(new());
+        await cut.FindAll("button").First(b => b.TextContent.Contains("6 chapters hidden")).ClickAsync(new());
+        listed().Should().Equal(Enumerable.Range(1, 12));
+
+        await markAsync(0);
+        listed().Should().Equal(Enumerable.Range(2, 11), "only the chapter marked, which nobody brought out, folds away");
+        await markAsync(4); // chapter 6, brought out
+        listed().Should().Equal(Enumerable.Range(2, 11));
+        await markAsync(4);
+        listed().Should().Equal(Enumerable.Range(2, 11));
+    }
+
+    [Fact]
+    public async Task AChapterMarkedRead_RightAfterAnOpenedReadRun_StaysOutWithIt()
+    {
+        IRenderedComponent<ChapterList> cut = Render<ChapterList>(p => p
+            .Add(c => c.Chapters, ManyChapters(12, readThrough: 5))
+            .Add(c => c.StoryId, StoryId)
+            .Add(c => c.CanMarkRead, true));
+        await cut.FindAll("button").First(b => b.TextContent.Contains("5 read chapters hidden")).ClickAsync(new());
+
+        await cut.FindAll("[aria-label='Mark read or unread']")[5].ClickAsync(new()); // chapter 6
+
+        cut.FindAll("[aria-label='Mark read or unread']").Should().HaveCount(12, "nothing folds: 6 is out with 1 to 5");
+    }
+
+    [Fact]
     public void Wu45_ReadRun_ExpanderSaysReadChapters()
     {
         // 12 chapters, 1..8 read → the read run collapses with the "read chapters" label.

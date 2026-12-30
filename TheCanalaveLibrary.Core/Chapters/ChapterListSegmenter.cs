@@ -38,11 +38,14 @@ public static class ChapterListSegmenter
     /// story (<c>IChapterReadService.GetViewerLastInteractionUtcAsync</c>); null suppresses all
     /// New badges.</param>
     /// <param name="options">Collapse tuning constants; tests pass custom values.</param>
+    /// <param name="revealedChapterIds">Chapters the reader has brought out of a collapsed run;
+    /// none of them folds away again, nor does one that is marked read right after them.</param>
     public static IReadOnlyList<ChapterListItem> Build(
         IReadOnlyList<ChapterListEntryDto> chapters,
         IReadOnlyList<StoryArcDto> arcs,
         DateTime? viewerWatermarkUtc,
-        ChapterListCollapseOptions? options = null)
+        ChapterListCollapseOptions? options = null,
+        IReadOnlySet<int>? revealedChapterIds = null)
     {
         options ??= ChapterListCollapseOptions.Default;
         if (chapters.Count == 0) return [];
@@ -90,7 +93,7 @@ public static class ChapterListSegmenter
                 EmitArcSegment(items, chapters, isNew, arcs, arcId, segStart, segEnd, frontierArcId);
             else
                 EmitGapSegment(items, chapters, isNew, segStart, segEnd,
-                    frontier, isStoryTail: segEnd == chapters.Count - 1, options);
+                    frontier, isStoryTail: segEnd == chapters.Count - 1, options, revealedChapterIds);
 
             segStart = segEnd + 1;
         }
@@ -135,8 +138,8 @@ public static class ChapterListSegmenter
     /// <summary>
     /// Gap segment: frontier windowing. Visible = the HeadWindow from the frontier (when the
     /// frontier falls in this segment) + the story-tail TailWindow (when this segment ends the
-    /// story). Consecutive hidden chapters group into counted expander runs, labeled read-run
-    /// when every hidden row in the run is read.
+    /// story) + what the reader has brought out. Consecutive hidden chapters group into counted
+    /// expander runs, labeled read-run when every hidden row in the run is read.
     /// </summary>
     private static void EmitGapSegment(
         List<ChapterListItem> items,
@@ -146,7 +149,8 @@ public static class ChapterListSegmenter
         int segEnd,
         int frontier,
         bool isStoryTail,
-        ChapterListCollapseOptions options)
+        ChapterListCollapseOptions options,
+        IReadOnlySet<int>? revealedChapterIds)
     {
         int length = segEnd - segStart + 1;
 
@@ -164,6 +168,18 @@ public static class ChapterListSegmenter
             if (isStoryTail)
                 for (int i = Math.Max(segStart, segEnd - options.TailWindow + 1); i <= segEnd; i++)
                     visible[i - segStart] = true;
+
+            if (revealedChapterIds is not null)
+            {
+                bool isOut = false;
+                for (int i = segStart; i <= segEnd; i++)
+                {
+                    // A read chapter goes with the one before it: a mark right after an opened read run lengthens that run.
+                    isOut = !visible[i - segStart]
+                        && (revealedChapterIds.Contains(chapters[i].ChapterId) || (isOut && chapters[i].IsRead));
+                    visible[i - segStart] |= isOut;
+                }
+            }
         }
 
         int i2 = segStart;
@@ -185,9 +201,7 @@ public static class ChapterListSegmenter
                 allRead &= chapters[i2].IsRead;
                 i2++;
             }
-            items.Add(new ChapterListCollapsedRunItem(
-                hidden, IsReadRun: allRead,
-                Key: $"run-{hidden[0].Entry.ChapterNumber}"));
+            items.Add(new ChapterListCollapsedRunItem(hidden, IsReadRun: allRead));
         }
     }
 }

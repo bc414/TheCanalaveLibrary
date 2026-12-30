@@ -14,7 +14,8 @@
    - ArcHeader items: sticky toggleable "Arc X — Title" rows (frontier arc expanded by default);
      rows tagged with that arc are skipped while it is collapsed. No windowing inside arcs.
    - CollapsedRun items: counted expanders ("N read chapters hidden. Show") whose hidden rows
-     expand in place — pure local view-state, zero round-trips.
+     expand in place — pure local view-state, zero round-trips. The chapters brought out stay out
+     through the marks after it, by their ids: a mark moves where a run begins and ends.
    - Row items: chapter rows. Fill-bar = ReadProgress as an absolutely-positioned background wash
      (Indicator role, --color-progress tint) behind the row content; read/unread toggle (Control,
      action family — CanMarkRead-gated); strict-chain "New" badge (Indicator tint recipe);
@@ -24,7 +25,7 @@
    - ShowDrafts=true (author only) reveals unpublished chapters with a "Draft" marker.
    - Outer Margin Rule: no outer margin on the root element; spacing is the parent's concern.
 
-   View-state (_arcToggles / _revealedRuns / _readOverrides) is ephemeral and deterministic from
+   View-state (_arcToggles / _revealedChapters / _readOverrides) is ephemeral and deterministic from
    read state on a fresh load — SSR output is correct before the circuit/WASM attaches
    (InteractiveAuto-safe by construction). *@
 
@@ -59,9 +60,9 @@
 
             case ChapterListCollapsedRunItem run:
             {
-                <button @key="run.Key" type="button"
+                <button @key="@($"run-{run.HiddenRows[0].Entry.ChapterId}")" type="button"
                         class="block w-full border-b border-(--color-border) px-3 py-2 text-center text-sm text-(--color-text-muted) transition-colors hover:bg-(--color-surface-hover)"
-                        @onclick="() => _revealedRuns.Add(run.Key)">
+                        @onclick="() => _revealedChapters.UnionWith(run.HiddenRows.Select(r => r.Entry.ChapterId))">
                     @run.Count @(run.IsReadRun ? "read chapters" : "chapters") hidden — <span class="text-(--color-action-ink)">Show</span>
                 </button>
                 break;
@@ -145,7 +146,7 @@
 
     // ── Ephemeral view-state (deterministically re-derived defaults on a fresh load) ──
     private readonly Dictionary<int, bool> _arcToggles = [];       // user overrides of DefaultCollapsed
-    private readonly HashSet<string> _revealedRuns = [];           // expander keys shown in place
+    private readonly HashSet<int> _revealedChapters = [];          // ids of the chapters Show has brought out
     private readonly Dictionary<int, (bool IsRead, float Progress)> _readOverrides = []; // post-mark overlay
     private string? _errorMessage;
     private bool _errorMessageIsSessionExpired;
@@ -163,12 +164,8 @@
 
     // The same pure function the server ran for the initial paint — local mutations re-run it
     // here (one function, two call sites, zero drift — the WU45 interactivity architecture).
-    // A run the reader has opened gives its rows here, so that every row is drawn, and keyed, in one place.
-    private IEnumerable<ChapterListItem> BuildItems() =>
-        ChapterListSegmenter.Build([.. VisibleEntries()], Arcs, ViewerWatermarkUtc)
-            .SelectMany(item => item is ChapterListCollapsedRunItem run && _revealedRuns.Contains(run.Key)
-                ? (IEnumerable<ChapterListItem>)run.HiddenRows
-                : [item]);
+    private IReadOnlyList<ChapterListItem> BuildItems() =>
+        ChapterListSegmenter.Build([.. VisibleEntries()], Arcs, ViewerWatermarkUtc, revealedChapterIds: _revealedChapters);
 
     private bool IsArcCollapsed(ChapterListArcHeaderItem header) =>
         _arcToggles.TryGetValue(header.StoryArcId, out bool toggled) ? toggled : header.DefaultCollapsed;
