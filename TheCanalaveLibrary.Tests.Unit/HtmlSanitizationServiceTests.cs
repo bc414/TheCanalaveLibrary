@@ -59,8 +59,6 @@ public class HtmlSanitizationServiceTests
     public void Sanitize_DisallowedTag_IsStripped(string disallowedHtml)
     {
         var result = _sut.Sanitize(disallowedHtml);
-        // The element itself should be gone; inner text content may or may not survive
-        // depending on AngleSharp's fragment handling, but the tag is definitely gone.
         result.Should().NotMatchRegex(@"<iframe|<object|<form|<input|<style", "disallowed tags must not survive sanitization");
     }
 
@@ -87,6 +85,87 @@ public class HtmlSanitizationServiceTests
 
         var result = _sut.Sanitize(allowedHtml);
         result.Should().Contain($"<{tagName}", $"<{tagName}> is in the EditorView allow-list and must survive sanitization");
+    }
+
+    // ── what the site does not keep loses its look, not its words ────────────────
+
+    /// <summary>What Quill makes of formatting pasted from another page, of which its toolbar offers none.</summary>
+    [Theory]
+    [InlineData("<p>a <span style=\"color: red;\">b</span> <span style=\"background-color: red;\">c</span> <span class=\"ql-font-monospace\">d</span> <span class=\"ql-size-huge\">e</span></p>",
+        "<p>a b c d e</p>")]
+    [InlineData("<p>x<sub>2</sub> y<sup>3</sup> <code>z = 1 &lt; 2</code></p>", "<p>x2 y3 z = 1 &lt; 2</p>")]
+    [InlineData("<p><span style=\"color: red;\"><strong onclick=\"x()\">a</strong> <a href=\"https://example.com/\">b</a></span></p>",
+        "<p><strong>a</strong> <a href=\"https://example.com/\" target=\"_blank\" rel=\"noopener noreferrer\">b</a></p>")]
+    [InlineData("<h1 class=\"ql-align-center\">a <em>b</em></h1><h2>c</h2><h3>d</h3><h4>e</h4><h5>f</h5><h6>g</h6>",
+        "<h2>a <em>b</em></h2><h2>c</h2><h3>d</h3><h3>e</h3><h3>f</h3><h3>g</h3>")]
+    [InlineData("<p>a</p><div class=\"ql-code-block-container\" spellcheck=\"false\"><div class=\"ql-code-block\" data-language=\"plain\">b</div>" +
+                "<div class=\"ql-code-block\" data-language=\"plain\"><br></div><div class=\"ql-code-block\" data-language=\"plain\">c</div></div><p>d</p>",
+        "<p>a</p><p>b</p><p><br></p><p>c</p><p>d</p>")]
+    [InlineData("<p>a</p><table><tbody><tr><td data-row=\"1\">b</td><td data-row=\"1\"><br></td><td data-row=\"1\"><strong>c</strong> <span style=\"color: red;\">d</span></td></tr>" +
+                "<tr><td data-row=\"2\"><br></td><td data-row=\"2\">e</td></tr><tr><td data-row=\"3\"><br></td></tr></tbody></table><p>f</p>",
+        "<p>a</p><p>b · <strong>c</strong> d</p><p>e</p><p>f</p>")]
+    [InlineData("<ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span><span style=\"color: red;\">a</span></li></ol>",
+        "<ul><li>a</li></ul>")]
+    public void Sanitize_AForeignLook_LeavesItsWordsInPlace(string pasted, string expected)
+    {
+        _sut.Sanitize(pasted).Should().Be(expected);
+        _sut.Sanitize(expected).Should().Be(expected, "the next save of the same text changes nothing");
+    }
+
+    /// <summary>What the editor never writes, but a caller of the API may send.</summary>
+    [Theory]
+    [InlineData("<div>a<div><b>b</b> <i>c</i></div></div><section></section>", "a<p><strong>b</strong> <em>c</em></p>")]
+    [InlineData("<h1><div>a</div></h1><h2><div>b</div></h2>", "<h2>a</h2><h2>b</h2>")]
+    [InlineData("<table><caption>a</caption><tr><th>b</th><td><p>c</p><p>d</p></td></tr></table>", "<p>a</p><p>b</p><p>c</p><p>d</p>")]
+    [InlineData("<table><tr><td>a</td><td><table><tr><td>b</td><td>c</td></tr></table></td></tr></table>", "<p>a</p><p>b · c</p>")]
+    [InlineData("<dl><dt>a</dt><dd>b</dd></dl><center>c</center><address>d</address>", "<p>a</p><p>b</p><p>c</p><p>d</p>")]
+    [InlineData("<form><fieldset><legend>a</legend><details><summary>b</summary><figure><img src=\"x\"><figcaption>c</figcaption></figure></details></fieldset></form>",
+        "<p>a</p><p>b</p><p>c</p>")]
+    public void Sanitize_ABlock_IsKeptAsParagraphs(string html, string expected)
+    {
+        _sut.Sanitize(html).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("<script>x</script>")]
+    [InlineData("<style>x</style>")]
+    [InlineData("<title>x</title>")]
+    [InlineData("<iframe><p>x</p></iframe>")]
+    [InlineData("<object><p>x</p></object>")]
+    [InlineData("<noscript><p>x</p></noscript>")]
+    [InlineData("<template><p>x</p></template>")]
+    [InlineData("<noframes><p>x</p></noframes>")]
+    [InlineData("<noembed><p>x</p></noembed>")]
+    [InlineData("<video><p>x</p></video>")]
+    [InlineData("<audio><p>x</p></audio>")]
+    [InlineData("<canvas><p>x</p></canvas>")]
+    [InlineData("<datalist><option>x</option></datalist>")]
+    [InlineData("<svg><style>x</style><text>x</text><a href=\"https://example.com/\">x</a><foreignObject><p>x</p></foreignObject></svg>")]
+    [InlineData("<math><mi>x</mi><a href=\"https://example.com/\">x</a><mtext><strong>x</strong></mtext></math>")]
+    [InlineData("<!-- x -->")]
+    public void Sanitize_WhatIsNoTextOfThePage_GoesWhole(string html)
+    {
+        _sut.Sanitize($"<p>a</p><div>b{html}</div><span>{html}c</span>").Should().Be("<p>a</p><p>b</p>c");
+    }
+
+    /// <summary>Quill's mark for a style pressed before anything was typed is no text, but what is being composed in it is.</summary>
+    [Theory]
+    [InlineData("<p>a<strong><span class=\"ql-cursor\">\uFEFF</span></strong></p>", "<p>a<strong></strong></p>")]
+    [InlineData("<p><span class=\"ql-cursor\">\uFEFFb</span></p>", "<p>b</p>")]
+    public void Sanitize_TheEditorsCaretMark_IsNotStored(string html, string expected)
+    {
+        _sut.Sanitize(html).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Sanitize_ALongTable_TakesNoTimeToSpeakOf()
+    {
+        string rows = string.Concat(Enumerable.Repeat("<tr><td>a</td><td>b</td><td>c</td><td>d</td></tr>", 5000));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        _sut.Sanitize($"<table><tbody>{rows}</tbody></table>").Should().StartWith("<p>a · b · c · d</p><p>");
+
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(20), "it took 90 s where AngleSharp was given several nodes to move at once");
     }
 
     // ── anchor handling: href survives, other attrs/schemes are stripped ────────

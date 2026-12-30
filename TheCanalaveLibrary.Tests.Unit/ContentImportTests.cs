@@ -242,7 +242,8 @@ public class ContentImportTests
     {
         ImportHtmlNormalizer.Result result = ImportHtmlNormalizer.Normalize(
             "<h1>Top</h1><h4>Deep</h4><p><b>b</b> and <i>i</i> and <span>plain</span></p>" +
-            "<div>Loose text</div><div><p>Wrapped</p></div>");
+            "<div>Loose text</div><div><p>Wrapped</p></div>" +
+            "<dl><dt>Rating</dt><dd>General</dd></dl><center>* * *</center>");
 
         result.Html.Should().Contain("<h2>Top</h2>", "h1 demotes to h2");
         result.Html.Should().Contain("<h3>Deep</h3>", "h4+ demotes to h3");
@@ -250,6 +251,7 @@ public class ContentImportTests
         result.Html.Should().Contain("plain").And.NotContain("<span");
         result.Html.Should().Contain("<p>Loose text</p>", "inline-only containers wrap in p");
         result.Html.Should().Contain("<p>Wrapped</p>").And.NotContain("<div", "containers unwrap");
+        result.Html.Should().EndWith("<p>Rating</p><p>General</p><p>* * *</p>", "what stands on a line of its own stays on one");
         result.Warnings.Should().Contain(w => w.Kind == ImportWarningKind.UnsupportedFormatting);
     }
 
@@ -257,10 +259,10 @@ public class ContentImportTests
     public void Normalizer_DropsImagesWithWarning_AndScriptsSilently()
     {
         ImportHtmlNormalizer.Result result = ImportHtmlNormalizer.Normalize(
-            "<p>Before</p><img src=\"data:image/png;base64,xx\"><script>alert(1)</script><p>After</p>");
+            "<p>Before</p><img src=\"data:image/png;base64,xx\"><script>alert(1)</script>" +
+            "<svg><style>.st0{fill:none}</style><title>Layer 1</title></svg><video>Your browser cannot play this</video><p>After</p>");
 
-        result.Html.Should().Contain("Before").And.Contain("After")
-            .And.NotContain("<img").And.NotContain("alert(1)");
+        result.Html.Should().Be("<p>Before</p><p>After</p>");
         result.Warnings.Should().ContainSingle(w => w.Kind == ImportWarningKind.ImagesDropped)
             .Which.Message.Should().Contain("1 image");
     }
@@ -283,10 +285,10 @@ public class ContentImportTests
     public void Normalizer_FlattensTables_WithWarning()
     {
         ImportHtmlNormalizer.Result result = ImportHtmlNormalizer.Normalize(
-            "<table><tr><td>A</td><td>B</td></tr><tr><td>C</td></tr></table>");
+            "<table><caption>The <b>teams</b></caption><tr><td>A</td><td>B</td></tr><tr><td>C</td></tr></table>");
 
         // WebUtility.HtmlEncode writes the middot as a numeric entity.
-        result.Html.Should().Contain("<p>A &#183; B</p>").And.Contain("<p>C</p>").And.NotContain("<table");
+        result.Html.Should().Be("<p>The <strong>teams</strong></p><p>A &#183; B</p><p>C</p>");
         result.Warnings.Should().Contain(w => w.Kind == ImportWarningKind.UnsupportedFormatting);
     }
 

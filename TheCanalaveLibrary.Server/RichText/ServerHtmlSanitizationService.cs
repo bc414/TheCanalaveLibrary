@@ -14,6 +14,31 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
 {
+    /// <summary>What an element the allow-list does not have is kept as, in a text that is saved as in one that is imported.</summary>
+    internal static readonly Dictionary<string, string> KeptAs = new()
+    {
+        ["B"] = "strong", ["I"] = "em", ["INS"] = "u", ["STRIKE"] = "s", ["DEL"] = "s",
+        ["H1"] = "h2", ["H4"] = "h3", ["H5"] = "h3", ["H6"] = "h3"
+    };
+
+    /// <summary>
+    /// The elements that go with all that is in them, which is no text of the page: a browser never shows it, or only
+    /// where it cannot show the element itself. An SVG's tag names are in lower case.
+    /// </summary>
+    internal static readonly HashSet<string> NoTextTags = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "SCRIPT", "STYLE", "HEAD", "TITLE", "META", "LINK", "IFRAME", "OBJECT", "EMBED", "SVG", "NOSCRIPT",
+        "NOFRAMES", "NOEMBED", "VIDEO", "AUDIO", "CANVAS", "DATALIST"
+    };
+
+    /// <summary>The elements that a browser puts on lines of their own, and a table's parts.</summary>
+    internal static readonly HashSet<string> BlockLevelTags =
+        ["P", "DIV", "SECTION", "ARTICLE", "ASIDE", "FIGURE", "FIGCAPTION", "MAIN", "HEADER", "FOOTER", "NAV", "HGROUP", "SEARCH",
+         "ADDRESS", "CENTER", "DETAILS", "SUMMARY", "DIALOG", "FORM", "FIELDSET", "LEGEND",
+         "BLOCKQUOTE", "UL", "OL", "LI", "MENU", "DIR", "DL", "DT", "DD",
+         "H1", "H2", "H3", "H4", "H5", "H6", "HR", "PRE", "LISTING", "XMP", "PLAINTEXT",
+         "TABLE", "CAPTION", "THEAD", "TBODY", "TFOOT", "TR", "TH", "TD"];
+
     private readonly HtmlSanitizer _sanitizer;
 
     public ServerHtmlSanitizationService()
@@ -39,6 +64,7 @@ public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
         _sanitizer.AllowedCssProperties.Clear();
         _sanitizer.AllowedClasses.Clear();
 
+        _sanitizer.RemovingTag += (_, args) => args.Cancel = KeepContent(args.Tag);
         _sanitizer.PostProcessDom += (_, args) =>
         {
             foreach (IElement anchor in args.Document.QuerySelectorAll("a").ToList())
@@ -61,6 +87,67 @@ public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
             foreach (IElement item in args.Document.QuerySelectorAll("[data-list]").ToList())
                 item.RemoveAttribute("data-list");
         };
+    }
+
+    /// <summary>
+    /// Puts what is in <paramref name="element"/>, which the allow-list does not have, in its place, so that a save takes
+    /// a look off and never words: a block's as a paragraph, such as a line of code or a table's row. The sanitizer calls
+    /// it before it looks at what is inside and at any attribute. False where the element is to go with its content.
+    /// </summary>
+    private static bool KeepContent(IElement element)
+    {
+        // SVG and MathML go whole: a browser reads the same tags otherwise once they are outside them.
+        if (NoTextTags.Contains(element.TagName) || element.NamespaceUri != NamespaceNames.HtmlUri)
+            return false;
+
+        // Quill's mark where a style was pressed before anything was typed.
+        if (element.ClassName == "ql-cursor")
+            element.TextContent = element.TextContent.Replace("\uFEFF", "");
+        if (element.TagName == "TR")
+            JoinCells(element);
+
+        bool isParagraph = BlockLevelTags.Contains(element.TagName) && element.HasChildNodes && !HoldsBlock(element)
+                           && element.ParentElement is not { LocalName: "p" or "h2" or "h3" };
+        if ((KeptAs.GetValueOrDefault(element.TagName) ?? (isParagraph ? "p" : null)) is { } keptAs)
+        {
+            IElement kept = element.Owner!.CreateElement(keptAs);
+            foreach (INode node in element.ChildNodes.ToArray())
+                kept.AppendChild(node);
+            element.Replace(kept);
+        }
+        else
+        {
+            Unwrap(element);
+        }
+        return true;
+    }
+
+    internal static bool HoldsBlock(IElement element) => element.Children.Any(child => BlockLevelTags.Contains(child.TagName));
+
+    /// <summary>
+    /// Moves one node at a time: AngleSharp goes through the whole document for each call that is given several, which
+    /// took a minute and a half for a table of 5000 rows.
+    /// </summary>
+    private static void Unwrap(IElement element)
+    {
+        foreach (INode node in element.ChildNodes.ToArray())
+            element.Parent?.InsertBefore(node, element);
+        element.Remove();
+    }
+
+    /// <summary>Makes one line of the cells of <paramref name="row"/> that hold text, unless one holds paragraphs of its own.</summary>
+    private static void JoinCells(IElement row)
+    {
+        List<IElement> cells = row.Children.ToList();
+        if (cells.Any(HoldsBlock))
+            return;
+
+        List<IElement> filled = cells.Where(cell => !string.IsNullOrWhiteSpace(cell.TextContent)).ToList();
+        foreach (IElement cell in filled.Skip(1))
+            row.InsertBefore(row.Owner!.CreateTextNode(" · "), cell);
+        foreach (IElement cell in cells.Except(filled))
+            cell.Remove();
+        filled.ForEach(Unwrap);
     }
 
     /// <summary>

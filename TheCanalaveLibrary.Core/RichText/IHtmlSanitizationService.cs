@@ -11,6 +11,9 @@ namespace TheCanalaveLibrary.Core;
 /// </summary>
 public interface IHtmlSanitizationService
 {
-    /// <summary>Strips anything outside the allow-list. Null/empty input returns empty.</summary>
+    /// <summary>
+    /// Strips anything outside the allow-list, whose words stay in its place, but for what is no text of the page,
+    /// such as a script. Null/empty input returns empty.
+    /// </summary>
     string Sanitize(string? html);
 }

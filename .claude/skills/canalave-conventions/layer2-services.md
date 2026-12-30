@@ -587,6 +587,10 @@ what the sanitizer must permit — the two are one contract, not two independent
 that persists `EditorView` output injects `IHtmlSanitizationService` and calls it before persisting;
 if the toolbar ever gains a button, extend the allow-list in the same change.
 
+**An element outside the allow-list loses its look, never its words** (`KeepContent`), since Quill keeps formatting
+that is pasted and that no button makes. The library's own `KeepChildNodes` stays off: it would keep a script's text
+and run the lines of a code block together.
+
 **Security consequence — the allow-list is defence in depth against parser mXSS.** The
 sanitizer's parser (AngleSharp) moves in lockstep with `HtmlSanitizer` (`security.md` §"Dependency
 Vulnerability Scan Cadence", pin rules). Against a parser advisory such as CVE-2026-54570 (mXSS via

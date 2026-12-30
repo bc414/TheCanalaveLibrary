@@ -204,7 +204,7 @@ next id: DF-0105
 
 ### DF-0034 · convention · Whether text typed in a plain text box is ever treated as HTML
 - default: text typed in a plain text box never passes through the HTML sanitizer and is stored with its signs unencoded, and every surface prints it as text, never as markup (`RichTextView`, `MarkupString`) and never through a step that reads it as HTML, such as `SocialDescriptionHelper.Clean`; only rich text, written in an `EditorView` or converted by an import, is sanitized on save and rendered as markup
-- why: the sanitizer stores an ampersand as an entity, which the page then shows, and drops what it takes for a tag with the text after it, while plain text rendered as markup would run whatever its author typed in every reader's browser; nothing fails when a new field or a new surface mixes the two
+- why: the sanitizer stores an ampersand as an entity, which the page then shows, and drops what it takes for a tag, while plain text rendered as markup would run whatever its author typed in every reader's browser; nothing fails when a new field or a new surface mixes the two
 - code: TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Series/ServerSeriesWriteService.cs, TheCanalaveLibrary.SharedUI/Series/SeriesPage.razor, TheCanalaveLibrary.Core/Seo/SocialDescriptionHelper.cs, TheCanalaveLibrary.Tests.Integration/PlainTextFieldPageTests.cs
 - taken: 2026-12-22
 

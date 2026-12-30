@@ -7,10 +7,9 @@ namespace TheCanalaveLibrary.Server;
 
 /// <summary>
 /// Rewrites reader output toward the 13-tag sanitizer allowlist BEFORE sanitization (WU38d).
-/// Two-stage rationale: the sanitizer's default drops disallowed elements <em>with their
-/// children</em> — running raw reader HTML straight through it would silently delete text inside
-/// <c>h4</c>/<c>div</c>/<c>span</c> etc. This normalizer maps known equivalents
-/// (<c>b→strong</c>, <c>h1→h2</c>, <c>h4+→h3</c>, containers unwrapped, tables flattened) and
+/// Two-stage rationale: the sanitizer keeps the words of what it does not allow too, but says nothing of what it
+/// takes, and <see cref="ChapterSplitter"/> needs the headings and paragraphs before it runs. This normalizer maps
+/// known equivalents (<see cref="ServerHtmlSanitizationService.KeptAs"/>, containers unwrapped, tables flattened) and
 /// counts what's genuinely lost (images, links), so the sanitizer's final pass — still always run, the
 /// trust boundary — has almost nothing left to remove. <c>&lt;hr&gt;</c> survives normalization
 /// deliberately: it's the page-break split marker (mode 4); per-segment sanitization strips it.
@@ -21,13 +20,6 @@ public static class ImportHtmlNormalizer
 
     private static readonly HashSet<string> PassThroughTags =
         ["P", "BLOCKQUOTE", "UL", "OL", "LI", "H2", "H3", "STRONG", "EM", "U", "S"];
-
-    private static readonly HashSet<string> DropEntirelyTags =
-        ["SCRIPT", "STYLE", "HEAD", "TITLE", "META", "LINK", "IFRAME", "OBJECT", "EMBED", "SVG", "NOSCRIPT"];
-
-    private static readonly HashSet<string> BlockLevelTags =
-        ["P", "DIV", "SECTION", "ARTICLE", "ASIDE", "FIGURE", "MAIN", "HEADER", "FOOTER", "NAV",
-         "BLOCKQUOTE", "UL", "OL", "LI", "TABLE", "H1", "H2", "H3", "H4", "H5", "H6", "HR", "PRE"];
 
     public static Result Normalize(string rawHtml)
     {
@@ -86,8 +78,18 @@ public static class ImportHtmlNormalizer
 
         string tag = element.TagName;
 
-        if (DropEntirelyTags.Contains(tag))
+        if (ServerHtmlSanitizationService.NoTextTags.Contains(tag))
         {
+            return;
+        }
+
+        if (ServerHtmlSanitizationService.KeptAs.TryGetValue(tag, out string? keptAs))
+        {
+            if (keptAs == "h3")
+            {
+                counters.DeepHeadingsDemoted++;
+            }
+            EmitWrapped(sb, keptAs, element, counters);
             return;
         }
 
@@ -112,31 +114,13 @@ public static class ImportHtmlNormalizer
                 EmitChildren(sb, element, counters);
                 sb.Append("</a>");
                 return;
-            case "B":
-                EmitWrapped(sb, "strong", element, counters);
-                return;
-            case "I":
-                EmitWrapped(sb, "em", element, counters);
-                return;
-            case "STRIKE":
-            case "DEL":
-                EmitWrapped(sb, "s", element, counters);
-                return;
-            case "INS":
-                EmitWrapped(sb, "u", element, counters);
-                return;
-            case "H1":
-                EmitWrapped(sb, "h2", element, counters);
-                return;
-            case "H4":
-            case "H5":
-            case "H6":
-                counters.DeepHeadingsDemoted++;
-                EmitWrapped(sb, "h3", element, counters);
-                return;
             case "TABLE":
             {
                 counters.TablesFlattened++;
+                foreach (IElement caption in element.Children.Where(c => c.TagName == "CAPTION"))
+                {
+                    EmitNode(sb, caption, counters);
+                }
                 foreach (IElement row in element.QuerySelectorAll("tr"))
                 {
                     string rowText = string.Join(" · ", row.Children
@@ -167,10 +151,9 @@ public static class ImportHtmlNormalizer
 
         // Container blocks (div/section/…): unwrap when they hold block children; otherwise the
         // content is inline-only — wrap it in a paragraph so text doesn't float bare.
-        if (BlockLevelTags.Contains(tag))
+        if (ServerHtmlSanitizationService.BlockLevelTags.Contains(tag))
         {
-            bool hasBlockChild = element.Children.Any(c => BlockLevelTags.Contains(c.TagName));
-            if (hasBlockChild)
+            if (ServerHtmlSanitizationService.HoldsBlock(element))
             {
                 EmitChildren(sb, element, counters);
             }
