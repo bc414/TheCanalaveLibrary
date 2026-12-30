@@ -1375,9 +1375,8 @@ next id: TA-0606
 
 ### TA-0586 · bug · A chapter moved to the first or the last place of its own arc drops out of the arc
 - do: a chapter moved from one place of an arc to another place of the same arc stays in it, and the arc's range is as it was
-- why: the arc's two ends are moved each by itself, as if the chapter were taken out and then put in, and a place at the arc's edge counts as outside it, so an arc of chapters 1 to 2 whose second chapter is moved up covers only chapter 2 afterwards, and nothing says so; seen by TA-0436's correctness reviewer in WebAssembly on 2026-12-30, older than that item, whose buttons make it one press; `Move_WithinSameArc_LeavesBoundsUnchanged` tries only a move that stays clear of the edges
+- why: the arc's two ends are moved each by itself, as if the chapter were taken out and then put in, and a place at the arc's edge counts as outside it, so an arc of chapters 1 to 2 whose second chapter is moved up covers only chapter 2 afterwards, and nothing says so; seen by TA-0436's correctness reviewer in WebAssembly on 2026-12-30, older than that item, whose buttons make it one press; `Move_WithinSameArc_LeavesBoundsUnchanged`, of the commit that built the rule (4c878031), says that such a move leaves the arc as it is and tries only one that stays clear of the edges, so this goes against no choice of Brian's; an arc whose only chapter is moved away is deleted by that same commit's record and test, and stays so
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.Tests.Integration/ChapterReorderDeleteTests.cs
-- blocked: goes against Brian's choice of 2026-07-12 that an arc's start and end each move by themselves where the chapter taken out or put in is at or before them, for every arc alike, on record as settled with him in `.claude/audit/Stories.md` under `Feature 8` at commit 4c878031, which does not mention a move inside one arc, 2026-12-30
 - added: 2026-12-30
 
 ### TA-0587 · bug · The blog post editor says that the changes were saved beside its word that the post is gone
