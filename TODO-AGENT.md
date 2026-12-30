@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0600
+next id: TA-0602
 
 ## Entries
 
@@ -1469,4 +1469,16 @@ next id: TA-0600
 - do: `DraftAutosave.KeepAsync` answers that all is kept only where the last text sent to the device is the form's own, so a change that is taken back before its backup is answered is backed up again, and until then the browser asks before the page goes
 - why: `BackUpAsync` compares the form with `_own`, which is set only once the device has answered, so with the answer late or lost the form equals the backup before that one, and a Log out or a reload within the next ten seconds or so leaves a draft that holds what the author had taken back; shown by TA-0522's last look on 2026-12-30 in a component test of its own, not driven; older than its mend; the author sees the draft before restoring it, and it matters mainly on a slow connection
 - code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
+- added: 2026-12-30
+
+### TA-0600 · bug · What was typed on a page is gone without a word once the browser has thrown out its tab to save memory
+- do: where the browser has thrown out a tab in the background and loads its page anew as the member comes back to it, the member is told of what was typed there and not saved, and given back the texts that neither a draft nor the tab keeps, as for a page whose circuit is gone, on a circuit and in WebAssembly
+- why: phones do so within minutes of a page being put away, and nothing tells the page that it is being thrown out: the last it hears is that it has been hidden, while `lost-changes.js` keeps what was typed only as a page goes with its connection down, and in WebAssembly not at all; a long form's draft and a reply in Messages are kept as the page is hidden or before; found by TA-0551's builder on 2026-12-30 by reading, not driven; older than that item; the page loaded anew can tell this from a link or a reload by `document.wasDiscarded`, where the browser has it
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js, TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor
+- added: 2026-12-30
+
+### TA-0601 · bug · A text of more than a megabyte in an editor breaks the page's connection each time it is read
+- do: on a page that runs on the server, a text of more than a megabyte in an editor is saved, backed up and previewed as it is in WebAssembly, or its author is told that it is too long; the page's connection does not break over it, and a draft of that size is offered
+- why: `EditorView.GetHtmlAsync` brings the text in one message, and so does `DeviceStore` a stored draft, while the server takes no message over `RequestBodyLimits.Default` and closes the connection, so an author on a first visit who pastes or imports a long story into a chapter has the connection break at each backup and never gets the chapter saved, which the site takes up to 30 MB of; seen on 2026-12-30 by TA-0551's correctness reviewer for a text given back by `LostChanges`, which now comes as a stream, the editor and the draft by reading by its finisher; older than that item
+- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Server/Program.cs, TheCanalaveLibrary.Server/Http/RequestBodyLimits.cs
 - added: 2026-12-30
