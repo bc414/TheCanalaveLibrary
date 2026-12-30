@@ -19,6 +19,8 @@
         const field = host.contains(document.activeElement) ? document.activeElement : null;
         field?.blur(); // sends what was typed in it, which Blazor then has ahead of the press
         host.inert = true;
+        const said = () => host.parentElement?.querySelector('[data-saved]'); // no parent: the form has left the page
+        const saidBefore = said();
         let over = false;
         const observer = new MutationObserver(() => {
             if (host.inert) return;
@@ -27,8 +29,9 @@
             clearInterval(asking);
             if (document.activeElement === document.body) field?.focus({ preventScroll: true });
             // What the form says of an accepted save (SavedNotice, in the host or beside it) is below its button, which may be
-            // at the screen's lower edge, or far below the field that Enter saved from. No parent: the form has left the page.
-            host.parentElement?.querySelector('[data-saved]')?.scrollIntoView({ block: 'nearest' });
+            // at the screen's lower edge, or far below the field that Enter saved from. One that an earlier save left there is
+            // no answer to this press, as to the one that restores a draft: a save takes it away first.
+            if (said() !== saidBefore) said()?.scrollIntoView({ block: 'nearest' });
         });
         observer.observe(host, { attributeFilter: ['inert'] });
 

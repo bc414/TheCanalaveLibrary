@@ -23,7 +23,8 @@
    A form nobody typed in is not backed up: it is compared with what it held as it was loaded, however late the
    browser first answers. Else a later visit would offer an old text that nobody typed, over one stored elsewhere since.
    A stored draft leaves the device only once it is restored or discarded: until then every backup
-   keeps it beside the form's own, and a later visit offers each of them. *@
+   keeps it beside the form's own, and a later visit offers each of them. What the form holds unsaved goes on offer as one
+   is put over it, also where that fails with a part of it in the form. *@
 
 <div class="flex flex-col gap-2" @ref="_host">
     @foreach (DraftEnvelope draft in _offers)
@@ -34,13 +35,13 @@
                 that was never submitted.
             </span>
             <span class="flex gap-3">
-                <button type="button" data-single-click class="font-semibold text-(--color-action-ink) underline hover:no-underline disabled:opacity-50"
-                        disabled="@_restoring"
+                <button type="button" data-single-click data-saves class="font-semibold text-(--color-action-ink) underline hover:no-underline disabled:opacity-50"
+                        disabled="@Restoring"
                         @onclick="() => RestoreAsync(draft)">
                     Restore it
                 </button>
                 <button type="button" class="text-(--color-text-muted) underline hover:no-underline disabled:opacity-50"
-                        disabled="@_restoring"
+                        disabled="@Restoring"
                         @onclick="() => AskToDiscard(draft)">
                     Discard
                 </button>
@@ -81,11 +82,14 @@
     [Parameter] public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
 
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    [CascadingParameter] private SaveHold? Form { get; set; }
 
     private Task<AuthenticationState>? _member; // who opened the page: once their session has ended, what they typed is still theirs
-    private readonly List<DraftEnvelope> _offers = []; // what the device held, neither restored nor discarded yet
-    private bool _storedRead;        // until the browser has answered, nothing is saved over what the device may hold
-    private bool _restoring;         // meanwhile the form is half filled, and nothing of it is backed up
+    // Neither restored nor discarded yet: what the device held, and what the form did as a draft was put over it.
+    private readonly List<DraftEnvelope> _offers = [];
+    private bool _offersKept = true; // whether the device holds each of them
+    private bool _storedRead;       // until the browser has answered, nothing is saved over what the device may hold
+    private Task _restore = Task.CompletedTask; // the last press on Restore it
     private DraftEnvelope? _pendingDiscard;
     private string? _restoreError;
     private IReadOnlyList<string> _leftOut = []; // of the draft restored last
@@ -101,6 +105,8 @@
 
     private ElementReference _host;
     private DotNetObjectReference<DraftAutosave>? _self;
+
+    private bool Restoring => !_restore.IsCompleted;
 
     protected override void OnInitialized() => _member = AuthState;
 
@@ -217,20 +223,22 @@
     // True where the device holds all that is unsaved in the form.
     private async Task<bool> BackUpAsync()
     {
-        if (_restoring) return true; // the draft put in the form stays on the device
+        while (Restoring) await _restore; // the form is half filled, and what it held may not be on the device yet
         int presses = _presses;
         if (await TryReadTextsAsync(asLoaded: false) is not { } texts) return false;
         if (presses != _presses) return await BackUpAsync();
 
         Dictionary<string, string?> fields = new(Fields().Concat(texts));
         _baseline ??= fields; // after a submit, the next capture is the content just saved
-        if (Same(fields, _baseline) || Same(fields, _own?.Fields)) return true;
+        bool saved = Same(fields, _baseline), same = Same(fields, _own?.Fields);
+        if (_offersKept && (saved || same)) return true;
 
-        DraftEnvelope form = new(DateTime.UtcNow, fields);
+        DraftEnvelope? form = saved ? null : same ? _own : new(DateTime.UtcNow, fields);
         int backup = ++_backups;
         if (await StoreAsync(form))
         {
             if (presses != _presses) return await BackUpAsync(); // that press may have written over it
+            _offersKept = true;
             if (backup > _ownBackup) (_own, _ownBackup) = (form, backup); // one sent after it may have been answered first
             return true;
         }
@@ -270,40 +278,60 @@
         }
     }
 
-    private async Task RestoreAsync(DraftEnvelope draft)
+    private Task RestoreAsync(DraftEnvelope draft) => Restoring ? Task.CompletedTask : _restore = PutInFormAsync(draft);
+
+    private async Task PutInFormAsync(DraftEnvelope draft)
     {
-        if (_restoring) return;
-        _restoring = true;
         _restoreError = null;
         _presses++;
+        Form?.HoldForRestore(true);
+        Dictionary<string, string?>? held = null;
         try
         {
+            // Read before anything is put over it: where the browser does not hand it over, the form stays as it is.
+            Dictionary<string, string?> texts = await Texts(false);
+            held = new(Fields().Concat(texts));
             _leftOut = await OnRestore(draft.Fields);
+
+            bool offered = Offer(held);
             // Restored content is now unsaved editor state again — the device keeps it until submit
             // clears it, so a second teardown before submit still finds it.
             _own = draft;
             _offers.Remove(draft);
-            Toasts.Show("Draft restored.", ToastLevel.Success);
+            Toasts.Show(offered ? "Draft restored. What the form held before is on offer in its place." : "Draft restored.", ToastLevel.Success);
         }
         catch (Exception ex)
         {
             _restoreError = Logger.UserMessageFor(ex, "Restoring the draft {DraftKey} failed unexpectedly", DraftKey);
+            // A part of the draft may be in the form by now: its first texts, or one whose answer alone was lost.
+            if (held is null || (await TryReadTextsAsync(asLoaded: false) is { } now && Same(held, new(Fields().Concat(now))))) return;
+            if (Offer(held)) _restoreError += " What the form held before is on offer as a draft.";
         }
         finally
         {
-            _restoring = false;
+            Form?.HoldForRestore(false);
         }
+    }
+
+    // Puts what the form held on offer, where it is unsaved and not on offer already. One that is on the device keeps its time.
+    private bool Offer(Dictionary<string, string?> held)
+    {
+        if (Same(held, _baseline) || _offers.Exists(o => Same(held, o.Fields))) return false;
+        bool kept = Same(held, _own?.Fields);
+        _offers.Insert(0, kept ? _own! : new(DateTime.UtcNow, held));
+        _offersKept &= kept;
+        return true;
     }
 
     // On a circuit a press may be on its way as its button is disabled.
     private void AskToDiscard(DraftEnvelope draft)
     {
-        if (!_restoring) _pendingDiscard = draft;
+        if (!Restoring) _pendingDiscard = draft;
     }
 
     private async Task DiscardAsync(DraftEnvelope draft)
     {
-        if (_restoring) return;
+        if (Restoring) return;
         _restoreError = null;
         _presses++; // this write takes the place of a backup still on its way, which is then made again
         _offers.Remove(draft);

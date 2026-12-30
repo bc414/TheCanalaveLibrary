@@ -1227,12 +1227,6 @@ next id: TA-0594
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Core/Identity/ActiveUserContextExtensions.cs
 - added: 2026-12-27
 
-### TA-0545 · bug · `Restore it` on a draft throws away what has been typed in the form since
-- do: what the form holds unsaved as `Restore it` puts a draft in it is put on offer as a draft of its own, so that either can be had back; so is a draft restored before, as a second one on offer takes its place; where nothing is typed, the draft is restored as now
-- why: the draft's fields take the place of the form's, and the next backup takes the form's own copy off the device, so a title, a description, a rating or tags given on this visit before the offer was noticed go at one press, with no question and no way back; a rich text alone comes back by Ctrl+Z in its editor, as it does when a chapter's import is put over it; seen by TA-0514's builder on 2026-12-27 on the running app: in a story's editor a title typed with a draft on offer was on the device beside that draft, and after `Restore it` and the next backup the device held the restored one alone; that a second restore takes the first by reading; older than that item, which has the buttons that delete ask first
-- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor
-- added: 2026-12-27
-
 ### TA-0548 · bug · Delete or Rename of a passkey, or Remove of an outside login, that another tab has removed answers a bare 400
 - do: a press on a passkey's or an outside login's form whose row has gone meanwhile brings the page back as it is now and says that it is no longer there
 - why: the form is named by its row, so once that has gone the page has no form of the name, and the framework answers `Cannot submit the form` in plain text; seen by TA-0514's second look on 2026-12-27 with a script on the running app for the delete of a passkey, the other two by reading; older than that item; TA-0531 is a bare 400 of another cause

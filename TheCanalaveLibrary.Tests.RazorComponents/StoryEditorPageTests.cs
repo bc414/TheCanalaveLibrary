@@ -585,6 +585,18 @@ public class StoryEditorPageTests : BunitContext
         form.ExternalLinks.Should().ContainSingle().Which.StoryExternalLinkId.Should().Be(12, "its review can still be asked for");
     }
 
+    [Fact]
+    public async Task ADraftsLink_ThatTheFormHasLetGo_ComesBackWithItsReview()
+    {
+        IRenderedComponent<StoryEditorPage> cut = OpenADraftWithTagsAndALink();
+        Dictionary<string, string?> draft = await cut.DraftAsync();
+        Form(cut).ExternalLinks = [];
+
+        await RestoreAsync(cut, draft);
+
+        Form(cut).ExternalLinks.Should().ContainSingle().Which.StoryExternalLinkId.Should().Be(12);
+    }
+
     // The save tells the author of a tag a moderator has given another type to pick it again, and the form then holds it twice.
     [Theory]
     [InlineData(TagTypeEnum.Setting)]

@@ -9,9 +9,10 @@
    saved, which what was typed since was not. A form that stays is given back with the answer, and the keyboard's focus with
    it. It goes around the fields: a button that may still be pressed meanwhile, such as Cancel, stays outside. A circuit's
    browser hears of Held a round trip after the press, so save-hold.js holds the fields at the press itself: at a form's
-   submit, or at a click on a button marked data-saves beside them. *@
+   submit, or at a click on a button marked data-saves beside or among them. A draft being put in the form holds it the
+   same way, from the press on Restore it (DraftAutosave): what was typed meanwhile would be written over. *@
 
-<div class="contents inert:*:opacity-50 inert:[&_:disabled]:opacity-100" data-save-hold inert="@Held" @ref="_host">@ChildContent</div>
+<div class="contents inert:*:opacity-50 inert:[&_:disabled]:opacity-100" data-save-hold inert="@IsHeld()" @ref="_host"><CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue></div>
 
 @code {
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
@@ -22,6 +23,7 @@
 
     private ElementReference _host;
     private DotNetObjectReference<SaveHold>? _self;
+    private bool _restoring;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -31,7 +33,14 @@
     }
 
     /// <summary>What the browser asks behind each press it has held the fields for: one that saves nothing gives them back.</summary>
-    [JSInvokable] public bool IsHeld() => Held;
+    [JSInvokable] public bool IsHeld() => Held || _restoring;
+
+    /// <summary>Holds the form while a draft is being put in it.</summary>
+    public void HoldForRestore(bool restoring)
+    {
+        _restoring = restoring;
+        StateHasChanged();
+    }
 
     public void Dispose()
     {

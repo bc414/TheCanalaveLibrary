@@ -242,7 +242,8 @@
         await _form.SetContentAsync(fields.GetValueOrDefault("Content") ?? string.Empty);
         _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
         if (bool.TryParse(fields.GetValueOrDefault("NotifyAllUsers"), out bool notifyAllUsers)) _viewModel.NotifyAllUsers = notifyAllUsers;
-        if (bool.TryParse(fields.GetValueOrDefault("IsPublished"), out bool isPublished)) _viewModel.IsPublished = isPublished;
+        // One left alone goes back to what is stored: another draft may have been restored before.
+        _viewModel.IsPublished = bool.TryParse(fields.GetValueOrDefault("IsPublished"), out bool isPublished) ? isPublished : _storedIsPublished ?? _viewModel.IsPublished;
         StateHasChanged();
         return [];
     }

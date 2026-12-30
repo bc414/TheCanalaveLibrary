@@ -985,6 +985,12 @@ else
             rows.Find(r => (r.ExternalPlatformId, r.Url) == (link.ExternalPlatformId, link.Url)) is { } row && rows.Remove(row) ? row : link);
         List<string> leftOut = form.RestoreTags(draft, chips, tagNames);
         StateHasChanged();
+        // A stored link that the form had let go, as for a draft restored before, comes back without its review.
+        if (StoryId.HasValue && _viewModel.ExternalLinks.Exists(l => l.StoryExternalLinkId == 0))
+        {
+            await LinksLoader.ReloadAsync(ReadLinksAsync, refused: true);
+            StateHasChanged();
+        }
         if (fields.GetValueOrDefault("Cover") is { } cover && _pendingCoverFile is null)
             leftOut.Add($"Your draft came back without its cover, {cover}, since a draft keeps no files.");
         return leftOut;

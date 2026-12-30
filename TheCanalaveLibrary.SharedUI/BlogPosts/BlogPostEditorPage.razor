@@ -477,7 +477,8 @@
         _viewModel.Title = fields.GetValueOrDefault("Title") ?? _viewModel.Title;
         if (Enum.TryParse(fields.GetValueOrDefault("Rating"), out Rating rating)) _viewModel.Rating = rating;
         if (bool.TryParse(fields.GetValueOrDefault("HasSpoilers"), out bool hasSpoilers)) _viewModel.HasSpoilers = hasSpoilers;
-        if (bool.TryParse(fields.GetValueOrDefault("IsPublished"), out bool isPublished)) _viewModel.IsPublished = isPublished;
+        // One left alone goes back to what is stored: another draft may have been restored before.
+        _viewModel.IsPublished = bool.TryParse(fields.GetValueOrDefault("IsPublished"), out bool isPublished) ? isPublished : _stored?.IsPublished ?? _viewModel.IsPublished;
 
         bool gone = false;
         if (fields.TryGetValue("StoryId", out string? linked) && linked != _viewModel.StoryId?.ToString())

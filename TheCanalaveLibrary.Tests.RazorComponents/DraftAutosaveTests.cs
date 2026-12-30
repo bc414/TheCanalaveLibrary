@@ -215,6 +215,63 @@ public class DraftAutosaveTests : BunitContext
         cut.FindAll("button").Should().BeEmpty();
         JSInterop.Invocations.Should().NotContain(i => i.Identifier == "canalaveDeviceStore.clear", "the restored text is not submitted yet");
     }
+
+    // On a slow connection, what was typed between the press and the draft was written over, and on offer nowhere.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheForm_TakesNoTyping_WhileADraftIsBeingPutInIt(bool refused)
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(EnvelopeJson(new() { ["Title"] = "recovered" }));
+        TaskCompletionSource<IReadOnlyList<string>> filled = new();
+        IRenderedComponent<SaveHold> form = Render<SaveHold>(p => p.Add(h => h.Held, false).AddChildContent<DraftAutosave>(d => d
+            .Add(a => a.DraftKey, Form)
+            .Add(a => a.Fields, () => new() { ["Title"] = "old" })
+            .Add(a => a.Texts, _ => Task.FromResult<Dictionary<string, string?>>([]))
+            .Add(a => a.OnRestore, _ => filled.Task)));
+
+        form.FindButton("Restore it").HasAttribute("data-saves").Should().BeTrue("the browser holds the form by it at the press itself");
+        Task restored = form.FindButton("Restore it").ClickAsync(new());
+        form.Find("[data-save-hold]").HasAttribute("inert").Should().BeTrue();
+        if (refused) filled.SetException(new SessionExpiredException());
+        else filled.SetResult([]);
+        await restored;
+
+        form.Find("[data-save-hold]").HasAttribute("inert").Should().BeFalse();
+    }
+
+    // The browser asks for a backup at every press, that on Restore it too, and lets the page go once it is told yes.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ABackupAskedForWhileADraftIsBeingPutInTheForm_TellsWhetherTheDeviceHoldsWhatTheFormHeld(bool refused)
+    {
+        JSInterop.Setup<string?>("canalaveDeviceStore.load", Key).SetResult(EnvelopeJson(new() { ["Title"] = "recovered" }));
+        JSRuntimeInvocationHandler<bool> device = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true).SetResult(!refused);
+        TaskCompletionSource filled = new();
+        string title = "loaded";
+        IRenderedComponent<DraftAutosave> cut = Render<DraftAutosave>(p => p
+            .Add(a => a.DraftKey, Form)
+            .Add(a => a.Fields, () => new() { ["Title"] = title })
+            .Add(a => a.Texts, _ => Task.FromResult<Dictionary<string, string?>>([]))
+            .Add(a => a.OnRestore, async fields =>
+            {
+                await filled.Task;
+                title = fields["Title"]!;
+                return [];
+            }));
+        title = "typed";
+
+        Task restored = cut.FindButton("Restore it").ClickAsync(new());
+        Task<bool> kept = cut.InvokeAsync(() => cut.Instance.KeepAsync());
+        kept.IsCompleted.Should().BeFalse();
+        filled.SetResult();
+        await restored;
+
+        (await kept).Should().Be(!refused);
+        device.Invocations.Last().Arguments[1].Should().BeOfType<string>().Which.Should().Contain("typed").And.Contain("recovered");
+    }
 }
 
 /// <summary>
@@ -267,17 +324,26 @@ public class DraftBackupTests : BunitContext
             .Add(a => a.OnRestore, async fields =>
             {
                 await _browser.InvokeOnceAsync<object?>("canalaveEditor.loadHtml", null, fields["Text"]);
+                _title = fields["Title"]!;
                 return [];
             }));
     }
 
     /// <summary>The drafts on the device.</summary>
-    private IEnumerable<string?> Kept(string field = "Text")
+    private IEnumerable<DraftEnvelope> Drafts()
     {
         if (!_browser.Device.TryGetValue(Key, out string? json)) return [];
         DraftEnvelope draft = JsonSerializer.Deserialize<DraftEnvelope>(json, JsonSerializerOptions.Web)!;
-        return new[] { draft }.Concat(draft.Others ?? []).Select(d => d.Fields[field]);
+        return [draft, .. draft.Others ?? []];
     }
+
+    private IEnumerable<string?> Kept(string field = "Text") => Drafts().Select(d => d.Fields[field]);
+
+    /// <summary>When each was typed, by which the page tells them apart.</summary>
+    private DateTime[] Times() => [.. Drafts().Select(d => d.SavedAtUtc)];
+
+    private static async Task KeepAsync(IRenderedComponent<DraftAutosave> cut) =>
+        (await cut.InvokeAsync(() => cut.Instance.KeepAsync())).Should().BeTrue();
 
     private static async Task EventuallyAsync(Action assertion)
     {
@@ -659,23 +725,121 @@ public class DraftBackupTests : BunitContext
         await EventuallyAsync(() => Kept().Should().Equal("typed"));
     }
 
-    [Fact]
-    public async Task ARestoreThatIsLost_SaysSo_AndTheDraftStaysOnOffer()
+    // Lost as it is put in the form, before or after it is there, or, before that, as what the form holds is read.
+    [Theory]
+    [InlineData("canalaveEditor.loadHtml", false)]
+    [InlineData("canalaveEditor.loadHtml", true)]
+    [InlineData("canalaveEditor.getHtml", false)]
+    public async Task ARestoreThatIsLost_SaysSo_AndTheDraftStaysOnOffer(string function, bool answerAlone)
     {
         await LeaveADraftAsync("draft");
         IRenderedComponent<DraftAutosave> cut = await VisitAsync();
         await EventuallyAsync(() => Offers(cut).Should().Be(1));
 
-        _browser.Lose("canalaveEditor.loadHtml");
+        _browser.Lose(function, answerAlone);
         await cut.FindButton("Restore it").ClickAsync(new());
         cut.FindAll("[role=alert]").Select(a => a.TextContent).Should().Contain(text => text.Contains(ExceptionPresenter.GenericMessage));
         Offers(cut).Should().Be(1);
         Kept().Should().Contain("draft");
+        _browser.Html.Should().Be(answerAlone ? "draft" : Loaded);
 
-        _browser.Answer("canalaveEditor.loadHtml");
+        _browser.Answer(function);
         await cut.FindButton("Restore it").ClickAsync(new());
         _browser.Html.Should().Be("draft");
-        cut.FindAll("[role=alert]").Should().BeEmpty();
+        cut.FindAll("[role=alert]").Should().BeEmpty("nothing was typed, and what a lost restore had left in the form is the draft's own");
+    }
+
+    // The form is left as a mixture, or, by a draft that gives it back its loaded text, as nothing worth a backup.
+    [Theory]
+    [InlineData("draft", "", "typed")]
+    [InlineData(Loaded, "", "typed")]
+    [InlineData("draft", "a title", Loaded)]
+    public async Task ARestoreThatFailsPartway_PutsWhatTheFormHeldOnOffer_AndOnTheDevice(string draft, string title, string text)
+    {
+        _browser.Device[Key] = JsonSerializer.Serialize(
+            new DraftEnvelope(DateTime.UtcNow, new() { ["Title"] = "the draft's", ["Text"] = draft }), JsonSerializerOptions.Web);
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        (_title, _browser.Html) = (title, text);
+
+        _browser.Lose("canalaveEditor.loadHtml", answerAlone: true);
+        await cut.FindButton("Restore it").ClickAsync(new());
+        _browser.Answer("canalaveEditor.loadHtml");
+
+        (_title, _browser.Html).Should().Be((title, draft));
+        Offers(cut).Should().Be(2);
+        cut.FindAll("[role=alert]").Last().TextContent.Should().Contain("What the form held before is on offer");
+        await KeepAsync(cut);
+        Drafts().Select(d => (d.Fields["Title"], d.Fields["Text"])).Should().Contain([(title, text), ("the draft's", draft)]);
+
+        await cut.FindButton("Restore it").ClickAsync(new());
+        (_title, _browser.Html).Should().Be((title, text));
+    }
+
+    // As where a story's tags cannot be read: the form is as it was, and the same text on offer beside it would only puzzle.
+    [Fact]
+    public async Task ARestoreThatFailsBeforeAnythingIsPutInTheForm_OffersNothingMore()
+    {
+        await LeaveADraftAsync("draft");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        _browser.Html = "typed";
+
+        _browser.Lose("canalaveEditor.loadHtml");
+        await cut.FindButton("Restore it").ClickAsync(new());
+
+        _browser.Html.Should().Be("typed");
+        Offers(cut).Should().Be(1);
+        await KeepAsync(cut);
+        Kept().Should().Equal("typed", "draft");
+    }
+
+    // The draft's fields took the place of what was typed before the offer was noticed, on the device too.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WhatTheFormHoldsUnsaved_IsOnOffer_OnceADraftHasTakenItsPlace_AndEitherCanBeHadBack(bool backedUpBefore)
+    {
+        await LeaveADraftAsync("draft");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        (_title, _browser.Html) = ("a title", "typed");
+        if (backedUpBefore) await KeepAsync(cut);
+        DateTime[] times = Times();
+
+        foreach ((string title, string text) in new[] { ("", "draft"), ("a title", "typed"), ("", "draft") })
+        {
+            await cut.FindButton("Restore it").ClickAsync(new());
+
+            (_title, _browser.Html).Should().Be((title, text));
+            Offers(cut).Should().Be(1);
+            await KeepAsync(cut);
+            Kept().Should().BeEquivalentTo("draft", "typed");
+            Kept("Title").Should().BeEquivalentTo("", "a title");
+            Times().Should().Contain(times, "one that the device held already keeps its time");
+        }
+    }
+
+    [Fact]
+    public async Task ADraftRestoredBefore_IsOnOfferAgain_OnceASecondOneTakesItsPlace()
+    {
+        await LeaveADraftAsync("older");
+        await LeaveADraftAsync("newer");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        await EventuallyAsync(() => Offers(cut).Should().Be(2));
+        DateTime[] times = Times();
+
+        await cut.FindButton("Restore it").ClickAsync(new());
+        Offers(cut).Should().Be(1, "nothing was typed before it");
+        await cut.FindButton("Restore it").ClickAsync(new());
+
+        _browser.Html.Should().Be("older");
+        Offers(cut).Should().Be(1);
+        await cut.FindButton("Restore it").ClickAsync(new());
+        _browser.Html.Should().Be("newer");
+        await KeepAsync(cut);
+        Kept().Should().BeEquivalentTo("newer", "older");
+        Times().Should().BeEquivalentTo(times);
     }
 
     [Fact]

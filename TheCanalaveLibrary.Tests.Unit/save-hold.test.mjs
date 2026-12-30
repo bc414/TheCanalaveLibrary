@@ -120,6 +120,11 @@ test('what the form says of an accepted save, in its fields or beside them, is b
       page.seen.length = 0;
       panel.inert = false;
       assert.deepEqual(page.seen, ['given back'], 'the panel beside the form says nothing of the form');
+
+      page.click(save);
+      page.seen.length = 0;
+      host.inert = false;
+      assert.deepEqual(page.seen, ['given back'], 'it says nothing new, as where a draft was restored after a save');
       if (accepted) place.children.pop(); // the next press takes it away, and is refused
     }
   }

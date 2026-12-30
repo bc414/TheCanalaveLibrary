@@ -103,6 +103,32 @@ public class RestoredDraftTests
         leftOut.Should().BeEmpty();
     }
 
+    // A post's draft leaves out a Publish choice left alone, so the next save published a post by the choice of the draft
+    // restored before it.
+    [Theory]
+    [MemberData(nameof(Editors))]
+    public async Task ADraftRestoredAfterAnother_BringsBackAllThatTheFormHeld(Editor editor)
+    {
+        await using AnswerDesk left = new(), opened = new()
+        {
+            Answers =
+            {
+                [nameof(ITagReadService.GetTagChipsByIdsAsync)] = Tags,
+                // No linked story: the one that the desk makes up is none of the author's.
+                [nameof(IBlogPostWriteService.GetForEditAsync)] = new BlogPostEditDto(9, AnswerDesk.Viewer, "Title", "", Rating.E, false, null, IsPublished: false),
+            },
+        };
+        (Dictionary<string, string?> other, _) = await LeaveAsync(left, editor);
+        IRenderedComponent<DynamicComponent> cut = await OpenAsync(opened, editor);
+        Dictionary<string, string> held = Held(Form(cut), editor);
+        Dictionary<string, string?> draft = await cut.DraftAsync();
+        await RestoreAsync(opened, cut, other);
+
+        await RestoreAsync(opened, cut, draft);
+
+        Held(Form(cut), editor).Should().Equal(held);
+    }
+
     // The page shows the form as it was, so that a title changed all the same would be saved unseen.
     [Theory]
     [MemberData(nameof(Editors))]
