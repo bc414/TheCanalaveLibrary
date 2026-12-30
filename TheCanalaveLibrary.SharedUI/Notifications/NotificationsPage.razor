@@ -171,9 +171,12 @@ else
     private bool _errorIsSessionExpired;
     private NotificationRead? _refused; // the mark _error is about, null for the feed's own reading
 
-    // Marks being written. A second press for one is ignored, so no refusal answered late stays over what the other
-    // press saved. One that the header's bell has made meanwhile leaves it.
+    // Marks being written: a second press for one is ignored. One that the header's bell has made meanwhile leaves it,
+    // since the next press may be for one that came in since.
     private readonly HashSet<NotificationRead> _marksInFlight = [];
+
+    // Marks accepted, here or in the bell: a refusal is not said where one accepted since the press covers it.
+    private readonly List<NotificationRead> _marksSaved = [];
 
     [CascadingParameter] private SaveBroadcast? Saves { get; set; }
 
@@ -203,19 +206,17 @@ else
         if (sender != this && save is NotificationPressed) _pressed = null;
         if (sender == this || save is not NotificationRead read) return;
         _marksInFlight.RemoveWhere(read.Covers);
-        if (_refused is not null && read.Covers(_refused)) ClearError();
         ShowRead(read);
-        _ = InvokeAsync(StateHasChanged);
     }
-
-    private int _marksSaved; // counts what the feed shows read without a read of its own
 
     // Shows what a mark covers as read, only once that is accepted, so a refusal puts nothing back over what a reload brought.
     private void ShowRead(NotificationRead read)
     {
-        _marksSaved++;
+        _marksSaved.Add(read);
+        if (_refused is not null && read.Covers(_refused)) ClearError();
         if (Feed is not null)
             Feed = Feed with { Items = [.. Feed.Items.Select(n => read.Covers(new(n.NotificationId)) ? n with { IsRead = true } : n)] };
+        StateHasChanged(); // the reload that may follow takes its time
     }
 
     private async Task<Action> ReadFeedAsync()
@@ -225,9 +226,9 @@ else
         int marks;
         do
         {
-            marks = _marksSaved;
+            marks = _marksSaved.Count;
             feed = await NotificationService.GetFeedAsync(asked.Page, PageSize, asked.Order);
-        } while (marks != _marksSaved); // the answer may be older than one saved meanwhile
+        } while (marks != _marksSaved.Count); // the answer may be older than one saved meanwhile
         return () => (Feed, _shown) = (feed, asked);
     }
 
@@ -275,13 +276,14 @@ else
         {
             NotificationRead read = new(n.NotificationId);
             if (!_marksInFlight.Add(read)) return;
+            int saved = _marksSaved.Count;
             try
             {
                 await NotificationService.MarkAsReadAsync(n.NotificationId);
             }
-            catch (Exception ex) when (!_marksInFlight.Contains(read))
+            catch (Exception ex) when (_marksSaved.Skip(saved).Any(m => m.Covers(read)))
             {
-                Logger.LogUnshown(ex, "Marking notification {NotificationId} read failed after the bell had marked it", n.NotificationId);
+                Logger.LogUnshown(ex, "Marking notification {NotificationId} read failed after another mark had covered it", n.NotificationId);
             }
             catch (Exception ex)
             {
@@ -307,16 +309,18 @@ else
         NotificationRead read = new(Feed?.NewestId ?? 0, AndOlder: true);
         if (_marksInFlight.Any(m => m.AndOlder)) return; // whichever newest it names: the list may have been read again since
         _marksInFlight.Add(read);
+        int saved = _marksSaved.Count;
         ClearError();
         try
         {
             await NotificationService.MarkAllAsReadAsync(read.NotificationId);
+            ShowRead(read);
             Saves?.Announce(this, read);
             await Loader.ReloadAsync(ReadFeedAsync);
         }
-        catch (Exception ex) when (!_marksInFlight.Contains(read))
+        catch (Exception ex) when (_marksSaved.Skip(saved).Any(m => m.Covers(read)))
         {
-            Logger.LogUnshown(ex, "Marking all notifications read failed after the bell had marked them");
+            Logger.LogUnshown(ex, "Marking all notifications read failed after another mark had covered them");
         }
         catch (Exception ex)
         {

@@ -1,5 +1,6 @@
 using Bunit;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
@@ -43,7 +44,7 @@ public class NotificationsPageTests : BunitContext
     }
 
     /// <summary>The refusal once put back the row as it was at the click, unread, over the feed Mark all read
-    /// had reloaded.</summary>
+    /// had reloaded, and was said though the row was read.</summary>
     [Fact]
     public void ARefusedMarkRead_LeavesWhatMarkAllReadSaved()
     {
@@ -60,7 +61,8 @@ public class NotificationsPageTests : BunitContext
         cut.FindButton("Mark all read").Click();
         write.SetException(new SessionExpiredException());
 
-        cut.WaitForElement("[role='alert']");
+        cut.WaitForAssertion(() => Services.GetRequiredService<NavigationManager>().Uri.Should().EndWith("/user/3"));
+        cut.FindAll("[role='alert']").Should().BeEmpty();
         cut.FindComponent<NotificationItem>().Instance.Notification.IsRead.Should().BeTrue();
     }
 }

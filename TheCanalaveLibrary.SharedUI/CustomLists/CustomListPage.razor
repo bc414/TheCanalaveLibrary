@@ -317,6 +317,9 @@ else
     // An add or a remove that a card's own menu has saved meanwhile leaves it.
     private readonly HashSet<(int ListId, string Action)> _inFlight = [];
 
+    // The adds and removes that a card's own menu has saved: a refusal of one saved since its press is not said.
+    private readonly List<(int ListId, string Action)> _savedByMenu = [];
+
     // ── Owner actions ─────────────────────────────────────────────────────────────
 
     private void StartRename()
@@ -408,6 +411,7 @@ else
         int listId = ListId;
         string action = $"add {story.StoryId}";
         if (!_inFlight.Add((listId, action))) return;
+        int saved = _savedByMenu.Count;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
@@ -417,7 +421,7 @@ else
             await RefreshAfterEntryChangeAsync(listId);
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) when (!_inFlight.Contains((listId, action))) { LogSavedByMenu(ex, action, listId); }
+        catch (Exception ex) when (_savedByMenu.Skip(saved).Contains((listId, action))) { LogSavedByMenu(ex, action, listId); }
         catch (Exception ex)
         {
             ShowFailure(ex, "Adding story {StoryId} to list {ListId} failed unexpectedly", story.StoryId, listId);
@@ -432,6 +436,7 @@ else
         int listId = ListId;
         string action = $"remove {storyId}";
         if (!_inFlight.Add((listId, action))) return;
+        int saved = _savedByMenu.Count;
         _errors = null;
         _errorsIsSessionExpired = false;
         try
@@ -441,7 +446,7 @@ else
             await RefreshAfterEntryChangeAsync(listId);
         }
         catch (Exception ex) when (listId != ListId) { LogLeftBehind(ex, listId); }
-        catch (Exception ex) when (!_inFlight.Contains((listId, action))) { LogSavedByMenu(ex, action, listId); }
+        catch (Exception ex) when (_savedByMenu.Skip(saved).Contains((listId, action))) { LogSavedByMenu(ex, action, listId); }
         catch (Exception ex)
         {
             ShowFailure(ex, "Removing story {StoryId} from list {ListId} failed unexpectedly", storyId, listId);
@@ -457,6 +462,7 @@ else
         if (sender == this || save is not ListEntrySaved(int listId, int storyId, bool onList) || listId != ListId) return;
         string action = $"{(onList ? "add" : "remove")} {storyId}";
         _inFlight.Remove((listId, action));
+        _savedByMenu.Add((listId, action));
         if (_refused == action) (_errors, _errorsIsSessionExpired) = (null, false);
         await RefreshAfterEntryChangeAsync(listId);
         await InvokeAsync(StateHasChanged);

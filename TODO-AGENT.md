@@ -1099,12 +1099,6 @@ next id: TA-0589
 - code: TheCanalaveLibrary.Server/Chapters/ServerChapterReadService.cs, TheCanalaveLibrary.Core/Chapters/ChapterListSegmenter.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
 - added: 2026-12-24
 
-### TA-0476 · bug · A notification whose own press was refused says so though Mark all read has marked it since
-- do: in the notification bell and on the notifications page, a notification's own mark that is refused only after the same control's Mark all read was accepted is logged and not shown, as it is when the other of the two has marked it (DF-0037); and so is a refused Mark all read of one control where the other's was accepted meanwhile, also after that control's own second press
-- why: each of the two drops what a mark covers from its own marks on their way only when the other announces it, never after its own Mark all read, so the refusal stands over a notification that is read; found by TA-0285's finisher on 2026-12-24 in a throwaway component test of both; older than that item; Mark all read's seen by its second look the same day in WebAssembly, where the page's second press put back the key by which its first is known, and the page kept `Something went wrong on our end` while the bell counted none, the bell by reading
-- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor
-- added: 2026-12-24
-
 ### TA-0485 · polish · Two scans of the source each hold the expression that cuts a file into its methods
 - do: `UnlockedReplacementTests` takes a source's methods and their names from `SplitSaveTests.MethodsWhere`, and holds neither expression itself
 - why: the two copies say one thing and would have to change together; found by TA-0479's lean reviewer on 2026-12-24 and left by its finisher, since `SplitSaveTests` was TA-0478's to change in the same step
@@ -1392,9 +1386,9 @@ next id: TA-0589
 - added: 2026-12-29
 
 ### TA-0576 · bug · A notification pressed before a save opens over the save's result
-- do: a save that the reader presses after a notification, and before that is marked, is the later wish: the reader stays on its result, and the notification stays marked; the bell's `_results` goes, since Blazor reports Back and Forward as intercepted, and the test of Back moves as Back does
-- why: a waiting press is dropped only by a followed link, Back or another notification, so with the mark held for 4 s and Create Group pressed meanwhile the reader was taken from the new group to the notification: seen by TA-0209's second look on 2026-12-28 in WebAssembly on /group/new; older than that item; narrow, and nothing is lost
-- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor
+- do: a save that the reader presses after a notification, and before that is marked, is the later wish, whichever of the two is answered first: the reader stays on the save's page and its result, and the notification stays marked; so the bell hears of the save's press, not of the page it leads to; the bell's `_results` goes, since Blazor reports Back and Forward as intercepted, and the test of Back moves as Back does
+- why: a waiting press is dropped only by a followed link, Back or another notification, so with the mark held for 4 s and Create Group pressed meanwhile the reader was taken from the new group to the notification: seen by TA-0209's second look on 2026-12-28 in WebAssembly on /group/new; older than that item; narrow, and nothing is lost; taken out of TA-0476's item on 2026-12-30, whose builder tried it in the bell alone, by whether the reader had turned from the flyout when the save's page opened: that holds only where the save is answered first, while a circuit lets one write through at a time (`WriteGate`), so the mark is always answered before the save and the notification opens with the group still being stored, seen there on /group/new, and by reading in WebAssembly wherever the save is the slower; what is held for its save (`SaveHold`) turns held at the press and could announce it through `SaveBroadcast`, as a pressed notification is announced, but the delete of a list, of a series and of a story and the clone of a list are held by none and would each announce their own
+- code: TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.SharedUI/Layout/SaveBroadcast.cs, TheCanalaveLibrary.SharedUI/Layout/ResultNavigation.cs, TheCanalaveLibrary.SharedUI/Controls/SaveHold.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.Tests.RazorComponents/LateNavigationTests.cs
 - added: 2026-12-29
 
 ### TA-0577 · polish · A moderator's panel keeps a Confirm that would be refused each time, and a notice speaks of an earlier action where there was one alone

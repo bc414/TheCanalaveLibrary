@@ -28,6 +28,7 @@ public class SaveBroadcastTests : BunitContext
 
     // What the next write, or read of a count, waits for before it is answered.
     private readonly Queue<Task> _writes = new(), _counts = new();
+    private Task _feedAnswer = Task.CompletedTask; // what each read of the notifications page waits for
     private Exception? _listReadFailure;
     private bool _listDeleted;
 
@@ -71,9 +72,14 @@ public class SaveBroadcastTests : BunitContext
         NotificationDto[] rows(int size) => [.. Enumerable.Range(1, _newest).Reverse().Take(size)
             .Select(id => new NotificationDto(id, NotificationTypeEnum.NewFollowerOnYou, NotificationCategoryEnum.YourProfile,
                 3, $"Follower{id}.", null, _notificationsOpen ? $"/user/{id}" : null, 3, _read[id], DateTime.UtcNow, Collapsed: false))];
+        async Task<NotificationFeedDto> feedAsync(int size)
+        {
+            await _feedAnswer;
+            return new(rows(size), _newest, _newest);
+        }
         Script<INotificationWriteService>()
             .On(nameof(INotificationReadService.GetUnreadCountAsync), _ => CountAsync(rows(_newest).Count(n => !n.IsRead)))
-            .On(nameof(INotificationReadService.GetFeedAsync), args => Task.FromResult(new NotificationFeedDto(rows((int)args[1]!), _newest, _newest)))
+            .On(nameof(INotificationReadService.GetFeedAsync), args => feedAsync((int)args[1]!))
             .On(nameof(INotificationReadService.GetNotificationsAsync), args => Task.FromResult(rows((int)args[1]!)))
             .On(nameof(INotificationWriteService.MarkAsReadAsync), args => WriteAsync(() => _read[(long)args[0]!] = true))
             .On(nameof(INotificationWriteService.MarkAllAsReadAsync), args => WriteAsync(() => Array.Fill(_read, true, 0, (int)(long)args[0]! + 1)));
@@ -273,6 +279,60 @@ public class SaveBroadcastTests : BunitContext
         AssertRefused(first, stays);
     }
 
+    /// <summary>At once, not when the control has read its list again.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task ARefusedMark_GoesOnceMarkAllReadOfTheSameControlIsSaved(bool byTheBell, bool late)
+    {
+        (IRenderedComponent<NotificationBell> bell, IRenderedComponent<NotificationsPage> page) = RenderNotifications();
+        IRenderedComponent<IComponent> control = byTheBell ? bell : page;
+        TaskCompletionSource own = new(), all = new();
+        _writes.Enqueue(own.Task);
+        _writes.Enqueue(all.Task);
+
+        MarkRead(control, 12);
+        MarkRead(control, 0);
+        if (!late)
+        {
+            await control.InvokeAsync(() => own.SetException(new SessionExpiredException()));
+            AssertRefused(control, true);
+        }
+        Task unanswered = new TaskCompletionSource().Task;
+        _counts.Enqueue(unanswered);
+        _feedAnswer = unanswered;
+        await control.InvokeAsync(all.SetResult);
+        if (late) await control.InvokeAsync(() => own.SetException(new SessionExpiredException()));
+
+        AssertRefused(control, false);
+        Unread(control).Should().Be(0);
+    }
+
+    /// <summary>The second press is the same mark as the first, whose refusal it does not bring back. Its own is said: it
+    /// was made after the other control's save, so nothing on the screen answers it.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARefusedMarkAllRead_IsNotSaidOnceTheOtherControlsIsSaved_AlsoAfterASecondPress(bool byTheBell)
+    {
+        (IRenderedComponent<NotificationBell> bell, IRenderedComponent<NotificationsPage> page) = RenderNotifications();
+        IRenderedComponent<IComponent> control = byTheBell ? bell : page, other = byTheBell ? page : bell;
+        TaskCompletionSource first = new(), second = new();
+        _writes.Enqueue(first.Task);
+        MarkRead(control, 0);
+        MarkRead(other, 0);
+        _writes.Enqueue(second.Task);
+        MarkRead(control, 0);
+        _writes.Should().BeEmpty("the second press is sent");
+
+        await control.InvokeAsync(() => first.SetException(new SessionExpiredException()));
+        AssertRefused(control, false);
+        await control.InvokeAsync(() => second.SetException(new SessionExpiredException()));
+        AssertRefused(control, true);
+    }
+
     // ── A list's page and the menu of a card on it ───────────────────────────────
 
     private async Task<IRenderedComponent<CustomListPage>> RenderListWithMenuOfStory2Async()
@@ -431,6 +491,32 @@ public class SaveBroadcastTests : BunitContext
 
         AssertRefused(page, false);
         Cards(page).Should().Be(add ? "1 3 2 of 3" : "1 3 of 2");
+    }
+
+    /// <summary>The page takes a second press of the same until it has read the list again, and the first's refusal does
+    /// not come back with it. The second's own is said.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ARefusedAddOrRemove_IsNotSaidOnceTheCardsMenuHasSavedTheSame_AlsoAfterASecondPress(bool add)
+    {
+        IRenderedComponent<CustomListPage> page = await RenderListWithMenuOfStory2Async();
+        if (add) Tick(page); // taken off, and put back below
+        Action<IRenderedComponent<CustomListPage>> press = add ? Add2 : Remove2;
+        TaskCompletionSource first = new(), second = new();
+        _writes.Enqueue(first.Task);
+        press(page);
+        Tick(page);
+        _listReadFailure = new InvalidOperationException(); // so the page shows the list as it was
+        CloseMenu(page);
+        _writes.Enqueue(second.Task);
+        press(page);
+        _writes.Should().BeEmpty("the second press is sent");
+
+        await page.InvokeAsync(() => first.SetException(new SessionExpiredException()));
+        AssertRefused(page, false);
+        await page.InvokeAsync(() => second.SetException(new SessionExpiredException()));
+        AssertRefused(page, true);
     }
 
     /// <summary>What the menu tells as it closes is what is stored by then, not a tick of its own that the page has

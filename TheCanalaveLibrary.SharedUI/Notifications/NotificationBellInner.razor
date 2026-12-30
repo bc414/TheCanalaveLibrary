@@ -126,10 +126,12 @@
     private bool _errorIsSessionExpired;
     private NotificationRead? _refused; // the mark _error is about
 
-    // Marks being written. A second press for one is ignored, so no refusal answered late stays over what the other
-    // press saved. One that the notifications page has made meanwhile leaves it.
+    // Marks being written: a second press for one is ignored. One that the notifications page has made meanwhile leaves
+    // it, since the next press may be for one that came in since.
     private readonly HashSet<NotificationRead> _marksInFlight = [];
-    private int _marksSaved; // counts what is shown read without a refresh
+
+    // Marks accepted, here or on the notifications page: a refusal is not said where one accepted since the press covers it.
+    private readonly List<NotificationRead> _marksSaved = [];
 
     [CascadingParameter] private SaveBroadcast? Saves { get; set; }
 
@@ -193,7 +195,6 @@
         if (sender != this && save is NotificationPressed) _pressed = null;
         if (sender == this || save is not NotificationRead read) return;
         _marksInFlight.RemoveWhere(read.Covers);
-        if (_refused is not null && read.Covers(_refused)) ClearError();
         ShowRead(read);
         // One older than the preview, or all up to one: only the server knows what the count shown still holds.
         if (read.AndOlder || _preview is null || _preview.All(n => n.NotificationId != read.NotificationId)) await RefreshAsync();
@@ -233,14 +234,14 @@
         NotificationDto[] preview;
         do
         {
-            marks = _marksSaved;
+            marks = _marksSaved.Count;
             // Parallel loads are safe: each read-service method creates its own short-lived
             // DbContext from IDbContextFactory (layer2-services.md "Read-context concurrency").
             var previewTask = NotificationService.GetNotificationsAsync(1, PreviewSize);
             count ??= await NotificationService.GetUnreadCountAsync();
             preview = await previewTask;
             if (read != _reads) return;
-            if (marks != _marksSaved) count = null;
+            if (marks != _marksSaved.Count) count = null;
         } while (count is null); // the answers may be older than one marked read meanwhile
         (_preview, UnreadCount) = (preview, count); // together: ShowRead lowers the count by what the preview shows
     }
@@ -248,7 +249,8 @@
     // Shows what a mark covers as read, only once that is accepted, so a refusal has nothing to put back.
     private void ShowRead(NotificationRead read)
     {
-        _marksSaved++;
+        _marksSaved.Add(read);
+        if (_refused is not null && read.Covers(_refused)) ClearError();
         if (_preview is null) return; // the read on its way asks again
         int unread = _preview.Count(n => !n.IsRead); // a refresh or Mark all read may have shown it, and counted it, already
         _preview = [.. _preview.Select(n => read.Covers(new(n.NotificationId)) ? n with { IsRead = true } : n)];
@@ -278,13 +280,14 @@
         {
             NotificationRead read = new(n.NotificationId);
             if (!_marksInFlight.Add(read)) return;
+            int saved = _marksSaved.Count;
             try
             {
                 await NotificationService.MarkAsReadAsync(n.NotificationId);
             }
-            catch (Exception ex) when (!_marksInFlight.Contains(read))
+            catch (Exception ex) when (_marksSaved.Skip(saved).Any(m => m.Covers(read)))
             {
-                Logger.LogUnshown(ex, "Marking notification {NotificationId} read failed after its page had marked it", n.NotificationId);
+                Logger.LogUnshown(ex, "Marking notification {NotificationId} read failed after another mark had covered it", n.NotificationId);
             }
             catch (Exception ex)
             {
@@ -313,14 +316,15 @@
         NotificationRead read = new(_preview.Select(n => n.NotificationId).DefaultIfEmpty().Max(), AndOlder: true);
         if (_marksInFlight.Any(m => m.AndOlder)) return; // whichever newest it names: the list may have been read again since
         _marksInFlight.Add(read);
+        int saved = _marksSaved.Count;
         ClearError();
         try
         {
             await NotificationService.MarkAllAsReadAsync(read.NotificationId);
         }
-        catch (Exception ex) when (!_marksInFlight.Contains(read))
+        catch (Exception ex) when (_marksSaved.Skip(saved).Any(m => m.Covers(read)))
         {
-            Logger.LogUnshown(ex, "Marking all notifications read failed after their page had marked them");
+            Logger.LogUnshown(ex, "Marking all notifications read failed after another mark had covered them");
             return;
         }
         catch (Exception ex)
