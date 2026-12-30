@@ -207,6 +207,30 @@ public class LostBrowserCallTests : BunitContext
         desk.Calls.Should().NotContain(c => c.StartsWith("Send") || c.StartsWith("Edit") || c.StartsWith("Post"));
     }
 
+    // The press itself came once the box had gone, and the connection was lost before the browser could say so.
+    [Theory]
+    [InlineData("Send Reply")]
+    [InlineData("Save")]
+    [InlineData("Reply")]
+    public async Task APressOnABoxThatHadGone_HeardOfTooLate_GivesTheTextBack_AndSendsNothing(string button)
+    {
+        await using AnswerDesk desk = Desk();
+        (IRenderedComponent<DynamicComponent> cut, Action leave) = await OpenABoxAsync(desk, button);
+        (_browser.Html, _browser.PressedLate) = (Typed, true);
+        _browser.Lose("canalaveEditor.pressedLate");
+        int forgotten = _browser.Calls("canalaveEditor.forget");
+        await cut.InvokeAsync(leave);
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveEditor.pressedLate") > 1, "it is asked again");
+
+        _browser.Answer("canalaveEditor.pressedLate");
+
+        await EventuallyAsync(desk, () => cut.FindAll("[role=dialog] [role=alert]").Count == 1);
+        cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain("Your ").And.Contain(ExceptionPresenter.GenericMessage);
+        cut.Find("[role=dialog]").InnerHtml.Should().Contain(Typed);
+        await EventuallyAsync(desk, () => _browser.Calls("canalaveEditor.forget") == forgotten + 1);
+        desk.Calls.Should().NotContain(c => c.StartsWith("Send") || c.StartsWith("Edit") || c.StartsWith("Post"));
+    }
+
     // The reload after another action takes the box away while its press still waits for the text.
     [Fact]
     public async Task ARecommendationsEdit_WhoseTextIsLostOnTheWay_IsGivenBack_OnceItsCardHasGone()

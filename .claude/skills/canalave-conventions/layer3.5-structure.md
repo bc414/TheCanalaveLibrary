@@ -374,6 +374,9 @@ as drawn (`CommentSection`, `MessagesPage`), and one for a text that was not rea
 (`MessageComposer.OnUnread`), which the host gives back in its notice. After a Cancel that closes the shell before its
 text has come, nothing is sent, and nothing is said of it (`CommentEditor`). A host whose reload takes a shell away
 with its row asks for the text as it goes, and gives it back too (`EditorView.TakeHtmlAsync`).
+The press itself can come once the shell has gone (for which shells that counts, and why: `DEFAULTS.md`): the shell passes
+`EditorView.OnLatePress`, leaves it out while a press is being answered, and has its button, marked `data-saves`, beside its
+`SaveHold`, by which `save-hold.js` knows that nobody heard the press.
 The owning composite (never the shell leaf) sanitizes and persists.
 
 ## Chapter Versioning — Progressive Disclosure

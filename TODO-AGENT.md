@@ -1166,12 +1166,6 @@ next id: TA-0603
 - code: TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor
 - added: 2026-12-27
 
-### TA-0525 · bug · A press of Send or Save that comes once something else was opened does nothing, without a word
-- do: on a circuit, a press of a reply's Send, a comment's Reply or an edit's Save that reaches the site after another conversation, another comment's box or another page of comments was opened is taken for what was open when it was made, or the member is told that it was not sent, with the text; a second press after an accepted one still does nothing
-- why: the browser shows the old box, and takes the press, until the answer to the click before it has come, while on the site's side the editor has left the page and answers that press with nothing, so the member goes on as if the text had been sent; found by the reading of TA-0376's builder on 2026-12-27, not driven, older than that item
-- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor
-- added: 2026-12-27
-
 ### TA-0529 · polish · The report dialog can show that its reasons did not load over a list of reasons that did
 - do: the report dialog says that its reasons could not be loaded only while it has none to show
 - why: a dialog closed and opened again while its first read is on its way makes a second one, and where the first brings the reasons and the second fails, the message stands under a form that works; found by TA-0379's second look on 2026-12-27, by reading, which that item's last correction allowed again

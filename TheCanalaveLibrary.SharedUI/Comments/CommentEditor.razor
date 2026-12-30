@@ -13,7 +13,7 @@
 <div class="flex flex-col gap-3">
     <SaveHold Held="@_saving">
         <ContentSurface Variant="ContentSurfaceVariant.Input">
-            <EditorView @ref="_editor" Html="@Html" />
+            <EditorView @ref="_editor" Html="@Html" OnLatePress="@(_saving ? null : SaveAsync)" OnLateUnread="GiveBackAsync" />
         </ContentSurface>
 
         @if (ShowSpoilerToggle)
@@ -83,19 +83,16 @@
     private EditorView? _editor;
     private bool _saving; // from the press to its answer: Busy starts only once the browser has given the text
     private bool _emptied; // by ClearAsync, and no text sent since
-    private bool _cancelled; // since the press of Save: a text the browser had not given by then is not sent
+    private bool _givenUp; // by its Cancel, or handed to the owner, since the press of Save: a text that comes later is not sent
 
     private async Task HandleSaveAsync()
     {
         if (_saving) return;
         _saving = true;
-        _cancelled = false;
+        _givenUp = false;
         try
         {
-            if (_editor is null || await _editor.TryGetHtmlAsync(GiveBackAsync) is not { } html || _cancelled) return;
-            if (_emptied && RichTextContent.IsBlank(html)) return; // a second press, whose refusal would stand over what was posted
-            _emptied = false;
-            await OnSave.InvokeAsync(html);
+            if (_editor is not null && await _editor.TryGetHtmlAsync(GiveBackAsync) is { } html) await SaveAsync(html);
         }
         finally
         {
@@ -103,15 +100,29 @@
         }
     }
 
-    /// <summary><see cref="EditorView.TakeHtmlAsync"/> of what is typed here. Null also while a press of Save waits for its
-    /// answer: a refusal, or <see cref="OnUnread"/>, gives that text back.</summary>
-    public async Task<string?> TakeTextAsync() => _saving ? null : await _editor!.TakeHtmlAsync();
+    private async Task SaveAsync(string html)
+    {
+        if (_givenUp) return;
+        if (_emptied && RichTextContent.IsBlank(html)) return; // a second press, whose refusal would stand over what was posted
+        _emptied = false;
+        await OnSave.InvokeAsync(html);
+    }
 
-    private Task GiveBackAsync(string? html, string why) => _cancelled ? Task.CompletedTask : OnUnread.InvokeAsync((html, why));
+    /// <summary><see cref="EditorView.TakeHtmlAsync"/> of what is typed here, for an owner that takes this box off the page and
+    /// gives it back. Null also while a press of Save waits for its answer: a refusal, or <see cref="OnUnread"/>, gives that
+    /// text back.</summary>
+    public async Task<string?> TakeTextAsync()
+    {
+        if (_saving) return null;
+        _givenUp = true;
+        return await _editor!.TakeHtmlAsync();
+    }
+
+    private Task GiveBackAsync(string? html, string why) => _givenUp ? Task.CompletedTask : OnUnread.InvokeAsync((html, why));
 
     private Task HandleCancelAsync()
     {
-        _cancelled = true;
+        _givenUp = true;
         return OnCancel.InvokeAsync();
     }
 

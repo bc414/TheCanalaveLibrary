@@ -14,17 +14,19 @@
         return null;
     }
 
-    function hold(host) {
+    function hold(host, button) {
         if (!host?.saveHold || host.inert) return;
         const field = host.contains(document.activeElement) ? document.activeElement : null;
         field?.blur(); // sends what was typed in it, which Blazor then has ahead of the press
         host.inert = true;
+        host.unheard = button; // for rich-text-editor.js, until Blazor has answered the press or what is asked behind it
         const said = () => host.parentElement?.querySelector('[data-saved]'); // no parent: the form has left the page
         const saidBefore = said();
-        let over = false;
+        let over = false, gone = false;
         const observer = new MutationObserver(() => {
             if (host.inert) return;
             over = true;
+            if (!gone) host.unheard = null;
             observer.disconnect();
             clearInterval(asking);
             if (document.activeElement === document.body) field?.focus({ preventScroll: true });
@@ -41,9 +43,13 @@
             let held = false;
             try {
                 held = await host.saveHold.invokeMethodAsync('IsHeld');
-            } catch { } // the form or the circuit is gone
+            } catch {
+                gone = true; // the form, most likely before the press came, or the circuit
+            }
             clearInterval(asking);
-            if (!held && !over) host.inert = false; // over: the fields may be held for another press by now
+            if (over) return; // the fields may be held for another press by now
+            if (!gone) host.unheard = null;
+            if (!held) host.inert = false;
         }
         setTimeout(ask);
         const asking = setInterval(ask, 5000);
@@ -59,7 +65,7 @@
     // On the window, ahead of Blazor's own listeners on the document, and after single-click.js, which drops a press here too.
     window.addEventListener('click', (e) => {
         const button = e.target.closest('[data-saves]');
-        if (button && !e.defaultPrevented) hold(besideOrAround(button));
+        if (button && !e.defaultPrevented) hold(besideOrAround(button), button);
     }, true);
     window.addEventListener('submit', (e) => hold(e.target.closest(holds) ?? e.target.querySelector(holds)), true);
 })();

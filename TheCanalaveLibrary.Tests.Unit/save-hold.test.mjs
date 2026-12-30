@@ -184,6 +184,37 @@ test('an answer that comes once the fields were given back leaves them to the ne
   assert.ok(host.inert);
 });
 
+// A reply pressed as another conversation was opened was never sent, and nobody was told (2026-12-30).
+test('a press is known to be unheard where Blazor has let the form go before it came', async () => {
+  const gone = () => Promise.reject(new Error('gone'));
+  for (const [held, unheard] of [[() => true, null], [() => false, null], [gone, 'the button']]) {
+    const page = open();
+    const save = page.element('[data-saves]'), host = page.fields(held);
+    page.element('div', host, save);
+    assert.ok(!host.unheard, 'nothing was pressed');
+    page.click(save);
+    assert.equal(host.unheard, save);
+    await page.behindThePress();
+    assert.equal(host.unheard, unheard && save);
+  }
+});
+
+test('a press that Blazor has answered was heard, whatever became of the question behind it, whose answer says nothing of the next', async () => {
+  const page = open();
+  let answer;
+  const save = page.element('[data-saves]');
+  const host = page.fields(() => new Promise((resolve) => (answer = resolve)));
+  page.element('div', host, save);
+  page.click(save);
+  const asked = page.waiting.shift()();
+  host.inert = false; // as Blazor's render does once it is refused
+  assert.ok(!host.unheard);
+  page.click(save);
+  answer(false);
+  await asked;
+  assert.ok(host.unheard);
+});
+
 test('the focus stays where it went meanwhile', async () => {
   const page = open();
   const box = page.element('textarea'), save = page.element('[data-saves]'), elsewhere = page.element('input');

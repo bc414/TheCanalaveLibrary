@@ -82,6 +82,12 @@ window.canalaveEditor = {
     forget: function (id) {
         canalaveEditor.hosts.delete(id);
     },
+    // The text of an editor that has left the page, where the button beside it was pressed before the browser knew that and
+    // Blazor never had the press (save-hold.js), nor one further off that holds the text too, as Archive does a reply's.
+    pressedLate: function (id) {
+        const fields = canalaveEditor.hosts.get(id)?.closest('[data-save-hold]');
+        return fields?.unheard && fields.parentElement.contains(fields.unheard) ? canalaveEditor.getHtml(null, id) : null;
+    },
     getHtml: function (host, id) {
         return Quill.find((host ?? canalaveEditor.hosts.get(id)).querySelector('.ql-container')).root.innerHTML;
     },

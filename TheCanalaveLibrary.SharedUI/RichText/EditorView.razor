@@ -129,6 +129,17 @@
     /// </summary>
     [Parameter] public string? KeepAs { get; set; }
 
+    /// <summary>
+    /// Sends the text, where the button that does was pressed once this editor had left the page: a circuit's browser shows
+    /// both until it has the answer to the click before, and Blazor drops a press on what has gone. The shell leaves it out
+    /// while a press is being answered.
+    /// </summary>
+    [Parameter] public Func<string, Task>? OnLatePress { get; set; }
+
+    /// <summary>Called instead of <see cref="OnLatePress"/> where the browser did not say so in time, as the <c>giveBack</c>
+    /// of <see cref="TryGetHtmlAsync"/> is.</summary>
+    [Parameter] public Func<string?, string, Task>? OnLateUnread { get; set; }
+
     [CascadingParameter] public ReaderDisplaySettings? Display { get; set; }
 
     private ElementReference _host;
@@ -268,6 +279,7 @@
     /// </summary>
     public async Task SetHtmlAsync(string html)
     {
+        if (_hasLeft) return;
         await JS.InvokeOnceAsync<IJSVoidResult>("canalaveEditor.loadHtml", _host, html);
         if (!_mayBeSent) return;
         _mayBeSent = false;
@@ -286,6 +298,42 @@
     public ValueTask DisposeAsync()
     {
         _hasLeft = true;
-        return new(ForgetAsync());
+        if (!_quillOwnsContent || OnLatePress is null) return new(ForgetAsync());
+        _ = SendIfPressedLateAsync(OnLatePress); // nobody waits for its answer
+        return default;
+    }
+
+    private async Task SendIfPressedLateAsync(Func<string, Task> send)
+    {
+        await Task.Yield(); // behind the render that takes the editor away, after which nothing can be pressed any more
+        try
+        {
+            string? html;
+            TimeoutException? lost = null;
+            try
+            {
+                html = await JS.InvokeOnceAsync<string?>("canalaveEditor.pressedLate", _host.Id);
+            }
+            catch (TimeoutException ex)
+            {
+                lost = ex; // its author may have written it anew by the time it comes, so it is not sent any more
+                html = await JS.InvokeUntilAnsweredAsync<string>(() => true, "canalaveEditor.pressedLate", _host.Id);
+            }
+            if (html is null) return;
+            if (lost is null) await send(html);
+            else if (OnLateUnread is not null) await OnLateUnread(html, Logger.UserMessageFor(lost, "Reading the text of an editor whose button was pressed as it left the page failed unexpectedly"));
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
+        {
+            // Expected as the page goes with its circuit.
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Sending the text of an editor whose button was pressed as it left the page failed unexpectedly");
+        }
+        finally
+        {
+            await ForgetAsync();
+        }
     }
 }

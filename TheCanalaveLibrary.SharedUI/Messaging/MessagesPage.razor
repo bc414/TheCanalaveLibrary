@@ -673,7 +673,7 @@ else
     private async Task HandleSubmitComposeAsync(
         (string RecipientUsername, string Subject, string MessageHtml) args)
     {
-        if (_composeBusy || !_composeOpen) return; // closed once sent
+        if (_composeBusy || !_composeOpen) return; // closed once sent, or by its Cancel, after which a late press of Send still comes
         _composeBusy = true;
         _composeError = null;
         _composeErrorIsSessionExpired = false;

@@ -14,7 +14,9 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// On a circuit an editor's text comes a round trip after the press that sends it, and the user may have opened something
 /// else by then: a reply went to the next conversation, a comment's edit over another comment, and a post's edit became a
 /// new post (2026-12-24). Each case presses, moves on, and has the browser hand the text over last. The unit tests'
-/// <c>LateTextTests</c> finds a page that asks where it is only then. Tier: RazorComponents (bUnit).
+/// <c>LateTextTests</c> finds a page that asks where it is only then. The press itself can come once the box has gone, since
+/// the browser shows it until it has the answer to the click before, and Blazor drops it then: a reply was never sent and
+/// nobody was told (2026-12-30). Those cases have the browser say so of a box that is left. Tier: RazorComponents (bUnit).
 /// </summary>
 public class LateTextTests
 {
@@ -108,6 +110,25 @@ public class LateTextTests
         cut.WaitForAssertion(() => desk.Calls.Should().Contain("FindUserByUsernameAsync(Picked)"));
     }
 
+    // The composer hands the text on: the page alone knows that the dialog was given up, since a press beside it does that too.
+    [Fact]
+    public async Task ANewMessagePressedOnceItsDialogWasCancelled_IsNotSent()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(MessagesPage), new Route());
+        await desk.SettleAsync();
+        Press("New")(cut);
+        Raise<UserPicker>(p => p.OnUserSelected.InvokeAsync(new UserCardDto(9, "Picked", null, null, [])))(cut);
+        JSRuntimeInvocationHandler<string> late = PressedLate(desk);
+
+        cut.Find("[role=dialog] [aria-label='Cancel']").Click();
+        await desk.SettleAsync();
+
+        late.Invocations.Should().ContainSingle();
+        desk.Calls.Should().NotContain(c => c.StartsWith("FindUserByUsernameAsync(") || c.StartsWith("StartConversationAsync("));
+        cut.FindAll("[role=dialog], [role=alert]").Should().BeEmpty();
+    }
+
     private static readonly Route Chapter = new() { ["ChapterId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer };
 
     private static Action<IRenderedComponent<DynamicComponent>> Edit(int nth) => RaiseNth<CommentItem>(nth, c => c.OnEdit.InvokeAsync(c.Comment.CommentId));
@@ -136,6 +157,140 @@ public class LateTextTests
 
         cut.FindAll(opensAReply ? "[aria-label='Reply']" : "[aria-label='Save']").Should().ContainSingle("its box is still open");
         cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    private static JSRuntimeInvocationHandler<string> PressedLate(AnswerDesk desk)
+    {
+        JSRuntimeInvocationHandler<string> asked = desk.JSInterop.Setup<string>("canalaveEditor.pressedLate", _ => true);
+        asked.SetResult("<p>Typed</p>");
+        return asked;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AReplyPressedOnceItsConversationWasLeft_GoesToThatOne_OrIsGivenBack(bool refused)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(MessagesPage), new Route { ["ConversationId"] = Left });
+        await desk.SettleAsync();
+        ConversationThreadDto left = cut.FindComponent<MessageThread>().Instance.Thread!;
+        if (refused) desk.RefuseNext("SendMessageAsync", new SessionExpiredException());
+        PressedLate(desk);
+
+        AnswerDesk.Move(cut, new Route { ["ConversationId"] = Shown });
+        await desk.SettleAsync();
+
+        desk.Calls.Where(c => c.StartsWith("SendMessageAsync(")).Should().Equal($"SendMessageAsync({left.ConversationId}, <p>Typed</p>)");
+        GivenBack(cut).Should().HaveCount(refused ? 1 : 0);
+        if (refused)
+            cut.Find("[role=dialog] [role=alert]").TextContent.Should().Contain($"Your reply to {left.OtherParticipant!.Username} in \"{left.Subject}\" was not sent.");
+        else
+            AnswerDesk.Shows(cut).Should().Be(await OpenedAloneAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ACommentPressedOnceAnotherBoxWasOpened_IsSavedToItsOwn_AndLeavesTheOpenBox(bool edit)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        CommentDto first = cut.FindComponents<CommentItem>()[0].Instance.Comment;
+        (edit ? Edit(0) : Reply(0))(cut);
+        if (edit) cut.Find("input[type=checkbox]").Change(true);
+        PressedLate(desk);
+
+        (edit ? Edit(1) : Reply(1))(cut);
+        await desk.SettleAsync();
+
+        if (edit)
+            desk.Arguments.OfType<UpdateCommentDto>().Should().ContainSingle()
+                .Which.Should().BeEquivalentTo(new UpdateCommentDto { CommentId = first.CommentId, CommentText = "<p>Typed</p>", IsSpoiler = true });
+        else
+            desk.Arguments.OfType<PostChapterCommentDto>().Should().ContainSingle()
+                .Which.Should().BeEquivalentTo(new PostChapterCommentDto { ChapterId = 7, ParentCommentId = first.CommentId, CommentText = "<p>Typed</p>" });
+        cut.FindComponents<CommentEditor>().Should().HaveCount(2, "what is typed in the other box is not yet sent");
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    // Given up, given back with the page that was turned, or posted by a press before this one.
+    [Theory]
+    [InlineData("Cancel", 0, 0, 1)]
+    [InlineData("a turned page", 0, 1, 1)]
+    [InlineData("its own answer", 1, 0, 0)]
+    public async Task AReplyPressedOnceItsBoxIsDoneWith_IsNotPostedForThat(string closedBy, int posted, int givenBack, int asked)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(CommentSection), Chapter);
+        await desk.SettleAsync();
+        Reply(0)(cut);
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        JSRuntimeInvocationHandler<string> late = PressedLate(desk);
+
+        if (closedBy == "a turned page") Raise<PaginationControls>(p => p.OnPageChanged.InvokeAsync(2))(cut);
+        else cut.Find($"[aria-label='{(closedBy == "Cancel" ? "Cancel" : "Reply")}']").Click();
+        await desk.SettleAsync();
+
+        cut.FindComponents<CommentEditor>().Should().ContainSingle("a new comment's is left");
+        late.Invocations.Should().HaveCount(asked);
+        desk.Calls.Where(c => c.StartsWith("PostChapterCommentAsync(")).Should().HaveCount(posted);
+        GivenBack(cut).Should().HaveCount(givenBack);
+    }
+
+    [Theory]
+    [InlineData("Post Comment", "PostChapterCommentAsync")]
+    [InlineData("Submit Recommendation", "SubmitAsync")]
+    [InlineData("Save Changes", "EditAsync")]
+    public async Task ATextPressedOnceItsPageWasLeft_IsSent(string button, string write)
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, _) = await OpenABoxAsync(desk, button);
+        PressedLate(desk);
+
+        cut.Render(p => p.Add(c => c.Type, typeof(ReadFailure)).Add(c => c.Parameters, null));
+        await desk.SettleAsync();
+
+        desk.Calls.Should().ContainSingle(c => c.StartsWith($"{write}("));
+        desk.Arguments.Select(a => a is PostChapterCommentDto comment ? comment.CommentText : a?.ToString()).Should().Contain(a => a!.Contains("<p>Typed</p>"));
+        desk.JSInterop.Invocations["canalaveEditor.loadHtml"].Should().BeEmpty("a box that has gone is not emptied");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ANewRecommendationPressedOnceItsBoxHasGone_IsGivenBack_UnlessItWasCancelled(bool cancelled)
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, _) = await OpenABoxAsync(desk, "Submit Recommendation");
+        AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Approved, own: true)(cut);
+        PressedLate(desk);
+
+        if (cancelled) cut.Find("[aria-label='Cancel']").Click();
+        else Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId))(cut);
+        await desk.SettleAsync();
+
+        GivenBack(cut).Should().HaveCount(cancelled ? 0 : 1);
+        desk.Calls.Should().NotContain(c => c.StartsWith("SubmitAsync"));
+    }
+
+    [Fact]
+    public async Task ANewRecommendationPressedAsItsStoryGoes_IsGivenBackWithTheStoryAlone()
+    {
+        await using AnswerDesk desk = new();
+        (IRenderedComponent<DynamicComponent> cut, _) = await OpenABoxAsync(desk, "Submit Recommendation");
+        TextOnItsWay(desk).SetResult("<p>Typed</p>");
+        JSRuntimeInvocationHandler<string> late = PressedLate(desk);
+
+        AnswerDesk.Move(cut, new Route { ["StoryId"] = 7, ["CurrentUserId"] = AnswerDesk.Viewer, ["StoryGone"] = true });
+        await desk.SettleAsync();
+
+        late.Invocations.Should().ContainSingle();
+        GivenBack(cut).Should().ContainSingle();
+        cut.FindAll("[role=dialog] [role=alert]").Should().ContainSingle()
+            .Which.TextContent.Trim().Should().Be("Your recommendation was not submitted. The story is no longer here.");
+        desk.Calls.Should().NotContain(c => c.StartsWith("SubmitAsync"));
     }
 
     // The open box would still hold its text; one that has gone does not, so the user is told.
@@ -379,6 +534,7 @@ public class LateTextTests
         {
             "Save" => Edit(0),
             "Reply" => Reply(0),
+            "Post Comment" => _ => { }, // always open
             "Save Changes" => Raise<RecommendationCard>(c => c.OnEdit.InvokeAsync(c.Rec.RecommendationId)),
             _ => Press("Recommend this story")
         };

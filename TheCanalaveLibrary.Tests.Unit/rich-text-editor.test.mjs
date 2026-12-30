@@ -90,8 +90,9 @@ function load(storage) {
   runInNewContext(script, page);
   const { canalaveEditor } = page;
   return {
-    open(name, typedFirst) {
-      const box = { dispatchEvent() { } }, host = { children: [{}, box], querySelector: () => box };
+    canalaveEditor,
+    open(name, typedFirst, closest) {
+      const box = { dispatchEvent() { } }, host = { children: [{}, box], querySelector: () => box, closest };
       page.QuillFunctions.createQuill(box); // Blazored's own call
       if (typedFirst) box.__quill.setContents(typedFirst);
       const start = () => canalaveEditor.start(host, '', 'id', name);
@@ -197,6 +198,23 @@ test('what is typed while the text before it is on its way stays once that one i
   answer(true);
 
   assert.equal(page.open('reply:1:7').text(), 'The next one');
+});
+
+// A reply pressed as another conversation was opened was never sent, and nobody was told (2026-12-30).
+test('the text of an editor that has left is handed over where the press that sends it was not heard, until it is let go', () => {
+  const send = {}, archive = {}, fields = { parentElement: { contains: (button) => button === send } };
+  const page = load(new Map()), box = page.open(null, 'A reply', () => fields);
+
+  for (const unheard of [undefined, null, archive]) {
+    fields.unheard = unheard;
+    assert.equal(page.canalaveEditor.pressedLate('id'), null);
+  }
+  fields.unheard = send;
+  assert.equal(page.canalaveEditor.pressedLate('id'), markup('A reply'));
+  assert.equal(page.canalaveEditor.pressedLate('id'), markup('A reply'), 'made again where its answer was lost');
+  page.canalaveEditor.forget('id');
+  assert.equal(page.canalaveEditor.pressedLate('id'), null);
+  assert.equal(box.text(), 'A reply');
 });
 
 test('a box works in a tab that refuses its storage', () => {

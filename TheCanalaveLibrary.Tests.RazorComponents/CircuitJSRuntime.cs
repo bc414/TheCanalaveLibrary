@@ -37,6 +37,9 @@ internal sealed class CircuitJSRuntime : JSRuntime, IJSRuntime
     /// <summary>The text the editor opened with.</summary>
     public string LoadedHtml { get; set; } = "";
 
+    /// <summary>Whether the button beside an editor was pressed as the editor left the page.</summary>
+    public bool PressedLate { get; set; }
+
     /// <summary>What Blazor hears as a form's page is let go: the text of a box still being typed in.</summary>
     public Action LettingGo { get; set; } = () => { };
 
@@ -71,6 +74,7 @@ internal sealed class CircuitJSRuntime : JSRuntime, IJSRuntime
             case "canalaveDeviceStore.save": Device[args[0].GetString()!] = args[1].GetString()!; return true;
             case "canalaveDeviceStore.clear": Device.TryRemove(args[0].GetString()!, out _); return null;
             case "canalaveEditor.getHtml": return Html;
+            case "canalaveEditor.pressedLate": return PressedLate ? Html : null;
             case "canalaveEditor.getLoadedHtml": return LoadedHtml;
             case "canalaveEditor.loadHtml": Html = args[1].GetString()!; return null;
             case "canalaveDraftAutosave.letGo": LettingGo(); return null;

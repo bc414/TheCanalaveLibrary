@@ -15,7 +15,8 @@
                 <span id="compose-message-label" class="text-sm font-medium text-(--color-text)">@Label</span>
             }
             <ContentSurface Variant="ContentSurfaceVariant.Input">
-                <EditorView @ref="_editor" Placeholder="Write your message…" KeepAs="@KeepAs" />
+                <EditorView @ref="_editor" Placeholder="Write your message…" KeepAs="@KeepAs"
+                            OnLatePress="@(IsSending ? null : SendAsync)" OnLateUnread="GiveBackAsync" />
             </ContentSurface>
         </div>
     </SaveHold>
@@ -89,16 +90,22 @@
         IsSending = _held = true;
         try
         {
-            if (_editor is null || await _editor.TryGetHtmlAsync((text, why) => OnUnread.InvokeAsync((text, why))) is not { } html) return;
-            if (_emptied && RichTextContent.IsBlank(html)) return; // a second press, whose refusal would stand over what was sent
-            _emptied = false;
-            await OnSend.InvokeAsync(html);
+            if (_editor is not null && await _editor.TryGetHtmlAsync(GiveBackAsync) is { } html) await SendAsync(html);
         }
         finally
         {
             IsSending = _held = false;
         }
     }
+
+    private async Task SendAsync(string html)
+    {
+        if (_emptied && RichTextContent.IsBlank(html)) return; // a second press, whose refusal would stand over what was sent
+        _emptied = false;
+        await OnSend.InvokeAsync(html);
+    }
+
+    private Task GiveBackAsync(string? html, string why) => OnUnread.InvokeAsync((html, why));
 
     /// <summary>
     /// Whether a text is typed here and not sent. One that is being sent does not count: the owner gives it back where it is
