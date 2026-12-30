@@ -6,7 +6,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// <summary>
 /// <see cref="StoryLifecycle"/> — the author transition table (owner ruling, WU-StoryLifecycle;
 /// rule of record <c>layer2-services.md</c> §"Story Lifecycle"). Exhaustive over every
-/// current × target × trusted combination (plus an undefined target), checked against a literal
+/// current × target × trusted × published-chapter combination (plus an undefined target), checked against a literal
 /// table of the legal moves written out independently below, then the routing/no-op/message cases
 /// by name. The server applies this function verbatim (Integration: <c>StoryLifecycleTests</c>).
 /// Tier: Unit.
@@ -21,7 +21,7 @@ public class StoryLifecycleTests
 
     /// <summary>The legal author moves, written as data (not derived from the code under test):
     /// withdraw, revise, every published→published move and every unpublish. Submit is handled
-    /// separately because its result depends on trust and PostApprovalStatus.</summary>
+    /// separately because its result depends on trust, PostApprovalStatus and the chapters.</summary>
     private static readonly HashSet<(StoryStatusEnum From, StoryStatusEnum To)> LegalPlainMoves = BuildLegalMoves();
 
     private static HashSet<(StoryStatusEnum, StoryStatusEnum)> BuildLegalMoves()
@@ -46,19 +46,20 @@ public class StoryLifecycleTests
         foreach (StoryStatusEnum current in Enum.GetValues<StoryStatusEnum>())
         foreach (StoryStatusEnum target in targets)
         foreach (bool trusted in new[] { false, true })
-            yield return [current, target, trusted];
+        foreach (bool hasPublishedChapter in new[] { false, true })
+            yield return [current, target, trusted, hasPublishedChapter];
     }
 
     [Theory]
     [MemberData(nameof(EveryCombination))]
     public void ResolveAuthorTransition_MatchesTheLegalMoveTable(
-        StoryStatusEnum current, StoryStatusEnum target, bool trusted)
+        StoryStatusEnum current, StoryStatusEnum target, bool trusted, bool hasPublishedChapter)
     {
-        // A valid entry status, so the submit row's only variable here is trust.
+        // A valid entry status, so the submit row's only variables here are trust and the chapters.
         const StoryStatusEnum postApproval = StoryStatusEnum.Completed;
 
         StoryTransitionResult result =
-            StoryLifecycle.ResolveAuthorTransition(current, target, postApproval, trusted);
+            StoryLifecycle.ResolveAuthorTransition(current, target, postApproval, trusted, hasPublishedChapter);
 
         if (!Enum.IsDefined(target))
         {
@@ -68,6 +69,11 @@ public class StoryLifecycleTests
         {
             result.IsAllowed.Should().BeTrue("a same-status request is a no-op");
             result.ResultingStatus.Should().Be(current);
+        }
+        else if (current == StoryStatusEnum.Draft && target == StoryStatusEnum.PendingApproval && !hasPublishedChapter)
+        {
+            result.IsAllowed.Should().BeFalse("readers would find nothing to read, whichever way the story is published");
+            result.Errors.Should().ContainSingle().Which.Should().StartWith("A story needs at least one published chapter");
         }
         else if (current == StoryStatusEnum.Draft && target == StoryStatusEnum.PendingApproval)
         {
@@ -100,7 +106,7 @@ public class StoryLifecycleTests
         foreach (bool trusted in new[] { false, true })
         {
             StoryTransitionResult result = StoryLifecycle.ResolveAuthorTransition(
-                StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, postApproval, trusted);
+                StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, postApproval, trusted, hasPublishedChapter: true);
 
             result.IsAllowed.Should().BeFalse();
             result.Errors.Should().Equal("You must select a Status for the story to move to once approved.");
@@ -113,9 +119,9 @@ public class StoryLifecycleTests
     [InlineData(StoryStatusEnum.OpenBeta)]
     public void Submit_Trusted_LandsAtPostApprovalStatus_Untrusted_EntersTheQueue(StoryStatusEnum postApproval)
     {
-        StoryLifecycle.ResolveAuthorTransition(StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, postApproval, trusted: true)
+        StoryLifecycle.ResolveAuthorTransition(StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, postApproval, trusted: true, hasPublishedChapter: true)
             .ResultingStatus.Should().Be(postApproval);
-        StoryLifecycle.ResolveAuthorTransition(StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, postApproval, trusted: false)
+        StoryLifecycle.ResolveAuthorTransition(StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, postApproval, trusted: false, hasPublishedChapter: true)
             .ResultingStatus.Should().Be(StoryStatusEnum.PendingApproval);
     }
 
@@ -131,14 +137,14 @@ public class StoryLifecycleTests
     [InlineData(StoryStatusEnum.OnHiatus, StoryStatusEnum.PendingApproval, "A story can't move from OnHiatus to PendingApproval.")]
     public void IllegalMoves_ExplainThemselves(StoryStatusEnum current, StoryStatusEnum target, string expected)
     {
-        StoryLifecycle.ResolveAuthorTransition(current, target, StoryStatusEnum.InProgress, trusted: true)
+        StoryLifecycle.ResolveAuthorTransition(current, target, StoryStatusEnum.InProgress, trusted: true, hasPublishedChapter: true)
             .Errors.Should().Equal(expected);
     }
 
     [Fact]
     public void UndefinedTarget_IsRefused()
     {
-        StoryLifecycle.ResolveAuthorTransition(StoryStatusEnum.Draft, (StoryStatusEnum)99, StoryStatusEnum.InProgress, trusted: true)
+        StoryLifecycle.ResolveAuthorTransition(StoryStatusEnum.Draft, (StoryStatusEnum)99, StoryStatusEnum.InProgress, trusted: true, hasPublishedChapter: true)
             .Errors.Should().Equal("That isn't a valid story status.");
     }
 

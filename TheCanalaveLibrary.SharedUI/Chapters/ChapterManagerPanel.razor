@@ -17,7 +17,10 @@
    Outer Margin Rule: no outer margin on the root; the parent spaces the panel. *@
 
 <section>
-    <h2 class="mb-2 text-lg font-semibold text-(--color-text)">Chapters</h2>
+    <div class="mb-2 flex items-center justify-between">
+        <h2 class="text-lg font-semibold text-(--color-text)">Chapters</h2>
+        <a href="/story/@StoryId/chapter/new" class="text-sm text-(--color-action-ink) hover:underline">+ New Chapter</a>
+    </div>
     <div class="mb-2"><ErrorAlert Message="@_errorMessage" Messages="@(Loader.OutOfDateAs("the chapters below are"))"
                                   ShowSignIn="@(_errorMessageIsSessionExpired || Loader.OutOfDateIsSessionExpired)"/></div>
 
@@ -153,7 +156,8 @@
 
     /// <summary>Reads the chapters again. A failure says that what led here went through, unless what became of that is
     /// <paramref name="confirmed"/> already: an import by its own panel, a refusal by its message here, an arc's save or
-    /// delete by the arcs panel. The rows stay meanwhile, and with them the focus of who moves a chapter by its buttons.</summary>
+    /// delete by the arcs panel, a refused submit by the page. The rows stay meanwhile, and with them the focus of who moves
+    /// a chapter by its buttons.</summary>
     public async Task ReloadAsync(bool confirmed = false)
     {
         await Loader.ReloadAsync(ReadChaptersAsync, refused: confirmed);

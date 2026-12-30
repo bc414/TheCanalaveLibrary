@@ -7,9 +7,10 @@
    actually happens — e.g. a trusted author's "Submit" lands published, not PendingApproval — and the
    page re-renders this panel from the RESULTING status.
 
-   Per status: Draft → submit (disabled until a valid "Status when published" is SAVED); Pending →
-   withdraw; Rejected → the moderator's reason + return to draft; published → move among the
-   published statuses, or unpublish — behind a destructive ConfirmDialog (spec §5.30.9 names
+   Per status: Draft → submit (disabled until a valid "Status when published" is SAVED; the published
+   chapter it needs too is only said, since it is published on another page, maybe in another tab, and a
+   button disabled for want of it would stay so here); Pending → withdraw; Rejected → the moderator's
+   reason + return to draft; published → move among the published statuses, or unpublish — behind a destructive ConfirmDialog (spec §5.30.9 names
    "unpublishing a story" as a ConfirmDialog consumer): readers lose the story at once, and getting
    it back means submitting again, which for an author whose auto-approve was revoked re-enters the
    moderator queue. Outer Margin Rule: no outer margin on the root. *@
@@ -25,7 +26,7 @@
         <p class="mb-3 text-sm text-(--color-text-muted)">
             Submitting publishes the story straight away, unless it needs a moderator's review first:
             every story does until one of yours has been approved, and so does every story from an
-            account a moderator has chosen to review.
+            account a moderator has chosen to review. The story needs at least one published chapter first.
         </p>
         @if (!CanSubmit)
         {

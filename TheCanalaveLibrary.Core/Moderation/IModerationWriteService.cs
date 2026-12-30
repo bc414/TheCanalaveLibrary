@@ -137,8 +137,8 @@ public interface IModerationWriteService : IModerationReadService
     /// <see cref="ModerationValidationException"/> when the story is no longer
     /// <c>PendingApproval</c> (handled elsewhere — checked again inside the conditional update), it is
     /// taken down (a taken-down story's status is frozen), its <c>PostApprovalStatus</c> is not an
-    /// entry status (InProgress/Completed/OpenBeta), or its author is not live (deleted, banned, or
-    /// suspended with a null or future end date).</para>
+    /// entry status (InProgress/Completed/OpenBeta), it has no published chapter, or its author is not
+    /// live (deleted, banned, or suspended with a null or future end date).</para>
     /// <para>The approval holds only for the submission of <paramref name="submittedShown"/>, the
     /// <see cref="StorySubmissionQueueItemDto.SubmittedDate"/> the moderator's queue showed: where the story has been
     /// submitted anew since, nothing is stored or sent (<see cref="ModerationValidationException"/>, saying so).</para>

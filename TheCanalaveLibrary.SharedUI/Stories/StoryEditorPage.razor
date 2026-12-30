@@ -309,7 +309,9 @@ else
     private Task HandleChaptersMovedOrDeletedAsync() =>
         _arcManager?.ReloadChaptersAsync(arcsShifted: true) ?? Task.CompletedTask;
 
-    // By the arcs panel, whose own message says what became of the save or the delete that found it.
+    // By the arcs panel, whose own message says what became of the save or the delete that found it, or by a submit refused
+    // for want of a published chapter, which the list may still show. That one leaves the arcs panel as it is: its next save
+    // finds a renumbering by itself and says what was not saved, while a read here would drop its unsaved rows without a word.
     private Task HandleChaptersFoundChangedAsync() =>
         _chapterManager?.ReloadAsync(confirmed: true) ?? Task.CompletedTask;
 
@@ -521,6 +523,7 @@ else
             _lifecycleErrors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _lifecycleErrorIsSessionExpired = ex is SessionExpiredException;
             if (ex is StoryValidationException or KeyNotFoundException) await StatusLoader.ReloadAsync(ReadStatusAsync, refused: true);
+            if (ex is StoryValidationException { Errors: [StoryLifecycle.PublishedChapterRequiredMessage] }) await HandleChaptersFoundChangedAsync();
         }
         finally
         {

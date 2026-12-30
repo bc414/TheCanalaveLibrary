@@ -614,14 +614,16 @@ public class ServerModerationWriteService(
                 s.AuthorId,
                 s.IsTakenDown,
                 PostApprovalStatus = s.StoryDetail.PostApprovalStatus,
+                HasPublishedChapter = s.Chapters.Any(c => c.IsPublished),
                 AuthorStatus = s.Author != null ? (AccountStatusEnum?)s.Author.AccountStatus : null,
                 AuthorSuspendedUntilUtc = s.Author != null ? s.Author.SuspendedUntilUtc : null,
             })
             .SingleOrDefaultAsync()
             ?? throw new KeyNotFoundException($"Story {storyId} was not found.");
 
-        // Owner-ruled guards, but for submitted anew, all user-facing (400) rather than the InvalidOperationException →
-        // 401 they replaced. Order: already handled → taken down → submitted anew → unpublishable target → non-live author.
+        // Owner-ruled guards, but for submitted anew and nothing to read, all user-facing (400) rather than the
+        // InvalidOperationException → 401 they replaced. Order: already handled → taken down → submitted anew →
+        // unpublishable target → nothing to read → non-live author.
         if (story.StoryStatusId != StoryStatusEnum.PendingApproval)
             throw new ModerationValidationException([SubmissionAlreadyHandled]);
         if (story.IsTakenDown)
@@ -638,6 +640,10 @@ public class ServerModerationWriteService(
                 "This submission's \"Status when published\" isn't one a story can be published as " +
                 "(In Progress, Complete or Open Beta). Reject it so the author can fix it."
             ]);
+        // As the target: the author can unpublish or delete a chapter while the story waits.
+        if (!story.HasPublishedChapter)
+            throw new ModerationValidationException(
+                ["This story has no published chapter, so readers would find nothing to read. Reject it so the author can publish one."]);
 
         // Live-author guard (owner-stated). Null AuthorId = deleted (the owner-ruled hard delete
         // leaves the FK SetNull). A null-dated suspension counts as live-suspended — deliberately

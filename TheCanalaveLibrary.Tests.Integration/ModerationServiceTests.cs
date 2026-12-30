@@ -35,7 +35,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 ///   <c>ApprovedStorySubmissions</c>, fires <c>StoryApproved</c> — and (WU-StoryLifecycle, owner ruling)
 ///   refuses with <c>ModerationValidationException</c> when the row is no longer pending (double
 ///   approve, author withdraw), its <c>PostApprovalStatus</c> is not an entry status, or its author is
-///   deleted/banned/suspended; an unknown story is <c>KeyNotFoundException</c>.</item>
+///   deleted/banned/suspended. It refuses a story with no published chapter the same way, which is no
+///   ruling; an unknown story is <c>KeyNotFoundException</c>.</item>
 ///   <item><c>RejectStoryAsync</c>: sets <c>StoryStatusId = Rejected</c>, records reason, fires
 ///   <c>StoryRejected</c>; only from <c>PendingApproval</c>, never guarded on the author.</item>
 ///   <item><c>SetCanAutoApproveAsync</c> (WU-StoryLifecycle): flips the flag in both directions and
@@ -1191,6 +1192,27 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         author.ApprovedStorySubmissions.Should().Be(0);
     }
 
+    [Fact]
+    public async Task ApproveStoryAsync_ItsChapterUnpublishedWhileItWaited_Throws_StatusUnchanged()
+    {
+        int authorId = await SeedUserAsync("TookItBack");
+        int storyId = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
+        SetActiveUser(authorId);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            int chapterId = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Chapters
+                .Where(c => c.StoryId == storyId).Select(c => c.ChapterId).SingleAsync();
+            await scope.ServiceProvider.GetRequiredService<IChapterWriteService>().SetPublishedAsync(chapterId, false);
+        }
+
+        SetActiveUser(FakeActiveUserContext.Moderator(_modId));
+        await GetMod().Invoking(m => m.ApproveStoryAsync(storyId))
+            .Should().ThrowAsync<ModerationValidationException>().WithMessage("*no published chapter*Reject it*");
+        (Story story, User author) = await LoadStoryAndAuthorAsync(storyId, authorId);
+        story.StoryStatusId.Should().Be(StoryStatusEnum.PendingApproval);
+        author.ApprovedStorySubmissions.Should().Be(0);
+    }
+
     [Theory]
     [InlineData(AccountStatusEnum.Banned, null)]
     [InlineData(AccountStatusEnum.Suspended, 30)]   // suspended into the future
@@ -1366,6 +1388,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
 
         // Restored for real: the author's next submit takes the trust waiver again.
         int storyId = await SeedStoryAsync(authorId, status: StoryStatusEnum.Draft);
+        await SeedChapterAsync(storyId);
         SetActiveUser(authorId);
         (await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.PendingApproval, null))
             .Should().Be(StoryStatusEnum.InProgress, "a restored author publishes directly again");
@@ -1718,7 +1741,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
 
     /// <summary>
     /// Seeds a story in <see cref="StoryStatusEnum.PendingApproval"/> with the given
-    /// <paramref name="postApprovalStatus"/> and returns the <c>StoryId</c>.
+    /// <paramref name="postApprovalStatus"/> and the published chapter it was submitted with, and returns the <c>StoryId</c>.
     /// </summary>
     private async Task<int> SeedPendingStoryAsync(int authorId, StoryStatusEnum postApprovalStatus,
         Rating rating = Rating.E, DateTime? submittedDate = null)
@@ -1741,6 +1764,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         };
         db.Stories.Add(story);
         await db.SaveChangesAsync();
+        await SeedChapterAsync(story.StoryId);
         return story.StoryId;
     }
 }

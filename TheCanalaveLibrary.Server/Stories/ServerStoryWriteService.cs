@@ -219,6 +219,7 @@ public class ServerStoryWriteService(
                 PostApprovalStatus = s.StoryDetail.PostApprovalStatus,
                 ApprovedStorySubmissions = s.Author != null ? s.Author.ApprovedStorySubmissions : 0,
                 CanAutoApprove = s.Author != null && s.Author.CanAutoApprove,
+                HasPublishedChapter = s.Chapters.Any(c => c.IsPublished),
             })
             .FirstOrDefaultAsync();
 
@@ -240,7 +241,7 @@ public class ServerStoryWriteService(
 
         bool trusted = story.ApprovedStorySubmissions >= 1 && story.CanAutoApprove;
         StoryTransitionResult resolved = StoryLifecycle.ResolveAuthorTransition(
-            story.StoryStatusId, targetStatus, story.PostApprovalStatus, trusted);
+            story.StoryStatusId, targetStatus, story.PostApprovalStatus, trusted, story.HasPublishedChapter);
         if (!resolved.IsAllowed)
             throw new StoryValidationException([.. resolved.Errors]);
 

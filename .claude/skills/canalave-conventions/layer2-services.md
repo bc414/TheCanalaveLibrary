@@ -1839,7 +1839,8 @@ lifecycle move goes through
 `IStoryWriteService.TransitionStatusAsync` (author) or `ApproveStoryAsync`/`RejectStoryAsync` (moderator).
 `PostApprovalStatus` *is* a property: editable in every status, and `CanSave` accepts any **defined**
 value. Entry-set membership is checked only at submit and at approve — checking it at save would break
-every legacy published story whose value is, say, `OnHiatus`. Editing a `PendingApproval` story is
+every legacy published story whose value is, say, `OnHiatus`. At the same two places the story must have
+a published chapter: both can change while the story waits. Editing a `PendingApproval` story is
 allowed and does not re-queue (the moderator approves the row as it stands).
 
 **Terms** (published set, entry set, trusted): `Core/Stories/StoryLifecycle.cs`. The author

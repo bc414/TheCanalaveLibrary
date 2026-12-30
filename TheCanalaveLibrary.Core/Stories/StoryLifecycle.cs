@@ -21,6 +21,11 @@ public static class StoryLifecycle
     public const string PostApprovalStatusRequiredMessage =
         "You must select a Status for the story to move to once approved.";
 
+    /// <summary>The submit gate's refusal while none of the story's chapters is published: readers would find nothing to
+    /// read. Asked again at moderator approve, since the author can take a chapter back while the story waits.</summary>
+    public const string PublishedChapterRequiredMessage =
+        "A story needs at least one published chapter before you can submit it. Write a chapter, or edit one it has, and press Publish there.";
+
     /// <summary>True for every status that means the story is publicly published (2..7).</summary>
     public static bool IsPublished(StoryStatusEnum status) =>
         status is >= StoryStatusEnum.InProgress and <= StoryStatusEnum.OpenBeta;
@@ -36,7 +41,8 @@ public static class StoryLifecycle
     /// <paramref name="current"/>.
     /// </summary>
     public static StoryTransitionResult ResolveAuthorTransition(
-        StoryStatusEnum current, StoryStatusEnum target, StoryStatusEnum postApprovalStatus, bool trusted)
+        StoryStatusEnum current, StoryStatusEnum target, StoryStatusEnum postApprovalStatus, bool trusted,
+        bool hasPublishedChapter)
     {
         if (!Enum.IsDefined(target))
             return StoryTransitionResult.Refused("That isn't a valid story status.");
@@ -50,6 +56,8 @@ public static class StoryLifecycle
         {
             if (!IsEntryStatus(postApprovalStatus))
                 return StoryTransitionResult.Refused(PostApprovalStatusRequiredMessage);
+            if (!hasPublishedChapter)
+                return StoryTransitionResult.Refused(PublishedChapterRequiredMessage);
             return StoryTransitionResult.Allowed(trusted ? postApprovalStatus : StoryStatusEnum.PendingApproval);
         }
 

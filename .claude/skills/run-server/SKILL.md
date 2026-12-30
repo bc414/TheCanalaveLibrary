@@ -417,8 +417,9 @@ never-rendered tab never loads lazy images — that's browser behavior, not a bu
     WU-AuthorStoryDelete browser pass).
     - **Building fixtures.** Sign in through `/dev/wu12/login-as/{user}`, then `fetch` the JSON
       endpoints from the page as that user. For example: `POST /api/stories` (tags as
-      `{"$type":"storyTag", …}`), `POST …/status?target=1`, `POST /api/chapters` plus
-      `PUT …/published?isPublished=true`, `POST /api/comments/chapter`, and a cover as `FormData`.
+      `{"$type":"storyTag", …}`), `POST /api/chapters` plus `PUT …/published?isPublished=true`, and only
+      then `POST …/status?target=1`, which is refused without a published chapter,
+      `POST /api/comments/chapter`, and a cover as `FormData`.
     - **The throttle.** Story and chapter creates share one `ContentCreate` bucket per user, and a
       create past its burst (`ServerWriteRateLimitService`) answers 429. Spread fixtures across authors.
     - **A lost race.** `fetch(…, {method: 'DELETE'})` the item while its dialog is open, then confirm

@@ -29,7 +29,7 @@ public interface IStoryWriteService
     /// <returns>The status the story actually landed on — lets the UI tell "Published" from
     /// "Submitted for review".</returns>
     /// <exception cref="StoryValidationException">Undefined or illegal target, no valid
-    /// <c>PostApprovalStatus</c> at submit, the story is taken down, the status changed since it
+    /// <c>PostApprovalStatus</c> or no published chapter at submit, the story is taken down, the status changed since it
     /// was read, or the story was rejected for a reason other than the one shown.</exception>
     /// <exception cref="KeyNotFoundException">No story with <paramref name="storyId"/>.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>

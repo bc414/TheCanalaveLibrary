@@ -80,6 +80,7 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
     {
         int authorId = await SeedUserAsync("author");
         int storyId  = await SeedStoryAsync(authorId, status: StoryStatusEnum.Draft);
+        await SeedChapterAsync(storyId);
         SetActiveUser(authorId);
 
         HttpClient client = Factory.CreateClient();

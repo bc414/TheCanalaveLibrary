@@ -235,6 +235,7 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
         StoryStatusEnum from, StoryStatusEnum target, int approvedBefore, StoryStatusEnum expected)
     {
         int storyId = await SeedStoryAsync(_authorId, status: from);
+        await SeedChapterAsync(storyId);
         await ExecuteAsync($"UPDATE \"AspNetUsers\" SET approved_story_submissions = {approvedBefore} WHERE id = {_authorId};");
 
         SetActiveUser(_authorId);

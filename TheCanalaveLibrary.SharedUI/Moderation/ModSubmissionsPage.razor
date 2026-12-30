@@ -18,7 +18,8 @@
    Reject: StoryStatusId = Rejected + reason + StoryRejected notification. Both act only on a row
    still PendingApproval and refuse with a ModerationValidationException otherwise ("already
    handled" — another moderator or an author withdraw got there first), on which the queue reloads;
-   approve also refuses a non-live author or an unpublishable "Status when published" (reject it).
+   approve also refuses a non-live author, an unpublishable "Status when published" and a story with no
+   published chapter (reject it).
    Each holds only for the submission its row showed, by its date: submitted anew since, it is refused
    the same way.
    Taken-down stories never appear (their status is frozen). Rows are ordered and dated by
@@ -419,7 +420,8 @@
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
         {
             // A guard refused (already handled elsewhere, submitted anew, deleted by its author, non-live author,
-            // unpublishable status): show why, and reload so a row already moved or gone disappears, or is as it is now.
+            // unpublishable status, no published chapter): show why, and reload so a row already moved or gone disappears, or
+            // is as it is now.
             _actionErrors[SubmissionTab.Stories] = (ExceptionPresenter.GetUserMessage(ex), false);
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync, refused: true);
         }

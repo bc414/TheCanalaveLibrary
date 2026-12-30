@@ -337,6 +337,7 @@ public class ModerationEndpointsTests(PostgresFixture postgres) : IntegrationTes
     {
         int modId = await SeedUserAsync("mod");
         int storyId = await SeedStoryAsync(await SeedUserAsync("author"), status: StoryStatusEnum.PendingApproval);
+        await SeedChapterAsync(storyId);
         SetActiveUser(FakeActiveUserContext.Moderator(modId));
         ClientModerationWriteService client = ModeratorClient();
         StorySubmissionQueueItemDto shown = (await client.GetPendingSubmissionsAsync()).Single(s => s.StoryId == storyId);

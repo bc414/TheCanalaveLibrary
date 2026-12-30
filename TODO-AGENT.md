@@ -686,12 +686,6 @@ next id: TA-0603
 - code: TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/CustomListPage.razor
 - added: 2026-12-24
 
-### TA-0368 · bug · No link leads to the page where a new chapter is written
-- do: the Chapters panel of the story editor links to the page that writes a new chapter of that story, `/story/{id}/chapter/new`, whether or not the story has chapters yet
-- why: an author who does not know the address can only import chapters from files, and the editor of a new story says `No chapters yet.` and offers nothing else; seen by TA-0252's correctness reviewer on the running app on 2026-12-24, and by its finisher's search, which finds the address only in the page's own route, its comment and the smoke tier's list of pages; the use pass of 2026-12-24 met it: its author and its visitor on a phone each made a story and found no way to write its first chapter, nor a second one
-- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
-- added: 2026-12-24
-
 ### TA-0370 · bug · A save that leaves the chapter editor takes away the refusal of another action made there
 - do: a save of the chapter editor that ends by leaving its page does so only once every other action the page has sent is answered, and where one was refused the page stays with that refusal and says that the save went through, as it does for an action refused by then; and a save that went through is said to have whatever the other action's reloads clear or refuse meanwhile
 - why: the refusal goes with the page before it is read, or comes when nothing is left to show it, so the member takes what was refused for done; found by the reading of TA-0319's finisher on 2026-12-24, not driven, older than that item, which corrected the chapter editor for a refusal already there; there `StaysForARefusal` takes any word that the page is out of date to say already that the save went through, which is false once a refused action's own reload has cleared the first one, seen by that item's second look in WebAssembly on 2026-12-24 with three actions and a failed read overlapping
@@ -877,12 +871,6 @@ next id: TA-0603
 - do: when a comment is taken down, the replies to it that nobody took down are still shown, as comments of their own, as they are once a comment is deleted; the same for a chapter's, a blog post's, a group's and a profile's comments
 - why: a page of comments is read as its top comments and then the replies to those, so a reply whose parent is hidden belongs to nothing that is read; seen twice by the moderator of the use pass of 2026-12-24 on /story/1/1, where another member's reply went with the reported comment
 - code: TheCanalaveLibrary.Server/Comments/ServerCommentReadService.cs
-- added: 2026-12-24
-
-### TA-0424 · bug · A story without a chapter can be published
-- do: a story with no published chapter is refused when its author submits it for publication, with a message that says it needs one, on the direct way of a trusted author as on the way to the moderators' queue
-- why: only the status to publish as is asked for, so readers find a story of `0 words` with nothing to read, even as `Complete`, on Discover; seen by the author and the moderator of the use pass of 2026-12-24 for four stories, one of them approved from the queue, which gave no hint of it
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Core/Stories/StoryLifecycle.cs, TheCanalaveLibrary.SharedUI/Stories/StoryLifecyclePanel.razor
 - added: 2026-12-24
 
 ### TA-0426 · polish · The spotlight's story search offers stories that cannot be spotlighted

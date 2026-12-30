@@ -287,6 +287,24 @@ public class StoryEditorPageTests : BunitContext
         cut.Markup.Should().Contain("Submitted for review.").And.NotContain("out of date");
     }
 
+    // The Chapters panel would go on showing the chapter as published, beside a refusal that says that none is.
+    [Fact]
+    public async Task ASubmitRefusedForWantOfAPublishedChapter_ReadsTheChaptersAgain_AndKeepsAnUnsavedArc()
+    {
+        _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two") with { IsPublished = false }];
+        _arcs = [new StoryArcDto(5, "Book", 1, 2)];
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+        cut.FindComponent<StoryArcManagerPanel>().FindAll("input[type=number]")[1].Input("1");
+        _chapters = [Chapter(12, 1, "Two") with { IsPublished = false }]; // another tab deleted the published one
+        _writes.Failure = new StoryValidationException([StoryLifecycle.PublishedChapterRequiredMessage]);
+
+        await ClickAsync(cut, "Submit for publication");
+
+        cut.Markup.Should().Contain(StoryLifecycle.PublishedChapterRequiredMessage);
+        ManagerTitles(cut).Should().Equal("Two");
+        ArcRange(cut).Should().Equal("1", "1");
+    }
+
     // The press changed the story's status alone, so readers, or the moderator, got what the author had just replaced.
     [Theory]
     [InlineData(false, false)]
@@ -1372,6 +1390,19 @@ public class StoryEditorPageTests : BunitContext
 
         cut.Markup.Should().Contain(new SessionExpiredException().Message);
         cut.FindAll("[draggable=true]").Should().ContainSingle();
+    }
+
+    // Nothing else on the site leads there, and a story is refused for publication until it has a chapter.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void TheChaptersPanel_LinksToTheNewChapterPage_WhetherOrNotThereAreChapters(int chapters)
+    {
+        _chapters = [.. Enumerable.Range(1, chapters).Select(n => Chapter(10 + n, n, $"Chapter {n}"))];
+
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+
+        cut.FindComponent<ChapterManagerPanel>().FindAll("a[href='/story/7/chapter/new']").Should().ContainSingle();
     }
 
     // Without them the keyboard could not put the chapters in another order.

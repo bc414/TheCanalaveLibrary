@@ -89,6 +89,23 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         (await LoadAsync(storyId)).StoryStatusId.Should().Be(StoryStatusEnum.Draft);
     }
 
+    [Theory]
+    [InlineData(0, StoryStatusEnum.PendingApproval)] // into the queue
+    [InlineData(1, StoryStatusEnum.InProgress)]      // published directly
+    public async Task Submit_WithoutAPublishedChapter_IsRefused_UntilOneIsPublished(int approved, StoryStatusEnum landsAt)
+    {
+        await SetTrustAsync(approved, canAutoApprove: true);
+        int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.Draft);
+        await SeedChapterAsync(storyId, isPublished: false);
+
+        (await this.Invoking(t => t.TransitionAsync(storyId, StoryStatusEnum.PendingApproval)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal(StoryLifecycle.PublishedChapterRequiredMessage);
+        (await LoadAsync(storyId)).StoryStatusId.Should().Be(StoryStatusEnum.Draft);
+
+        await SeedChapterAsync(storyId, chapterNumber: 2);
+        (await TransitionAsync(storyId, StoryStatusEnum.PendingApproval)).Should().Be(landsAt);
+    }
+
     [Fact]
     public async Task Submit_Trusted_PublishesDirectly_AndLeavesTheTrustRecordAlone()
     {
@@ -192,6 +209,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
     {
         await SetTrustAsync(approved: 1, canAutoApprove: true);
         int storyId = await SeedStoryAsync(_authorId, status: StoryStatusEnum.InProgress);
+        await SeedChapterAsync(storyId);
         DateTime original = new(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc);
         await UpdateStoryAsync(storyId, u => u.SetProperty(s => s.PublishedDate, original));
 
@@ -397,11 +415,12 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
 
     // ── Helpers ───────────────────────────────────────────────────────────────────
 
+    /// <summary>A story by the real create path, with the published chapter a submit asks for.</summary>
     private async Task<int> CreateAsync(StoryStatusEnum postApprovalStatus, DateOnly? originalPublished = null)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
         IStoryWriteService write = scope.ServiceProvider.GetRequiredService<IStoryWriteService>();
-        return await write.CreateStoryAsync(new CreateStoryDTO
+        int storyId = await write.CreateStoryAsync(new CreateStoryDTO
         {
             Title = $"Lifecycle Story {Guid.NewGuid():N}",
             ShortDescription = "test",
@@ -415,6 +434,8 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
                 new StoryTagDTO { TagId = _genreTagId, TagTypeEnum = TagTypeEnum.Genre, Priority = TagPriority.Primary }
             ]
         });
+        await SeedChapterAsync(storyId);
+        return storyId;
     }
 
     private async Task<StoryStatusEnum> TransitionAsync(int storyId, StoryStatusEnum target)
