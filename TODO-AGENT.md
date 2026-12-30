@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0620
+next id: TA-0624
 
 ## Entries
 
@@ -1487,4 +1487,28 @@ next id: TA-0620
 - why: `EditorView` sets it on the box, but Quill's own `line-height: 1.42` stands on the element inside it and wins; measured on 2026-12-30 by TA-0441's second look at 16 pixels with 2.2 chosen, 22.7 pixels in the editor and 35.2 in the chapter above it; older than that item
 - code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.Server/Styles/app.css
 - blocked: small, for the batch outside the run, 2026-12-30
+- added: 2026-12-30
+
+### TA-0620 · bug · The text editor and its Preview show a picture, a colour, a font, a table or a code block that the save takes off
+- do: what is pasted and the site does not keep shows in the text editor and in its Preview as the save leaves it: a word with a colour, a background, a font or a size of its own, raised, lowered or in code, a centred line, a block of code and a table as plain text, a heading of the first level as one of the second and one of the fourth to the sixth as one of the third, and a picture not at all
+- why: the editor keeps formatting that no button of its toolbar makes, and Preview, which shows what readers will see, is given the editor's own markup, so the writer hears nothing of what the save takes off, where an import warns of a picture, a table or a deep heading; seen by TA-0612's builder on 2026-12-30 in WebAssembly in the comment box of /blog/2, where a pasted red word was red in Preview and plain in the comment stored from it, and a table a table there and lines of text in the comment; a picture, such as a screenshot, by reading: the editor takes a pasted PNG or JPEG in as an image and the save leaves nothing of it; until that item the words went with the look; older than it; the Preview's links are TA-0562's, of the same cause
+- code: TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor
+- added: 2026-12-30
+
+### TA-0621 · bug · A rich text with a broken select in it is answered with a 500
+- do: a rich text that the sanitizer's parser cannot read, and an EPUB with a chapter that its reader's parser cannot, are refused with a message, as an import refuses such an HTML file
+- why: AngleSharp 1.8.4 throws a NullReferenceException on markup such as `<p><select><xmp></xmp><select>x` or `<table><p><select><xmp></xmp><td>`, before the sanitizer has looked at it; found by TA-0612's builder on 2026-12-30 in a throwaway program that sent the sanitizer 150,000 random texts, of which two failed so; the 500 and the EPUB by reading; every rich text goes through the one `Sanitize`, and an exception of the kind `CanalaveValidationException` thrown there is shown on the circuit and answered with a 400 for every feature, as an upload's is; the text editor writes neither element, and nothing is stored; older than that item
+- code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.Server/Import/EpubImportReader.cs
+- added: 2026-12-30
+
+### TA-0622 · bug · Words in angle brackets are gone from an imported file that is split into chapters, where they stand in no paragraph
+- do: where an imported file is split into chapters, text that stands in no paragraph, as in a file whose lines are broken by `<br>` alone, keeps the words it has in angle brackets, as text in a paragraph does and as the same file does unsplit
+- why: `ChapterSplitter.Split` puts such text back without encoding it, so the sanitizer reads `<Can you hear me?>` as a tag and takes it out, without a word to the author; found by TA-0612's finisher on 2026-12-30 in a throwaway program, where `Loose &lt;Name&gt; words` came out of a split as `Loose  words` and `&lt;b&gt;left&lt;/b&gt;` as a bold `left`; not driven on the running app; older than that item
+- code: TheCanalaveLibrary.Server/Import/ChapterSplitter.cs, TheCanalaveLibrary.Tests.Unit/ContentImportTests.cs
+- added: 2026-12-30
+
+### TA-0623 · bug · A rich text made of a hundred thousand small elements keeps the server busy for many seconds
+- do: a save's time grows with the length of its text alone, however many elements stand beside each other in it, or a text with far more of them than a story has is refused with a message before that work is done
+- why: AngleSharp goes through all the elements beside the one that is moved, so the time grows with the square of their number; on the running app a comment of 90,000 `<h1>x</h1>`, 879 KB, took 13.0 s to answer on 2026-12-30, seen by TA-0612's correctness reviewer, and a chapter may be 30 MB; a plain text has the same growth, 1.3 s for 60,000 paragraphs in a throwaway program of its finisher, where TA-0612, which moves what it does not allow where it used to be thrown away, brought 60,000 headings of the first level from 0.3 s to between 5 and 17 s and 60,000 `<span>` in one paragraph from 2.8 s to between 11 and 18 s; it has no small correction, as each way AngleSharp has of replacing an element costs about the same; texts of an ordinary shape are as fast as before, 2000 paragraphs of 20 coloured words each in half a second; only someone who writes such a text by hand causes it, but the server is everyone's
+- code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.Tests.Unit/HtmlSanitizationServiceTests.cs
 - added: 2026-12-30
