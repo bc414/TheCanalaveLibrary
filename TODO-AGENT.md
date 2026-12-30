@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0614
+next id: TA-0617
 
 ## Entries
 
@@ -1474,4 +1474,22 @@ next id: TA-0614
 - do: Preview of a chapter's and a blog post's text is as wide as the page they are read on, for the writer's own `Max text width`, up to what the window holds
 - why: its dialog is at most 672 pixels wide, which leaves the text about 530, while since TA-0389 the page gives it 800 or whatever its reader has chosen; the lines break elsewhere, nothing else differs; by reading, by TA-0441's builder on 2026-12-30, who left it since the item built beside that one changed the same file
 - code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/RichText/ReaderDisplaySettings.cs
+- added: 2026-12-30
+
+### TA-0614 · bug · The answer to a yes closes the question that was asked after it
+- do: the answer to a yes closes the question it was given to and no other: one asked since about another thing, by a press on a button behind the dialog while that says `Working…`, or on a group's page after a move to another group, stays until it is answered; so it is for the marks of all of a story's chapters, an author's chapters and arcs, comments, recommendations, a group's stories and its folders, a member's lists, the tags of the directory and the drafts on offer
+- why: `ConfirmDialog` raises `IsOpenChanged` once its yes is answered, also after its host's `@key` has put another dialog in its place, and each host then closes whatever question is open; My lists, the Chapters panel, the folders' page and the tag directory also empty it themselves as their delete ends; so the second question goes without a word and nothing it asked about is done, though nothing is stored wrongly; seen on the running app by TA-0606's correctness reviewer on 2026-12-30 for `Mark all unread`, in a component test of that day by its finisher for all the others but the drafts and the move to another group, which are by reading; without a `@key` it was so too, before TA-0603 and TA-0606; a saved tag selection's two questions are right since TA-0606; a `ConfirmDialog` that forgets its yes as it leaves the page would not do alone, since a group's page and its folders' page empty the key while the question's own flag still says open
+- code: TheCanalaveLibrary.SharedUI/Dialogs/ConfirmDialog.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterList.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterManagerPanel.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationSection.razor, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.Tests.RazorComponents/LatePressTests.cs
+- added: 2026-12-30
+
+### TA-0615 · bug · A press on an imported text's Add as new version, Replace or Cancel that comes once another file was imported is for that one
+- do: in the editor of a chapter that exists already, `Add as new version` and `Replace editor content`, pressed as the text of another file comes, use the text they were shown beside, or nothing where its own Cancel has taken it off the offer, and `Cancel` takes off that text alone; the later one stays on offer in each case
+- why: the three go by the text that is on offer when the press comes, so on a circuit, within a round trip of the next import, the first stores the later file's text as the new version, the second puts that one in the editor, and Cancel drops it, though the author has not seen its offer; in a component test of 2026-12-30 by TA-0606's finisher, older than that item; `LatePressTests` of the unit tests lists the three as safe for a move to another chapter, which they are
+- code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.Tests.Unit/LatePressTests.cs, TheCanalaveLibrary.Tests.RazorComponents/LatePressTests.cs
+- added: 2026-12-30
+
+### TA-0616 · bug · Closing a notice takes away another that came as its Close was pressed, with what was typed
+- do: `Close` on a notice, and a click beside it, take away the notices they were made on; one that came since stays, with the text it gives back, until it is closed itself, and what the browser keeps of a text lost with its connection is forgotten only once the notice that gives it back is closed
+- why: one dialog shows all notices, and its Close empties the list as that is by the time the press comes, so on a circuit a notice shown within a round trip of it goes unread, and with it a text that is kept only there; a click beside the dialog closes nothing once a text is there, but takes a later notice without one; in a component test of 2026-12-30 by TA-0606's finisher for Close and a text, the click by reading; older than that item
+- code: TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor, TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor
 - added: 2026-12-30
