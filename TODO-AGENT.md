@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0592
+next id: TA-0593
 
 ## Entries
 
@@ -1457,4 +1457,10 @@ next id: TA-0592
 - do: on the editors of a blog post and of a story, what is typed and not saved in a poll's form, in an arc's row or in the titles of an import's review is on the device, or the browser asks before the page goes by a way Blazor does not hear of, as for the long form it stands beside; one that is untouched, or whose save was accepted, is left without a question
 - why: these stand in the long form's `SaveHold`, so `draft-autosave.js` hears a change in them, but the form's draft holds nothing of theirs, so `KeepAsync` answers true and they count as kept; the author who is asked about the post's text has no reason to think that the poll below it is not; found by TA-0522's fidelity reviewer on 2026-12-30 by reading, not driven; older than that item, before which nothing on these pages was asked about; a poll's form on /polls, a comment and every other form without a draft have no such question either, and a link leaves those by DF-0085
 - code: TheCanalaveLibrary.SharedUI/wwwroot/js/draft-autosave.js, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor, TheCanalaveLibrary.SharedUI/Import/ImportReviewPanel.razor
+- added: 2026-12-30
+
+### TA-0592 · bug · Why a new story's cover was refused is taken off the device by a visit that does not show it
+- do: the message that a new story's cover was not saved, kept on the device for that story's editor, leaves the device only once that editor has shown it: a visit that shows something else in the editor's place, that the story could not be loaded or that the visitor may not edit it, leaves the message for the author's next visit
+- why: `OnAfterRenderAsync` reads and clears it at the page's first render, before it is known what the load brings, so an author whose connection fails in that moment and who loads the page again is never told, and finds the story without the cover they picked; seen by TA-0590's correctness reviewer on 2026-12-30 on the running app for another member at the story's edit address in the same browser, with a message put on the device by hand, the failed load by reading by its finisher; nobody else is shown the message, whose key names the story alone; older than that item
+- code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
 - added: 2026-12-30
