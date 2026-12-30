@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0593
+next id: TA-0594
 
 ## Entries
 
@@ -1463,4 +1463,10 @@ next id: TA-0593
 - do: the message that a new story's cover was not saved, kept on the device for that story's editor, leaves the device only once that editor has shown it: a visit that shows something else in the editor's place, that the story could not be loaded or that the visitor may not edit it, leaves the message for the author's next visit
 - why: `OnAfterRenderAsync` reads and clears it at the page's first render, before it is known what the load brings, so an author whose connection fails in that moment and who loads the page again is never told, and finds the story without the cover they picked; seen by TA-0590's correctness reviewer on 2026-12-30 on the running app for another member at the story's edit address in the same browser, with a message put on the device by hand, the failed load by reading by its finisher; nobody else is shown the message, whose key names the story alone; older than that item
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor
+- added: 2026-12-30
+
+### TA-0593 · bug · Saving a poll's form with a closing time already past ends its voting for good
+- do: a poll whose closing time has passed when its form is saved is refused, a new one and an edited one, with a word that the time is in UTC; to end the voting at once stays the poll's own `Close now`, which asks first
+- why: the save checks the closing time against the opening alone, and the field takes UTC, so an owner west of it who types the time on their own clock can end the voting with the save, and a closed poll can be neither edited nor opened again, which costs its owner every vote still to come; found by TA-0546's fidelity reviewer on 2026-12-30 by reading, not driven; older than that item
+- code: TheCanalaveLibrary.Server/BlogPosts/ServerPollWriteService.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.SharedUI/BlogPosts/PollEditorForm.razor
 - added: 2026-12-30
