@@ -157,7 +157,7 @@
     private ElementReference _panelRef;
     private ElementReference _panelHandleRef;
 
-    private string TreeKey => ManualTreeStore.TreeKey("deepdive", RootStory is not null, RootStory?.StoryId ?? RootUser!.UserId);
+    private string TreeKey => ManualTreeStore.TreeKey("deepdive", RootStory is not null, RootStory?.StoryId ?? RootUser!.UserId, CurrentUserId);
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

@@ -562,7 +562,7 @@ Deep Dive's full-viewport canvas — structurally different).
 CSS-transform drag-to-pan + zoom on the canvas, drag/resize for Deep Dive's floating panel.
 Structural changes (pivot, add-node) go through Blazor normally — they're server queries anyway.
 localStorage, through `DeviceStore`, persists **IDs + edges only** (one document per (mode,
-root)); display data rehydrates on load via the existing batch reads, and entities the viewer can no
+root, viewer)); display data rehydrates on load via the existing batch reads, and entities the viewer can no
 longer see prune silently.
 
 **Edge selection is per (edge, direction) pair — every pair independently toggleable in BOTH

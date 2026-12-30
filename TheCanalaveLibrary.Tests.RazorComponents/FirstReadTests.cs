@@ -482,7 +482,7 @@ public class FirstReadTests
             ManualTreeNode root = new() { EntityId = Entity, IsStory = false };
             root.AddChild(true, 70, ManualTreeEdge.UserGemmedStory, ghost: false);
             desk.JSInterop.Setup<string?>("canalaveDeviceStore.load",
-                    ManualTreeStore.TreeKey(tab == typeof(ExploreTab) ? "explore" : "deepdive", rootIsStory: false, Entity))
+                    ManualTreeStore.TreeKey(tab == typeof(ExploreTab) ? "explore" : "deepdive", rootIsStory: false, Entity, AnswerDesk.Viewer))
                 .SetResult(JsonSerializer.Serialize(root.ToPersisted(), JsonSerializerOptions.Web));
         }
         IElement hiddenGem(IRenderedComponent<DynamicComponent> cut) =>

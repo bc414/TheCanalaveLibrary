@@ -235,7 +235,7 @@
     private ManualTreeNode? _selected;
     private readonly Dictionary<(bool IsStory, int EntityId), ManualTreeNodeDisplay> _displays = [];
     private int _prunedCount;
-    private string TreeKey => ManualTreeStore.TreeKey("explore", RootStory is not null, RootStory?.StoryId ?? RootUser!.UserId);
+    private string TreeKey => ManualTreeStore.TreeKey("explore", RootStory is not null, RootStory?.StoryId ?? RootUser!.UserId, CurrentUserId);
 
     // ── Edge toggles — one bool per (edge, direction) pair, per the settled model ─
     private bool _authorFromStory = true, _recFromStory = true, _gemFromStory = true, _spotlightFromStory = true, _favoriteFromStory = true;

@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0097
+next id: DF-0098
 
 ## Entries
 
@@ -567,3 +567,9 @@ next id: DF-0097
 - why: the browser learns the id only from the first one's answer, given again to the repeat, and holds it against the addresses of what the page has changed; without the id, or with another number first, a changed thing is told as made and what was meant anew is lost, and where another thing's id is the same number a repeat is stored twice, and nothing fails when one is added so
 - code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Http/ClientHttpHelpers.cs, TheCanalaveLibrary.Tests.Integration/CreateOnceTests.cs, .claude/skills/canalave-conventions/error-handling.md
 - taken: 2026-12-29
+
+### DF-0097 · unseen · Who can read what the site keeps on a device of a member who has signed out there
+- default: on the site that member alone, be it a draft, a tree of the tree search or the last filter of Discover; a log-out takes none of it off the device, where it stands as plain text until the member's own later use replaces or removes it, if ever, so whoever looks into the browser's own storage there can read it
+- why: a draft is on that one device alone, and a device emptied at the log-out would take from the member what was typed and not posted; to read it there takes the browser's developer tools, since no page offers it to another
+- code: TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- taken: 2026-12-30

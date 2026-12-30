@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bunit;
+using Bunit.TestDoubles;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,7 +21,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// </summary>
 public class DraftAutosaveTests : BunitContext
 {
-    private const string Key = "draft:test:1";
+    private const string Form = "draft:test:1", Key = Form + ":anon"; // nobody is signed in
 
     public DraftAutosaveTests()
     {
@@ -39,7 +40,7 @@ public class DraftAutosaveTests : BunitContext
         List<IReadOnlyDictionary<string, string?>>? restored = null,
         params string[] leftOut)
         => Render<DraftAutosave>(p => p
-            .Add(a => a.DraftKey, Key)
+            .Add(a => a.DraftKey, Form)
             .Add(a => a.Fields, () => new(currentContent))
             .Add(a => a.Texts, _ => Task.FromResult<Dictionary<string, string?>>([]))
             .Add(a => a.OnRestore, fields =>
@@ -167,7 +168,7 @@ public class DraftAutosaveTests : BunitContext
         TaskCompletionSource<Dictionary<string, string?>> asked = new();
         Queue<Task<Dictionary<string, string?>>> answers = new([asked.Task, Task.FromResult(form("typed since"))]);
         IRenderedComponent<DraftAutosave> cut = Render<DraftAutosave>(p => p
-            .Add(a => a.DraftKey, Key)
+            .Add(a => a.DraftKey, Form)
             .Add(a => a.Fields, () => [])
             .Add(a => a.Texts, asLoaded => asLoaded ? Task.FromResult(form("loaded")) : answers.Dequeue())
             .Add(a => a.OnRestore, _ => Task.FromResult<IReadOnlyList<string>>([])));
@@ -197,7 +198,7 @@ public class DraftAutosaveTests : BunitContext
         TaskCompletionSource<IReadOnlyList<string>> filled = new();
         int fills = 0;
         IRenderedComponent<DraftAutosave> cut = Render<DraftAutosave>(p => p
-            .Add(a => a.DraftKey, Key)
+            .Add(a => a.DraftKey, Form)
             .Add(a => a.Fields, () => new() { ["Title"] = "old" })
             .Add(a => a.Texts, _ => Task.FromResult<Dictionary<string, string?>>([]))
             .Add(a => a.OnRestore, _ => { fills++; return filled.Task; }));
@@ -223,7 +224,7 @@ public class DraftAutosaveTests : BunitContext
 /// </summary>
 public class DraftBackupTests : BunitContext
 {
-    private const string Key = "draft:test:1";
+    private const string Form = "draft:test:1";
     private const string Loaded = "loaded";
 
     private readonly CircuitJSRuntime _browser = new();
@@ -240,6 +241,15 @@ public class DraftBackupTests : BunitContext
     private readonly CapturingLoggerProvider _log = new();
 
     private string _title = "";
+    private string _member = "anon";
+
+    private string Key => $"{Form}:{_member}";
+
+    private void SignIn(BunitAuthorizationContext session, int member)
+    {
+        session.SignInAs(member);
+        _member = member.ToString();
+    }
 
     /// <summary>Opens the editor afresh, as after the last visit was left, with the stored text in it.</summary>
     private async Task<IRenderedComponent<DraftAutosave>> VisitAsync(string stored = Loaded, int interval = 150)
@@ -247,7 +257,7 @@ public class DraftBackupTests : BunitContext
         await this.LeaveAsync();
         _browser.Html = _browser.LoadedHtml = stored;
         return Render<DraftAutosave>(p => p
-            .Add(a => a.DraftKey, Key)
+            .Add(a => a.DraftKey, Form)
             .Add(a => a.Interval, TimeSpan.FromMilliseconds(interval))
             .Add(a => a.Fields, () => new() { ["Title"] = _title })
             .Add(a => a.Texts, async asLoaded => new()
@@ -321,6 +331,38 @@ public class DraftBackupTests : BunitContext
         _browser.Answer("canalaveDeviceStore.load");
         await EventuallyAsync(() => Offers(cut).Should().Be(1));
         await EventuallyAsync(() => Kept().Should().Equal("typed meanwhile", "draft"));
+    }
+
+    // On a shared computer the next member read there what the one before had typed and never posted.
+    [Fact]
+    public async Task ADraft_IsOfferedAgain_ToTheMemberWhoTypedItAlone()
+    {
+        BunitAuthorizationContext session = this.AddAuthorization();
+        SignIn(session, 1);
+        await LeaveADraftAsync("the first member's");
+
+        SignIn(session, 2);
+        await LeaveADraftAsync("the second member's");
+        Kept().Should().Equal(["the second member's"], "one on offer would be kept beside it");
+
+        SignIn(session, 1);
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+        await EventuallyAsync(() => Offers(cut).Should().Be(1));
+        Kept().Should().Equal("the first member's");
+    }
+
+    [Fact]
+    public async Task WhatIsTypedOnAPage_WhoseSessionHasEnded_IsKeptForTheMemberWhoOpenedIt()
+    {
+        BunitAuthorizationContext session = this.AddAuthorization();
+        SignIn(session, 1);
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+
+        session.SetNotAuthorized();
+        _browser.Html = "typed";
+
+        (await cut.InvokeAsync(() => cut.Instance.KeepAsync())).Should().BeTrue();
+        Kept().Should().Equal("typed");
     }
 
     /// <summary>Opens the editor on a browser that answers a function only once it has lost some calls of it.</summary>

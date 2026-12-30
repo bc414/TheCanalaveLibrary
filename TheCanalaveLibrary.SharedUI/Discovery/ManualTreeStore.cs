@@ -13,9 +13,10 @@ namespace TheCanalaveLibrary.SharedUI;
 /// </summary>
 public sealed class ManualTreeStore(IJSRuntime js)
 {
-    /// <summary>localStorage key for one curated tree: one document per (mode, root entity).</summary>
-    public static string TreeKey(string mode, bool rootIsStory, int rootEntityId) =>
-        $"canalave.tree.{mode}.{(rootIsStory ? "story" : "user")}.{rootEntityId}";
+    /// <summary>localStorage key for one curated tree: one document per (mode, root entity, viewer), so that a shared
+    /// device never shows one account's tree to the next.</summary>
+    public static string TreeKey(string mode, bool rootIsStory, int rootEntityId, int? viewerId) =>
+        $"canalave.tree.{mode}.{(rootIsStory ? "story" : "user")}.{rootEntityId}.{viewerId?.ToString() ?? "anon"}";
 
     /// <summary>The tree's root for the route's root story or user, its chip display put in
     /// <paramref name="displays"/>; null when the route resolved neither.</summary>

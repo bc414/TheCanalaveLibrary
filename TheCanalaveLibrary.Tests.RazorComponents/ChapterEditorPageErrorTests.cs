@@ -590,7 +590,7 @@ public class ChapterEditorPageErrorTests : BunitContext
         await cut.FindButton("+ Add alternate version").ClickAsync(new MouseEventArgs());
 
         device.Invocations.Should().ContainSingle().Which.Arguments.Should().Match(a =>
-            (string)a.First()! == $"draft:chapter:{ContentId}" && ((string)a.Last()!).Contains("Typed."));
+            (string)a.First()! == $"draft:chapter:{ContentId}:anon" && ((string)a.Last()!).Contains("Typed."));
         cut.FindAll("[role='alert']").Select(a => a.TextContent.Contains("The new version was not added, because")).Should().Equal(refused ? [true] : []);
         cut.FindComponent<SaveHold>().Instance.IsHeld().Should().Be(!refused);
         if (refused) _addedVersion.Should().BeNull();

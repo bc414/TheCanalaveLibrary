@@ -60,7 +60,7 @@
                OnConfirm="() => DiscardAsync(_pendingDiscard!)" />
 
 @code {
-    /// <summary>Stable per-target key, e.g. "draft:chapter:123" or "draft:story:new".</summary>
+    /// <summary>Stable per-target key, e.g. "draft:chapter:123" or "draft:story:new". The member is added to it here.</summary>
     [Parameter, EditorRequired] public string DraftKey { get; set; } = default!;
 
     /// <summary>Answers with all that the form holds but its rich-text editors' texts.</summary>
@@ -80,6 +80,9 @@
     /// <summary>The time between two backups, and the longest a link waits for the one made as the page is left. Tests shorten it.</summary>
     [Parameter] public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(10);
 
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private Task<AuthenticationState>? _member; // who opened the page: once their session has ended, what they typed is still theirs
     private readonly List<DraftEnvelope> _offers = []; // what the device held, neither restored nor discarded yet
     private bool _storedRead;        // until the browser has answered, nothing is saved over what the device may hold
     private bool _restoring;         // meanwhile the form is half filled, and nothing of it is backed up
@@ -98,6 +101,12 @@
 
     private ElementReference _host;
     private DotNetObjectReference<DraftAutosave>? _self;
+
+    protected override void OnInitialized() => _member = AuthState;
+
+    // The member's own: the next one to sign in on the device is offered nothing of theirs.
+    private async Task<string> StoredKeyAsync() =>
+        $"{DraftKey}:{(_member is null ? null : (await _member).User.GetUserId())?.ToString() ?? "anon"}";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -186,7 +195,7 @@
 
     private async Task OfferStoredAsync()
     {
-        DraftEnvelope? stored = await Store.LoadAsync<DraftEnvelope>(DraftKey);
+        DraftEnvelope? stored = await Store.LoadAsync<DraftEnvelope>(await StoredKeyAsync());
         if (await TryReadTextsAsync(asLoaded: true) is not { } loaded) return; // the next round asks again
         if (_storedRead) return; // a round and a KeepAsync at once: the other has made the offers
         foreach ((string key, string? text) in loaded)
@@ -201,7 +210,7 @@
         // identical to what this page has saved before the browser answered — nothing unsaved to offer.
         _offers.AddRange([.. new[] { stored with { Others = null } }.Concat(stored.Others ?? [])
             .Where(d => !Same(d.Fields, _loaded) && !Same(d.Fields, _baseline))]);
-        if (_offers.Count == 0) await Store.ClearAsync(DraftKey);
+        if (_offers.Count == 0) await Store.ClearAsync(await StoredKeyAsync());
         else StateHasChanged();
     }
 
@@ -238,9 +247,10 @@
     // Leaves the device with the form's own backup, where it has one, and every draft still on offer.
     private async Task<bool> StoreAsync(DraftEnvelope? form)
     {
+        string key = await StoredKeyAsync();
         List<DraftEnvelope> drafts = form is null ? [.. _offers] : [form, .. _offers];
-        if (drafts.Count > 0) return await Store.SaveAsync(DraftKey, drafts[0] with { Others = drafts[1..] });
-        await Store.ClearAsync(DraftKey);
+        if (drafts.Count > 0) return await Store.SaveAsync(key, drafts[0] with { Others = drafts[1..] });
+        await Store.ClearAsync(key);
         return true;
     }
 

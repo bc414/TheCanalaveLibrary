@@ -457,7 +457,7 @@ never-rendered tab never loads lazy images — that's browser behavior, not a bu
 - **Fixtures for the reading page:** every seed chapter fits on one screen, so Chapter 1 reports 100%
   progress on load and its 90% moment fires at once. To observe "nothing happens before 90%", lengthen
   one chapter's `chapter_contents.chapter_text` through `psql` first, and record it as dev-DB state.
-- **Deep Dive trees persist in localStorage**, keyed per browser rather than per user. A tree restored
+- **Deep Dive trees persist in localStorage**, each viewer's own in each browser. A tree restored
   from an earlier session opens a gem node with an empty panel, because the node's listing and
   recommendation were never loaded on this page visit. Press **Reset** before testing the gem's card.
 - **Fixtures that live in claims:** `ShowMatureContent` is a cookie claim, renewed at the next request only

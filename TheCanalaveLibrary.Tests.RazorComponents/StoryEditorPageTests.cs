@@ -1087,7 +1087,7 @@ public class StoryEditorPageTests : BunitContext
 
         _writes.Calls.Should().Equal([$"Delete:{StoryId}"]);
         JSInterop.Invocations.Should().Contain(i => i.Identifier == "canalaveDeviceStore.clear"
-            && (string?)i.Arguments[0] == $"draft:story:{StoryId}",
+            && (string?)i.Arguments[0] == $"draft:story:{StoryId}:{AuthorUserId}",
             "the device-local backup must not outlive the story");
         Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().Uri
             .Should().EndWith($"/user/{AuthorUserId}/authored");

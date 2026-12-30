@@ -417,12 +417,12 @@ public class LostBrowserCallTests : BunitContext
 
     private const int Kept = 20;
 
-    private string KeepAMap(string mode)
+    private string KeepAMap(string mode, int? viewer = null)
     {
         ManualTreeNode root = new() { EntityId = 1, IsStory = true };
         root.AddChild(false, Kept, ManualTreeEdge.StoryFavoriter, ghost: false);
         root.AddChild(false, 21, ManualTreeEdge.StoryFavoriter, ghost: false); // gone since, so the map is pruned
-        string key = ManualTreeStore.TreeKey(mode, rootIsStory: true, 1);
+        string key = ManualTreeStore.TreeKey(mode, rootIsStory: true, 1, viewer);
         _browser.Device[key] = JsonSerializer.Serialize(root.ToPersisted(), JsonSerializerOptions.Web);
         return key;
     }
@@ -445,6 +445,23 @@ public class LostBrowserCallTests : BunitContext
         await EventuallyAsync(desk, () => cut.FindAll("[data-tree-node]").Count == 2);
         await EventuallyAsync(desk, () => !_browser.Device[key].Contains("21"), "a pruned map is saved back");
         _browser.Device[key].Should().Contain("20");
+    }
+
+    // On a shared computer the next member found there the map that the one before had built.
+    [Theory]
+    [MemberData(nameof(Maps))]
+    public async Task AMapKeptOnTheDevice_IsShownAgain_ToTheMemberWhoBuiltItAlone(Type tab, string mode)
+    {
+        string key = KeepAMap(mode, viewer: 7), kept = _browser.Device[key];
+        foreach ((int? viewer, int nodes) in new (int?, int)[] { (8, 1), (null, 1), (7, 2) })
+        {
+            _browser.Device[key].Should().Be(kept);
+            await using AnswerDesk desk = Desk(new() { Displays = new([new(1, "Root", null)], [new(Kept, "Kept", null)]) });
+            IRenderedComponent<DynamicComponent> cut = desk.Open(tab, new Route { ["RootStory"] = MakeStory(1), ["CurrentUserId"] = viewer });
+
+            await EventuallyAsync(desk, () => cut.FindAll("[data-tree-node]").Count > 0);
+            cut.FindAll("[data-tree-node]").Count.Should().Be(nodes);
+        }
     }
 
     [Theory]
