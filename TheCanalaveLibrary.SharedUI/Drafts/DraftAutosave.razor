@@ -1,7 +1,10 @@
 @namespace TheCanalaveLibrary.SharedUI
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
+@using Microsoft.JSInterop.Infrastructure
 @implements IDisposable
+@inject IJSRuntime JS
 @inject DeviceStore Store
 @inject NavigationManager Navigation
 @inject IToastService Toasts
@@ -10,8 +13,10 @@
 @* Editor draft-safety component (error-handling.md §"Editor draft safety"). Embed once inside
    a long-form edit page's form branch; it (1) offers to restore a device-local backup left by a
    previous session/teardown, and (2) autosaves the in-progress draft every 10 seconds while
-   the user edits, and as Blazor's own navigation leaves the page (KeepBeforeLeavingAsync says what
-   that takes in). The hosting editor supplies Fields and Texts (pull what the form holds — same
+   the user edits, as Blazor's own navigation leaves the page (KeepBeforeLeavingAsync says what
+   that takes in), and soon after each change (draft-autosave.js, which also has the browser ask where the page
+   goes by another way). It stands in its form's SaveHold, by which that script knows the form. The hosting editor
+   supplies Fields and Texts (pull what the form holds — same
    pull-don't-push contract as EditorView) and OnRestore (apply a draft back onto the form), and
    calls ClearAsync via @ref after a successful submit, Rebase where it changes the form itself,
    and KeepAsync before an action that leads away from the form without saving it.
@@ -20,7 +25,7 @@
    A stored draft leaves the device only once it is restored or discarded: until then every backup
    keeps it beside the form's own, and a later visit offers each of them. *@
 
-<div class="flex flex-col gap-2">
+<div class="flex flex-col gap-2" @ref="_host">
     @foreach (DraftEnvelope draft in _offers)
     {
         <div @key="draft" role="alert" class="flex flex-wrap items-center gap-3 rounded-md border border-(--color-warning)/40 bg-(--color-warning)/10 px-3 py-2 text-sm text-(--color-text)">
@@ -90,7 +95,10 @@
     private CancellationTokenSource? _cts;
     private IDisposable? _leaving;
 
-    protected override void OnAfterRender(bool firstRender)
+    private ElementReference _host;
+    private DotNetObjectReference<DraftAutosave>? _self;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
 
@@ -102,28 +110,39 @@
         _cts = new CancellationTokenSource();
         _ = RunAutosaveLoopAsync(_cts.Token);
         _leaving = Navigation.RegisterLocationChangingHandler(KeepBeforeLeavingAsync);
+
+        _self = DotNetObjectReference.Create(this);
+        await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => _self is not null, "canalaveDraftAutosave.start", _host, _self);
     }
 
     // A link, a NavigateTo or a step back to a page opened since the document was loaded takes what was typed since the last
     // round with it. The page is left all the same where that cannot be kept, and at most one Interval later where the
-    // browser does not answer. Blazor hears of no other way out, and nothing is backed up there: a form's own post, as Log out
-    // is, a reload, a closed tab, a step back past the document.
+    // browser does not answer. Blazor hears of no other way out: at those draft-autosave.js has the browser ask.
     private async ValueTask KeepBeforeLeavingAsync(LocationChangingContext context)
     {
         if (Navigation.ToAbsoluteUri(context.TargetLocation).AbsoluteUri == Navigation.Uri) return; // the form stays
+        Exception? failure = null;
         try
         {
-            await KeepAsync().WaitAsync(Interval);
+            if (await keepAllAsync().WaitAsync(Interval)) return;
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "The draft {DraftKey} was not backed up as its page was left", DraftKey);
+            failure = ex;
+        }
+        Logger.LogWarning(failure, "The draft {DraftKey} was not backed up as its page was left", DraftKey);
+
+        async Task<bool> keepAllAsync()
+        {
+            // From then on the browser does not ask before the page goes, and Blazor has the text of a box still being typed in.
+            await JS.InvokeOnceAsync<IJSVoidResult>("canalaveDraftAutosave.letGo", _host);
+            return await KeepAsync();
         }
     }
 
     /// <summary>Call via @ref before an action that leads away from the form without saving it: backs the form up now, where
     /// it holds anything unsaved. False where the device refused it or the browser did not hand the texts over.</summary>
-    public async Task<bool> KeepAsync()
+    [JSInvokable] public async Task<bool> KeepAsync() // by draft-autosave.js
     {
         if (!_storedRead) await OfferStoredAsync(); // a backup made before it would go over what the device holds
         return _storedRead && await BackUpAsync();
@@ -201,7 +220,7 @@
         if (await StoreAsync(form))
         {
             if (presses != _presses) return await BackUpAsync(); // that press may have written over it
-            _own = form;
+            if (!(_own?.SavedAtUtc > form.SavedAtUtc)) _own = form; // one sent after it may have been answered first
             return true;
         }
         if (!_saveFailureLogged)
@@ -291,10 +310,12 @@
         _leftOut = []; // the form was saved without it
         _baseline = saved; // null: the next capture is the content just saved
         if (offersToo) _offers.Clear();
-        else if (!_storedRead) return; // nothing of this visit is on the device, and what is there has not been offered
         try
         {
-            await StoreAsync(null);
+            // Before it is read, nothing of this visit is on the device, and what is there has not been offered.
+            if (offersToo || _storedRead) await StoreAsync(null);
+            // Else the browser would ask about what is saved, at a Log out or a reload.
+            await JS.InvokeOnceAsync<IJSVoidResult>("canalaveDraftAutosave.saved", _host);
         }
         catch (Exception ex)
         {
@@ -320,6 +341,8 @@
 
     public void Dispose()
     {
+        _self?.Dispose();
+        _self = null;
         _leaving?.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();

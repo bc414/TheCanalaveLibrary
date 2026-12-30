@@ -1,4 +1,4 @@
-// What rich-text-editor.js makes of an address typed in an editor's link box, on a stand-in for Quill.
+// What rich-text-editor.js makes of an address typed in an editor's link box, and what the page hears of the text, on a stand-in for Quill.
 // HtmlSanitizationServiceTests runs this file.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,6 +6,14 @@ import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 const script = readFileSync(new URL('../TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js', import.meta.url), 'utf8');
+
+/** Makes an editor in the box, as Blazored does. */
+function edit(box, tooltip = {}) {
+  const on = (event, listener) => (box.fire = { [event]: listener });
+  const QuillFunctions = { createQuill: (box) => (box.__quill = { root: {}, theme: { tooltip }, on }) };
+  runInNewContext(script, { window: {}, QuillFunctions, Event });
+  QuillFunctions.createQuill(box);
+}
 
 /** What Quill's own save, which makes the link, finds in the box. */
 function linked(typed) {
@@ -16,12 +24,19 @@ function linked(typed) {
       address = this.textbox.value;
     },
   };
-  const QuillFunctions = { createQuill: (box) => (box.__quill = { root: {}, theme: { tooltip } }) };
-  runInNewContext(script, { window: {}, QuillFunctions });
-  QuillFunctions.createQuill({});
+  edit({}, tooltip);
   tooltip.save();
   return address;
 }
+
+test('the page hears of any change to the text, as of a paste, which the browser says nothing of', () => {
+  const heard = [];
+  const box = { dispatchEvent: (event) => heard.push([event.type, event.bubbles]) };
+  edit(box);
+  assert.deepEqual(heard, []);
+  box.fire['text-change']();
+  assert.deepEqual(heard, [['input', true]]);
+});
 
 for (const typed of [
   'example.com/page', 'www.example.com', 'example.com:8080/x', 'example.com?a=1', 'example.com/chapter2.html', 'example.com/@name',

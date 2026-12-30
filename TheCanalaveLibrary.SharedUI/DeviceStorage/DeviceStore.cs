@@ -16,15 +16,24 @@ public sealed class DeviceStore(IJSRuntime js)
     private static readonly JsonSerializerOptions Options = JsonSerializerOptions.Web;
 
     // The last write sent for each key: a lost one that another has followed is not made again over it.
-    private readonly Dictionary<string, object> _lastWrites = [];
+    private readonly Dictionary<string, Write> _lastWrites = [];
 
-    /// <summary>Returns false when the device refused the write (private mode, quota).</summary>
-    public async Task<bool> SaveAsync<T>(string key, T value)
+    private sealed class Write
     {
-        object write = _lastWrites[key] = new();
-        return await js.InvokeUntilAnsweredAsync<bool>(() => _lastWrites[key] == write,
-                   "canalaveDeviceStore.save", key, JsonSerializer.Serialize(value, Options))
-               || _lastWrites[key] != write;
+        public Task<bool> Answer = Task.FromResult(true); // a clear's, which no device refuses
+    }
+
+    /// <summary>Returns false when the device refused the write (private mode, quota). One that was refused or lost, and that
+    /// another has followed meanwhile, answers as that one does.</summary>
+    public Task<bool> SaveAsync<T>(string key, T value)
+    {
+        Write write = _lastWrites[key] = new();
+        return write.Answer = sendAsync();
+
+        async Task<bool> sendAsync() =>
+            await js.InvokeUntilAnsweredAsync<bool>(() => _lastWrites[key] == write,
+                "canalaveDeviceStore.save", key, JsonSerializer.Serialize(value, Options))
+            || (_lastWrites[key] != write && await _lastWrites[key].Answer);
     }
 
     /// <summary>Null when nothing is stored, and when the payload is corrupt or legacy: never thrown.</summary>
@@ -44,7 +53,7 @@ public sealed class DeviceStore(IJSRuntime js)
 
     public async Task ClearAsync(string key)
     {
-        object write = _lastWrites[key] = new();
+        Write write = _lastWrites[key] = new();
         await js.InvokeUntilAnsweredAsync<IJSVoidResult>(() => _lastWrites[key] == write, "canalaveDeviceStore.clear", key);
     }
 }

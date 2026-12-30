@@ -7,6 +7,8 @@
         if (box.__quill) return;
         createQuill(box, ...options);
         box.loadedHtml = box.__quill.root.innerHTML; // nothing can be typed yet
+        // The browser says so of typing alone, not of a paste, a format, an undo or an import, which Quill makes itself.
+        box.__quill.on('text-change', () => box.dispatchEvent(new Event('input', { bubbles: true })));
         const tooltip = box.__quill.theme.tooltip;
         const save = tooltip.save;
         tooltip.save = function () {

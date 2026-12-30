@@ -22,11 +22,13 @@ public class LostChangesTests
     [Fact]
     public void EveryPageHasIt() => Read("TheCanalaveLibrary.Client/Routes.razor").Should().Contain("<LostChanges />");
 
-    /// <summary>The script calls these by name and lets a call go that fails, as one to a circuit that is gone does.</summary>
-    [Fact]
-    public void TheComponentHasWhatTheScriptCalls() =>
-        Regex.Matches(Read("TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js"), @"invokeMethodAsync\('(\w+)'").Select(m => m.Groups[1].Value)
-            .Should().NotBeEmpty().And.BeSubsetOf(typeof(LostChanges).GetMethods()
+    /// <summary>Each script calls these by name and lets a call go that fails, as one to a circuit that is gone does.</summary>
+    [Theory]
+    [InlineData("lost-changes.js", typeof(LostChanges))]
+    [InlineData("draft-autosave.js", typeof(DraftAutosave))]
+    public void TheComponentHasWhatTheScriptCalls(string script, Type component) =>
+        Regex.Matches(Read($"TheCanalaveLibrary.SharedUI/wwwroot/js/{script}"), @"invokeMethodAsync\('(\w+)'").Select(m => m.Groups[1].Value)
+            .Should().NotBeEmpty().And.BeSubsetOf(component.GetMethods()
                 .Where(m => m.IsDefined(typeof(JSInvokableAttribute), false)).Select(m => m.Name));
 
     /// <summary>

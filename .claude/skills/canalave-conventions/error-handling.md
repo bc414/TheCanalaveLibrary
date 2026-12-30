@@ -83,6 +83,7 @@ sites follow `logging.md` "No silent catches": typed→translate (no log needed)
 
 Long-form editors back up their draft with `DraftAutosave` (`SharedUI/Drafts/`); a successful
 submit clears the form's own backup (the rule, and why it is device-local: `.claude/rules/layers/error-handling.md`).
+It stands in its form's `SaveHold`.
 A stored draft on offer leaves the device only once it is restored or discarded. An action that leads away
 from the form without saving it asks `KeepAsync` before it stores anything, and where that answers false it does
 nothing and says so (`ChapterEditorPage`'s `+ Add alternate version`). A text without a backup, as a reply's in

@@ -28,11 +28,17 @@ internal sealed class CircuitJSRuntime : JSRuntime, IJSRuntime
     /// <summary>What the browser's localStorage holds.</summary>
     public ConcurrentDictionary<string, string> Device { get; } = [];
 
+    /// <summary>Whether localStorage refuses what is saved, as a full one does.</summary>
+    public bool DeviceRefuses { get; set; }
+
     /// <summary>The text in the editor.</summary>
     public string Html { get; set; } = "";
 
     /// <summary>The text the editor opened with.</summary>
     public string LoadedHtml { get; set; } = "";
+
+    /// <summary>What Blazor hears as a form's page is let go: the text of a box still being typed in.</summary>
+    public Action LettingGo { get; set; } = () => { };
 
     private readonly ConcurrentQueue<string> _calls = [];
 
@@ -61,11 +67,13 @@ internal sealed class CircuitJSRuntime : JSRuntime, IJSRuntime
         switch (function)
         {
             case "canalaveDeviceStore.load": return Device.GetValueOrDefault(args[0].GetString()!);
+            case "canalaveDeviceStore.save" when DeviceRefuses: return false;
             case "canalaveDeviceStore.save": Device[args[0].GetString()!] = args[1].GetString()!; return true;
             case "canalaveDeviceStore.clear": Device.TryRemove(args[0].GetString()!, out _); return null;
             case "canalaveEditor.getHtml": return Html;
             case "canalaveEditor.getLoadedHtml": return LoadedHtml;
             case "canalaveEditor.loadHtml": Html = args[1].GetString()!; return null;
+            case "canalaveDraftAutosave.letGo": LettingGo(); return null;
             default: return null;
         }
     }

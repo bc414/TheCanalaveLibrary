@@ -1178,12 +1178,6 @@ next id: TA-0589
 - code: TheCanalaveLibrary.SharedUI/Profiles/UserStatsBlock.razor
 - added: 2026-12-26
 
-### TA-0522 · bug · What was last typed in a long form is lost on Log out, a reload or a step back past the page's document
-- do: what is typed and not saved in a story's, a chapter's, a blog post's or an announcement's form is on the device, or the browser asks before it goes, also when the page goes by a way Blazor does not hear of: Log out, a reload, another address typed, a closed tab, a step back to a page from before the document was loaded; a form that is untouched or whose save was accepted is left without a question; and where the page is left though the browser could not hand over the editor's text, the log has a line of it, as DF-0077 says
-- why: `DraftAutosave` backs the form up every ten seconds and as Blazor's own navigation leaves the page, so on these ways out up to ten seconds of typing go without a word, all of it where the page was opened less than ten seconds before; seen on 2026-12-27 by TA-0446's correctness reviewer in WebAssembly, where neither a step back to the previous document nor Log out left a draft on the device, the other ways by reading; the editor of a version just added is such a document of its own; older than that item; the missing line, where the editor's script has not started, by its second look the same day, by reading
-- code: TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/device-store.js, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Layout/AccountStatusBanner.razor
-- added: 2026-12-27
-
 ### TA-0524 · bug · A blog post's editor shows an empty Linked Story box while that story is taken down
 - do: the editor of a blog post whose linked story a moderator has taken down shows which story the post links, by its title, and that readers do not see it, with `— none —` to take the link off; a save that leaves the box alone keeps the link, as it does now
 - why: the box offers the author's stories without those taken down, so nothing in it is selected and the author cannot tell this post from one that links no story, while each save sends the stored link again; seen in the browser by TA-0324's builder on 2026-12-27

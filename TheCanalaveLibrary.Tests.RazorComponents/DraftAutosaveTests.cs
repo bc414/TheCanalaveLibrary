@@ -3,6 +3,7 @@ using Bunit;
 using FluentAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
@@ -26,6 +27,7 @@ public class DraftAutosaveTests : BunitContext
         Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
         Services.AddLogging();
+        JSInterop.SetupVoid(call => call.Identifier.StartsWith("canalaveDraftAutosave.")).SetVoidResult();
     }
 
     private static string EnvelopeJson(Dictionary<string, string?> fields)
@@ -231,7 +233,11 @@ public class DraftBackupTests : BunitContext
         Services.AddSingleton<IJSRuntime>(_browser);
         Services.AddScoped<DeviceStore>();
         Services.AddSingleton<IToastService>(new ToastService());
+        Services.AddLogging(logging => logging.AddProvider(_log));
     }
+
+    private const string NotKept = "was not backed up as its page was left";
+    private readonly CapturingLoggerProvider _log = new();
 
     private string _title = "";
 
@@ -459,13 +465,73 @@ public class DraftBackupTests : BunitContext
 
         await EventuallyAsync(() => navigation.Uri.Should().EndWith(to));
         Kept().Should().Equal(text == Loaded || to == "/" ? ["older"] : ["typed", "older"]);
+        _log.Entries.Should().NotContain(e => e.Message.EndsWith(NotKept));
+    }
+
+    // A box tells Blazor what was typed in it once it is left, which a step back by the keyboard does not do.
+    [Fact]
+    public async Task WhatIsInABoxStillBeingTypedIn_IsBackedUpAsThePageIsLeft()
+    {
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+        _browser.LettingGo = () => _title = "still being typed";
+
+        await cut.InvokeAsync(() => Services.GetRequiredService<NavigationManager>().NavigateTo("/groups"));
+
+        await EventuallyAsync(() => Kept("Title").Should().Equal("still being typed"));
+    }
+
+    // Else the browser would ask about a form just saved, at a Log out or a reload.
+    [Fact]
+    public async Task TheBrowserIsToldOfASave_AlsoWhereItHasNotYetSaidWhatItKeeps()
+    {
+        _browser.Lose("canalaveDeviceStore.load");
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync();
+
+        await cut.InvokeAsync(() => cut.Instance.ClearAsync());
+
+        _browser.Calls("canalaveDraftAutosave.saved").Should().Be(1);
+        _browser.Calls("canalaveDeviceStore.clear").Should().Be(0, "what the device keeps has not been offered yet");
+    }
+
+    // The browser has the form backed up at each press, and a press on the page may do so too. A refused one counted as kept
+    // once the next had been sent, and what was typed went with the page without a word.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BackupsMadeAtOnce_CountAsKept_OnlyForWhatTheDeviceHolds(bool refused)
+    {
+        IRenderedComponent<DraftAutosave> cut = await VisitAsync(interval: 60_000);
+        _browser.DeviceRefuses = refused;
+        _browser.Lose("canalaveDeviceStore.save");
+
+        Task<bool> first = keepAsync("typed"), second = keepAsync("typed on");
+        _browser.Answer("canalaveDeviceStore.save");
+
+        (await Task.WhenAll(first, second)).Should().Equal(!refused, !refused);
+        (await keepAsync("typed")).Should().Be(!refused);
+        Kept().Should().Equal(refused ? [] : ["typed"]);
+
+        Task<bool> keepAsync(string text) => cut.InvokeAsync(() =>
+        {
+            _browser.Html = text;
+            return cut.Instance.KeepAsync();
+        });
+    }
+
+    [Fact]
+    public async Task AScriptWhoseStartIsLost_IsStartedAgain()
+    {
+        _browser.Lose("canalaveDraftAutosave.start");
+        await VisitAsync();
+        await EventuallyAsync(() => _browser.Calls("canalaveDraftAutosave.start").Should().BeGreaterThan(2));
     }
 
     [Theory]
+    [InlineData("canalaveDraftAutosave.letGo")]
     [InlineData("canalaveDeviceStore.load")]
     [InlineData("canalaveEditor.getHtml")]
     [InlineData("canalaveDeviceStore.save")]
-    public async Task APage_IsLeft_ThoughTheBrowserDoesNotAnswer(string function)
+    public async Task APage_IsLeft_ThoughTheBrowserDoesNotAnswer_AndTheLogSaysSo(string function)
     {
         await LeaveADraftAsync("older");
         _browser.Lose(function);
@@ -477,6 +543,7 @@ public class DraftBackupTests : BunitContext
 
         await EventuallyAsync(() => navigation.Uri.Should().EndWith("/groups"));
         Kept().Should().Equal("older");
+        _log.Entries.Should().Contain(e => e.Message.EndsWith(NotKept));
     }
 
     [Fact]

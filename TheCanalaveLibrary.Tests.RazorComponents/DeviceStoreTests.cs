@@ -59,4 +59,17 @@ public class DeviceStoreTests : BunitContext
         (await first).Should().BeTrue("the device refused nothing");
         browser.Device["key"].Should().Contain("newer");
     }
+
+    // A long form's text counted as kept, and went with its page without a word.
+    [Fact]
+    public async Task ARefusedSave_SaysSo_ThoughAnotherHasFollowedIt()
+    {
+        JSRuntimeInvocationHandler<bool> device = JSInterop.Setup<bool>("canalaveDeviceStore.save", _ => true);
+        DeviceStore store = new(JSInterop.JSRuntime);
+
+        Task<bool>[] saves = [store.SaveAsync("key", "older"), store.SaveAsync("key", "newer")];
+        device.SetResult(false);
+
+        (await Task.WhenAll(saves)).Should().Equal(false, false);
+    }
 }
