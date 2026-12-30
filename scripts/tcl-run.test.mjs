@@ -381,7 +381,7 @@ test('beside a job of the first step normal use is offered first, a bundle ahead
     const l = await launch({ phase: 'expand', pairs: true, hold: true, priority, sorted: ids, ...args }, (label) => (label === 'queue' ? { entries: ids.map((id) => ({ id, kind: 'bug', title: id, blocked: false })), skipped: '' }
       : label.startsWith('pair:') ? { stop: true, beside: '', why: '', skipped: '' } : healthy(label)));
     const p = l.prompt('pair:TA-0001');
-    return `${p.split('The candidates')[1].match(/entry TA-000\d/g).map((x) => x.slice(-1)).join('')}${/take the earliest of the bundles/.test(p) ? ' bundle' : ''}${/one of these is still to change/.test(p) ? ` after ${p.match(/come before any later one: (.*)\./)[1]}` : ''}`;
+    return `${p.split('The candidates')[1].match(/entry TA-000\d/g).map((x) => x.slice(-1)).join('')}${/take the earliest of the bundles/.test(p) ? ' bundle' : ''}${/have to be made again/.test(p) ? ` after ${p.match(/still wait: (.*?)\. Read/)[1]}` : ''}`;
   };
   assert.equal(await offered([group(1, 1), group(2, 1), group(3, 2), group(4, 2, true), group(5, 4, true)]), '4352 bundle after TA-0002 (TA-0002)', 'what of the first step waits is named, so that nothing is built on what it will change');
   assert.equal(await offered([group(1, 1), group(3, 2), group(5, 4, true)]), '35', 'a late bundle does not go ahead of normal use');

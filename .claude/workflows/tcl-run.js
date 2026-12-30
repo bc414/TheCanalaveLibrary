@@ -198,8 +198,9 @@ The candidates, in the order in which to take them:
 ${others.map(e => `- ${describe(e, 'expansion')}`).join('\n')}
 A candidate qualifies when all of these hold:
 - No source or test file is likely to be changed by both. The conventions under .claude/skills/ do not count, nor do TODO-AGENT.md and DEFAULTS.md.
-- It builds on nothing that comes before it in this list and is still to be done${first.length ? `, nor on code that one of these is still to change, which are of the order's first step and come before any later one: ${first.map(e => `${e.id} (${e.title})`).join('; ')}` : ''}.
-- They answer no common question, and neither changes behaviour, shared code or a convention that the other builds on or must follow.
+- It builds on nothing that comes before it in this list and is still to be done.${first.length ? `
+- No fix of it would have to be made again, in whole or in part, once these are worked, which are of the order's first step and still wait: ${first.map(e => `${e.id} (${e.title})`).join('; ')}. Read their entries for it. What keeps a candidate back is that one of them will take out or rewrite what its fix writes, or settle the same question another way; \`why\` then says which one and what. A page, a file or a control in common is no reason by itself, not even where both change what it does, as long as each changes something else there.` : ''}
+- ${item.id} and the candidate answer no common question, and neither changes behaviour, shared code or a convention that the other builds on or must follow.
 - At most one of them needs a database migration, and at most one touches packages, project files, the app's startup (Program.cs) or set-up that tests share.
 Of those that qualify take ${!isBundle(item.id) && isBundle(others[0].id) ? 'the earliest of the bundles at the head of the list, and where none of them does ' : ''}one of about the same size as ${item.id}, since the quicker of the two waits for the slower, and otherwise the earliest. Return its id as \`beside\`; empty when none qualifies or you cannot tell.`
 
