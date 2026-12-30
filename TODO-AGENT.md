@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0627
+next id: TA-0630
 
 ## Entries
 
@@ -1505,4 +1505,22 @@ next id: TA-0627
 - do: a chapter's title taken from a heading has a space where the heading has a line break or a new block, as `Chapter 1 The start`, in a file split into chapters, in one imported as a single chapter and in an EPUB
 - why: all three take the heading's `TextContent`, which leaves a `<br>` out; on the running app on 2026-12-30 an HTML file with `<h1>Chapter 1<br>The start</h1>` was split into a chapter titled `Chapter 1The start`, and `<h1>Chapter 2<div>The end</div></h1>` into `Chapter 2The end`; the other two by reading; the author sees it in the import's review and can type it right; older than TA-0612, whose mender found it
 - code: TheCanalaveLibrary.Server/Import/ChapterSplitter.cs, TheCanalaveLibrary.Server/Import/ServerContentImportService.cs, TheCanalaveLibrary.Server/Import/EpubImportReader.cs
+- added: 2026-12-30
+
+### TA-0627 · polish · No member can choose that only the people they follow may comment on their profile or message them
+- do: the value `Following` of the two settings, the comment wall's and private messages', goes from the code: from both gates with their refusals and tests, from the conventions' two tables and from the database's check on the stored settings; TA-0566 goes with it
+- why: /settings offers Public, Users only and Off for both and shows a stored `Following` as Public, so only a hand-made request to `/api/user-settings/privacy` brings it about; the choice was never finished, and `.claude/rules/cross-cutting/product.md` has such a feature stay unbuilt and lets what nothing drives go; seen by TA-0412's correctness reviewer on 2026-12-30 in the page as the server sends it, with the value put into the database by hand, the rest by its finisher's reading; older than that item
+- code: TheCanalaveLibrary.Core/Lookups/ModelEnums.cs, TheCanalaveLibrary.SharedUI/Profiles/PrivacySettingsForm.razor, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/IdentityConfigurations.cs, .claude/skills/canalave-conventions/layer2-services.md
+- added: 2026-12-30
+
+### TA-0628 · bug · A new message can be written whole to a member who takes none, and only Send says so
+- do: once a member is picked in the New Message dialog, or its address names one, the dialog says there that this member takes no private messages, where that is so, before the message is written; Send goes on refusing, with what was typed kept
+- why: /settings offers `Off` for private messages, and only the send asks for it, so a member writes a subject and a whole message to somebody who takes none and learns it at the end; the dialog stays open with the text, so nothing is lost; by the reading of TA-0412's correctness reviewer and finisher on 2026-12-30, not driven; older than that item
+- code: TheCanalaveLibrary.SharedUI/Messaging/ComposeConversationModal.razor, TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.Core/Messaging/MessagingParticipantDto.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs
+- added: 2026-12-30
+
+### TA-0629 · bug · The notification settings say that only somebody the member follows tells them of a vouch
+- do: the description of the vouch's notification in the settings says that a member vouched for you, whoever it is
+- why: it reads `A user you follow vouched for you.`, while `VouchAsync` tells the member of every vouch, whoever gives it, so somebody who turns the setting off turns off more than it says; found by TA-0412's finisher on 2026-12-30 by reading, not driven; the text is seeded, so it needs a migration, as TA-0410's settings may; older than that item
+- code: TheCanalaveLibrary.Server/Data/Configurations/NotificationConfigurations.cs
 - added: 2026-12-30
