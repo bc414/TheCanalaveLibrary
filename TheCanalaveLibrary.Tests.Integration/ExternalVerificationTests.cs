@@ -233,6 +233,20 @@ public class ExternalVerificationTests(PostgresFixture postgres) : IntegrationTe
     }
 
     [Fact]
+    public async Task SubmitAccountForVerificationAsync_WhileAModeratorRejects_KeepsTheRejection()
+    {
+        await SubmitAccountAsync(_authorId, 1, "gengarlover");
+
+        await FluentActions.Awaiting(() => WhileUncommittedAsync(
+                $"UPDATE user_external_identities SET verification_status = {(short)VerificationStatusEnum.Rejected}, rejection_reason = 'No'",
+                () => SubmitAccountAsync(_authorId, 1, "mimikyulover")))
+            .Should().ThrowAsync<ExternalVerificationValidationException>("nobody has read the reason");
+
+        (await GetIdentityAsync()).Should().Match<UserExternalIdentity>(i =>
+            i.VerificationStatus == VerificationStatusEnum.Rejected && i.RejectionReason == "No" && i.Handle == "gengarlover");
+    }
+
+    [Fact]
     public async Task SubmitAccountForVerificationAsync_SentTwiceAtOnce_AnswersBoth()
     {
         await WhileUncommittedAsync($"""

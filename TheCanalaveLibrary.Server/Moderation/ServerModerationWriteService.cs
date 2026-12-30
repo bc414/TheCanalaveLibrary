@@ -116,10 +116,6 @@ public class ServerModerationWriteService(
         EnsureFits(request.Notes, ModerationConstants.MaxReportNotesLength, "Notes");
 
         int? reporterId = ActiveUser.UserId;
-        // Reports may be anonymous (nullable reporter) — throttle only the authenticated axis;
-        // report-form UI is auth-gated, so this covers every real path (security.md).
-        if (reporterId is int throttleUserId)
-            rateLimit.EnsureAllowed(WriteActionKind.Report, throttleUserId);
 
         // Kind (g), settled 2026-07-26: the target must EXIST always, and must be VISIBLE to the
         // reporter EXCEPT when the only thing hiding it is a takedown. Rationale: this method had no
@@ -142,6 +138,11 @@ public class ServerModerationWriteService(
                 && r.ReportedEntityId == request.EntityId
                 && (r.ReportStatusId == ReportStatusEnum.Open || r.ReportStatusId == ReportStatusEnum.UnderReview)))
             throw new ModerationValidationException([DuplicateReport]);
+
+        // Reports may be anonymous (nullable reporter) — throttle only the authenticated axis;
+        // report-form UI is auth-gated, so this covers every real path (security.md).
+        if (reporterId is int throttleUserId)
+            rateLimit.EnsureAllowed(WriteActionKind.Report, throttleUserId);
 
         var report = new Report
         {

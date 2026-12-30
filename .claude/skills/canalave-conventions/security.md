@@ -77,16 +77,23 @@ per `WriteActionKind`, whose limits are `ServerWriteRateLimitService.DefaultLimi
 `System.Threading.RateLimiting` types leak into Core.
 
 **Rules:**
-- The `EnsureAllowed` call goes **immediately after the method's auth guard** (userId is
-  non-null there) and before any DB work.
-  - **One exception, `RepeatRequest`.** It guards a *notification* (why it is report-tier:
-    `.claude/rules/layers/security.md`), and whether a request notifies is known only after
-    validation (a self-owned lineage link auto-approves and notifies nobody; a target story whose
-    author's account is gone has nobody to tell). So its call sits on the notifying branch, after
-    validation and **before the first tracked mutation** (never between a mutation and its save: a
-    refused call would leave the dirty entity for a later `SaveChanges` in the same call). A side
-    benefit: failed validation never spends one of the five tokens.
-  - **Why the bucket charges *every* notifying request, first requests included.** A state guard
+- The `EnsureAllowed` call goes **after everything the write refuses the request for** (its form, a
+  taken name, a parent that is gone or hidden), so that a refused request spends nothing, and
+  **before the first tracked mutation** (never between a mutation and its save: a refused call would
+  leave the dirty entity for a later `SaveChanges` in the same call). It goes before the sanitizer
+  too, unless a check needs the sanitized text.
+  - **A check inside the write's `WriteTransaction`** has the charge after it there, once however
+    often the delegate starts over (`CreateSeriesAsync`), or is made before the charge as well
+    (`CreateChapterAsync`). What only the write itself finds, such as a name another request took
+    after the check, is charged.
+  - **Three kinds are charged before their checks.** `Vote`: every call spends (owner ruling).
+    `Reveal`: a target the viewer may not see spends as a missing one does. `ImageUpload`: what it
+    bounds is the reading and decoding of the file, so all but the claimed type is checked after it.
+  - **`RepeatRequest` guards a *notification*** (why it is report-tier:
+    `.claude/rules/layers/security.md`), so its call sits on the notifying branch: a self-owned
+    lineage link auto-approves and notifies nobody, and a target story whose author's account is gone
+    has nobody to tell.
+  - **Why that bucket charges *every* notifying request, first requests included.** A state guard
     ("one re-request per decline"), which an owner ruling allows in place of the bucket
     (`.claude/rules/layers/security.md`), does not close the vector. `RevokeAsync` deletes a
     Declined credit and `DeleteLineageAsync` deletes a Rejected link, both from the UI, so

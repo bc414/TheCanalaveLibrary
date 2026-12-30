@@ -18,7 +18,7 @@ public interface ICustomListWriteService : ICustomListReadService
     /// (case-insensitive), max <see cref="CustomListValidations.MaxListNameLength"/> chars; the
     /// <see cref="CustomListValidations.MaxListsPerUser"/> cap applies. Returns the new list id.
     /// Throws <see cref="WriteRateLimitExceededException"/> (<see cref="WriteActionKind.ContentCreate"/>)
-    /// when the caller's bucket is empty — checked first, after the auth guard.
+    /// when the caller's bucket is empty.
     /// </summary>
     Task<int> CreateListAsync(string listName, bool isPublic);
 
@@ -54,7 +54,7 @@ public interface ICustomListWriteService : ICustomListReadService
     /// user's private list or on a profile hidden from them, all with one message), or when the
     /// cloner is at the list cap. A clone is a
     /// list create: it throws <see cref="WriteRateLimitExceededException"/>
-    /// (<see cref="WriteActionKind.ContentCreate"/>) when the caller's bucket is empty — checked first.
+    /// (<see cref="WriteActionKind.ContentCreate"/>) when the caller's bucket is empty.
     /// </summary>
     Task<int> CloneListAsync(int sourceListId);
 }

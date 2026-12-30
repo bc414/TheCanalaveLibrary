@@ -50,11 +50,11 @@ public class ServerPollWriteService(
     public async Task<int> CreateSitePollAsync(PollEditDto dto)
     {
         int userId = ActiveUser.RequireModerator();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         ValidateOrThrow(dto);
         DateTime now = DateTime.UtcNow;
         EnsureClosesAfterOpen(dto.DateClosed, dto.DateOpened ?? now);
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         SitePoll poll = new() { IsArchived = false };
         ApplyCreate(poll, dto, userId, now);
@@ -67,7 +67,6 @@ public class ServerPollWriteService(
     public async Task<int> CreateBlogPostPollAsync(int blogPostId, PollEditDto dto)
     {
         int userId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         // Write context is unfiltered; anonymous-type projection distinguishes "post missing"
         // from "authorless post" (layer2-services.md scalar-projection rule).
@@ -83,6 +82,7 @@ public class ServerPollWriteService(
         ValidateOrThrow(dto);
         DateTime now = DateTime.UtcNow;
         EnsureClosesAfterOpen(dto.DateClosed, dto.DateOpened ?? now);
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         BlogPostPoll poll = new() { BlogPostId = blogPostId };
         ApplyCreate(poll, dto, userId, now);

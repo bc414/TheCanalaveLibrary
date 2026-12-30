@@ -87,4 +87,14 @@ public sealed class ServerWriteRateLimitServiceTests
                 $"the default limits table must include {kind}");
         }
     }
+
+    [Fact]
+    public void DefaultLimits_LetAnAuthorSetUpOneStoryInOneSitting()
+    {
+        using ServerWriteRateLimitService sut = new();
+        const int creates = 1 /* story */ + 10 /* chapters */ + 1 /* version */ + 3 /* arcs */ + 1 /* series */ + 1 /* post */ + 1 /* poll */;
+
+        for (int i = 0; i < creates; i++)
+            sut.Invoking(s => s.EnsureAllowed(WriteActionKind.ContentCreate, userId: 1)).Should().NotThrow();
+    }
 }

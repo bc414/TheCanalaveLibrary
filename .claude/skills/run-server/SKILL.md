@@ -419,8 +419,8 @@ never-rendered tab never loads lazy images — that's browser behavior, not a bu
       endpoints from the page as that user. For example: `POST /api/stories` (tags as
       `{"$type":"storyTag", …}`), `POST …/status?target=1`, `POST /api/chapters` plus
       `PUT …/published?isPublished=true`, `POST /api/comments/chapter`, and a cover as `FormData`.
-    - **The throttle.** Story and chapter creates share one `ContentCreate` bucket per user, and the
-      sixth create in a burst answers 429. Spread fixtures across authors.
+    - **The throttle.** Story and chapter creates share one `ContentCreate` bucket per user, and a
+      create past its burst (`ServerWriteRateLimitService`) answers 429. Spread fixtures across authors.
     - **A lost race.** `fetch(…, {method: 'DELETE'})` the item while its dialog is open, then confirm
       in the dialog: this gives the 404 on both render phases.
     - **A stale identity.** `await fetch('/dev/wu12/login-as/Other')` swaps the cookie under a running

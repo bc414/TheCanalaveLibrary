@@ -62,12 +62,14 @@ public sealed class ImageUploadProcessorTests
     [Fact]
     public async Task ProcessAsync_RejectsAClaimedTypeOutsideTheAllowList_BeforeReadingBytes()
     {
+        _activeUser.UserId = 42;
         using MemoryStream content = new(TestImages.Png(4, 4));
 
         Func<Task> act = () => BuildSut().ProcessAsync(content, "image/svg+xml");
 
         await act.Should().ThrowAsync<ImageUploadValidationException>();
         content.Position.Should().Be(0, "the claimed-MIME fast-fail must fire before any byte is read");
+        _rateLimit.Calls.Should().BeEmpty("a file that is not read costs nothing");
     }
 
     [Fact]

@@ -7,11 +7,9 @@ namespace TheCanalaveLibrary.Core;
 /// rate-limiting middleware cannot see circuit traffic, which is why this lives at the service
 /// layer and not (only) in the pipeline. See security.md §"Write Throttling".
 ///
-/// Contract: call immediately after the write method's auth guard (the caller is authenticated,
-/// so a real userId exists) and before any DB work. The one exception is
-/// <see cref="WriteActionKind.RepeatRequest"/>, which guards a notification known only after
-/// validation: its call sits on the notifying branch, after validation and before the first tracked
-/// mutation (security.md §"Write Throttling").
+/// Contract: call it once per write, after everything the write refuses the request for, so that a
+/// refused form spends nothing, and before the first tracked mutation. security.md §"Write
+/// Throttling" names the kinds that are charged earlier.
 /// </summary>
 public interface IWriteRateLimitService
 {

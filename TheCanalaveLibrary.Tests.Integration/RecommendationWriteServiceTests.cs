@@ -85,6 +85,17 @@ public class RecommendationWriteServiceTests(PostgresFixture postgres) : Integra
     }
 
     [Fact]
+    public async Task Submit_WhileAnotherTabsIsStored_IsRefusedAsASecondOne()
+    {
+        await FluentActions.Awaiting(() => WhileUncommittedAsync($"""
+                INSERT INTO recommendations (story_id, recommender_id, status_id, is_hidden_gem, is_highlighted_by_author,
+                    successful_rec_count, active_report_count, is_taken_down)
+                VALUES ({_storyId}, {_recommenderUserId}, {(short)RecommendationStatusEnum.Approved}, false, false, 0, 0, false)
+                """, () => CallSubmitAsync(new RecommendationSubmitDto(_storyId, ValidHtml()))))
+            .Should().ThrowAsync<RecommendationValidationException>().WithMessage("*already submitted*");
+    }
+
+    [Fact]
     public async Task Submit_DuplicateOverHttp_WasmClientGetsTheMessageNotAnExpiredSession()
     {
         // A 401 here would reach the WASM user as SessionExpiredException; the refusal must answer 400.

@@ -140,7 +140,6 @@ public class ServerCommentWriteService(
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Posting a comment requires an authenticated user.");
-        rateLimit.EnsureAllowed(WriteActionKind.Comment, userId);
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new CommentValidationException(errors);
@@ -170,6 +169,7 @@ public class ServerCommentWriteService(
             await RequireTopLevelParentAsync(dto.ParentCommentId.Value);
         }
 
+        rateLimit.EnsureAllowed(WriteActionKind.Comment, userId);
         string sanitizedText = sanitizer.Sanitize(dto.CommentText);
 
         ChapterComment comment = new()
@@ -222,7 +222,6 @@ public class ServerCommentWriteService(
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Posting a comment requires an authenticated user.");
-        rateLimit.EnsureAllowed(WriteActionKind.Comment, userId);
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new CommentValidationException(errors);
@@ -251,6 +250,7 @@ public class ServerCommentWriteService(
             await RequireTopLevelParentAsync(dto.ParentCommentId.Value);
         }
 
+        rateLimit.EnsureAllowed(WriteActionKind.Comment, userId);
         string sanitizedText = sanitizer.Sanitize(dto.CommentText);
 
         // Note: BlogPostComment has no IsSpoiler property — spoiler lives on the post itself
@@ -303,7 +303,6 @@ public class ServerCommentWriteService(
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Posting a comment requires an authenticated user.");
-        rateLimit.EnsureAllowed(WriteActionKind.Comment, userId);
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new CommentValidationException(errors);
@@ -333,6 +332,7 @@ public class ServerCommentWriteService(
             await RequireTopLevelParentAsync(dto.ParentCommentId.Value);
         }
 
+        rateLimit.EnsureAllowed(WriteActionKind.Comment, userId);
         string sanitizedText = sanitizer.Sanitize(dto.CommentText);
 
         // No IsSpoiler on group comments — spoilers are a chapter-only concept.
@@ -375,7 +375,6 @@ public class ServerCommentWriteService(
     {
         if (ActiveUser.UserId is not int userId)
             throw new InvalidOperationException("Posting a comment requires an authenticated user.");
-        rateLimit.EnsureAllowed(WriteActionKind.Comment, userId);
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new CommentValidationException(errors);
@@ -411,6 +410,7 @@ public class ServerCommentWriteService(
             await RequireTopLevelParentAsync(dto.ParentCommentId.Value);
         }
 
+        rateLimit.EnsureAllowed(WriteActionKind.Comment, userId);
         string sanitizedText = sanitizer.Sanitize(dto.CommentText);
 
         // No IsSpoiler on profile-wall comments — spoilers are a chapter-only concept.

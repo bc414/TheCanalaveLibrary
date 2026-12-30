@@ -40,7 +40,6 @@ public class ServerBlogPostWriteService(
     public async Task<int> CreateProfileBlogPostAsync(CreateProfileBlogPostDto dto)
     {
         int authorId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new BlogPostValidationException(errors);
@@ -51,6 +50,7 @@ public class ServerBlogPostWriteService(
         // publish fan-out, spam that story's followers/favoriters/read-it-later audience.
         await EnsureLinkedStoryOwnedAsync(dto.StoryId, authorId);
 
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
         string sanitizedContent = sanitizer.Sanitize(dto.Content);
 
         ProfileBlogPost post = new()
@@ -301,7 +301,6 @@ public class ServerBlogPostWriteService(
     public async Task<int> CreateGroupBlogPostAsync(CreateGroupBlogPostDto dto)
     {
         int authorId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new BlogPostValidationException(errors);
@@ -318,6 +317,7 @@ public class ServerBlogPostWriteService(
         if (!groupExists)
             throw new KeyNotFoundException($"Group {dto.GroupId} not found.");
 
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
         string sanitizedContent = sanitizer.Sanitize(dto.Content);
 
         GroupBlogPost post = new()
@@ -386,11 +386,11 @@ public class ServerBlogPostWriteService(
     public async Task<int> CreateSiteBlogPostAsync(CreateSiteBlogPostDto dto)
     {
         int authorId = ActiveUser.RequireModerator();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
 
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new BlogPostValidationException(errors);
 
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
         string sanitizedContent = sanitizer.Sanitize(dto.Content);
 
         SiteBlogPost post = new()

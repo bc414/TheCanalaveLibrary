@@ -7,9 +7,8 @@ namespace TheCanalaveLibrary.Server;
 /// Singleton token-bucket throttle behind <see cref="IWriteRateLimitService"/> — the library
 /// types from <c>System.Threading.RateLimiting</c> used directly (no HTTP middleware involved;
 /// this runs inside L2 write services so it covers circuit and HTTP transports alike — see
-/// security.md §"Write Throttling" for the placement rationale and the limits table, which this
-/// class is the code mirror of). One partition per (userId, kind); idle partitions are cleaned
-/// up by <see cref="PartitionedRateLimiter"/> itself.
+/// security.md §"Write Throttling" for the placement rationale). One partition per (userId, kind);
+/// idle partitions are cleaned up by <see cref="PartitionedRateLimiter"/> itself.
 ///
 /// Naming/lifetime precedent: <c>ServerHtmlSanitizationService</c> — configured once at
 /// construction, thread-safe thereafter.
@@ -17,7 +16,7 @@ namespace TheCanalaveLibrary.Server;
 public sealed class ServerWriteRateLimitService : IWriteRateLimitService, IDisposable
 {
     /// <summary>
-    /// security.md's limits table in code. TokenLimit = burst; one token per
+    /// Each kind's limits. TokenLimit = burst; one token per
     /// ReplenishmentPeriod = sustained rate (smoother than refilling a full window at once).
     /// </summary>
     private static readonly Dictionary<WriteActionKind, TokenBucketRateLimiterOptions> DefaultLimits = new()
@@ -25,7 +24,8 @@ public sealed class ServerWriteRateLimitService : IWriteRateLimitService, IDispo
         [WriteActionKind.Comment] = BucketOf(tokenLimit: 10, replenishmentSeconds: 6),         // 10 burst, 10/min
         [WriteActionKind.Message] = BucketOf(tokenLimit: 10, replenishmentSeconds: 6),         // 10 burst, 10/min
         [WriteActionKind.Report] = BucketOf(tokenLimit: 5, replenishmentSeconds: 180),         // 5 burst, 1 per 3 min
-        [WriteActionKind.ContentCreate] = BucketOf(tokenLimit: 5, replenishmentSeconds: 120),  // 5 burst, 1 per 2 min
+        // 20 burst, 1 per 2 min: one sitting's story, its first chapters, a second version, arcs, a series, a post and a poll.
+        [WriteActionKind.ContentCreate] = BucketOf(tokenLimit: 20, replenishmentSeconds: 120),
         [WriteActionKind.ImageUpload] = BucketOf(tokenLimit: 10, replenishmentSeconds: 30),    // 10 burst, 1 per 30 s
         [WriteActionKind.VerificationRequest] = BucketOf(tokenLimit: 5, replenishmentSeconds: 120), // 5 burst, 1 per 2 min
         // Owner ruling (WU-ThrottleCoverage). RepeatRequest is owner-given: "5 burst / 1 per 3 min

@@ -22,8 +22,8 @@ public class ServerSeriesWriteService(
     public async Task<int> CreateSeriesAsync(CreateSeriesDto dto)
     {
         int creatorId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, creatorId);
 
+        bool charged = false; // once, though the write may start over
         return await WriteTransaction.RunAsync(writeDb, async () =>
         {
             dto.Name = PlainText.Clean(dto.Name); // looked for below as it is stored
@@ -34,6 +34,9 @@ public class ServerSeriesWriteService(
                 errors.Add($"You already have a series named \"{trimmedName}\".");
 
             if (errors.Count > 0) throw new SeriesValidationException(errors);
+
+            if (!charged) rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, creatorId);
+            charged = true;
 
             Series series = new()
             {

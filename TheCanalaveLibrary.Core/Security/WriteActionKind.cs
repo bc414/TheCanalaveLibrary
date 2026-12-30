@@ -2,10 +2,10 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// The categories of abuse-prone user writes that <see cref="IWriteRateLimitService"/> throttles
-/// per user. Each kind has its own token-bucket limits (security.md §"Write Throttling" holds the
-/// limits table, and its unthrottled-surface enumeration names every user-reachable write that has
-/// no bucket, with the reason — owner ruling). Not DB-stored — a plain in-process enum, no
-/// lookup table; new members are appended so the ordinals stay stable.
+/// per user. Each kind has its own token-bucket limits (<c>ServerWriteRateLimitService.DefaultLimits</c>);
+/// security.md §"Write Throttling" names every user-reachable write that has no bucket, with the reason
+/// (owner ruling). Not DB-stored — a plain in-process enum, no lookup table; new members are appended so
+/// the ordinals stay stable.
 /// </summary>
 public enum WriteActionKind
 {
@@ -50,8 +50,7 @@ public enum WriteActionKind
     /// <c>RequestAcknowledgmentAsync</c> on every request, <c>RequestLineageAsync</c> unless the link is
     /// self-owned (it auto-approves and notifies nobody). The bucket charges first requests too: a
     /// revoke or delete followed by a fresh request leaves no trace of the repeat, so the service
-    /// cannot tell the two apart. The one kind whose call sits after validation rather than at method
-    /// entry, because what it guards — the notification — is only known there (security.md).
+    /// cannot tell the two apart.
     /// </summary>
     RepeatRequest,
 

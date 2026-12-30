@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0098
+next id: DF-0099
 
 ## Entries
 
@@ -572,4 +572,10 @@ next id: DF-0098
 - default: on the site that member alone, be it a draft, a tree of the tree search or the last filter of Discover; a log-out takes none of it off the device, where it stands as plain text until the member's own later use replaces or removes it, if ever, so whoever looks into the browser's own storage there can read it
 - why: a draft is on that one device alone, and a device emptied at the log-out would take from the member what was typed and not posted; to read it there takes the browser's developer tools, since no page offers it to another
 - code: TheCanalaveLibrary.SharedUI/DeviceStorage/DeviceStore.cs, TheCanalaveLibrary.SharedUI/Drafts/DraftAutosave.razor, TheCanalaveLibrary.SharedUI/Discovery/ManualTreeStore.cs, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
+- taken: 2026-12-30
+
+### DF-0098 · convention · When a write spends its member's allowance
+- default: after every check that can refuse the request, so that a refused one spends nothing however often it is sent, and before it stores anything, once however often its transaction starts over; what only the write itself finds, because it changed after the check, is spent; only a vote, a content reveal and an image's upload, once its claimed type is allowed, spend before their checks
+- why: spent first, a few forms refused for an empty name left an author waiting two minutes for each thing still to be made, while a refused request costs the site no more than an edit does, a few reads and for a recommendation the cleaning of its text, and edits have no allowance; `WriteThrottleTests` holds it for the writes it lists, and nothing fails when a new write spends at its start
+- code: TheCanalaveLibrary.Core/Security/IWriteRateLimitService.cs, TheCanalaveLibrary.Tests.Integration/WriteThrottleTests.cs, .claude/skills/canalave-conventions/security.md
 - taken: 2026-12-30

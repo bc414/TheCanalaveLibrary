@@ -58,8 +58,6 @@ public class ServerExternalVerificationWriteService(
     {
         int userId = ActiveUser.RequireUserId();
 
-        rateLimit.EnsureAllowed(WriteActionKind.VerificationRequest, userId);
-
         // Cleaned here, since the context's own cleaning does not see the statement that stores them.
         string profileUrl = PlainText.Stored(request.ProfileUrl, "Profile URL");
         string handle = PlainText.Stored(request.Handle, "Handle");
@@ -86,6 +84,13 @@ public class ServerExternalVerificationWriteService(
         if (platform.DomainPattern is { } domain && !ExternalPlatformSite.Contains(domain, uri))
             throw new ExternalVerificationValidationException(
                 [$"Profile URL must be an address on {domain}, {platform.Name}'s site."]);
+
+        // The statement below holds it too, for a rejection stored meanwhile: here so that a refused request is not charged.
+        if (await writeDb.UserExternalIdentities.AnyAsync(i => i.UserId == userId && i.ExternalPlatformId == request.ExternalPlatformId
+                && i.VerificationStatus == VerificationStatusEnum.Rejected && i.RejectionReason != request.RejectionReasonShown))
+            throw RejectedSinceShown($"your {platform.Name} account");
+
+        rateLimit.EnsureAllowed(WriteActionKind.VerificationRequest, userId);
 
         // The code must exist before the author is told to go place it.
         await EnsureMyVerificationCodeAsync();
@@ -144,6 +149,10 @@ public class ServerExternalVerificationWriteService(
                 .SingleAsync();
             throw new ExternalVerificationValidationException([$"Verify your {platformName} account first."]);
         }
+
+        // The write below holds it too, for a rejection stored meanwhile: here so that a refused request is not charged.
+        if (link.VerificationStatus == VerificationStatusEnum.Rejected && link.RejectionReason != rejectionReasonShown)
+            throw RejectedSinceShown("this link");
 
         rateLimit.EnsureAllowed(WriteActionKind.VerificationRequest, userId);
 

@@ -24,14 +24,17 @@ public class ServerCustomListWriteService(
     public async Task<int> CreateListAsync(string listName, bool isPublic)
     {
         int userId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
+        bool charged = false; // once, though the write may start over
         return await WriteTransaction.RunAsync(writeDb, async () =>
         {
             bool nameExists = await ListNameExistsAsync(userId, listName, excludeListId: null);
             int listCount = await writeDb.CustomLists.CountAsync(l => l.UserId == userId);
             List<string> errors = CustomListValidations.ValidateListName(listName, nameExists, listCount);
             if (errors.Count > 0) throw new CustomListValidationException(errors);
+
+            if (!charged) rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
+            charged = true;
 
             CustomList list = new()
             {
@@ -138,7 +141,6 @@ public class ServerCustomListWriteService(
     public async Task<int> CloneListAsync(int sourceListId)
     {
         int userId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId); // a clone is a list create (owner ruling)
 
         // The by-id detail read's gate, so a missing, private or hidden-profile source refuses alike.
         CustomListDetailDto? source = await GetListDetailAsync(sourceListId);
@@ -149,6 +151,8 @@ public class ServerCustomListWriteService(
         if (listCount >= CustomListValidations.MaxListsPerUser)
             throw new CustomListValidationException(
                 [$"You can have at most {CustomListValidations.MaxListsPerUser} lists."]);
+
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId); // a clone is a list create (owner ruling)
 
         // Clone copies only cloner-VISIBLE entries (settled 2026-07-13): the filtered READ context
         // applies the rating/takedown filters for this viewer, so hidden stories never enter their

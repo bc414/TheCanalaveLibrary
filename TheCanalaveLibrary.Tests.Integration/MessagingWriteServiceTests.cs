@@ -233,6 +233,15 @@ public class MessagingWriteServiceTests(PostgresFixture postgres) : IntegrationT
     }
 
     [Fact]
+    public async Task SendMessage_AsTheConversationIsDeleted_IsNotFound()
+    {
+        int convId = await CallStartAsync("Subject", "<p>First</p>");
+
+        await FluentActions.Awaiting(() => WhileUncommittedAsync("DELETE FROM conversations", () => CallSendAsync(convId, "<p>Reply</p>")))
+            .Should().ThrowAsync<KeyNotFoundException>().WithMessage($"Conversation {convId} not found.");
+    }
+
+    [Fact]
     public async Task SendMessage_ScriptTag_IsStrippedBySanitizer()
     {
         int convId = await CallStartAsync("Subject", "<p>Hello</p>");

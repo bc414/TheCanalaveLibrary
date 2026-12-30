@@ -1650,10 +1650,10 @@ the wall's owner (`.claude/rules/features/comments.md`).
 | `Nobody` | Refuse. |
 | unknown value | Refuse (fail closed), same as `Nobody`. |
 
-- **Order:** after the authentication check, the rate-limit token and `CanSave`, and after the
+- **Order:** after the authentication check and `CanSave`, and after the
   `ProfileVisibility` guard — a hidden profile stays an indistinguishable `KeyNotFoundException`
   (404), never a "not accepting comments" message that would confirm it — and before the
-  reply-parent check and sanitization.
+  reply-parent check, the rate-limit token and sanitization.
 - **Refusal type:** `CommentValidationException` (400 with user-facing detail), which
   `ClientCommentWriteService` already reconstructs — so WASM parity needs no client work. Messaging's
   dedicated `MessagingPermissionException` (403) was not copied: a new exception type would need its

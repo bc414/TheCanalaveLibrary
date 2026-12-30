@@ -15,7 +15,7 @@ public interface IStoryArcWriteService : IStoryArcReadService
     /// <exception cref="KeyNotFoundException">Story not found.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>
     /// <exception cref="WriteRateLimitExceededException">The caller's <see cref="WriteActionKind.ContentCreate"/>
-    /// bucket is empty (owner ruling) — checked first, after the auth guard.</exception>
+    /// bucket is empty (owner ruling).</exception>
     Task<int> CreateArcAsync(CreateStoryArcDto dto);
 
     /// <exception cref="StoryArcValidationException">Range/title validation failed, or the chapters were

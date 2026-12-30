@@ -16,6 +16,10 @@ public class ServerChapterWriteService(
     public async Task<int> CreateChapterAsync(CreateChapterDto dto)
     {
         int userId = ActiveUser.RequireUserId();
+        // Checked again under the lock below: here so that a refused form is not charged.
+        List<string> errors = dto.CanSave(await RequireOwnStoryAsync(dto.StoryId, userId), isPrimary: true);
+        if (errors.Count > 0) throw new ChapterValidationException(errors);
+
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
         return (await InsertChaptersAsync(dto.StoryId, userId, [dto])).Single();
     }
@@ -23,8 +27,6 @@ public class ServerChapterWriteService(
     public async Task<int> CreateImportedChaptersAsync(ImportChaptersDto dto)
     {
         int userId = ActiveUser.RequireUserId();
-        // Once for the whole import: charged by the chapter, one longer than the bucket could never be stored.
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
         await RequireOwnStoryAsync(dto.StoryId, userId);
 
         if (dto.Drafts.Count > ImportLimits.MaxChaptersPerImport)
@@ -45,6 +47,8 @@ public class ServerChapterWriteService(
         }
         if (errors.Count > 0) throw new ChapterValidationException(errors);
 
+        // Once for the whole import: charged by the chapter, one longer than the bucket could never be stored.
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
         return (await InsertChaptersAsync(dto.StoryId, userId, chapters)).Count;
     }
 
@@ -163,7 +167,6 @@ public class ServerChapterWriteService(
     public async Task<long> AddAlternateVersionAsync(int chapterId, CreateChapterDto dto)
     {
         int userId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         // Load story rating + author for the floor invariant (alternate versions are not primary —
         // no primary invariant) and the author gate.
@@ -178,6 +181,8 @@ public class ServerChapterWriteService(
 
         List<string> errors = dto.CanSave(storyRating, isPrimary: false);
         if (errors.Count > 0) throw new ChapterValidationException(errors);
+
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         string sanitizedText    = sanitizer.Sanitize(dto.ChapterText);
         string? sanitizedTop    = RichTextContent.NullIfBlank(sanitizer.Sanitize(dto.TopAuthorsNote));

@@ -12,8 +12,8 @@ namespace TheCanalaveLibrary.Server;
 /// <summary>
 /// The single shared upload-hardening step both <see cref="IImageStorageService"/> implementations
 /// consume before any byte is written anywhere — security.md §"Upload Content Pipeline" is the
-/// authoritative description; this class is its code mirror. In order: per-user throttle →
-/// claimed-MIME fast-fail → buffer with hard size cap (works for non-seekable browser streams) →
+/// authoritative description; this class is its code mirror. In order: claimed-MIME fast-fail →
+/// per-user throttle → buffer with hard size cap (works for non-seekable browser streams) →
 /// magic-byte sniff (sniffed format authoritative over the browser's claim) → header-level
 /// decompression-bomb guard → decode (first frame only) → EXIF-orientation bake + metadata strip
 /// (EXIF/XMP/IPTC removed, ICC kept) → downscale to the stored ceiling → re-encode. Re-encoding is
@@ -54,16 +54,16 @@ public class ImageUploadProcessor(
 
     public async Task<ProcessedImage> ProcessAsync(Stream content, string claimedContentType)
     {
-        // Throttle first — cheapest check, and uploads are auth-gated in every real UI path.
-        // A null UserId only occurs on dev-diagnostics probes (Development-only endpoints).
+        // Claimed-MIME fast-fail: reject types outside the allow-list before reading bytes.
+        // Not a security boundary — the sniff below decides the real format.
+        ImageUploadRules.ExtensionFor(claimedContentType);
+
+        // Before the file is read, which is the cost it bounds. Uploads are auth-gated in every real UI path:
+        // a null UserId only occurs on dev-diagnostics probes (Development-only endpoints).
         if (activeUser.UserId is int userId)
         {
             writeRateLimit.EnsureAllowed(WriteActionKind.ImageUpload, userId);
         }
-
-        // Claimed-MIME fast-fail: reject types outside the allow-list before reading bytes.
-        // Not a security boundary — the sniff below decides the real format.
-        ImageUploadRules.ExtensionFor(claimedContentType);
 
         using MemoryStream buffer = new();
         await CopyWithLimitAsync(content, buffer);

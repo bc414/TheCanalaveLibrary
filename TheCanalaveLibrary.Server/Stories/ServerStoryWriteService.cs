@@ -19,14 +19,22 @@ public class ServerStoryWriteService(
     {
         // AuthorId is always server-stamped; CreateStoryDTO intentionally has no AuthorId property.
         int authorId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
 
         CleanTyped(newStoryDTO, newStoryDTO.ExternalLinks);
         List<string> validationErrors = newStoryDTO.CanSave();
         if (validationErrors.Any())
             throw new StoryValidationException(validationErrors);
 
-        int storyId = await WriteTransaction.RunAsync(writeDb, () => StoreNewStoryAsync(newStoryDTO, authorId));
+        bool charged = false; // once, though the write may start over
+        int storyId = await WriteTransaction.RunAsync(writeDb, async () =>
+        {
+            await ValidateStructuredTagGatesAsync(newStoryDTO, writeDb);
+            await ValidateExternalLinksAsync(newStoryDTO.ExternalLinks, writeDb);
+            if (!charged) rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, authorId);
+            charged = true;
+
+            return await StoreNewStoryAsync(newStoryDTO, authorId);
+        });
 
         // Increment StoriesWritten counter for the author (layer2-services.md §"UserStats Updates").
         await PostCommitCounter.MoveAsync(logger, nameof(UserStat.StoriesWritten), authorId, () => writeDb.UserStats
@@ -40,10 +48,6 @@ public class ServerStoryWriteService(
     /// the tags' locks.</summary>
     private async Task<int> StoreNewStoryAsync(CreateStoryDTO newStoryDTO, int authorId)
     {
-        await ValidateStructuredTagGatesAsync(newStoryDTO, writeDb);
-
-        await ValidateExternalLinksAsync(newStoryDTO.ExternalLinks, writeDb);
-
         Story newStoryDB = newStoryDTO.ToStory();
         newStoryDB.AuthorId = authorId;
         // A new story is always Draft, server-stamped like AuthorId (WU-StoryLifecycle, owner ruling) — status

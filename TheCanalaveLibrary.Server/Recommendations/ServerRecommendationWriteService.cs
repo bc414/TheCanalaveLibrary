@@ -123,10 +123,11 @@ public class ServerRecommendationWriteService(
 
     // ── Submit ───────────────────────────────────────────────────────────────────
 
+    private const string AlreadyRecommended = "You have already submitted a recommendation for this story.";
+
     public async Task<int> SubmitAsync(RecommendationSubmitDto dto)
     {
         int userId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         // Write context is unfiltered — story loads regardless of ContentRating, so a reader with
         // mature content off can still recommend an M-rated story. Project to anonymous type so null
@@ -153,10 +154,16 @@ public class ServerRecommendationWriteService(
         if (storyAuthorId == userId)
             throw new RecommendationValidationException(["You cannot recommend your own story."]);
 
+        // The unique index refuses one stored meanwhile: here so that a second one is not charged.
+        if (await writeDb.Recommendations.AnyAsync(r => r.StoryId == dto.StoryId && r.RecommenderId == userId))
+            throw new RecommendationValidationException([AlreadyRecommended]);
+
         string sanitizedText = sanitizer.Sanitize(dto.Text);
 
         List<string> errors = dto.CanSave(sanitizedText);
         if (errors.Count > 0) throw new RecommendationValidationException(errors);
+
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         Recommendation rec = new()
         {
@@ -176,7 +183,7 @@ public class ServerRecommendationWriteService(
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.UniqueViolation,
                                                RecommendationConfiguration.OnePerRecommenderIndex))
         {
-            throw new RecommendationValidationException(["You have already submitted a recommendation for this story."]);
+            throw new RecommendationValidationException([AlreadyRecommended]);
         }
         // The story was deleted after its check: the same answer as a missing one.
         catch (DbUpdateException ex) when (DbErrors.IsViolationOf(ex, PostgresErrorCodes.ForeignKeyViolation, "fk_recommendations_stories_story_id"))

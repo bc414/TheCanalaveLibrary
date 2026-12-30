@@ -22,7 +22,6 @@ public class ServerStoryArcWriteService(
     public async Task<int> CreateArcAsync(CreateStoryArcDto dto)
     {
         int userId = ActiveUser.RequireUserId();
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
 
         // Write-context lookups see ground truth (no named query filters on ApplicationDbContext).
         Story? story = await writeDb.Stories.FirstOrDefaultAsync(s => s.StoryId == dto.StoryId);
@@ -30,6 +29,7 @@ public class ServerStoryArcWriteService(
         if (story.AuthorId != userId)
             throw new UnauthorizedAccessException("You must be the author of this story.");
 
+        bool charged = false; // once, though the write may start over
         return await WriteTransaction.RunAsync(writeDb, async () =>
         {
             await ServerChapterWriteService.LockChapterNumbersAsync(writeDb, dto.StoryId);
@@ -41,6 +41,9 @@ public class ServerStoryArcWriteService(
             List<string> errors = await ValidateAsync(
                 dto.StoryId, excludeArcId: null, title, dto.StartChapterNumber, dto.EndChapterNumber, dto.ChapterIds);
             if (errors.Count > 0) throw new StoryArcValidationException(errors);
+
+            if (!charged) rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId);
+            charged = true;
 
             StoryArc arc = new()
             {

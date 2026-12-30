@@ -126,10 +126,10 @@ with "clean state per test":
 **A test that needs its own host builds its own `TestAppFactory`** (never disposes or mutates the
 shared one — that poisons the rest of the run). `WriteThrottleTests` re-registers the *real*
 `ServerWriteRateLimitService` (the shared host uses the pass-through fake). A new throttled surface
-adds a test there that fills the bucket and asserts the refused call's `Kind`; when the call sits
-anywhere but method entry (the `RepeatRequest` exception, `security.md`), it also proves the
-placement — failed validation spends nothing, and a refusal leaves no tracked mutation for the
-scope's next save (`AThrottledReRequest_LeavesNoDirtyRowForTheScopesNextSave`). An edge
+adds a test there that fills the bucket and asserts the refused call's `Kind`, and proves the
+placement (`security.md`): a request that is refused spends nothing
+(`ARefusedRequest_SpendsNothing_HoweverOftenItIsSent`), and a throttled one leaves no tracked
+mutation for the scope's next save (`AThrottledReRequest_LeavesNoDirtyRowForTheScopesNextSave`). An edge
 **concurrency** limiter is pinned by endpoint metadata (`EnableRateLimitingAttribute.PolicyName` off
 `EndpointDataSource`, `ExportServiceTests`), never by racing requests — that is timing-dependent.
 

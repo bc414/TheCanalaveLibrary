@@ -35,7 +35,6 @@ public class ServerMessagingWriteService(
     public async Task<int> StartConversationAsync(StartConversationDto dto)
     {
         int senderId = RequireAuthenticatedUser();
-        rateLimit.EnsureAllowed(WriteActionKind.Message, senderId);
 
         // Tier-3 domain validation (empty subject / body / self-message).
         List<string> errors = dto.Validate(senderId);
@@ -55,6 +54,8 @@ public class ServerMessagingWriteService(
             dto.RecipientUserId,
             senderId,
             recipient.PrivacySettings.AllowPrivateMessages);
+
+        rateLimit.EnsureAllowed(WriteActionKind.Message, senderId);
 
         // Sanitize-once-on-save: raw EditorView HTML → allowed-list HTML via IHtmlSanitizationService.
         string sanitizedMessage = sanitizer.Sanitize(dto.MessageHtml);
@@ -112,12 +113,15 @@ public class ServerMessagingWriteService(
     public async Task<MessageDto> SendMessageAsync(int conversationId, string messageHtml)
     {
         int senderId = RequireAuthenticatedUser();
-        rateLimit.EnsureAllowed(WriteActionKind.Message, senderId);
 
         // Validate body.
         List<string> errors = MessagingValidations.ValidateMessageBody(messageHtml);
         if (errors.Count > 0)
             throw new MessagingValidationException(errors);
+
+        // Checked again under the lock below: here so that a refused reply is not charged.
+        await RequireParticipantAsync(conversationId, senderId);
+        rateLimit.EnsureAllowed(WriteActionKind.Message, senderId);
 
         // Sanitize-once-on-save.
         string sanitizedMessage = sanitizer.Sanitize(messageHtml);
@@ -138,10 +142,7 @@ public class ServerMessagingWriteService(
                 SELECT 1 FROM conversations WHERE conversation_id = {conversationId} FOR NO KEY UPDATE
                 """);
 
-            // Guard: current user must be a participant in this conversation.
-            if (!await writeDb.ConversationParticipants
-                    .AnyAsync(cp => cp.ConversationId == conversationId && cp.UserId == senderId))
-                throw new KeyNotFoundException($"Conversation {conversationId} not found.");
+            await RequireParticipantAsync(conversationId, senderId);
 
             PrivateMessage stored = new()
             {
@@ -167,6 +168,13 @@ public class ServerMessagingWriteService(
             sanitizedMessage,
             message.DateSent,
             IsOwnMessage: true);
+    }
+
+    /// <summary>Refuses a reply to a conversation its sender is not in, as one to a conversation that is gone.</summary>
+    private async Task RequireParticipantAsync(int conversationId, int userId)
+    {
+        if (!await writeDb.ConversationParticipants.AnyAsync(cp => cp.ConversationId == conversationId && cp.UserId == userId))
+            throw new KeyNotFoundException($"Conversation {conversationId} not found.");
     }
 
     public async Task MarkConversationReadAsync(int conversationId, long newestMessageId)

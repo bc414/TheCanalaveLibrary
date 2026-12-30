@@ -147,6 +147,156 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
         (await chapters.GetChapterListAsync(storyId)).Should().HaveCount(TightLimit * drafts.Length, "the refused import stored nothing");
     }
 
+    [Fact]
+    public async Task ARefusedRequest_SpendsNothing_HoweverOftenItIsSent()
+    {
+        const string blank = "<p><br></p>";
+        int storyId = await SeedStoryAsync(_posterId);
+        int chapterId = await SeedChapterAsync(storyId);
+        int postId = await SeedProfileBlogPostAsync(_posterId);
+        StoryExternalLink link;
+        using (IServiceScope seed = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = seed.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Series.Add(new Series { AuthorId = _posterId, Name = "Taken", DateCreated = DateTime.UtcNow });
+            db.CustomLists.Add(new CustomList { UserId = _posterId, ListName = "Taken", DateCreated = DateTime.UtcNow });
+            db.Groups.Add(new Group { CreatorId = _wallOwnerId, GroupName = "Taken", DateCreated = DateTime.UtcNow });
+            db.StoryArcs.Add(new StoryArc { StoryId = storyId, Title = "Taken", StartChapterNumber = 1, EndChapterNumber = 1 });
+            db.UserExternalIdentities.AddRange(
+                new UserExternalIdentity
+                {
+                    UserId = _posterId, ExternalPlatformId = 1, ProfileUrl = "https://archiveofourown.org/users/me", Handle = "me",
+                    VerificationStatus = VerificationStatusEnum.Rejected, RejectionReason = "No code.",
+                },
+                new UserExternalIdentity
+                {
+                    UserId = _posterId, ExternalPlatformId = 2, ProfileUrl = "https://www.fanfiction.net/u/1", Handle = "me",
+                    VerificationStatus = VerificationStatusEnum.Verified,
+                });
+            db.StoryExternalLinks.Add(link = new StoryExternalLink
+            {
+                StoryId = storyId, ExternalPlatformId = 2, Url = "https://www.fanfiction.net/s/1", DateAdded = DateTime.UtcNow,
+                VerificationStatus = VerificationStatusEnum.Rejected, RejectionReason = "Another author.",
+            });
+            await db.SaveChangesAsync();
+        }
+        await SeedReportAsync(ReportedEntityType.User, _wallOwnerId, _posterId);
+        int othersStoryId = await SeedStoryAsync(_wallOwnerId);
+        await SeedRecommendationAsync(_posterId, othersStoryId);
+
+        SetThrottledActiveUser(_posterId);
+        _throttledFactory.Services.GetRequiredService<FakeActiveUserContext>().IsModerator = true; // the site's own post and poll
+        using IServiceScope scope = _throttledFactory.Services.CreateScope();
+        T get<T>() where T : notnull => scope.ServiceProvider.GetRequiredService<T>();
+        IBlogPostWriteService posts = get<IBlogPostWriteService>();
+        IPollWriteService polls = get<IPollWriteService>();
+        IChapterWriteService chapters = get<IChapterWriteService>();
+        ICustomListWriteService lists = get<ICustomListWriteService>();
+        ICommentWriteService comments = get<ICommentWriteService>();
+        IMessagingWriteService messages = get<IMessagingWriteService>();
+        IReportSubmissionService reports = get<IReportSubmissionService>();
+        IExternalVerificationWriteService verification = get<IExternalVerificationWriteService>();
+
+        Dictionary<string, Func<Task>> refused = new()
+        {
+            ["a story without a title"] = () => get<IStoryWriteService>().CreateStoryAsync(new CreateStoryDTO()),
+            ["a story with a tag that is gone"] = () => get<IStoryWriteService>().CreateStoryAsync(NewStory(int.MaxValue, int.MaxValue - 1)),
+            ["a chapter without words"] = () => chapters.CreateChapterAsync(new CreateChapterDto { StoryId = storyId, ChapterText = blank }),
+            ["a chapter rated above its story"] = () => chapters.CreateChapterAsync(
+                new CreateChapterDto { StoryId = storyId, ChapterText = "<p>Words.</p>", Rating = Rating.M }),
+            ["an import with a title too long"] = () => chapters.CreateImportedChaptersAsync(
+                new ImportChaptersDto(storyId, [new ImportedChapterDraft(new string('x', 256), "<p>Words.</p>", 1, [])])),
+            ["a version without words"] = () => chapters.AddAlternateVersionAsync(chapterId, new CreateChapterDto { ChapterText = blank }),
+            ["an arc over another's chapters"] = () => get<IStoryArcWriteService>().CreateArcAsync(new CreateStoryArcDto(storyId, "New", 1, 1, [chapterId])),
+            ["a series without a name"] = () => get<ISeriesWriteService>().CreateSeriesAsync(new CreateSeriesDto { Name = "" }),
+            ["a series with a taken name"] = () => get<ISeriesWriteService>().CreateSeriesAsync(new CreateSeriesDto { Name = "Taken" }),
+            ["a list without a name"] = () => lists.CreateListAsync("", isPublic: false),
+            ["a list with a taken name"] = () => lists.CreateListAsync("taken", isPublic: false),
+            ["a copy of a list that is gone"] = () => lists.CloneListAsync(int.MaxValue),
+            ["a post without a title"] = () => posts.CreateProfileBlogPostAsync(new CreateProfileBlogPostDto { Content = "<p>Words.</p>" }),
+            ["a post on another's story"] = () => posts.CreateProfileBlogPostAsync(
+                new CreateProfileBlogPostDto { Title = "Post", Content = "<p>Words.</p>", StoryId = int.MaxValue }),
+            ["a group's post without words"] = () => posts.CreateGroupBlogPostAsync(new CreateGroupBlogPostDto { Title = "Post", Content = blank }),
+            ["an announcement without a title"] = () => posts.CreateSiteBlogPostAsync(new CreateSiteBlogPostDto { Content = "<p>Words.</p>" }),
+            ["a blank poll of the site"] = () => polls.CreateSitePollAsync(new PollEditDto()),
+            ["a blank poll"] = () => polls.CreateBlogPostPollAsync(postId, new PollEditDto()),
+            ["a poll that closed before it opened"] = () => polls.CreateBlogPostPollAsync(postId, new PollEditDto
+            {
+                PollName = "Poll", DateClosed = DateTime.UtcNow.AddDays(-1), Options = [new(null, "Turtwig"), new(null, "Piplup")],
+            }),
+            ["a group without a name"] = () => get<IGroupWriteService>().CreateGroupAsync(new CreateGroupDto { GroupName = "" }),
+            ["a group with a taken name"] = () => get<IGroupWriteService>().CreateGroupAsync(new CreateGroupDto { GroupName = "Taken" }),
+            ["a recommendation of one's own story"] = () => get<IRecommendationWriteService>().SubmitAsync(new RecommendationSubmitDto(storyId, "<p>Read it.</p>")),
+            ["a second recommendation of one story"] = () => get<IRecommendationWriteService>().SubmitAsync(
+                new RecommendationSubmitDto(othersStoryId, $"<p>{new string('x', RecommendationConstants.MinLength)}</p>")),
+
+            ["a blank comment on a chapter"] = () => comments.PostChapterCommentAsync(new PostChapterCommentDto { ChapterId = chapterId, CommentText = blank }),
+            ["a blank comment on a post"] = () => comments.PostBlogPostCommentAsync(new PostBlogPostCommentDto { BlogPostId = postId, CommentText = blank }),
+            ["a blank comment in a group"] = () => comments.PostGroupCommentAsync(new PostGroupCommentDto { GroupId = 1, CommentText = blank }),
+            ["a blank comment on a profile"] = () => comments.PostUserProfileCommentAsync(new PostUserProfileCommentDto(_wallOwnerId, null, blank)),
+
+            ["a message without a subject"] = () => messages.StartConversationAsync(new StartConversationDto(_wallOwnerId, "", "<p>Hello.</p>")),
+            ["a blank reply"] = () => messages.SendMessageAsync(1, blank),
+            ["a reply to a conversation that is gone"] = () => messages.SendMessageAsync(int.MaxValue, "<p>Hello.</p>"),
+
+            ["a report without a reason"] = () => reports.SubmitReportAsync(new SubmitReportRequest(ReportedEntityType.Story, storyId, 0, null)),
+            ["a second report of one member"] = () => reports.SubmitReportAsync(new SubmitReportRequest(ReportedEntityType.User, _wallOwnerId, 1, null)),
+
+            ["an account without an address"] = () => verification.SubmitAccountForVerificationAsync(new AddExternalAccountRequest(1, "me", "me", null)),
+            ["an account on another site"] = () => verification.SubmitAccountForVerificationAsync(
+                new AddExternalAccountRequest(1, "https://example.com/me", "me", null)),
+            ["an account without a handle"] = () => verification.SubmitAccountForVerificationAsync(
+                new AddExternalAccountRequest(1, "https://archiveofourown.org/users/me", " ", null)),
+            ["an account rejected since the page showed it"] = () => verification.SubmitAccountForVerificationAsync(
+                new AddExternalAccountRequest(1, "https://archiveofourown.org/users/me", "me", null)),
+            ["a link rejected since the page showed it"] = () => verification.RequestLinkVerificationAsync(link.StoryExternalLinkId, null),
+        };
+
+        foreach ((string what, Func<Task> send) in refused)
+            for (int i = 0; i <= TightLimit; i++)
+                (await send.Should().ThrowAsync<Exception>()).Where(
+                    ex => ex is CanalaveValidationException || ex is KeyNotFoundException, $"{what} is refused each time for what it asks");
+    }
+
+    [Fact]
+    public async Task AWriteThatStartsOver_IsChargedOnce()
+    {
+        int otherId = await SeedStoryAsync(_posterId);
+        int settingId, genreId;
+        using (IServiceScope seed = Factory.Services.CreateScope())
+        {
+            ApplicationDbContext db = seed.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Tag setting = new() { TagName = "Sinnoh", TagTypeId = TagTypeEnum.Setting };
+            Tag genre = new() { TagName = "Adventure", TagTypeId = TagTypeEnum.Genre };
+            db.Tags.AddRange(setting, genre);
+            await db.SaveChangesAsync();
+            (settingId, genreId) = (setting.TagId, genre.TagId);
+        }
+        SetThrottledActiveUser(_posterId);
+        using IServiceScope scope = _throttledFactory.Services.CreateScope();
+        ICustomListWriteService lists = scope.ServiceProvider.GetRequiredService<ICustomListWriteService>();
+
+        // Another story takes the slug between this one's look for a free slug and its save.
+        await WhileUncommittedAsync($"UPDATE story_details SET slug = 'made' WHERE story_id = {otherId}",
+            () => scope.ServiceProvider.GetRequiredService<IStoryWriteService>().CreateStoryAsync(NewStory(settingId, genreId)));
+        (await CountAsync<StoryDetail>(d => d.Slug == "made-2")).Should().Be(1, "the create started over");
+
+        for (int i = 1; i < TightLimit; i++)
+            await lists.CreateListAsync($"List {i}", isPublic: false);
+        await lists.Awaiting(l => l.CreateListAsync("One past the bucket", isPublic: false))
+            .Should().ThrowAsync<WriteRateLimitExceededException>();
+    }
+
+    private static CreateStoryDTO NewStory(int settingId, int genreId) => new()
+    {
+        Title = "Made", ShortDescription = "test", LongDescription = "test", Rating = Rating.E, PostApprovalStatus = StoryStatusEnum.InProgress,
+        StoryTags =
+        [
+            new StoryTagDTO { TagId = settingId, TagTypeEnum = TagTypeEnum.Setting, Priority = TagPriority.Primary },
+            new StoryTagDTO { TagId = genreId, TagTypeEnum = TagTypeEnum.Genre, Priority = TagPriority.Primary },
+        ],
+    };
+
     // ── An owner ruling's throttle half (WU-ThrottleCoverage, 2026-10-13) ────────────────────────
     // ContentCreate now reaches custom lists (create + clone), series and arcs; the three new kinds
     // (Vote, RepeatRequest, Reveal) each have a real call site. Each test gets a fresh limiter
@@ -254,7 +404,6 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task AcknowledgmentRequests_ThatFailValidation_SpendNoToken()
     {
-        // The placement exception's side benefit (security.md): the call sits after validation.
         int storyId = await SeedStoryAsync(authorId: _posterId);
         SetThrottledActiveUser(_posterId);
         using IServiceScope scope = _throttledFactory.Services.CreateScope();
@@ -360,8 +509,7 @@ public sealed class WriteThrottleTests(PostgresFixture postgres) : IntegrationTe
     [Fact]
     public async Task LineageRequests_ThatFailValidation_SpendNoToken()
     {
-        // The placement exception (security.md): the call sits after validation, so a refused request
-        // (a duplicate of a Pending link, the double-click case, or an unknown type) spends nothing.
+        // A refused request: a duplicate of a Pending link, the double-click case, or an unknown type.
         int[] ownStories = new int[TightLimit];
         for (int i = 0; i < ownStories.Length; i++)
             ownStories[i] = await SeedStoryAsync(authorId: _posterId);

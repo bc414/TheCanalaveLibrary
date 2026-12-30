@@ -38,10 +38,6 @@ public class ServerGroupWriteService(
     {
         int creatorId = ActiveUser.RequireUserId();
 
-        // Group creation makes content every user sees on /groups — the exact "abuse-prone
-        // create" shape security.md's throttle rule covers.
-        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, creatorId);
-
         List<string> errors = dto.CanSave();
         if (errors.Count > 0) throw new GroupValidationException(errors);
 
@@ -53,6 +49,10 @@ public class ServerGroupWriteService(
         string name = dto.GroupName.Trim();
         if (await writeDb.Groups.AnyAsync(g => g.GroupName == name))
             throw new GroupValidationException([GroupNameTakenMessage(name)]);
+
+        // Group creation makes content every user sees on /groups — the exact "abuse-prone
+        // create" shape security.md's throttle rule covers.
+        rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, creatorId);
 
         DateTime now = DateTime.UtcNow;
         Group group = new()
