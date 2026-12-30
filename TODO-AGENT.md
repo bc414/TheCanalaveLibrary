@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0579
+next id: TA-0581
 
 ## Entries
 
@@ -1479,4 +1479,16 @@ next id: TA-0579
 - do: `name@example.com.` typed in the link box is stored as `mailto:name@example.com`
 - why: the script completes it with the dot, which some mail programs may refuse; TA-0359 corrected the closing dot of a site's name alone; seen by its second look on 2026-12-28 by running the pattern in node
 - code: TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.Tests.Unit/rich-text-editor.test.mjs
+- added: 2026-12-29
+
+### TA-0579 · bug · A create stored just before the server ends, or whose answer could not be kept, is stored a second time when it is sent again
+- do: a create is stored together with the answer that its repeat is given, or neither is, so that one whose answer was lost, sent again unchanged from its page, is stored once wherever in between the server or its database failed
+- why: `CreateOnceMiddleware` keeps the answer in a transaction of its own once the create has committed, so where the process ends in between, by a crash or by a stop that does not wait for it, or where the database refuses the answer, the next press stores the thing again though the page has said that it does not; the moment is short, and the second thing is seen and can be deleted; left by TA-0556, whose fidelity and lean reviewers found it on 2026-12-29 by reading
+- code: TheCanalaveLibrary.Server/Http/CreateOnceMiddleware.cs, TheCanalaveLibrary.Server/Data/WriteTransaction.cs, TheCanalaveLibrary.Core/Errors/UnansweredCreateException.cs, TheCanalaveLibrary.Tests.Integration/CreateOnceTests.cs
+- added: 2026-12-29
+
+### TA-0580 · bug · An account form whose change was stored is refused when it is sent again once the site has been restarted
+- do: an account form that changed an account and whose answer was lost, sent again unchanged after the server was started anew, is answered as the first press was, or says that the change was saved and asks to sign in, and is never told as refused; the session's cookies are not put in the database for it without a decision on that, as who can be given them is an unseen default
+- why: `SentAgainMiddleware` keeps its answers in the server's memory alone, so after a restart the second press runs on what the first has changed and reads the old password as wrong, the username as taken or the link as used, though the change is stored; nothing is lost or made twice; noted by TA-0556's correctness reviewer on 2026-12-29 by reading, and older than that item
+- code: TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs, .claude/skills/canalave-conventions/horizontal-scaling.md
 - added: 2026-12-29
