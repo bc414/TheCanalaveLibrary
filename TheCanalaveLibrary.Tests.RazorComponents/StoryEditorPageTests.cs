@@ -1644,19 +1644,21 @@ public class StoryEditorPageTests : BunitContext
         arcs.FindAll("[role=alert]").Should().BeEmpty();
     }
 
-    // The refused save reads the chapters again by itself, and until they have come its message is as much its row's.
+    // The refused save reads the chapters again by itself, and until they have come nobody has read its message.
     [Theory]
-    [InlineData(false)] // a chapter is deleted meanwhile
-    [InlineData(true)] // another arc's delete is refused meanwhile, whose message is about an arc that is still there
-    public async Task ARefusedArcSave_WhileItReadsTheChaptersAgain_IsAboutItsRowAlone(bool deleteRefused)
+    [InlineData(false, false)] // a chapter is deleted meanwhile
+    [InlineData(false, true)] // and the chapters come first that the delete asked for
+    [InlineData(true, false)] // another arc's delete is refused meanwhile, whose message is about an arc that is still there
+    public async Task ARefusedArcSave_WhileItReadsTheChaptersAgain_IsKeptUntilALaterChapterChange(bool deleteRefused, bool ownReadLast)
     {
         _chapters = [Chapter(11, 1, "One"), Chapter(12, 2, "Two"), Chapter(13, 3, "Three")];
         _arcs = [new StoryArcDto(5, "Book", 2, 2), new StoryArcDto(6, "Next", 3, 3)];
         _afterChapterWrite = ([Chapter(12, 1, "Two"), Chapter(13, 2, "Three")], [new StoryArcDto(5, "Book", 1, 1), new StoryArcDto(6, "Next", 2, 2)]);
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress);
         IRenderedComponent<StoryArcManagerPanel> arcs = cut.FindComponent<StoryArcManagerPanel>();
+        ArcTitles(arcs)[0].Input("Book, renamed");
         _arcRefusal = new StoryArcValidationException(["Arcs cannot overlap."]);
-        _chapterListGate = new TaskCompletionSource();
+        TaskCompletionSource ownRead = _chapterListGate = new();
         Task saving = arcs.FindButton("Save").ClickAsync(new());
         arcs.Markup.Should().Contain("Arcs cannot overlap.");
 
@@ -1665,16 +1667,26 @@ public class StoryEditorPageTests : BunitContext
             _arcRefusal = new SessionExpiredException();
             arcs.FindAll("button").Last(b => b.TextContent == "Delete").Click();
             arcs.FindComponent<ConfirmDialog>().FindButton("Delete").Click();
-            _chapterListGate.SetResult();
+            ownRead.SetResult();
             await saving;
         }
-        Task deleting = DeleteFirstChapterAsync(cut);
-        _chapterListGate.TrySetResult();
-        await saving;
-        await deleting;
+        TaskCompletionSource deletesRead = _chapterListGate = new();
+        (TaskCompletionSource, Task)[] answers = [(ownRead, saving), (deletesRead, DeleteFirstChapterAsync(cut))];
+        foreach ((TaskCompletionSource read, Task action) in ownReadLast ? answers.Reverse() : answers)
+        {
+            read.TrySetResult();
+            await action;
+        }
 
         ArcRange(cut).Should().Equal("1", "1", "2", "2");
-        arcs.Markup.Should().NotContain("Arcs cannot overlap.");
+        if (!deleteRefused)
+        {
+            arcs.Find("[role=alert]").TextContent.Should().Contain("Arcs cannot overlap.");
+            if (ownReadLast) arcs.Markup.Should().Contain("was not saved.");
+            _afterChapterWrite = ([Chapter(13, 1, "Three")], [new StoryArcDto(6, "Next", 1, 1)]);
+            await DeleteFirstChapterAsync(cut);
+        }
+        arcs.Markup.Should().NotContain("Arcs cannot overlap.").And.NotContain("was not saved.");
         arcs.SignInLinks().Should().Be(deleteRefused ? 1 : 0);
     }
 

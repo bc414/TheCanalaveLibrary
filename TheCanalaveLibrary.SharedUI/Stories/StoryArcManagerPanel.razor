@@ -166,10 +166,12 @@
     public async Task ReloadChaptersAsync(bool arcsShifted)
     {
         (List<string> shown, ArcRowModel? refused, int builds) = (_errorMessages, _refusedRow, _builds);
+        // One whose own reload is still on its way, or that is given while this one is, has not been read yet.
+        bool unread = refused is not null && _rowsInFlight.Contains(refused);
         await ReloadAsync(arcsShifted);
-        // One given while the reload was on its way has not been read yet. The builds are asked too, since the refusal's own
-        // reload may have taken the row away already, and this one may have failed.
-        if (_errorMessages != shown || _builds == builds || refused is null || _rows.Contains(refused)) return;
+        // The builds are asked too, since the refusal's own reload may have taken the row away already, and this one may
+        // have failed.
+        if (unread || _errorMessages != shown || _builds == builds || refused is null || _rows.Contains(refused)) return;
         (_errorMessages, _errorMessagesIsSessionExpired) = ([], false);
         StateHasChanged();
     }
