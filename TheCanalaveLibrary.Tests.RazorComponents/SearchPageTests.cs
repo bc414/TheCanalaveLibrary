@@ -1,6 +1,7 @@
 using Bunit;
 using Bunit.TestDoubles;
 using FluentAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.SharedUI;
@@ -134,6 +135,18 @@ public class SearchPageTests : BunitContext
         cut.FindComponents<StoryCard>().Should().HaveCount(2, "two stories → two cards");
     }
 
+    [Fact]
+    public void WhileTheFirstStoriesAreBeingRead_ThePageDoesNotSayThatThereAreNone()
+    {
+        _auth.SignInAs(7);
+        TaskCompletionSource settingsRead = new();
+        _settingsService.SettingsRead = settingsRead.Task;
+
+        IRenderedComponent<SearchPage> cut = RenderPage();
+
+        cut.FindComponent<StoryDeck>().Markup.Should().Contain("Loading…").And.NotContain("No stories found");
+    }
+
     // ── Give me more (accumulation path) ─────────────────────────────────────────
 
     [Fact]
@@ -161,6 +174,88 @@ public class SearchPageTests : BunitContext
 
         cut.FindComponents<StoryCard>().Select(c => c.Instance.Story.StoryId).Should().Equal([1, 2, 3],
             "a story the deck already shows is not added again, so its card key stays unique");
+    }
+
+    [Fact]
+    public void GiveMeMore_SaysThatThereAreNoMore_OnlyOnceEveryStoryIsShown()
+    {
+        StoryListingDto[] shown = [.. Enumerable.Range(1, 120).Select(id => MakeStory(id))];
+        IRenderedComponent<SearchPage> cut = RenderPage(shown);
+        _storyReadService.RandomBatch = shown[..20]; // each draw misses the last ones
+        string said() => cut.Find("[role='status']").TextContent.Trim();
+        said().Should().BeEmpty();
+
+        _storyReadService.Library = [.. shown, MakeStory(121)];
+        cut.FindButton("Give me more").Click();
+        cut.FindComponents<StoryCard>().Should().HaveCount(121).And.Contain(c => c.Instance.Story.StoryId == 121);
+        said().Should().BeEmpty("one was left, though the draw missed it");
+
+        cut.FindButton("Give me more").Click();
+        cut.FindComponents<StoryCard>().Should().HaveCount(121);
+        said().Should().Be("There are no more stories for these filters.");
+
+        _storyReadService.RandomBatch = [MakeStory(122)]; // published since
+        cut.FindButton("Give me more").Click();
+        cut.FindComponents<StoryCard>().Should().HaveCount(122);
+        said().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ASecondPressOfGiveMeMore_BeforeTheFirstIsAnswered_DrawsNoOther()
+    {
+        // The later of two answers would show the list as it was before the other one's stories were added.
+        await using AnswerDesk desk = new();
+        const string draw = nameof(IStoryReadService.GetRandomBatchAsync);
+        IRenderedComponent<DynamicComponent> cut = desk.Open(typeof(SearchPage), new Dictionary<string, object?>());
+        await desk.SettleAsync();
+        desk.Answers[draw] = new[] { MakeStory(901) };
+        desk.HoldNext(draw);
+        Func<Task> press = cut.FindButton("Give me more").AsDrawn(); // on a circuit, until the disabled one has reached the browser
+
+        Task presses = Task.WhenAll(press(), press());
+        await desk.SettleAsync();
+        await desk.ReleaseAsync();
+        await presses;
+
+        desk.Calls.Count(c => c.StartsWith(draw)).Should().Be(2, "the page's first and the press's");
+        cut.FindComponents<StoryCard>().Should().Contain(c => c.Instance.Story.StoryId == 901);
+    }
+
+    [Fact]
+    public async Task GiveMeMore_IsBusyWithItsOwnListAlone_ThoughAPressForTheOneBeforeIsStillUnanswered()
+    {
+        IRenderedComponent<SearchPage> cut = RenderPage([MakeStory(1)]);
+        TaskCompletionSource<StoryListingDto[]> overtaken = new(), later = new();
+        bool offered() => cut.FindAll("button").Any(b => b.TextContent.Trim() == "Give me more" && !b.HasAttribute("disabled"));
+        void press(TaskCompletionSource<StoryListingDto[]> answer)
+        {
+            _storyReadService.Draws.Enqueue(answer.Task);
+            cut.FindButton("Give me more").Click();
+            offered().Should().BeFalse();
+        }
+
+        press(overtaken);
+        _storyReadService.RandomBatch = [MakeStory(2)];
+        await cut.InvokeAsync(() => cut.FindComponent<ResultsFilterPanel>().Instance.OnSearch.InvokeAsync(
+            new StoryFilterDto { Sort = DefaultSortOrder.Random, TextQuery = "Torterra" }));
+        offered().Should().BeTrue("nothing is being read for the new filter's list");
+
+        press(later);
+        await cut.InvokeAsync(() => overtaken.SetResult([MakeStory(3)]));
+        offered().Should().BeFalse("the later press is unanswered still");
+
+        await cut.InvokeAsync(() => later.SetResult([MakeStory(4)]));
+        offered().Should().BeTrue();
+        cut.FindComponents<StoryCard>().Select(c => c.Instance.Story.StoryId).Should().Equal(2, 4);
+    }
+
+    [Fact]
+    public void AnEmptyResult_OffersNoGiveMeMore()
+    {
+        IRenderedComponent<SearchPage> cut = RenderPage([]);
+
+        cut.Markup.Should().Contain("No stories found for these filters.");
+        cut.FindAll("button").Select(b => b.TextContent.Trim()).Should().NotContain("Give me more");
     }
 
     // ── Saved-selection permalink (owner ruling) ──────────────────────────────

@@ -801,12 +801,6 @@ next id: TA-0581
 - code: TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.SharedUI/CustomLists/MyListsPage.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor
 - added: 2026-12-24
 
-### TA-0397 · bug · Give me more does nothing, without a word, once there is nothing more
-- do: on Discover sorted by Random, a press on `Give me more` that brings no new story says that there are no more for these filters, and the button is not offered under an empty result
-- why: the page adds only the stories it does not show yet and says nothing when there are none; seen by the newcomer in both render modes and by the reader of the use pass of 2026-12-24
-- code: TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
-- added: 2026-12-24
-
 ### TA-0398 · bug · An outside account is taken for review with an address on any other site
 - do: a profile address whose site is not the chosen platform's, by the platform's `DomainPattern`, is refused with a message that names the site expected, when an outside account is submitted and when a story's `Also posted on` link names a platform that has one
 - why: only the scheme is checked, so a moderator is asked to open whatever was given and the profile would then vouch for it; seen by the newcomer of the use pass of 2026-12-24, whose `https://example.com/users/newcomer` as an Archive of Our Own profile and `http://localhost/whatever` as a Wattpad one were both taken; a story's link by reading
@@ -835,12 +829,6 @@ next id: TA-0581
 - do: `Default search sort` on /settings offers the sorts Discover can open with, Random and Date published, under the names Discover gives them, and a stored value of another kind counts as Random
 - why: the box lists every value of the enum by its code name, and Discover takes up `DatePublished` alone; seen by the reader of the use pass of 2026-12-24, for whom RecentlyRead, Score and Relevance were each saved and Discover opened on Random, and by its newcomer
 - code: TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor, TheCanalaveLibrary.Core/Profiles/UserSettingsValidations.cs
-- added: 2026-12-24
-
-### TA-0404 · bug · Discover shows All of these chosen while it searches by Any of these
-- do: the filter panel's `Match included tags` shows the choice the results were found with, after a reload, a return to the page and an applied filter as while it is being picked, and a click on either choice makes it the one that is applied
-- why: the tag filter holds a choice of its own that starts at `All of these` and is never told the filter's, so a kept filter comes back with `Any of these` in force and `All of these` lit, and a click on the lit one changes nothing; seen by the reader of the use pass of 2026-12-24 in both render modes, and confirmed in the panel's markup, which passes the tags alone
-- code: TheCanalaveLibrary.SharedUI/Tags/TagFilter.razor, TheCanalaveLibrary.SharedUI/Discovery/ResultsFilterPanel.razor
 - added: 2026-12-24
 
 ### TA-0405 · polish · A tag selection saved with Any of these comes back as All of these without a word

@@ -74,6 +74,7 @@ public class TagFilterTests : BunitContext
         TagFilterSelection? emitted = null;
         IRenderedComponent<TagFilter> cut = Render<TagFilter>(p => p
             .Add(c => c.TagTypes, [TagTypeEnum.Genre])
+            .Add(c => c.IncludeMode, TagIncludeMode.Or)
             .Add(c => c.OnChanged, (TagFilterSelection s) => emitted = s));
 
         // Open the Load flyout and Apply the one saved selection.
@@ -90,6 +91,7 @@ public class TagFilterTests : BunitContext
         emitted.Should().NotBeNull();
         emitted!.IncludedTagIds.Should().Equal(100);
         emitted.ExcludedTagIds.Should().Equal(200);
+        emitted.IncludeMode.Should().Be(TagIncludeMode.Or, "a saved selection is its tags alone");
     }
 
     // ── Late seed arrival (regression: WU-DiscoveryFilterRestore browser pass) ────────

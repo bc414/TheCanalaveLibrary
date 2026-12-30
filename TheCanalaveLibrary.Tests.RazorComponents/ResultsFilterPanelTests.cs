@@ -184,6 +184,34 @@ public class ResultsFilterPanelTests : BunitContext
         emitted.Page.Should().Be(1, "Apply always resets to page 1 regardless of InitialFilter.Page");
     }
 
+    [Fact]
+    public async Task TheIncludeModeShown_IsTheFiltersOwn_AndEitherChoicePickedIsApplied()
+    {
+        StoryFilterDto? emitted = null;
+        IRenderedComponent<ResultsFilterPanel> cut = Render<ResultsFilterPanel>(p => p
+            .Add(c => c.ShowTagIncludeModeToggle, true)
+            .Add(c => c.InitialFilter, new StoryFilterDto())
+            .Add(c => c.OnSearch, (StoryFilterDto dto) => emitted = dto));
+        AngleSharp.Dom.IElement radio(TagIncludeMode mode) => cut.FindAll("input[name='tag-include-mode']")[(int)mode];
+        TagIncludeMode shown() => Enum.GetValues<TagIncludeMode>().Single(mode => radio(mode).HasAttribute("checked"));
+        shown().Should().Be(TagIncludeMode.And);
+
+        // The filter kept on the device comes back after the first render.
+        cut.Render(p => p.Add(c => c.InitialFilter, new StoryFilterDto { IncludeMode = TagIncludeMode.Or }));
+        shown().Should().Be(TagIncludeMode.Or);
+
+        foreach (TagIncludeMode picked in new[] { TagIncludeMode.And, TagIncludeMode.Or })
+        {
+            radio(picked).Change("on");
+            shown().Should().Be(picked);
+            await cut.Find("#rfp-apply").ClickAsync(new());
+
+            emitted!.IncludeMode.Should().Be(picked);
+            cut.Render(p => p.Add(c => c.InitialFilter, emitted)); // the page hands the applied filter back
+            shown().Should().Be(picked);
+        }
+    }
+
     // ── Late (async-resolved) InitialFilter re-syncs until first interaction ─────────
 
     [Fact]

@@ -22,7 +22,8 @@
    stacks above the deck at narrow (desktop composition is the base).
 
    Two modes keyed on _filter.Sort:
-   - Random: Items accumulates across batches; "Give me more" appends a fresh draw's unshown stories.
+   - Random: Items accumulates across batches; "Give me more" appends a fresh draw's unshown stories,
+     or says that every story of the filter is shown.
    - Sorted (DatePublished / Relevance): offset pagination via GetListingsAsync.
 
    [PersistentState] on DefaultExcludedInteractions and Items eliminates the prerender→interactive
@@ -120,7 +121,7 @@ else if (_selectionUnavailable)
             @* Random mode: no pagination; a page size equal to TotalCount forces TotalPages=1
                so PaginationControls self-hides. *@
             <StoryDeck @ref="_deck" OnMenusClosed="StateHasChanged"
-                       Stories="@(_filtering || LoadFailed ? [] : Items ?? [])"
+                       Stories="@(_filtering || LoadFailed ? [] : Items)"
                        UserStoryInteractionStates="@_states"
                        CurrentUserId="@_currentUserId"
                        EmptyMessage="@(_filtering ? "Loading…" : "No stories found for these filters. Try broadening your search.")"
@@ -130,15 +131,24 @@ else if (_selectionUnavailable)
                        OnPageChanged="@HandlePageChangedAsync"
                        OnReport="@StoryReportCallback" />
         }
-        @if (!LoadFailed && IsRandomMode)
+        @if (!LoadFailed && IsRandomMode && Items is not { Length: 0 })
         {
             <button type="button"
                     class="self-center rounded-md bg-(--color-mission) px-5 py-2 text-sm font-medium text-white hover:bg-(--color-mission-hover) active:bg-(--color-mission-hover) transition-colors disabled:opacity-50"
-                    disabled="@(_isLoadingMore || _filtering)"
+                    disabled="@(IsLoadingMore || _filtering)"
                     @onclick="HandleLoadMoreAsync">
-                @(_isLoadingMore ? "Loading…" : "Give me more")
+                @(IsLoadingMore ? "Loading…" : "Give me more")
             </button>
             <ReadFailure @ref="_moreFailure" Shown="@Items" />
+            @* The region is there before its words, or a screen reader does not say them. *@
+            <div role="status" class="self-center">
+                @if (_noneLeft && !_filtering)
+                {
+                    <p class="rounded-lg border border-(--color-border) bg-(--color-surface-raised) px-4 py-2 text-sm text-(--color-text-muted)">
+                        There are no more stories for these filters.
+                    </p>
+                }
+            </div>
         }
 
         <ReportDialog @ref="_reportDialog" />
@@ -208,7 +218,9 @@ else if (_selectionUnavailable)
     private StoryFilterDto? _readFilter;
     private bool _filtering; // another filter's stories are being read: the ones shown before are kept, out of sight, for where they cannot be
 
-    private bool _isLoadingMore;
+    private int? _moreInFlight; // the load (_loads) whose list a press of Give me more is adding to: one for a list replaced since holds up no other
+    private bool IsLoadingMore => _moreInFlight == _loads;
+    private bool _noneLeft; // the last Give me more found every story of these filters shown already
     private ReadFailure _moreFailure = null!;
     private bool _firstLoadDone;
     private bool _restoreAttempted;
@@ -564,11 +576,13 @@ else if (_selectionUnavailable)
 
     private async Task HandleLoadMoreAsync()
     {
-        if (_filtering) return; // the list it would add to is on its way out
-        _isLoadingMore = true;
+        // The list it would add to is on its way out, or a press before it is about to add to it.
+        if (_filtering || IsLoadingMore) return;
         // Adds to the list shown, so it belongs to that list's load and begins none of its own.
-        await _moreFailure.CatchAsync(() => LoadRandomBatchAsync(append: true, _loads).UnlessOvertaken(() => _loads, Logger));
-        _isLoadingMore = false;
+        int load = _loads;
+        (_moreInFlight, _noneLeft) = (load, false);
+        await _moreFailure.CatchAsync(() => LoadRandomBatchAsync(append: true, load).UnlessOvertaken(() => _loads, Logger));
+        if (load == _loads) _moreInFlight = null;
     }
 
     private async Task LoadRandomBatchAsync(bool append, int load)
@@ -580,13 +594,27 @@ else if (_selectionUnavailable)
 
         // Each draw is stateless, so it can repeat a story already shown; StoryDeck keys its cards by
         // StoryId, and a repeat would throw a duplicate-key render error.
-        StoryListingDto[] items = append ? [.. (Items ?? []).Concat(batch).DistinctBy(s => s.StoryId)] : batch;
+        StoryListingDto[] fresh = append ? Unshown(batch) : batch;
+        // For the same reason it can miss the few that are left, so the whole list, in pages of the most the server
+        // gives at once, is looked through before the reader is told that there are none. A read that is not full
+        // was the last of them.
+        for (int page = 1, asked = filter.PageSize; append && fresh.Length == 0 && batch.Length >= asked && load == _loads; page++)
+        {
+            asked = 100;
+            (batch, _) = await StoryReadService.GetListingsAsync(filter with { Page = page, PageSize = asked });
+            fresh = [.. Unshown(batch).Take(filter.PageSize)];
+        }
+        StoryListingDto[] items = append ? [.. Items ?? [], .. fresh] : fresh;
         IReadOnlyDictionary<int, UserStoryInteractionStateDto> states = await GetStatesAsync(items);
         if (load != _loads) return;
         // In random mode TotalCount is not meaningful (stateless draw); use item count as a proxy
         // so StoryDeck's PaginationControls self-hides (TotalCount == PageSize == Items.Count → TotalPages=1).
         Show(items, items.Length, states, filter);
+        _noneLeft = append && fresh.Length == 0;
     }
+
+    private StoryListingDto[] Unshown(StoryListingDto[] stories) =>
+        [.. stories.ExceptBy((Items ?? []).Select(s => s.StoryId), s => s.StoryId)];
 
     // ── Shared helpers ────────────────────────────────────────────────────────────────────────────
 

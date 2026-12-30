@@ -33,16 +33,16 @@
                     <input type="radio"
                            name="tag-include-mode"
                            class="accent-(--color-mission)"
-                           checked="@(_includeMode == TagIncludeMode.And)"
-                           @onchange="@(() => SetIncludeModeAsync(TagIncludeMode.And))" />
+                           checked="@(IncludeMode == TagIncludeMode.And)"
+                           @onchange="@(() => EmitAsync(TagIncludeMode.And))" />
                     <span class="text-sm">All of these (AND)</span>
                 </label>
                 <label class="flex items-center gap-1.5 cursor-pointer select-none">
                     <input type="radio"
                            name="tag-include-mode"
                            class="accent-(--color-mission)"
-                           checked="@(_includeMode == TagIncludeMode.Or)"
-                           @onchange="@(() => SetIncludeModeAsync(TagIncludeMode.Or))" />
+                           checked="@(IncludeMode == TagIncludeMode.Or)"
+                           @onchange="@(() => EmitAsync(TagIncludeMode.Or))" />
                     <span class="text-sm">Any of these (OR)</span>
                 </label>
             </div>
@@ -97,6 +97,13 @@
     public bool AllowIncludeModeToggle { get; set; } = false;
 
     /// <summary>
+    /// The choice the toggle shows, and the one every selection goes out with. The host holds it: a host
+    /// that shows the toggle takes the new one from <see cref="OnChanged"/> and passes it back.
+    /// </summary>
+    [Parameter]
+    public TagIncludeMode IncludeMode { get; set; } = TagIncludeMode.And;
+
+    /// <summary>
     /// Shows the Saved Tag Selections Load/Save controls in the header. Default true — an opt-out
     /// seam for a future narrow context that shouldn't offer saving (none exists yet). WU43.
     /// </summary>
@@ -138,7 +145,6 @@
     // Mutable working sets, keyed by tag type.
     private Dictionary<TagTypeEnum, List<TagChipDto>> _included = [];
     private Dictionary<TagTypeEnum, List<TagChipDto>> _excluded = [];
-    private TagIncludeMode _includeMode = TagIncludeMode.And;
 
     // Bumped whenever the displayed chips are replaced wholesale (a changed seed, or an applied
     // saved selection) to force TagSelector remount — see the @key comment above.
@@ -209,7 +215,7 @@
         // Cross-dedup: remove from excluded any tag now in included
         HashSet<int> includedIds = [.. tags.Select(t => t.TagId)];
         if (_excluded[type].RemoveAll(t => includedIds.Contains(t.TagId)) > 0) RemountSelector("exclude", type);
-        await EmitAsync();
+        await EmitAsync(IncludeMode);
     }
 
     private async Task OnExcludeChangedAsync(TagTypeEnum type, IReadOnlyList<TagChipDto> tags)
@@ -219,13 +225,7 @@
         // Cross-dedup: remove from included any tag now in excluded
         HashSet<int> excludedIds = [.. tags.Select(t => t.TagId)];
         if (_included[type].RemoveAll(t => excludedIds.Contains(t.TagId)) > 0) RemountSelector("include", type);
-        await EmitAsync();
-    }
-
-    private async Task SetIncludeModeAsync(TagIncludeMode mode)
-    {
-        _includeMode = mode;
-        await EmitAsync();
+        await EmitAsync(IncludeMode);
     }
 
     // ── Saved tag selections (WU43) ───────────────────────────────────────────────────────────────
@@ -266,18 +266,11 @@
 
         _selectionGeneration++; // forces every TagSelector to remount with the new seed — see @key above.
 
-        await EmitAsync();
+        await EmitAsync(IncludeMode);
     }
 
-    private async Task EmitAsync()
-    {
-        TagFilterSelection selection = new(
-            IncludedTagIds: _included.Values.SelectMany(l => l.Select(t => t.TagId)).ToList(),
-            ExcludedTagIds: _excluded.Values.SelectMany(l => l.Select(t => t.TagId)).ToList(),
-            IncludeMode: _includeMode);
-
-        await OnChanged.InvokeAsync(selection);
-    }
+    private Task EmitAsync(TagIncludeMode mode) =>
+        OnChanged.InvokeAsync(new TagFilterSelection(CurrentIncludedTagIds, CurrentExcludedTagIds, mode));
 
     // ── Helpers ───────────────────────────────────────────────────────────────────────────────────
 

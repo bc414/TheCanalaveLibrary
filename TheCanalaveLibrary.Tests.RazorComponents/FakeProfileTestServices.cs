@@ -67,6 +67,9 @@ internal sealed class FakeStoryReadService : IStoryReadService
     /// (BookshelvesPageTests). Default empty preserves the original no-op behavior.</summary>
     public (StoryListingDto[] Items, int TotalCount) ListingsResult { get; set; } = ([], 0);
 
+    /// <summary>When set, listings are pages of these in place of <see cref="ListingsResult"/>.</summary>
+    public StoryListingDto[]? Library { get; set; }
+
     /// <summary>The filter the last <see cref="GetListingsAsync"/> call received (the
     /// page-size tests check the dispatcher's resolved <c>PageSize</c> reaches the read).</summary>
     public StoryFilterDto? LastListingsFilter { get; private set; }
@@ -77,7 +80,8 @@ internal sealed class FakeStoryReadService : IStoryReadService
     {
         LastListingsFilter = filter;
         LastListingsPersonalScope = personalScope;
-        return Task.FromResult(ListingsResult);
+        return Task.FromResult(Library is null ? ListingsResult
+            : ([.. Library.Skip((filter.Page - 1) * filter.PageSize).Take(filter.PageSize)], Library.Length));
     }
     public Task<IReadOnlyList<GatedMetadataDto>> GetGatedCardsAsync(IReadOnlyCollection<int> storyIds) => Task.FromResult<IReadOnlyList<GatedMetadataDto>>([]);
     public Task<IReadOnlyList<GatedMetadataDto>> GetGatedStoriesByAuthorAsync(int authorId) => Task.FromResult<IReadOnlyList<GatedMetadataDto>>([]);
@@ -86,6 +90,9 @@ internal sealed class FakeStoryReadService : IStoryReadService
     /// Default empty preserves the original no-op behavior.</summary>
     public StoryListingDto[] RandomBatch { get; set; } = [];
 
+    /// <summary>The next draws' answers in turn, in place of <see cref="RandomBatch"/>, for a test that holds them.</summary>
+    public Queue<Task<StoryListingDto[]>> Draws { get; } = [];
+
     /// <summary>Captures the caller's requested batch size (WU-DiscoveryOverrideUI): verifies
     /// SearchPage passes the viewer's DefaultPaginationSize instead of a hardcoded constant.</summary>
     public int? LastRequestedBatchSize { get; private set; }
@@ -93,7 +100,7 @@ internal sealed class FakeStoryReadService : IStoryReadService
     public Task<StoryListingDto[]> GetRandomBatchAsync(StoryFilterDto filter, int batchSize)
     {
         LastRequestedBatchSize = batchSize;
-        return Task.FromResult(RandomBatch);
+        return Draws.TryDequeue(out Task<StoryListingDto[]>? draw) ? draw : Task.FromResult(RandomBatch);
     }
     public Task<IReadOnlyList<int>> FilterCandidateIdsAsync(IReadOnlyCollection<int> candidateIds, StoryFilterDto filter) => Task.FromResult<IReadOnlyList<int>>([.. candidateIds]);
     public Task<IReadOnlyList<int>> GetStoryIdsByAuthorAsync(int authorId) => Task.FromResult<IReadOnlyList<int>>([]);

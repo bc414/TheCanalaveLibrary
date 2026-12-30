@@ -1235,8 +1235,10 @@ the sorted path, then hands the ids to `GetListingsByIdsAsync`.
 
 **No `excludeStoryIds` parameter. No shown-id tracking. No TotalCount.** "Give me more" is a
 second call whose draw may repeat a story already shown; the page appends only the stories its
-display list does not hold, since `StoryDeck` keys its cards by `StoryId`. Sorted-mode
-pagination uses offset (`Skip`/`Take` on `GetListingsAsync`); the random path never does.
+display list does not hold, since `StoryDeck` keys its cards by `StoryId`. A draw that brings none of
+those does not show that none are left, so the page then pages through `GetListingsAsync` under the
+same filter until it finds one, and says that there are no more only at the list's end; the random
+path uses offset for that alone, sorted-mode pagination always.
 
 Interaction exclusions flow through `filter.ExcludedInteractions` the same as any other filter.
 The page seeds those from the §8.7 defaults read service; the random path is not special-cased.

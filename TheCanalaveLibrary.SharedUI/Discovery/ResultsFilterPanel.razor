@@ -40,6 +40,7 @@
     @if (ShowTagFilter)
     {
         <TagFilter AllowIncludeModeToggle="@ShowTagIncludeModeToggle"
+                   IncludeMode="@_tagSelection.IncludeMode"
                    IncludedTags="@_seedIncludedTags"
                    ExcludedTags="@_seedExcludedTags"
                    OnChanged="OnTagFilterChanged" />
