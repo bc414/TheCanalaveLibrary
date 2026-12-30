@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0572
+next id: TA-0574
 
 ## Entries
 
@@ -1486,3 +1486,15 @@ next id: TA-0572
 - why: these four go on to their result by loading the whole document, which takes the bell and its waiting press with it where they are answered first, so the reader finds the notification among the read ones; by reading, by TA-0209's finisher on 2026-12-28; older than that item
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor
 - added: 2026-12-28
+
+### TA-0572 · polish · The text editor's box has no name for a screen reader
+- do: the box that a rich text is typed in has a name of its own on every page that has one: the words shown over it where there are any, and otherwise what it is for, such as Your reply
+- why: the editor's own script gives its box no name, and nor do `EditorView` and `rich-text-editor.js`; where words stand over the box they name the group around it, which does not name what is in it, and a comment, a reply, a recommendation and a vouch have a placeholder at most, drawn by the style sheet; found by TA-0518's fidelity reviewer on 2026-12-28 by reading, and by its finisher in the script of the editor, not driven; older than that item; TA-0401 is about the buttons over the same box
+- code: TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/Messaging/MessageComposer.razor, TheCanalaveLibrary.SharedUI/Comments/CommentEditor.razor, TheCanalaveLibrary.SharedUI/Recommendations/RecommendationEditor.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPropertiesForm.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementPropertiesForm.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileSettingsForm.razor
+- added: 2026-12-28
+
+### TA-0573 · bug · A page with a text editor shows an error in its place where the script from the outside address does not load
+- do: a page with a text editor, and the tree canvas, work for a reader whose browser reaches the site and not `cdn.jsdelivr.net`: the site serves the scripts and the style sheet of Quill and d3 itself, and the content security policy allows that address no more
+- why: Quill and d3 come from that address, which can be down, blocked or slow while the site is not; without Quill, `canalaveEditor.start` throws as the page is drawn and the error boundary takes the place of the form, the conversation or the comments; seen on 2026-12-28 in the smoke tests of a full check during which this machine lost its connection, on /messages/1, /settings, /story/new, /news/new and /news/4/edit on the server and in the comments of a chapter in WebAssembly; the tree canvas, whose zoom and drag call d3, by reading; older than TA-0544 and TA-0518, which that check was run for; it also makes the smoke tests depend on the internet
+- code: TheCanalaveLibrary.Server/Components/App.razor, TheCanalaveLibrary.Server/Security/CspPolicy.cs, TheCanalaveLibrary.Tests.Unit/CspPolicyTests.cs, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js, TheCanalaveLibrary.SharedUI/wwwroot/js/manual-tree-search.js
+- added: 2026-12-29
