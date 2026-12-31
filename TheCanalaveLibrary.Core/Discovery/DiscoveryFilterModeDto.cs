@@ -2,15 +2,12 @@ namespace TheCanalaveLibrary.Core;
 
 /// <summary>
 /// One search mode's section of the §8.7 override matrix (WU-DiscoveryOverrideUI). Returned by
-/// <see cref="IDiscoveryFilterSettingsService.GetMyMatrixAsync"/> — one instance per confirmed-
-/// consumer search mode: <c>SearchPage</c>, <c>AutoTreeSearch</c>, <c>AlsoFavorited</c>,
-/// <c>AlsoRecommended</c> (the only <see cref="SiteSearchModes"/> constants any code actually
-/// passes to <see cref="IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync"/> as of
-/// this WU). Manual <c>TreeSearch</c> and the three <c>Profile*</c> modes are deliberately
-/// omitted — they have no consumer, and an editable row that changes nothing is exactly the
-/// inert-setting bug class this feature exists to close. If a future WU wires a consumer for one
-/// of those modes, add it to <c>ServerDiscoveryFilterSettingsService.ConsumedModes</c> alongside
-/// the consumer.
+/// <see cref="IDiscoveryFilterSettingsService.GetMyMatrixAsync"/> — one instance per mode of
+/// <c>ServerDiscoveryFilterSettingsService.ConsumedModes</c>, the <see cref="SiteSearchModes"/> a page
+/// passes to <see cref="IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync"/>. The
+/// others are deliberately omitted: an editable row that changes nothing is exactly the inert-setting
+/// bug class this feature exists to close. A page that starts to read another mode's defaults adds it
+/// to that list.
 /// </summary>
 public record DiscoveryFilterModeDto(
     string SearchModeKey,

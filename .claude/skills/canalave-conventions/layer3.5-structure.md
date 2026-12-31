@@ -235,7 +235,7 @@ get a plain descriptive name (`ReaderDisplaySettings`, not `ReaderDisplaySetting
 settings object itself is not split to produce the bag — it stays one cohesive unit at the storage/
 service layer; only the presentation layer narrows it. Each ambient concern gets its own bag sized to
 its consumers — `ReaderDisplaySettings` (font/size/line-height/width/justify) feeds `RichTextView`;
-a future behavior-settings bag (auto-load-next, collapse-threads, pagination size) would feed whatever
+a future behavior-settings bag (page size, default sorts) would feed whatever
 component owns that behavior, not get bolted onto the display bag.
 
 ## StoryCard and StoryDeck

@@ -10,7 +10,7 @@ namespace TheCanalaveLibrary.Tests.Unit;
 public class UserSettingsValidationsTests
 {
     private static readonly ReaderSettingsDto Reader =
-        new("Georgia", 16, 1.5f, 800, false, true, 20, DefaultSortOrder.DatePublished);
+        new("Georgia", 16, 1.5f, 800, false, 20, DefaultSortOrder.DatePublished);
 
     private static readonly PrivacySettingsDto Privacy = new(
         ProfileVisibility.Public, true, SocialInteractionPermission.Public, SocialInteractionPermission.UsersOnly,

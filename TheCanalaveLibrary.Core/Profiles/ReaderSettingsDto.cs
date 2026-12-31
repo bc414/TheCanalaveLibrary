@@ -11,7 +11,6 @@ public record ReaderSettingsDto(
     float LineHeight,
     int TextWidth,
     bool JustifyText,
-    bool CollapseCommentThreads,
     int DefaultPaginationSize,
     DefaultSortOrder DefaultSearchSort,
     ReadingBackgroundEnum ReadingBackground = ReadingBackgroundEnum.SiteDefault,

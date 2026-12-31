@@ -23,7 +23,6 @@ public class ReaderSettings
     public ReadingBackgroundEnum ReadingBackground { get; set; } = ReadingBackgroundEnum.SiteDefault;
 
     // Browsing Behavior
-    public bool CollapseCommentThreads { get; set; } = true;
     public int DefaultPaginationSize { get; set; } = 20;
     public DefaultSortOrder DefaultSearchSort { get; set; } = DefaultSortOrder.DatePublished;
 

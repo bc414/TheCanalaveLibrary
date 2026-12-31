@@ -159,7 +159,7 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
     public async Task AReadersFontName_IsStoredWithoutThem()
     {
         await CallAsync<IUserSettingsService>(s => s.UpdateReaderSettingsAsync(
-            new(Typed, 16, 1.5f, 800, false, true, 20, DefaultSortOrder.DatePublished)));
+            new(Typed, 16, 1.5f, 800, false, 20, DefaultSortOrder.DatePublished)));
         (await ReadAsync(db => db.Users.Where(u => u.Id == _userId).Select(u => u.ReaderSettings.FontName))).Should().Be(Kept);
     }
 

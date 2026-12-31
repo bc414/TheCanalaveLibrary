@@ -117,7 +117,7 @@ internal sealed class FakeUserSettingsService : IUserSettingsService
             ThemeId: 1,
             PrefersAnimatedSprites: true,
             Reader: new ReaderSettingsDto(
-                "Georgia", 16, 1.5f, 800, false, true, DefaultPaginationSize,
+                "Georgia", 16, 1.5f, 800, false, DefaultPaginationSize,
                 DefaultSearchSort, ReadingBackgroundEnum.SiteDefault, SavedTagSelectionSort),
             Privacy: new PrivacySettingsDto(
                 ProfileVisibility.Public, true, SocialInteractionPermission.Public,

@@ -19,12 +19,13 @@ public sealed class SearchModeConfiguration : IEntityTypeConfiguration<SearchMod
             .OnDelete(DeleteBehavior.Restrict);
 
         // Search modes are discovery surfaces (§5.3) — NOT sources/sorts. "Random" is Source=All+Sort=Random
-        // on the SearchPage surface, so it is not a mode.
+        // on the SearchPage surface, so it is not a mode. /settings shows the Name above a mode's defaults, so it says
+        // where they apply: AlsoFavorited's to both strips of the story page, TreeSearch's to the Explore tab alone.
         builder.HasData(
             new { SearchModeKey = SiteSearchModes.SearchPage, Name = "Search Page", Description = "The main discovery surface (Source=All) with tags, text search, and result ordering." },
-            new { SearchModeKey = SiteSearchModes.TreeSearch, Name = "Tree Search", Description = "Discover stories through connections: favorites, recommendations, and author follows." },
+            new { SearchModeKey = SiteSearchModes.TreeSearch, Name = "Tree Search: Explore", Description = "Discover stories through connections: favorites, recommendations, and author follows." },
             new { SearchModeKey = SiteSearchModes.AutoTreeSearch, Name = "Automatic Tree Search", Description = "Automatically surfaced connections from the tree-search data mart." },
-            new { SearchModeKey = SiteSearchModes.AlsoFavorited, Name = "Also Favorited", Description = "Stories favorited by users who also favorited your selection." },
+            new { SearchModeKey = SiteSearchModes.AlsoFavorited, Name = "Also Favorited and Also Recommended", Description = "Stories favorited by users who also favorited your selection." },
             new { SearchModeKey = SiteSearchModes.AlsoRecommended, Name = "Also Recommended", Description = "Stories recommended by users who also recommended your selection." },
             new { SearchModeKey = SiteSearchModes.ProfilePublishedStories, Name = "Profile: Published Stories", Description = "A profile's authored-stories tab." },
             new { SearchModeKey = SiteSearchModes.ProfileFavorites, Name = "Profile: Favorites", Description = "A profile's public-favorites tab." },

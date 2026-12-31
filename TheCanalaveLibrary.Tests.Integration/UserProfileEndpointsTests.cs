@@ -154,7 +154,7 @@ public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTe
         SetActiveUser(userId);
         HttpClient client = Factory.CreateClient();
         ReaderSettingsDto Settings(int size) =>
-            new("Georgia", 16, 1.5f, 800, false, true, size, DefaultSortOrder.DatePublished);
+            new("Georgia", 16, 1.5f, 800, false, size, DefaultSortOrder.DatePublished);
 
         foreach (int size in new[] { 0, Paging.MaxSize + 1, 500 })
             (await client.PutAsJsonAsync("/api/user-settings/reader", Settings(size))).StatusCode
@@ -175,7 +175,7 @@ public class UserProfileEndpointsTests(PostgresFixture postgres) : IntegrationTe
 
         // One field per route: which fields each refuses is UserSettingsValidationsTests' (Unit).
         await ExpectRefusalAsync("reader",
-            new ReaderSettingsDto("Georgia", 5, 1.5f, 800, false, true, 20, DefaultSortOrder.DatePublished), "font size");
+            new ReaderSettingsDto("Georgia", 5, 1.5f, 800, false, 20, DefaultSortOrder.DatePublished), "font size");
         await ExpectRefusalAsync("privacy",
             new PrivacySettingsDto((ProfileVisibility)99, true, SocialInteractionPermission.Public,
                 SocialInteractionPermission.UsersOnly, true, false, false), "profile visibility");

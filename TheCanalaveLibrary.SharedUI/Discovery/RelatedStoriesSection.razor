@@ -115,8 +115,8 @@ else
 
     private async Task<Action> ReadFirstAsync()
     {
-        // Both subsections share one filter and one seeded default set (identical today for
-        // AlsoFavorited/AlsoRecommended).
+        // Both subsections share one filter and one seeded default set, which /settings offers under
+        // both their names.
         IReadOnlyList<UserStoryInteractionTypeEnum> defaults =
             [.. await DiscoveryDefaults.GetDefaultExcludedInteractionsAsync(SiteSearchModes.AlsoFavorited)];
         if (_filterChanged) return () => { }; // the viewer chose meanwhile, and that choice reads its own stories

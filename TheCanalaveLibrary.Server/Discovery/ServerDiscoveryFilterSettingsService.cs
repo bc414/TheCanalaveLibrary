@@ -16,20 +16,19 @@ public class ServerDiscoveryFilterSettingsService(
     IActiveUserContext activeUser) : IDiscoveryFilterSettingsService
 {
     /// <summary>
-    /// Search modes with a confirmed live consumer of
-    /// <see cref="IDiscoveryDefaultsReadService.GetDefaultExcludedInteractionsAsync"/> today
-    /// (<c>SearchPage.razor</c>, <c>TreeSearchPage.razor</c> → <c>AutoTreeSearch</c>,
-    /// <c>RelatedStoriesSection.razor</c> → <c>AlsoFavorited</c>,
-    /// <c>ServerCoOccurrenceReadService</c> → <c>AlsoRecommended</c>). Manual <c>TreeSearch</c> and
-    /// the three <c>Profile*</c> modes have no consumer and are deliberately excluded — see
-    /// <see cref="DiscoveryFilterModeDto"/>'s doc comment. Order here is display order.
+    /// The search modes whose defaults a page seeds its filter from (<c>SearchPage.razor</c>,
+    /// <c>TreeSearchPage.razor</c> → <c>AutoTreeSearch</c>, <c>ExploreTab.razor</c> → <c>TreeSearch</c>,
+    /// <c>RelatedStoriesSection.razor</c> → <c>AlsoFavorited</c>, for both of its strips). No page reads
+    /// those of <c>AlsoRecommended</c> or the three <c>Profile*</c> modes, so they are not offered — see
+    /// <see cref="DiscoveryFilterModeDto"/>'s doc comment. Order here is display order. Public for the
+    /// Unit test that holds the list to what the pages read.
     /// </summary>
-    private static readonly string[] ConsumedModes =
+    public static readonly IReadOnlyList<string> ConsumedModes =
     [
         SiteSearchModes.SearchPage,
         SiteSearchModes.AutoTreeSearch,
-        SiteSearchModes.AlsoFavorited,
-        SiteSearchModes.AlsoRecommended
+        SiteSearchModes.TreeSearch,
+        SiteSearchModes.AlsoFavorited
     ];
 
     /// <summary>

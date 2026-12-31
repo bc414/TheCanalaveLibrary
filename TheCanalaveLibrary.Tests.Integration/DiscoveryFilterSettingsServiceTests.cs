@@ -14,7 +14,7 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <c>ServerNotificationWriteService.SetSettingAsync</c>'s contract exactly).
 ///
 /// <b>Seeded defaults (from EF <c>HasData</c>, survives Respawn):</b> only
-/// <c>SearchPage/AutoTreeSearch/AlsoFavorited/AlsoRecommended × Ignored = true</c> exist as system
+/// <c>SearchPage/TreeSearch/AutoTreeSearch/AlsoFavorited/AlsoRecommended × Ignored = true</c> exist as system
 /// defaults — every other (mode, key) pair has no row, so "system default" is implicitly false.
 ///
 /// <b>Per-test seeding plan:</b> every test seeds its own user via <see cref="IntegrationTestBase.SeedUserAsync"/>;
@@ -38,12 +38,9 @@ public class DiscoveryFilterSettingsServiceTests(PostgresFixture postgres) : Int
 
         IReadOnlyList<DiscoveryFilterModeDto> matrix = await InvokeAsync(svc => svc.GetMyMatrixAsync());
 
-        matrix.Should().HaveCount(4, "only the four confirmed-consumer search modes are included");
-        matrix.Select(m => m.SearchModeKey).Should().BeEquivalentTo(
-        [
-            SiteSearchModes.SearchPage, SiteSearchModes.AutoTreeSearch,
-            SiteSearchModes.AlsoFavorited, SiteSearchModes.AlsoRecommended
-        ]);
+        matrix.Select(m => m.ModeDisplayName).Should().Equal(
+            ["Search Page", "Automatic Tree Search", "Tree Search: Explore", "Also Favorited and Also Recommended"],
+            "each says where its defaults apply, and one set serves both strips of the story page");
 
         DiscoveryFilterModeDto searchPage = matrix.Single(m => m.SearchModeKey == SiteSearchModes.SearchPage);
         searchPage.Rows.Should().HaveCount(6, "the six mappable filter keys — HasStarted has no enum counterpart and is excluded");

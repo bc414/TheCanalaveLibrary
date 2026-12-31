@@ -705,12 +705,6 @@ next id: TA-0643
 - code: TheCanalaveLibrary.SharedUI/Layout/MainLayout.razor, TheCanalaveLibrary.SharedUI/Layout/CreateMenu.razor, TheCanalaveLibrary.SharedUI/Layout/UserMenu.razor, TheCanalaveLibrary.SharedUI/Notifications/NotificationBellInner.razor, TheCanalaveLibrary.Server/ContentGate/StatusCodePage.razor, TheCanalaveLibrary.Server/Components/Layout/MainLayout.razor
 - added: 2026-12-24
 
-### TA-0388 · bug · The setting to collapse comment threads does nothing
-- do: /settings no longer offers `Collapse comment threads by default`, and its stored field goes, since the site folds no thread
-- why: only the settings form reads the choice, which is on by default; folding threads was never built, and `.claude/rules/cross-cutting/product.md` leaves such a feature unbuilt until someone asks; seen by the newcomer and the reader of the use pass of 2026-12-24, for whom a chapter's comments were the same with it on and off
-- code: TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.Core/Profiles/ReaderSettingsDto.cs, TheCanalaveLibrary.Server/Profiles/ServerUserSettingsService.cs
-- added: 2026-12-24
-
 ### TA-0392 · polish · Too many tries to sign in answer with a bare line of text
 - do: a form of the account pages refused for too many tries answers with a page of the site that says so and how long to wait, with its header and a way back to the form
 - why: the refusal is written as plain text whatever was asked for, so the person who mistyped a password a few times gets a white page with no link and no title; seen twice by the newcomer of the use pass of 2026-12-24, at about the ninth sign-in within a minute

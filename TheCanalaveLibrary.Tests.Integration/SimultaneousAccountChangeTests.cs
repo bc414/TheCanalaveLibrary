@@ -150,7 +150,7 @@ public class SimultaneousAccountChangeTests(PostgresFixture postgres) : Integrat
     {
         ["profile"] = (false, (_, s) => Settings(s).UpdateProfileAsync(new("mine", null)), u => u.Tagline == "mine"),
         ["reader settings"] = (false, (_, s) => Settings(s).UpdateReaderSettingsAsync(
-            new("Georgia", 22, 1.5f, 800, false, true, 20, DefaultSortOrder.DatePublished)), u => u.ReaderSettings.FontSize == 22),
+            new("Georgia", 22, 1.5f, 800, false, 20, DefaultSortOrder.DatePublished)), u => u.ReaderSettings.FontSize == 22),
         ["privacy settings"] = (false, (_, s) => Settings(s).UpdatePrivacySettingsAsync(new(ProfileVisibility.Private, true,
             SocialInteractionPermission.Public, SocialInteractionPermission.UsersOnly, true, false, true)),
             u => u is { PrivacySettings.ProfileVisibility: ProfileVisibility.Private, AllowDiscoveryFromHiddenFavorites: true }),

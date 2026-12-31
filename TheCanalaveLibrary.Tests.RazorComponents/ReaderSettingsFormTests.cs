@@ -16,7 +16,7 @@ public class ReaderSettingsFormTests : BunitContext
 
     private IRenderedComponent<ReaderSettingsForm> RenderWith(DefaultSortOrder stored) =>
         Render<ReaderSettingsForm>(p => p
-            .Add(f => f.Initial, new ReaderSettingsDto("Georgia", 16, 1.5f, 800, false, true, 20, stored))
+            .Add(f => f.Initial, new ReaderSettingsDto("Georgia", 16, 1.5f, 800, false, 20, stored))
             .Add(f => f.OnSave, (ReaderSettingsDto dto) => _saved = dto));
 
     [Fact]

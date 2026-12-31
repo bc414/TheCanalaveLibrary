@@ -98,24 +98,13 @@
             </div>
         </div>
 
-        @* Boolean toggles *@
-        <div class="flex flex-col gap-2">
-            <label class="flex cursor-pointer items-center gap-2 text-sm text-(--color-text)">
-                <input type="checkbox"
-                       class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
-                       checked="@_justifyText"
-                       @onchange="e => _justifyText = (bool)(e.Value ?? false)" />
-                Justify text
-            </label>
-
-            <label class="flex cursor-pointer items-center gap-2 text-sm text-(--color-text)">
-                <input type="checkbox"
-                       class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
-                       checked="@_collapseThreads"
-                       @onchange="e => _collapseThreads = (bool)(e.Value ?? false)" />
-                Collapse comment threads by default
-            </label>
-        </div>
+        <label class="flex cursor-pointer items-center gap-2 text-sm text-(--color-text)">
+            <input type="checkbox"
+                   class="h-4 w-4 rounded border-(--color-border) accent-(--color-action-ink)"
+                   checked="@_justifyText"
+                   @onchange="e => _justifyText = (bool)(e.Value ?? false)" />
+            Justify text
+        </label>
 
         <button type="button"
                 class="self-start rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50"
@@ -137,7 +126,6 @@
     private float _lineHeight = 1.5f;
     private int _textWidth = 800;
     private bool _justifyText;
-    private bool _collapseThreads = true;
     private int _defaultPageSize = 20;
     private DefaultSortOrder _defaultSort = DefaultSortOrder.DatePublished;
     private ReadingBackgroundEnum _readingBackground = ReadingBackgroundEnum.SiteDefault;
@@ -153,7 +141,6 @@
             _lineHeight      = Initial.LineHeight;
             _textWidth       = Initial.TextWidth;
             _justifyText     = Initial.JustifyText;
-            _collapseThreads = Initial.CollapseCommentThreads;
             _defaultPageSize = Initial.DefaultPaginationSize;
             _defaultSort     = UserSettingsValidations.DefaultSearchSorts.Contains(Initial.DefaultSearchSort)
                 ? Initial.DefaultSearchSort : DefaultSortOrder.Random; // as Discover takes it
@@ -165,7 +152,6 @@
 
     private async Task HandleSave() =>
         await OnSave.InvokeAsync(new ReaderSettingsDto(
-            _fontName, _fontSize, _lineHeight, _textWidth,
-            _justifyText, _collapseThreads,
+            _fontName, _fontSize, _lineHeight, _textWidth, _justifyText,
             _defaultPageSize, _defaultSort, _readingBackground, _savedTagSelectionSort));
 }

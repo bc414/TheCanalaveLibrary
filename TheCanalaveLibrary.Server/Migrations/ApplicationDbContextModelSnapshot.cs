@@ -2822,7 +2822,7 @@ namespace TheCanalaveLibrary.Server.Migrations
                         {
                             SearchModeKey = "TreeSearch",
                             Description = "Discover stories through connections: favorites, recommendations, and author follows.",
-                            Name = "Tree Search"
+                            Name = "Tree Search: Explore"
                         },
                         new
                         {
@@ -2834,7 +2834,7 @@ namespace TheCanalaveLibrary.Server.Migrations
                         {
                             SearchModeKey = "AlsoFavorited",
                             Description = "Stories favorited by users who also favorited your selection.",
-                            Name = "Also Favorited"
+                            Name = "Also Favorited and Also Recommended"
                         },
                         new
                         {
@@ -4113,8 +4113,6 @@ namespace TheCanalaveLibrary.Server.Migrations
                     b.ComplexProperty(typeof(Dictionary<string, object>), "ReaderSettings", "TheCanalaveLibrary.Core.User.ReaderSettings#ReaderSettings", b1 =>
                         {
                             b1.IsRequired();
-
-                            b1.Property<bool>("CollapseCommentThreads");
 
                             b1.Property<int>("DefaultPaginationSize");
 

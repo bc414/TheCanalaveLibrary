@@ -7,7 +7,7 @@ namespace TheCanalaveLibrary.SharedUI;
 /// *Dto: it never crosses the service boundary. The layout-level ReaderDisplayProvider converts the
 /// viewer's <see cref="ReaderSettingsDto"/> to this bag once and provides it via CascadingValue, so
 /// leaves like RichTextView see only the fields they render — not the behavior settings
-/// (CollapseCommentThreads, etc.) they have no business consuming.
+/// (DefaultPaginationSize, etc.) they have no business consuming.
 /// See canalave-conventions/layer3.5-structure.md "Ambient Viewer Settings via Cascading Slim Bags".
 /// </summary>
 public class ReaderDisplaySettings
