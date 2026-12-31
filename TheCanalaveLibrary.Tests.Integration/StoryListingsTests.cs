@@ -169,8 +169,9 @@ public class StoryListingsTests(PostgresFixture postgres) : IntegrationTestBase(
                 .ExecuteUpdateAsync(u => u.SetProperty(s => s.LastUpdatedDate, DateTime.UtcNow.AddDays(1)));
 
         SetViewer(authenticated: true);
+        // One word: two would rank by their distance, which a random title suffix that Postgres splits changes.
         (StoryListingDto[] equallyRelevant, _) = await InvokeSvcAsync(s => s.GetListingsAsync(
-            new StoryFilterDto { TextQuery = "test story", Sort = DefaultSortOrder.Relevance }, [older, newer]));
+            new StoryFilterDto { TextQuery = "story", Sort = DefaultSortOrder.Relevance }, [older, newer]));
         SetViewer(authenticated: false, showMature: false);
         IReadOnlyList<GatedMetadataDto> gated = await InvokeSvcAsync(s => s.GetGatedCardsAsync([older, newer]));
         IReadOnlyList<GatedMetadataDto> gatedByAuthor = await InvokeSvcAsync(s => s.GetGatedStoriesByAuthorAsync(authorId));
