@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0633
+next id: TA-0634
 
 ## Entries
 
@@ -1502,3 +1502,9 @@ next id: TA-0633
 - why: `ShowAsync` sets the flag of the page's first load, so `Loading…` stands in place of everything, and the reader's place on the page is gone; found by TA-0313's second look on 2026-12-30 by reading, not driven; older than that item, whose commit says that every other pager behaves so already; TA-0301 is where this page says that a turn failed
 - code: TheCanalaveLibrary.SharedUI/Notifications/NotificationsPage.razor
 - added: 2026-12-30
+
+### TA-0633 · bug · A group's admin who became its only one since the page was opened leaves without being asked
+- do: `Leave` by the group's only admin asks first whenever that is so by then, on a page from before the other admin left, or from before the member was made its admin, too: nothing is changed, and the page shows the question it shows to one it knows to be the only admin
+- why: the page asks by the number of admins it last read and the server removes the membership without looking, so two admins who each opened the page while both were there can leave one after the other unasked, and the group waits for a moderator to give it an admin; found on 2026-12-31 by TA-0589's finisher by reading, in the search for other presses that skip a question their page would ask by now, not driven; older than that item; the last admin may still leave once asked
+- code: TheCanalaveLibrary.Core/Groups/IGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/GroupEndpoints.cs, TheCanalaveLibrary.Client/Groups/ClientGroupWriteService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
+- added: 2026-12-31
