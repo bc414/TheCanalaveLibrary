@@ -62,11 +62,11 @@ public interface IChapterWriteService : IChapterReadService
 
     /// <summary>
     /// Publishes or unpublishes a chapter (author only). The first publish stamps the chapter's
-    /// <c>FirstPublishedDate</c> (the publish anchor, never moved afterwards; owner ruling) and each still-unstamped
-    /// version's <c>PublishDate</c>; unpublish touches no date. Refreshes <c>Story.WordCount</c> and the
-    /// author's <c>WordsWritten</c> (published chapters only), so publishing adds the chapter's words and
-    /// unpublishing removes them; a call that changes nothing refreshes to a delta of 0. There is no
-    /// stored chapter count — <c>Story.ChapterCount</c> is computed in projections.
+    /// <c>FirstPublishedDate</c> (the publish anchor, never moved afterwards; owner ruling), its story's
+    /// <c>LastUpdatedDate</c> and each still-unstamped version's <c>PublishDate</c>; unpublish touches no date.
+    /// Refreshes <c>Story.WordCount</c> and the author's <c>WordsWritten</c> (published chapters only), so
+    /// publishing adds the chapter's words and unpublishing removes them; a call that changes nothing
+    /// refreshes to a delta of 0. There is no stored chapter count — <c>Story.ChapterCount</c> is computed in projections.
     /// <para><b>New-chapter fan-out (WU-InertFeatures):</b> the call that performs the
     /// <c>FirstPublishedDate</c> stamp fires <c>INotificationProducer.NotifyNewChapterAsync</c>
     /// best-effort after its commit — once per chapter, ever (republishing, adding or promoting a

@@ -218,6 +218,22 @@ public class FanonPipelineTests(PostgresFixture postgres) : IntegrationTestBase(
         stories.Visible.Should().HaveCount(1, "the M story is hidden under the viewer's consent");
     }
 
+    [Fact]
+    public async Task GetGroupStoriesAsync_PutsTheNewerPublishedFirst_NotTheNewerUpdated()
+    {
+        string name = $"Order{Guid.NewGuid():N}"[..12];
+        int older = await SeedClusterStoryAsync(_authorA, name);
+        int newer = await SeedClusterStoryAsync(_authorB, name);
+        using IServiceScope scope = NewScope();
+        await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Stories.Where(s => s.StoryId == older)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.LastUpdatedDate, DateTime.UtcNow.AddDays(1)));
+
+        FanonGroupStoriesDto stories = await scope.ServiceProvider.GetRequiredService<IFanonReadService>()
+            .GetGroupStoriesAsync(TagTypeEnum.Character, _baseTagId, name);
+
+        stories.Visible.Select(s => s.StoryId).Should().Equal(newer, older);
+    }
+
     // ── Link and notify ────────────────────────────────────────────────────────
 
     [Fact]

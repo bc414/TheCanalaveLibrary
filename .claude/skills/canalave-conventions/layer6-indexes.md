@@ -75,11 +75,13 @@ TPT note: `parent_comment_id`/`is_taken_down` live on `base_comments`, so one co
 across the TPT boundary is impossible — the child-side composite + per-row PK probe into the
 base is the best available shape, and at 0.05 ms execution it is enough.
 
-### stories — the two discovery sort spines
+### stories — the discovery sort spine
 
-`ix_stories_published_date` and `ix_stories_last_updated_date`: top-N pages walk the index in order
-with the global rating/`is_taken_down` filters as cheap residuals (deliberately NOT prefixed into
-the index — a rating-prefixed variant would fragment across ceiling values).
+`ix_stories_published_date`: top-N pages walk the index in order with the global
+rating/`is_taken_down` filters as cheap residuals (deliberately NOT prefixed into the index — a
+rating-prefixed variant would fragment across ceiling values). No query uses
+`ix_stories_last_updated_date`: no list of stories is ordered by the Updated date, a tie-break
+included, since new chapters move it (spec §5.3.3).
 
 ### notifications — one composite for count + feed
 
@@ -139,7 +141,7 @@ reason.
 | `story_tags (tag_id, story_id) INCLUDE (priority)` reverse composite | The tag probes are correlated EXISTS on `(story_id, tag_id)` = the PK, and no probe reads `priority`. The convention `ix_story_tags_tag_id` covers tag-driving scans. Measured: tag filter unchanged (+7% noise) — the PK was already optimal. |
 | `followed_users (user_id, date_followed)` | List query narrows by the PK prefix; per-user follow counts are small (same rationale as the Bookshelves recency sort below). |
 | Tag-name trigram (ILIKE '%term%') | Tag table is tiny (hundreds of rows); would need the `pg_trgm` extension for a leading-wildcard match. |
-| Rating/`is_taken_down` prefixes on the story sort spines | Cheap residuals; a prefixed index fragments across rating-ceiling variants. |
+| Rating/`is_taken_down` prefixes on the story sort spine | Cheap residuals; a prefixed index fragments across rating-ceiling variants. |
 
 ## MVCC Storage Tuning — fillfactor, HOT updates, autovacuum
 

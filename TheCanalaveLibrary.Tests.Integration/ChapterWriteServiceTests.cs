@@ -825,6 +825,29 @@ public class ChapterWriteServiceTests(PostgresFixture postgres) : IntegrationTes
     }
 
     [Fact]
+    public async Task SetPublishedAsync_FirstPublishMovesTheStorysUpdatedDate_UnpublishAndRepublishLeaveIt()
+    {
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        IQueryable<Story> story = db.Stories.Where(s => s.StoryId == _storyId);
+        DateTime old = new(2026, 1, 10, 0, 0, 0, DateTimeKind.Utc);
+        Task AgeAsync() => story.ExecuteUpdateAsync(u => u.SetProperty(s => s.LastUpdatedDate, old));
+        Task<DateTime> UpdatedAsync() => story.Select(s => s.LastUpdatedDate).SingleAsync();
+        await AgeAsync();
+
+        int chapterId = await CallCreateAsync(NewChapter("New"));
+        (await UpdatedAsync()).Should().Be(old, "readers do not see a draft chapter");
+
+        await CallSetPublishedAsync(chapterId, true);
+        (await UpdatedAsync()).Should().Be((await LoadChapterAsync(chapterId)).Chapter.FirstPublishedDate!.Value);
+
+        await AgeAsync();
+        await CallSetPublishedAsync(chapterId, false);
+        await CallSetPublishedAsync(chapterId, true);
+        (await UpdatedAsync()).Should().Be(old, "republication is not a publication event");
+    }
+
+    [Fact]
     public async Task AddAlternateVersionAsync_StampedOnAPublishedChapter_NullOnAnUnpublishedOne()
     {
         int published = await CallCreateAsync(NewChapter("Published"));

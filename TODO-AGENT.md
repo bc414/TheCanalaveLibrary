@@ -181,12 +181,6 @@ next id: TA-0642
 - source: .claude/rules/layers/data-model.md
 - added: 2026-12-01
 
-### TA-0036 · bug · A chapter's first publication moves its story's Updated date
-- do: publishing a chapter for the first time stamps its story's Updated date, and republishing a chapter that was unpublished leaves the date where it is
-- why: the date moves only on a story-details edit, so the story page's Updated line and the exports ignore new chapters, the commonest reason a story changes; first publication alone, since republication is not a publication event (was tracker D7)
-- code: TheCanalaveLibrary.Server/Chapters/ServerChapterWriteService.cs, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor
-- added: 2026-12-01
-
 ### TA-0044 · feature · A user's saved tag selections have a count cap
 - do: a create or copy of a saved tag selection that would take its owner past a per-user count of selections is refused with a validation error naming the limit
 - why: saved selections spend no throttle bucket, the surface being covered by the per-selection entry cap instead, so nothing bounds how many a user saves; a count cap like custom lists' bounds them without the bucket that classification declined (was tracker D17)

@@ -326,7 +326,7 @@ public class ServerStoryReadService(
         return await readDb.Stories
             .IgnoreQueryFilters(["ContentRating"])
             .Where(s => storyIds.Contains(s.StoryId) && s.Rating > ceiling)
-            .OrderByDescending(s => s.LastUpdatedDate)
+            .OrderByDescending(s => s.PublishedDate)
             .Select(ToGatedCard)
             .ToListAsync();
     }
@@ -349,7 +349,7 @@ public class ServerStoryReadService(
         return await readDb.Stories
             .IgnoreQueryFilters(["ContentRating"])
             .Where(s => s.AuthorId == authorId && s.Rating > ceiling)
-            .OrderByDescending(s => s.LastUpdatedDate)
+            .OrderByDescending(s => s.PublishedDate)
             .Select(ToGatedCard)
             .ToListAsync();
     }
@@ -472,7 +472,7 @@ public class ServerStoryReadService(
             DefaultSortOrder.Relevance => await query
                 .OrderByDescending(s => EF.Property<NpgsqlTsVector>(s.StoryListing!, "SearchVector")
                     .Rank(EF.Functions.PlainToTsQuery("english", filter.TextQuery!)))
-                .ThenByDescending(s => s.LastUpdatedDate)
+                .ThenByDescending(s => s.PublishedDate)
                 .Page(s => s.StoryId, filter.Page, filter.PageSize)
                 .Select(s => s.StoryId)
                 .ToArrayAsync(),

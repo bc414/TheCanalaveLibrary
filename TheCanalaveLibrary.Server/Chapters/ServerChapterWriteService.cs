@@ -368,6 +368,8 @@ public class ServerChapterWriteService(
                 // stamps commit in the same SaveChanges as the flag. Unpublish touches no date.
                 DateTime now = DateTime.UtcNow;
                 chapter.FirstPublishedDate ??= now;
+                // A new chapter updates its story; a republished one is not new.
+                if (firstPublication) chapter.Story.LastUpdatedDate = now;
                 List<ChapterContent> unstamped = await writeDb.ChapterContents
                     .Where(cc => cc.ChapterId == chapterId && cc.PublishDate == null)
                     .ToListAsync();

@@ -134,7 +134,7 @@ public class ServerFanonReadService(
 
         List<FanonGroupStoryDto> visible = await readDb.Stories
             .Where(s => visibleIds.Contains(s.StoryId))
-            .OrderByDescending(s => s.LastUpdatedDate)
+            .OrderByDescending(s => s.PublishedDate)
             .Select(s => new FanonGroupStoryDto(
                 s.StoryId,
                 s.StoryListing != null ? s.StoryListing.StoryTitle : string.Empty,

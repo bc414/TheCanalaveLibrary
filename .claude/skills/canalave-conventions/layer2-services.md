@@ -1312,7 +1312,7 @@ criteria that `ResultsFilterPanel` emits and `GetListingsAsync` accepts. Content
 design — applied automatically by `ReadOnlyApplicationDbContext`'s named query filter
 (`IActiveUserContext`); not a caller concern.
 
-**`GetListingsAsync` two-step** (see `layer6-indexes.md` §"stories — the two discovery sort spines"):
+**`GetListingsAsync` two-step** (see `layer6-indexes.md` §"stories — the discovery sort spine"):
 filter, count, page on scalar ids, then hand the id page to the presentation projection
 (`GetListingsByIdsAsync`). The pattern is `ServerStoryReadService.GetListingsAsync`; its predicates
 are one copy, `StoryFilterPredicates.ApplyFilters` (`Server/Stories/`), shared with the Explore tab.

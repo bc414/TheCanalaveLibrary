@@ -1,4 +1,6 @@
 using FluentAssertions;
+using FluentAssertions.Execution;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -154,6 +156,29 @@ public class StoryListingsTests(PostgresFixture postgres) : IntegrationTestBase(
         int[] ids = items.Select(i => i.StoryId).ToArray();
         ids.Should().Contain(match, "story whose description contains the unique word must match");
         ids.Should().NotContain(noMatch, "story without the word must not match");
+    }
+
+    [Fact]
+    public async Task ListsOfStories_PutTheNewerPublishedFirst_NotTheNewerUpdated()
+    {
+        int authorId = await SeedUserAsync();
+        int older = await SeedStoryAsync(authorId, Rating.M);
+        int newer = await SeedStoryAsync(authorId, Rating.M);
+        using (IServiceScope scope = Factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Stories.Where(s => s.StoryId == older)
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.LastUpdatedDate, DateTime.UtcNow.AddDays(1)));
+
+        SetViewer(authenticated: true);
+        (StoryListingDto[] equallyRelevant, _) = await InvokeSvcAsync(s => s.GetListingsAsync(
+            new StoryFilterDto { TextQuery = "test story", Sort = DefaultSortOrder.Relevance }, [older, newer]));
+        SetViewer(authenticated: false, showMature: false);
+        IReadOnlyList<GatedMetadataDto> gated = await InvokeSvcAsync(s => s.GetGatedCardsAsync([older, newer]));
+        IReadOnlyList<GatedMetadataDto> gatedByAuthor = await InvokeSvcAsync(s => s.GetGatedStoriesByAuthorAsync(authorId));
+
+        using AssertionScope all = new();
+        equallyRelevant.Select(i => i.StoryId).Should().Equal(newer, older);
+        gated.Select(c => c.RevealTargetId).Should().Equal(newer, older);
+        gatedByAuthor.Select(c => c.RevealTargetId).Should().Equal(newer, older);
     }
 
     // ── Interaction exclusion ────────────────────────────────────────────────────────

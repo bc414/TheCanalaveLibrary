@@ -114,14 +114,13 @@ public sealed class StoryConfiguration : IEntityTypeConfiguration<Story>
             .HasForeignKey(s => s.StoryStatusId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        // L6 (2026-07-07): the two discovery sort spines. DatePublished is /discover's default
-        // sorted order; LastUpdated drives the Relevance tie-break (GetRecentListingsAsync, its
-        // only other consumer, was removed 2026-07-28 — spec §5.3.3 rules out "sort by last
-        // updated" as a homepage/discovery surface; owner ruling, WU-Home).
-        // Both are top-N pages under the global rating/is_taken_down filters — an ordered walk
+        // L6 (2026-07-07): the discovery sort spine. DatePublished is /discover's default sorted
+        // order, a top-N page under the global rating/is_taken_down filters — an ordered walk
         // with residual filtering beats sort-the-world as stories grow. Single-column (no
         // rating/is_taken_down prefix): the residuals are cheap and a prefixed index would
         // fragment across the rating ceiling variants.
+        // No list of stories is ordered by LastUpdated, a tie-break included: new chapters move it, and
+        // authors would publish filler to stay visible (spec §5.3.3). So no query uses its index.
         builder.HasIndex(e => e.PublishedDate)
             .HasDatabaseName("ix_stories_published_date");
         builder.HasIndex(e => e.LastUpdatedDate)
