@@ -104,14 +104,7 @@ public static class TxtWriter
             case "UL":
             case "OL":
             {
-                bool ordered = element.TagName == "OL";
-                int index = 1;
-                foreach (IElement li in element.Children.Where(c => c.TagName == "LI"))
-                {
-                    string text = ExportDom.InlineText(li).Trim();
-                    sb.Append(ordered ? $"{index}. " : "- ").AppendLine(text);
-                    index++;
-                }
+                AppendList(sb, element, indent: "");
                 sb.AppendLine();
                 break;
             }
@@ -125,6 +118,21 @@ public static class TxtWriter
                     sb.AppendLine();
                 }
                 break;
+            }
+        }
+    }
+
+    private static void AppendList(StringBuilder sb, IElement list, string indent)
+    {
+        int index = 1;
+        foreach (IElement li in list.Children.Where(c => c.TagName == "LI"))
+        {
+            string marker = list.TagName == "OL" ? $"{index++}. " : "- ";
+            List<IElement> within = ExportDom.TakeLists(li);
+            sb.Append(indent).Append(marker).AppendLine(ExportDom.InlineText(li).Trim());
+            foreach (IElement inner in within)
+            {
+                AppendList(sb, inner, indent + new string(' ', marker.Length));
             }
         }
     }

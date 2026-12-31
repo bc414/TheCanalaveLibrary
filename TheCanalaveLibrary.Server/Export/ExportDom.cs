@@ -14,12 +14,28 @@ namespace TheCanalaveLibrary.Server;
 /// </summary>
 public static class ExportDom
 {
-    /// <summary>Parses an HTML fragment (chapter body) into its top-level nodes.</summary>
+    /// <summary>
+    /// Parses an HTML fragment (chapter body) into its top-level nodes. A list that stands right in a list, as older HTML
+    /// files have it, is put where it is shown, in the item before it, and with no item before it its items join the list
+    /// around it: whoever goes through a list reads its items alone.
+    /// </summary>
     public static INodeList ParseFragment(string html)
     {
         var parser = new HtmlParser();
         var document = parser.ParseDocument("<html><body></body></html>");
-        return parser.ParseFragment(html, document.Body!);
+        INodeList nodes = parser.ParseFragment(html, document.Body!);
+        foreach (IElement list in nodes.QuerySelectorAll("ul > ul, ul > ol, ol > ul, ol > ol").ToList())
+        {
+            if (list.PreviousElementSibling is { TagName: "LI" } item)
+            {
+                item.AppendChild(list);
+            }
+            else
+            {
+                ServerHtmlSanitizationService.Unwrap(list);
+            }
+        }
+        return nodes;
     }
 
     /// <summary>
@@ -59,6 +75,20 @@ public static class ExportDom
             }
         }
         return nodes.ToHtml();
+    }
+
+    /// <summary>The deepest level that Word and the text editor have, from 0; a list deeper than that, as from an import, is set there too.</summary>
+    public const int DeepestLevel = 8;
+
+    /// <summary>
+    /// Takes the lists within <paramref name="item"/> out of it: its own line is the text that is left, and theirs come
+    /// below it, a level deeper.
+    /// </summary>
+    public static List<IElement> TakeLists(IElement item)
+    {
+        List<IElement> lists = item.Children.Where(child => child.TagName is "UL" or "OL").ToList();
+        lists.ForEach(list => list.Remove());
+        return lists;
     }
 
     /// <summary>

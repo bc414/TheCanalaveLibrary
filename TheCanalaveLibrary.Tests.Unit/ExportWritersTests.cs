@@ -2,6 +2,8 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml.Linq;
 using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+using DocumentFormat.OpenXml.Wordprocessing;
 using FluentAssertions;
 using TheCanalaveLibrary.Core;
 using TheCanalaveLibrary.Server;
@@ -217,6 +219,62 @@ public class ExportWritersTests
         string md = Encoding.UTF8.GetString(MarkdownWriter.Write(Fixture()));
 
         md.Should().Contain("Line one  \nline two.", "Markdown hard break is two trailing spaces + newline");
+    }
+
+    // ── A list within a list ─────────────────────────────────────────────────────
+
+    private static readonly StoryExportModel WithLevels = Fixture() with
+    {
+        LongDescriptionHtml =
+            "<ol><li>Fruit<ul><li>Apple</li><li>Pear<ol><li>Green</li></ol></li></ul><ol><li>Tart</li></ol></li><li>Bread</li></ol>",
+        Chapters = [],
+    };
+
+    [Fact]
+    public void AListWithinAnItem_IsIndentedBelowIt_InTextAndMarkdown()
+    {
+        string expected = string.Join(Environment.NewLine,
+            "1. Fruit", "   - Apple", "   - Pear", "     1. Green", "   1. Tart", "2. Bread", "");
+
+        Encoding.UTF8.GetString(TxtWriter.Write(WithLevels)).Should().Contain(expected);
+        Encoding.UTF8.GetString(MarkdownWriter.Write(WithLevels)).Should().Contain(expected);
+    }
+
+    /// <summary>An import stored it so from such a file, and four of the exports left its words out (2026-12-31).</summary>
+    [Theory]
+    [InlineData("<ul><li>a</li><ol><li>b</li></ol><ul><li>c</li></ul><li>d</li></ul>", "- a", "  1. b", "  - c", "- d")]
+    [InlineData("<ul><ul><ul><li>a</li></ul><li>b</li></ul></ul>", "- a", "- b")]
+    public void AListRightInAList_StandsInTheItemBeforeIt(string written, params string[] lines)
+    {
+        StoryExportModel story = WithLevels with { LongDescriptionHtml = written };
+
+        Encoding.UTF8.GetString(TxtWriter.Write(story)).Should().Contain(string.Join(Environment.NewLine, [.. lines, ""]));
+        ImportHtmlNormalizer.Normalize(written).Html.Should().NotContain("</li><ol>").And.NotContain("<ul><ul>");
+    }
+
+    [Fact]
+    public void AListWithinAnItem_HasItsLevel_InWord()
+    {
+        using var word = WordprocessingDocument.Open(new MemoryStream(DocxWriter.Write(WithLevels)), isEditable: false);
+
+        var items = word.MainDocumentPart!.Document!.Body!.Descendants<NumberingProperties>()
+            .Select(item => (item.Parent!.Parent!.InnerText, Level: item.NumberingLevelReference!.Val!.Value, List: item.NumberingId!.Val!.Value));
+        items.Should().Equal(("Fruit", 0, 2), ("Apple", 1, 1), ("Pear", 1, 1), ("Green", 2, 3), ("Tart", 1, 4), ("Bread", 0, 2));
+        new OpenXmlValidator().Validate(word).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AListDeeperThanAPageIsWide_IsStillWritten()
+    {
+        const int levels = 40;
+        StoryExportModel deep = WithLevels with
+        {
+            LongDescriptionHtml = string.Concat(Enumerable.Repeat("<ul><li>a", levels)) + string.Concat(Enumerable.Repeat("</li></ul>", levels)),
+        };
+
+        Encoding.ASCII.GetString(PdfWriter.Write(deep), 0, 4).Should().Be("%PDF");
+        using var word = WordprocessingDocument.Open(new MemoryStream(DocxWriter.Write(deep)), isEditable: false);
+        new OpenXmlValidator().Validate(word).Should().BeEmpty();
     }
 
     // ── Never-published story (owner ruling, WU-StoryLifecycle) ─────────────────

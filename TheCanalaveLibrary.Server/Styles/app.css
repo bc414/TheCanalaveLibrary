@@ -189,11 +189,9 @@ body {
 
 /* The space between blocks, none before a list inside an item. In the text editor too, where Quill has none, and 5px
    about a quote by a rule that only this longer selector outranks: an empty line typed to make the space would double it
-   for readers. Quill holds a bulleted and a numbered list that follow each other in one <ol>, which the save splits. */
+   for readers. */
 :is(.rich-text, .ql-container.ql-snow .ql-editor) {
-    & :is(p, h2, h3, blockquote, ol, ul):not(:first-child, blockquote + blockquote, li > ol, li > ul),
-    & [data-list=bullet] + [data-list=ordered],
-    & [data-list=ordered] + [data-list=bullet] {
+    & :is(p, h2, h3, blockquote, ol, ul):not(:first-child, blockquote + blockquote, li > ol, li > ul) {
         margin-top: 1em;
     }
 
@@ -204,6 +202,37 @@ body {
 
     & blockquote + blockquote {
         padding-top: 1em;
+    }
+}
+
+/* The text editor's lists look as they will to readers (rich-text-editor.js, htmlOf). Quill holds them in one flat <ol>,
+   whatever their kinds and levels, and numbers each level by a counter of its own: 1, a, i, and on from before a bulleted
+   item, where readers get another list. */
+.ql-container.ql-snow .ql-editor {
+    & ol { --level: list-0; }
+    & .ql-indent-1 { --level: list-1; }
+    & .ql-indent-2 { --level: list-2; }
+    & .ql-indent-3 { --level: list-3; }
+    & .ql-indent-4 { --level: list-4; }
+    & .ql-indent-5 { --level: list-5; }
+    & .ql-indent-6 { --level: list-6; }
+    & .ql-indent-7 { --level: list-7; }
+    & .ql-indent-8 { --level: list-8; }
+
+    /* Not on the item itself, whose own rule starts the levels below it anew. */
+    & :is(ol, [data-list=bullet] > .ql-ui) {
+        counter-set: var(--level);
+    }
+
+    & [data-list=ordered] > .ql-ui::before {
+        content: counter(var(--level)) ". ";
+    }
+
+    /* The space between two lists, which a list inside an item has not.
+       shortcut: none is shown where the upper one ends in a list inside its last item, past which no selector sees. */
+    & [data-list=bullet]:not([class*=ql-indent]) + [data-list=ordered]:not([class*=ql-indent]),
+    & [data-list=ordered]:not([class*=ql-indent]) + [data-list=bullet]:not([class*=ql-indent]) {
+        margin-top: 1em;
     }
 }
 

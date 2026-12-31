@@ -104,7 +104,7 @@ public class HtmlSanitizationServiceTests
     [InlineData("<p>a</p><table><tbody><tr><td data-row=\"1\">b</td><td data-row=\"1\"><br></td><td data-row=\"1\"><strong>c</strong> <span style=\"color: red;\">d</span></td></tr>" +
                 "<tr><td data-row=\"2\"><br></td><td data-row=\"2\">e</td></tr><tr><td data-row=\"3\"><br></td></tr></tbody></table><p>f</p>",
         "<p>a</p><p>b · <strong>c</strong> d</p><p>e</p><p>f</p>")]
-    [InlineData("<ol><li data-list=\"bullet\"><span class=\"ql-ui\" contenteditable=\"false\"></span><span style=\"color: red;\">a</span></li></ol>",
+    [InlineData("<ul><li><span class=\"ql-ui\" contenteditable=\"false\"></span><span style=\"color: red;\">a</span></li></ul>",
         "<ul><li>a</li></ul>")]
     public void Sanitize_AForeignLook_LeavesItsWordsInPlace(string pasted, string expected)
     {
@@ -335,27 +335,14 @@ public class HtmlSanitizationServiceTests
             "AngleSharp >= 1.8.2 escapes an SVG <style>'s text when it serializes it");
     }
 
-    // ── lists: Quill 2 writes bullets as <ol><li data-list="bullet"> ──────────────
-
-    [Theory]
-    [InlineData("<ol><li data-list=\"bullet\">a</li><li data-list=\"bullet\">b</li></ol>",
-        "<ul><li>a</li><li>b</li></ul>")]
-    [InlineData("<ol><li data-list=\"ordered\">a</li><li data-list=\"ordered\">b</li></ol>",
-        "<ol><li>a</li><li>b</li></ol>")]
-    [InlineData("<ol><li data-list=\"bullet\">a</li><li data-list=\"ordered\">b</li><li data-list=\"bullet\">c</li></ol>",
-        "<ul><li>a</li></ul><ol><li>b</li></ol><ul><li>c</li></ul>")]
-    [InlineData("<ul><li>a</li></ul><ol><li>b</li></ol>", "<ul><li>a</li></ul><ol><li>b</li></ol>")]
-    [InlineData("<ol><li data-list=\"checked\">a</li></ol>", "<ol><li>a</li></ol>")]
-    [InlineData("<ol>\n<li data-list=\"bullet\">a</li>\n<li data-list=\"ordered\">b</li>\n</ol>",
-        "<ul>\n<li>a</li>\n</ul><ol><li>b</li>\n</ol>")]
-    public void Sanitize_List_KeepsEachRunsKindAndDropsDataList(string input, string expected)
-    {
-        _sut.Sanitize(input).Should().Be(expected);
-    }
+    // ── lists, as the editor's script hands them over (rich-text-editor.test.mjs) ──────────────
 
     [Fact]
-    public void Sanitize_DataListOutsideAList_IsStripped()
+    public void Sanitize_List_KeepsItsKindsAndLevels_AndDropsTheEditorsOwnMarks()
     {
-        _sut.Sanitize("<p data-list=\"bullet\">x</p>").Should().Be("<p>x</p>");
+        const string mark = "<span class=\"ql-ui\" contenteditable=\"false\"></span>";
+
+        _sut.Sanitize($"<ol><li>{mark}a<ul><li>{mark}b<ol><li>{mark}c</li></ol></li></ul><ol><li>{mark}d</li></ol></li></ol><ul><li data-list=\"bullet\" class=\"ql-indent-1\">e</li></ul>")
+            .Should().Be("<ol><li>a<ul><li>b<ol><li>c</li></ol></li></ul><ol><li>d</li></ol></li></ol><ul><li>e</li></ul>");
     }
 }

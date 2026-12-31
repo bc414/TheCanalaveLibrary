@@ -45,13 +45,13 @@
             filled.get(field) === field.value
             && (!field.hasAttribute('data-stores-at-once') || unheard.has(field)));
         const editors = [...document.querySelectorAll('.ql-container')].filter(({ __quill: quill, loadedHtml }) =>
-            quill && quill.root.innerHTML !== loadedHtml && !(quill.keptAs && canalaveEditor.kept(quill.keptAs)));
+            quill && canalaveEditor.htmlOf(quill) !== loadedHtml && !(quill.keptAs && canalaveEditor.kept(quill.keptAs)));
         const givenBack = [...document.querySelectorAll('[data-only-here]')];
         if (!fields.length && !editors.length && !givenBack.length) return null;
         const alone = box => !canalaveDraftAutosave.holds(box);
         const plain = box => box.localName === 'p'; // else a RichTextView is in it
         return {
-            html: [...editors.filter(alone).map(box => box.__quill.root.innerHTML),
+            html: [...editors.filter(alone).map(box => canalaveEditor.htmlOf(box.__quill)),
                 ...givenBack.filter(box => !plain(box)).map(box => box.firstElementChild.innerHTML)],
             text: [...fields.filter(field => field.localName === 'textarea' && alone(field)).map(field => field.value),
                 ...givenBack.filter(plain).map(box => box.textContent)]

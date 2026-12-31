@@ -193,8 +193,8 @@
     public Task<string> GetHtmlAsync() => JS.InvokeOnceAsync<string>("canalaveEditor.getHtml", _host, _host.Id);
 
     /// <summary>
-    /// The text the editor opened with, as Quill wrote it out before anything could be typed. <see cref="GetHtmlAsync"/>
-    /// still answers it while nobody has changed the text; the stored markup it was made from may differ from both.
+    /// What <see cref="GetHtmlAsync"/> answered before anything could be typed, and still does while nobody has changed the
+    /// text; the stored markup it was made from may differ.
     /// </summary>
     public Task<string> GetLoadedHtmlAsync() => JS.InvokeOnceAsync<string>("canalaveEditor.getLoadedHtml", _host);
 

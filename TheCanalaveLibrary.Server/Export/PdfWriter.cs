@@ -151,18 +151,7 @@ public static class PdfWriter
             case "UL":
             case "OL":
             {
-                bool ordered = element.TagName == "OL";
-                int index = 1;
-                foreach (IElement li in element.Children.Where(c => c.TagName == "LI"))
-                {
-                    string marker = ordered ? $"{index}." : "•";
-                    col.Item().PaddingBottom(2).Row(row =>
-                    {
-                        row.ConstantItem(18).Text(marker);
-                        row.RelativeItem().Text(text => RenderInlines(text, li, default));
-                    });
-                    index++;
-                }
+                RenderList(col, element, level: 0);
                 col.Item().PaddingBottom(BlockSpacing - 2);
                 break;
             }
@@ -174,6 +163,25 @@ public static class PdfWriter
                     col.Item().PaddingBottom(BlockSpacing).Text(text);
                 }
                 break;
+            }
+        }
+    }
+
+    private static void RenderList(ColumnDescriptor col, IElement list, int level)
+    {
+        int index = 1;
+        foreach (IElement li in list.Children.Where(c => c.TagName == "LI"))
+        {
+            string marker = list.TagName == "OL" ? $"{index++}." : "•";
+            List<IElement> within = ExportDom.TakeLists(li);
+            col.Item().PaddingLeft(18 * Math.Min(level, ExportDom.DeepestLevel)).PaddingBottom(2).Row(row =>
+            {
+                row.ConstantItem(18).Text(marker);
+                row.RelativeItem().Text(text => RenderInlines(text, li, default));
+            });
+            foreach (IElement inner in within)
+            {
+                RenderList(col, inner, level + 1);
             }
         }
     }

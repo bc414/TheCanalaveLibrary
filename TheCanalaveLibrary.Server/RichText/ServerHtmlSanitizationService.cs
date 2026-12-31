@@ -54,9 +54,6 @@ public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
 
         _sanitizer.AllowedAttributes.Clear();
         _sanitizer.AllowedAttributes.Add("href");
-        // Quill 2 writes every list as <ol> and marks bullet items with data-list="bullet"; it is let
-        // through only so PostProcessDom can turn those runs into <ul>, and is then removed.
-        _sanitizer.AllowedAttributes.Add("data-list");
 
         _sanitizer.AllowedSchemes.Clear();
         _sanitizer.AllowedSchemes.UnionWith(["http", "https", "mailto"]);
@@ -82,10 +79,6 @@ public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
                     anchor.Replace(anchor.ChildNodes.ToArray());
                 }
             }
-            foreach (IElement list in args.Document.QuerySelectorAll("ol, ul").ToList())
-                SplitListByItemKind(list);
-            foreach (IElement item in args.Document.QuerySelectorAll("[data-list]").ToList())
-                item.RemoveAttribute("data-list");
         };
     }
 
@@ -142,7 +135,7 @@ public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
     /// Moves one node at a time: AngleSharp goes through the whole document for each call that is given several, which
     /// took a minute and a half for a table of 5000 rows.
     /// </summary>
-    private static void Unwrap(IElement element)
+    internal static void Unwrap(IElement element)
     {
         foreach (INode node in element.ChildNodes.ToArray())
             element.Parent?.InsertBefore(node, element);
@@ -172,41 +165,6 @@ public partial class ServerHtmlSanitizationService : IHtmlSanitizationService
 
     [GeneratedRegex(@"^\s*((https?:)?[/\\]{2}|mailto:)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SiteAddress();
-
-    /// <summary>
-    /// Replaces <paramref name="list"/> with one list per run of items of the same kind, each item's
-    /// kind being its <c>data-list</c> (<c>bullet</c> → <c>ul</c>, <c>ordered</c> → <c>ol</c>) or else
-    /// the list's own tag, so Quill's bullets come out as <c>ul</c> and a bulleted run beside a
-    /// numbered one stays two lists.
-    /// </summary>
-    private static void SplitListByItemKind(IElement list)
-    {
-        string KindOf(IElement item) => item.GetAttribute("data-list") switch
-        {
-            "bullet" => "ul",
-            "ordered" => "ol",
-            _ => list.LocalName,
-        };
-
-        List<INode> children = list.ChildNodes.ToList();
-        List<string> kinds = children.OfType<IElement>().Select(KindOf).ToList();
-        if (kinds.All(kind => kind == list.LocalName))
-            return;
-
-        IElement? current = null;
-        foreach (INode child in children)
-        {
-            // Text (whitespace) joins the run it sits in, or the first item's run when it comes before it.
-            string kind = child is IElement item ? KindOf(item) : current?.LocalName ?? kinds[0];
-            if (current is null || current.LocalName != kind)
-            {
-                current = list.Owner!.CreateElement(kind);
-                list.Parent!.InsertBefore(current, list);
-            }
-            current.AppendChild(child);
-        }
-        list.Remove();
-    }
 
     public string Sanitize(string? html) =>
         string.IsNullOrWhiteSpace(html) ? string.Empty : _sanitizer.Sanitize(html);

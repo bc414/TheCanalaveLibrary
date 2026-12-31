@@ -256,7 +256,8 @@ profile bios, private messages — and own their own font via the user's `Reader
 the site token. Do not apply `font-*` Tailwind utilities to content rendered inside them; site chrome
 (nav, labels, buttons, headings, page structure) uses the Tailwind font tokens as normal.
 
-**What rich text looks like is `.rich-text` in `app.css`, and the lists' utilities in `RichTextView`.** `prose` does
+**What rich text looks like is `.rich-text` in `app.css`, and the lists' utilities in `RichTextView`,** whose numbers and
+marks the rule for the text editor's lists in `app.css` follows. `prose` does
 nothing here (the typography plugin is not installed), and nothing between a `ContentSurface` and its `RichTextView`
 sets a colour: the ink, and the links' `--link-ink`, are the surface's, by the reader's background.
 

@@ -77,14 +77,17 @@ public static class DocxWriter
         private int _nextNumberId = 2; // 1 is the shared bullet instance
 
         /// <summary>
-        /// Each ordered list gets its own NumberingInstance so numbering restarts at 1 per list
-        /// (a single shared instance would continue counting across lists).
+        /// Each ordered list gets its own NumberingInstance, with a start of its own at its level, so numbering restarts
+        /// at 1 per list: Word counts on across the instances of one AbstractNum that have none.
         /// </summary>
-        public int CreateOrderedListInstance()
+        public int CreateOrderedListInstance(int level)
         {
             int id = _nextNumberId++;
             Numbering.Numbering!.Append(
-                new NumberingInstance(new AbstractNumId { Val = 2 }) { NumberID = id });
+                new NumberingInstance(
+                    new AbstractNumId { Val = 2 },
+                    new LevelOverride(new StartOverrideNumberingValue { Val = 1 }) { LevelIndex = level })
+                { NumberID = id });
             return id;
         }
     }
@@ -129,22 +132,9 @@ public static class DocxWriter
                     new ParagraphProperties(new Indentation { Left = "720" })));
                 break;
             case "UL":
-            {
-                foreach (IElement li in element.Children.Where(c => c.TagName == "LI"))
-                {
-                    body.Append(InlineParagraph(li, context, ListParagraphProperties(numberId: 1)));
-                }
-                break;
-            }
             case "OL":
-            {
-                int numberId = context.CreateOrderedListInstance();
-                foreach (IElement li in element.Children.Where(c => c.TagName == "LI"))
-                {
-                    body.Append(InlineParagraph(li, context, ListParagraphProperties(numberId)));
-                }
+                AppendList(body, element, context, level: 0);
                 break;
-            }
             default:
             {
                 string text = element.TextContent.Trim();
@@ -157,9 +147,24 @@ public static class DocxWriter
         }
     }
 
-    private static ParagraphProperties ListParagraphProperties(int numberId) =>
+    private static void AppendList(Body body, IElement list, DocxContext context, int level)
+    {
+        level = Math.Min(level, ExportDom.DeepestLevel);
+        int numberId = list.TagName == "OL" ? context.CreateOrderedListInstance(level) : 1;
+        foreach (IElement li in list.Children.Where(c => c.TagName == "LI"))
+        {
+            List<IElement> within = ExportDom.TakeLists(li);
+            body.Append(InlineParagraph(li, context, ListParagraphProperties(numberId, level)));
+            foreach (IElement inner in within)
+            {
+                AppendList(body, inner, context, level + 1);
+            }
+        }
+    }
+
+    private static ParagraphProperties ListParagraphProperties(int numberId, int level) =>
         new(new NumberingProperties(
-            new NumberingLevelReference { Val = 0 },
+            new NumberingLevelReference { Val = level },
             new NumberingId { Val = numberId }));
 
     // ── Inline walk ──────────────────────────────────────────────────────────────
@@ -307,23 +312,18 @@ public static class DocxWriter
         var numberingPart = main.AddNewPart<NumberingDefinitionsPart>();
         numberingPart.Numbering = new Numbering(
             // Abstract 1: bullet. Abstract 2: decimal (one NumberingInstance per OL — see DocxContext).
-            new AbstractNum(
-                new Level(
-                    new NumberingFormat { Val = NumberFormatValues.Bullet },
-                    new LevelText { Val = "•" },
-                    new PreviousParagraphProperties(new Indentation { Left = "720", Hanging = "360" }))
-                { LevelIndex = 0 })
-            { AbstractNumberId = 1 },
-            new AbstractNum(
-                new Level(
-                    new StartNumberingValue { Val = 1 },
-                    new NumberingFormat { Val = NumberFormatValues.Decimal },
-                    new LevelText { Val = "%1." },
-                    new PreviousParagraphProperties(new Indentation { Left = "720", Hanging = "360" }))
-                { LevelIndex = 0 })
-            { AbstractNumberId = 2 },
+            new AbstractNum(Levels(NumberFormatValues.Bullet, _ => "•")) { AbstractNumberId = 1 },
+            new AbstractNum(Levels(NumberFormatValues.Decimal, level => $"%{level + 1}.")) { AbstractNumberId = 2 },
             new NumberingInstance(new AbstractNumId { Val = 1 }) { NumberID = 1 });
         numberingPart.Numbering.Save();
         return numberingPart;
     }
+
+    private static IEnumerable<Level> Levels(NumberFormatValues format, Func<int, string> marker) =>
+        Enumerable.Range(0, ExportDom.DeepestLevel + 1).Select(level => new Level(
+            new StartNumberingValue { Val = 1 },
+            new NumberingFormat { Val = format },
+            new LevelText { Val = marker(level) },
+            new PreviousParagraphProperties(new Indentation { Left = $"{720 * (level + 1)}", Hanging = "360" }))
+        { LevelIndex = level });
 }

@@ -111,13 +111,7 @@ public static class MarkdownWriter
             case "UL":
             case "OL":
             {
-                bool ordered = element.TagName == "OL";
-                int index = 1;
-                foreach (IElement li in element.Children.Where(c => c.TagName == "LI"))
-                {
-                    sb.Append(ordered ? $"{index}. " : "- ").AppendLine(Inline(li).Trim());
-                    index++;
-                }
+                AppendList(sb, element, indent: "");
                 sb.AppendLine();
                 break;
             }
@@ -130,6 +124,22 @@ public static class MarkdownWriter
                     sb.AppendLine();
                 }
                 break;
+            }
+        }
+    }
+
+    /// <summary>A list within an item stands in it by being indented as far as the item's own text.</summary>
+    private static void AppendList(StringBuilder sb, IElement list, string indent)
+    {
+        int index = 1;
+        foreach (IElement li in list.Children.Where(c => c.TagName == "LI"))
+        {
+            string marker = list.TagName == "OL" ? $"{index++}. " : "- ";
+            List<IElement> within = ExportDom.TakeLists(li);
+            sb.Append(indent).Append(marker).AppendLine(Inline(li).Trim());
+            foreach (IElement inner in within)
+            {
+                AppendList(sb, inner, indent + new string(' ', marker.Length));
             }
         }
     }

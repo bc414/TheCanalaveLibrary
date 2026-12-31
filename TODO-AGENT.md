@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0637
+next id: TA-0638
 
 ## Entries
 
@@ -1411,12 +1411,6 @@ next id: TA-0637
 - code: TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor, TheCanalaveLibrary.SharedUI/Layout/LostChanges.razor
 - added: 2026-12-30
 
-### TA-0617 · bug · A list loses its levels when it is saved, and the text editor numbers and marks some lists otherwise than readers see them
-- do: an item set in a level with Tab in the text editor, or loaded there from a stored list within a list, is saved as a list within the item above it, and shows so in Preview and to readers; and the editor shows the numbers and marks that readers get, for a numbered list that goes on after a bulleted item and for one that a typed `[]` makes a checklist, so that nothing the writer sees is changed by the save
-- why: Quill keeps every list flat, a level as a class `ql-indent-1` and a kind as `data-list`, while `ServerHtmlSanitizationService` takes off every class and `SplitListByItemKind` reads the kinds bullet and ordered alone; so a list with a level is stored flat, one that an import stored in levels by the next save of its chapter as well, without a word; seen on 2026-12-30 in WebAssembly by TA-0441's second look in the comment box of /blog/2, where `fruit` with `apple` below it was stored as two equal items, `1.`, a bullet and `2.` in the editor were `1.`, a bullet and `1.` in Preview, and `[] todo` showed a box and was stored as a numbered item, the imported list by the conversion alone; older than that item; TA-0142 made Preview match the save and left the editor; the space that TA-0441 gives between a bulleted and a numbered list goes by `data-list`, and is not to come before a level
-- code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.Server/Styles/app.css, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor, TheCanalaveLibrary.SharedUI/RichText/EditorView.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
-- added: 2026-12-30
-
 ### TA-0618 · bug · A refused save of a tag, or of a fanon name, names the tag's type by its code name
 - do: the refusals that name a tag's type, that a tag of the name exists, that a parent is of another type and that a fanon name cannot be linked to a tag of another type, name it in the words that the tag's form shows, as `Content warning`
 - why: they print the enum's name, so on /tags a refused tag says `A ContentWarning tag named …` above a box that reads `Content warning` since TA-0403; the first seen by its second look on 2026-12-30 on the circuit and in WebAssembly, the others by reading; older than that item, whose words stand in the tag's form alone
@@ -1443,9 +1437,9 @@ next id: TA-0637
 - added: 2026-12-30
 
 ### TA-0623 · bug · A rich text made of a hundred thousand small elements keeps the server busy for many seconds
-- do: the time of a save, and of an import, grows with the length of its text alone, however many elements stand beside each other in it or in a heading that is never closed, or a text with far more of them than a story has is refused with a message before that work is done
-- why: AngleSharp goes through all the elements beside the one that is moved, so the time grows with the square of their number; on the running app a comment of 90,000 `<h1>x</h1>`, 879 KB, took 13.0 s to answer on 2026-12-30, seen by TA-0612's correctness reviewer, and a chapter may be 30 MB; a plain text has the same growth, 1.3 s for 60,000 paragraphs in a throwaway program of its finisher, where TA-0612, which moves what it does not allow where it used to be thrown away, brought 60,000 headings of the first level from 0.3 s to between 5 and 17 s and 60,000 `<span>` in one paragraph from 2.8 s to between 11 and 18 s; it has no small correction, as each way AngleSharp has of replacing an element costs about the same; texts of an ordinary shape are as fast as before, 2000 paragraphs of 20 coloured words each in half a second; only someone who writes such a text by hand causes it, but the server is everyone's; an import has the same growth, 70 s for 60,000 `<div>x</div>`, and since TA-0612's mend an ordinary slip brings it about too: with `<h1>Title<h1>` for `</h1>` the heading holds the whole file and `IsWholeHeading` reads all its text again for every `<div>`, so a file of 2500 paragraphs took 7.0 s in place of 0.4 on the running app, seen by its last look the same day; reading the heading's text once settles that one
-- code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.Server/Import/ImportHtmlNormalizer.cs, TheCanalaveLibrary.Tests.Unit/HtmlSanitizationServiceTests.cs
+- do: the time of a save, of an import and of an export grows with the length of its text alone, however many elements stand beside each other in it or in a heading that is never closed, or a text with far more of them than a story has is refused with a message before that work is done
+- why: AngleSharp goes through all the elements beside the one that is moved, so the time grows with the square of their number; on the running app a comment of 90,000 `<h1>x</h1>`, 879 KB, took 13.0 s to answer on 2026-12-30, seen by TA-0612's correctness reviewer, and a chapter may be 30 MB; a plain text has the same growth, 1.3 s for 60,000 paragraphs in a throwaway program of its finisher, where TA-0612, which moves what it does not allow where it used to be thrown away, brought 60,000 headings of the first level from 0.3 s to between 5 and 17 s and 60,000 `<span>` in one paragraph from 2.8 s to between 11 and 18 s; it has no small correction, as each way AngleSharp has of replacing an element costs about the same; texts of an ordinary shape are as fast as before, 2000 paragraphs of 20 coloured words each in half a second; only someone who writes such a text by hand causes it, but the server is everyone's; an import has the same growth, 70 s for 60,000 `<div>x</div>`, and since TA-0612's mend an ordinary slip brings it about too: with `<h1>Title<h1>` for `</h1>` the heading holds the whole file and `IsWholeHeading` reads all its text again for every `<div>`, so a file of 2500 paragraphs took 7.0 s in place of 0.4 on the running app, seen by its last look the same day; reading the heading's text once settles that one; `ExportDom.ParseFragment`, which every export and every import reads its text by, has the growth too, from AngleSharp's fragment parser itself: 10,000 paragraphs `<p>x</p>` took it 1.6 s and 20,000 took 10 s, where its `ParseDocument` read the 10,000 in 31 ms, timed in a throwaway program by TA-0617's finisher on 2026-12-31 and older than that item
+- code: TheCanalaveLibrary.Server/RichText/ServerHtmlSanitizationService.cs, TheCanalaveLibrary.Server/Import/ImportHtmlNormalizer.cs, TheCanalaveLibrary.Server/Export/ExportDom.cs, TheCanalaveLibrary.Tests.Unit/HtmlSanitizationServiceTests.cs
 - added: 2026-12-30
 
 ### TA-0624 · bug · A turn to a page that has gone meanwhile says that there is nothing at all, and takes the pager away
@@ -1525,4 +1519,10 @@ next id: TA-0637
 - do: `DraftBackupTests.APage_IsLeft_ThoughTheBrowserDoesNotAnswer_AndTheLogSaysSo` passes in its `canalaveDraftAutosave.letGo` case however slow the machine is, and still fails where the page is not left, or nothing is logged
 - why: in that case the browser is silent for the one call alone, so the autosave's own round, due while the page waits, stores what was typed as soon as the page has gone, and the test expects the older draft by itself; on the site the form goes with its page, in the test it stays; seen on 2026-12-31 by TA-0589's mender in a full check, whose three runs of the test alone passed and whose two with a pause of 300 ms before that look each failed; not brought in by that item
 - code: TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
+- added: 2026-12-31
+
+### TA-0637 · polish · The text editor shows no space between two lists where the upper one ends in a list within its last item
+- do: in the text editor, a numbered list that follows a bulleted one directly, or the reverse, has the space before it that readers get also where the last item above it stands in a level, as `1. c` below `• a` with `1. b` within it
+- why: Quill holds both in one flat `<ol>`, and a selector that has to look past the items of a level for the kind of the item they stand in cannot be written, so the rule asks for two items of the outermost level beside each other; the Preview and readers have the space; seen by TA-0617's builder on 2026-12-31 in WebAssembly in the comment box of /blog/2; that item brought it in for a text written in the editor, whose levels were stored flat until then, without the space in either or with it in both, and only for a list that an import had stored in levels is it older; a typed empty line there would be a second one for readers
+- code: TheCanalaveLibrary.Server/Styles/app.css, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
 - added: 2026-12-31

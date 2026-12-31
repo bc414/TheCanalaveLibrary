@@ -32,7 +32,7 @@ function open(onCircuit = true) {
     document,
     Event: class { constructor(type) { this.type = type; } },
     canalaveDraftAutosave: { holds: (box) => !!box.inDraft },
-    canalaveEditor: { kept: (name) => page.tab.get(name) ?? null, store: (name, text) => (text ? page.tab.set(name, text) : page.tab.delete(name)) },
+    canalaveEditor: { htmlOf: (quill) => quill.html, kept: (name) => page.tab.get(name) ?? null, store: (name, text) => (text ? page.tab.set(name, text) : page.tab.delete(name)) },
     Blob: class { constructor(parts) { this.text = parts.join(''); } },
     DotNet: { createJSStreamReference: (blob) => ({ stream: blob.text }) },
   };
@@ -87,7 +87,7 @@ function open(onCircuit = true) {
   };
   page.settled = () => new Promise(setImmediate);
   /** An editor that opened with `loaded`. */
-  page.editor = (loaded, html, is = {}) => page.editors.push({ loadedHtml: loaded, ...is, __quill: { root: { innerHTML: html }, keptAs: is.keptAs } });
+  page.editor = (loaded, html, is = {}) => page.editors.push({ loadedHtml: loaded, ...is, __quill: { html, keptAs: is.keptAs } });
   page.start();
   return page;
 }

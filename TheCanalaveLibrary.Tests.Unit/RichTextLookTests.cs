@@ -43,13 +43,22 @@ public class RichTextLookTests
             .And.OnlyContain(tag => spaced.Contains(tag), "any other runs on from the block before it");
     }
 
-    // Before the save the two are one list, in the editor and in its Preview.
+    // In the text editor the two are one list.
     [Theory]
     [InlineData("bullet", "ordered")]
     [InlineData("ordered", "bullet")]
-    public void ListsThatTheSaveSplitsHaveTheirSpaceBeforeIt(string above, string below)
+    public void ListsThatReadersGetApartHaveTheirSpaceInTheEditor(string above, string below)
     {
-        Regex.Match(Css, @"\n:is\(\.rich-text, [^{]*\{([^{]*)\{\s*margin-top: ").Groups[1].Value
-            .Should().Contain($"& [data-list={above}] + [data-list={below}]");
+        Regex.Match(Css, @"(?s)\n\.ql-container\.ql-snow \.ql-editor \{.*?\}([^{}]*)\{\s*margin-top: ").Groups[1].Value
+            .Should().Contain($"[data-list={above}]:not([class*=ql-indent]) + [data-list={below}]:not([class*=ql-indent])");
+    }
+
+    // The first kept a bulleted list as a numbered one, and none of its levels.
+    [Fact]
+    public void NoScriptTakesTheTextAsQuillHoldsIt()
+    {
+        Directory.EnumerateFiles(Path.Combine(BareTransactionTests.RepoRoot(), "TheCanalaveLibrary.SharedUI", "wwwroot", "js"), "*.js")
+            .Where(script => Regex.IsMatch(File.ReadAllText(script), @"root\.innerHTML|getSemanticHTML\("))
+            .Should().BeEmpty("canalaveEditor.htmlOf gives the lists as readers get them");
     }
 }
