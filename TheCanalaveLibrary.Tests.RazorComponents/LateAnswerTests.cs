@@ -84,8 +84,11 @@ public class LateAnswerTests
             Raise<ConfirmDialog>(d => d.OnConfirm.InvokeAsync())),
         new(typeof(MessagesPage), nameof(IMessagingWriteService.SetArchivedAsync), Id("ConversationId"),
             Raise<MessageThread>(t => t.OnToggleArchive.InvokeAsync(true))),
-        new(typeof(MessagesPage), nameof(IMessagingReadService.GetConversationThreadAsync), Id("ConversationId"),
-            Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync())),
+        new(typeof(MessagesPage), nameof(IMessagingReadService.GetConversationThreadAsync), Id("ConversationId"), cut =>
+        {
+            AcceptedActionReloadTests.DateTheMessagesLater(cut);
+            Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync())(cut);
+        }),
         new(typeof(ModUsersPage), nameof(IModerationWriteService.ApplyAccountActionToUserAsync), Id("UserId"), cut =>
         {
             Press("Warn")(cut);

@@ -764,6 +764,25 @@ public class MessagesPageTests : BunitContext
         cut.Markup.Should().Contain("Load older messages (8 more)");
     }
 
+    // A part of it stood above the newest message shown, the rest missing without a word, and was counted as older ones.
+    [Fact]
+    public async Task LoadOlder_LeavesOutWhatHasComeInSince_AndGoesOnToWhatIsOlder()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(45, From(26, 45)));
+        desk.Answers["GetConversationThreadAsync"] = Holding(48, From(29, 48));
+        cut.Find("a[href='/messages/7']").Click(); // answered first, so more is shown by then with nothing older among it
+
+        // More than a page has come in after that, which nothing has asked for yet.
+        desk.Answers["GetConversationThreadAsync"] = Holding(73, From(34, 53));
+        LoadOlder(cut, more: 25);
+        desk.Answers["GetConversationThreadAsync"] = Holding(73, From(14, 33));
+        await desk.SettleAsync();
+
+        Shown(cut).Should().Equal(NewestFirst(14, 48));
+        cut.Markup.Should().Contain("Load older messages (13 more)");
+    }
+
     // What was loaded further up stays, and the button goes on counting what is not.
     [Fact]
     public async Task APressOnTheOpenConversation_KeepsTheOlderMessagesLoaded()

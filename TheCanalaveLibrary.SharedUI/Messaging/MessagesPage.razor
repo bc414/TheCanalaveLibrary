@@ -562,7 +562,7 @@ else
         if (!ConversationId.HasValue || _threadHeader is null || _loadingOlder) return; // a second press would ask for the same page
         if (_totalMessageCount <= _allMessages.Count) return;
 
-        (int load, int shown, MessageDto oldest) = (_loads, _allMessages.Count, _allMessages[^1]);
+        (int load, MessageDto oldest) = (_loads, _allMessages[^1]);
         _loadingOlder = true;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
@@ -576,10 +576,11 @@ else
                     ConversationId.Value, _currentPage + 1, MessagingConstants.ThreadPageSize);
                 if (load != _loads || !_allMessages.Contains(oldest)) return; // left, or begun anew from its newest page
                 _currentPage++;
-                Show(older.Messages);
+                // Never what has come in since: a part of it would stand there with nothing to say that the rest is missing.
+                Show(older.Messages.Where(m => (m.DateSent, m.MessageId).CompareTo((oldest.DateSent, oldest.MessageId)) < 0));
             }
-            // What has come in since moves the pages on: one can hold nothing but what is shown.
-            while (_allMessages.Count == shown && _currentPage * MessagingConstants.ThreadPageSize < older.TotalMessageCount);
+            // What has come in since moves the pages on: one can hold nothing older than what is shown.
+            while (_allMessages[^1] == oldest && _currentPage * MessagingConstants.ThreadPageSize < older.TotalMessageCount);
         }
         catch (Exception ex)
         {

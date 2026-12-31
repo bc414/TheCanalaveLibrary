@@ -1758,7 +1758,7 @@ public class AcceptedActionReloadTests
                 Raise<CommentItem>(c => c.OnEdit.InvokeAsync(c.Comment.CommentId)), Raise<CommentItem>(c => c.OnEditSave.InvokeAsync("<p>Edited</p>"))),
             new("press", typeof(CommentSection), comments, "PostGroupCommentAsync",
                 Raise<CommentEditor>(e => e.OnSave.InvokeAsync("<p>Posted</p>"))),
-            new("press", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "GetConversationThreadAsync",
+            new("press", typeof(MessagesPage), new() { ["ConversationId"] = 7 }, "GetConversationThreadAsync", DateTheMessagesLater,
                 Raise<MessageThread>(t => t.OnLoadOlderMessages.InvokeAsync())),
         ];
     }
@@ -1840,6 +1840,13 @@ public class AcceptedActionReloadTests
         ReportQueueItemDto open = page.Reports![1] with { Status = ReportStatusEnum.Open };
         page.Reports = [page.Reports[0], open, open with { ReportId = open.ReportId + 1 }];
         cut.FindComponent<ModReportsPage>().Render();
+    }
+
+    /// <summary>Makes the messages shown newer than those of the next page, which the desk makes up with the same date.</summary>
+    internal static void DateTheMessagesLater(IRenderedComponent<DynamicComponent> cut)
+    {
+        List<MessageDto> shown = (List<MessageDto>)cut.FindComponent<MessageThread>().Instance.Thread!.Messages;
+        for (int i = 0; i < shown.Count; i++) shown[i] = shown[i] with { DateSent = shown[i].DateSent.AddDays(1) };
     }
 
     /// <summary>Has every tag shown be a dismissed one, whose adoption can be restored.</summary>
