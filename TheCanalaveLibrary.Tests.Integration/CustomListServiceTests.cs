@@ -472,6 +472,38 @@ public class CustomListServiceTests(PostgresFixture postgres) : IntegrationTestB
     }
 
     [Fact]
+    public async Task CloneListAsync_DateSorts_ShowTheSourcesOrder_WithTheClonesOwnDates()
+    {
+        SetActiveUser(_ownerId);
+        int sourceId = await CreateAsync("Ordered", isPublic: true);
+        List<int> stories = [];
+        DateTime today = DateTime.UtcNow.Date;
+        // Neither sort is the order of the ids, and two stories were added at one time, as an older clone's all were.
+        foreach (int daysAgo in new[] { 3, 1, 1, 5 })
+        {
+            int storyId = await SeedStoryAsync();
+            await AddStoryAsync(sourceId, storyId);
+            await SetEntryDateAddedAsync(sourceId, storyId, today.AddDays(-daysAgo));
+            stories.Add(storyId);
+        }
+
+        SetActiveUser(_otherUserId);
+        int cloneId = await CloneAsync(sourceId);
+
+        foreach (int listId in new[] { sourceId, cloneId })
+        {
+            (await GetStoryIdsAsync(listId, CustomListSortEnum.DateAddedAsc))
+                .Should().Equal(stories[3], stories[0], stories[1], stories[2]);
+            (await GetStoryIdsAsync(listId, CustomListSortEnum.DateAddedDesc))
+                .Should().Equal(stories[1], stories[2], stories[0], stories[3]);
+        }
+        using IServiceScope scope = Factory.Services.CreateScope();
+        ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.CustomListEntries.Where(e => e.ListId == cloneId).Select(e => e.DateAdded).ToListAsync())
+            .Should().OnlyContain(added => added > DateTime.UtcNow.AddHours(-1), "a story is new to the clone");
+    }
+
+    [Fact]
     public async Task CloneListAsync_PrivateSource_NonOwner_AnswersAsMissing()
     {
         SetActiveUser(_ownerId);

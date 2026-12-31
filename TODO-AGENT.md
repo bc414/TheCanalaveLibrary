@@ -908,12 +908,6 @@ next id: TA-0643
 - code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Import/ClientContentImportService.cs, TheCanalaveLibrary.Client/Chapters/ClientChapterWriteService.cs
 - added: 2026-12-24
 
-### TA-0460 · bug · A cloned list shows its stories in another order than the list it was cloned from
-- do: a clone of a list shows its stories, sorted by the date they were added either way, in the order the source showed them to whoever cloned it, and its dates stay those of the clone
-- why: a clone gives every story the same date added, so both sorts by date fall back to the stories' ids; seen by TA-0344's correctness reviewer on 2026-12-24 in the running app, where stories added in the order 5, 1, 4, 2 stood as 5, 1, 4, 2 with the oldest first and their clone as 1, 2, 4, 5 under both sorts
-- code: TheCanalaveLibrary.Server/CustomLists/ServerCustomListWriteService.cs, TheCanalaveLibrary.Core/CustomLists/ICustomListWriteService.cs
-- added: 2026-12-24
-
 ### TA-0461 · bug · A story with many characters and pairings does not open in its editor
 - do: the editor opens every story that the limits on its lists allow in about the time a small one takes, and neither its read nor the story page's multiplies the rows of a story's lists by one another
 - why: each reads all the lists of a story in one query, whose rows are the product of the tags, the characters, the pairings' members and the links, and the editor's counts the characters twice; seen by TA-0344's correctness reviewer on 2026-12-24 on a story of 30 characters, 20 tags and 60 pairings with 177 members, within the limit of 100 rows a list, whose 3,186,000 rows ended in six timeouts of 30 seconds and a failed page; one of 12 characters, 12 tags and 25 pairings took 2.4 seconds, and an ordinary one is not affected

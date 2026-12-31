@@ -154,20 +154,29 @@ public class ServerCustomListWriteService(
 
         rateLimit.EnsureAllowed(WriteActionKind.ContentCreate, userId); // a clone is a list create (owner ruling)
 
+        DateTime now = DateTime.UtcNow;
+
         // Clone copies only cloner-VISIBLE entries (settled 2026-07-13): the filtered READ context
         // applies the rating/takedown filters for this viewer, so hidden stories never enter their
         // account. Deliberately not writeDb (which sees ground truth).
-        int[] visibleStoryIds;
+        Dictionary<int, DateTime> stamps;
         await using (ReadOnlyApplicationDbContext readDb = await ReadDbFactory.CreateDbContextAsync())
         {
-            visibleStoryIds = await (
+            var visible = await (
                 from e in readDb.CustomListEntries
                 join s in readDb.Stories on e.StoryId equals s.StoryId
                 where e.ListId == sourceListId
-                select e.StoryId).ToArrayAsync();
-        }
+                orderby e.DateAdded
+                select new { e.StoryId, e.DateAdded }).ToListAsync();
 
-        DateTime now = DateTime.UtcNow; // entry stamps are the clone time, not the source's
+            // Entry stamps are the clone time, not the source's, with a microsecond, the column's smallest step, from
+            // one date of the source to the next: both date sorts then show its order, where its dates are alike too.
+            stamps = visible.GroupBy(e => e.DateAdded)
+                .SelectMany((sameDate, i) => sameDate.Select(e => (e.StoryId, now.AddMicroseconds(i))))
+                .ToDictionary();
+        }
+        int[] visibleStoryIds = [.. stamps.Keys];
+
         return await WriteTransaction.RunAsync(writeDb, async () =>
         {
             // Each candidate is looked for in the database, as any other name is: .NET puts some letters in lower case otherwise.
@@ -194,7 +203,7 @@ public class ServerCustomListWriteService(
                 CustomListEntries = [.. storyIds.Select(id => new CustomListEntry
                 {
                     StoryId = id,
-                    DateAdded = now
+                    DateAdded = stamps[id]
                 })]
             };
 
