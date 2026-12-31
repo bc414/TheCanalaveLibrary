@@ -453,12 +453,61 @@ public class StoryPropertiesFormTests : BunitContext
         vm.SelectedCharacters.Should().ContainSingle().Which.Nuance.Should().Be("Bulbasaur");
     }
 
+    // ── A pick leaves the search box as it is: made anew, it lost the keyboard's focus ────────
+
+    private static Task PickAsync(IRenderedComponent<TagSelector> selector, TagChipDto tag) => selector.InvokeAsync(
+        () => selector.FindComponent<CanalaveTypeahead<TagChipDto>>().Instance.OnSelected.InvokeAsync(tag));
+
+    [Theory]
+    [InlineData(TagTypeEnum.Character)]
+    [InlineData(TagTypeEnum.Setting)]
+    [InlineData(TagTypeEnum.Genre)]
+    [InlineData(TagTypeEnum.ContentWarning)]
+    [InlineData(TagTypeEnum.CrossoverFandom)]
+    public async Task ATagPicked_LeavesTheSearchBoxItWasPickedIn(TagTypeEnum type)
+    {
+        IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(p => p.Add(f => f.ViewModel, MakeValidViewModel()));
+        IRenderedComponent<TagSelector> selector = cut.FindComponents<TagSelector>().Single(s => s.Instance.TagType == type);
+        CanalaveTypeahead<TagChipDto> box = selector.FindComponent<CanalaveTypeahead<TagChipDto>>().Instance;
+
+        await PickAsync(selector, MakeChip(1, "First", type));
+        await PickAsync(selector, MakeChip(2, "Second", type));
+
+        selector = cut.FindComponents<TagSelector>().Single(s => s.Instance.TagType == type);
+        selector.FindComponent<CanalaveTypeahead<TagChipDto>>().Instance.Should().BeSameAs(box);
+        selector.FindComponents<TagChip>().Select(c => c.Instance.Tag.TagName).Should().Equal("First", "Second");
+    }
+
+    /// <summary>One result picked twice, as by a press made before the browser had the answer to the first.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ACharacterPickedTwice_IsTwoRows_EachTakenOffByItself_AndTheChipsFollow(bool byItsChip)
+    {
+        StoryPropertiesViewModel vm = MakeValidViewModel();
+        IRenderedComponent<StoryPropertiesForm> cut = RenderBulbasaurs(vm, "Lucas");
+        TagChipDto result = MakeChip(21, "Bulbasaur", TagTypeEnum.Character);
+        await PickAsync(cut.FindComponent<TagSelector>(), result);
+        await PickAsync(cut.FindComponent<TagSelector>(), result);
+        cut.FindComponents<CharacterEntry>()[1].Find("input[type='checkbox']").Change(true);
+        vm.SelectedCharacters.Select(c => (c.CustomName, c.IsOc)).Should().Equal(("Lucas", true), (null, true), (null, false));
+
+        TakeOff(cut, 1, byItsChip);
+
+        vm.SelectedCharacters.Select(c => (c.CustomName, c.IsOc)).Should().Equal(("Lucas", true), (null, false));
+        cut.FindComponent<TagSelector>().FindComponents<TagChip>().Should().HaveCount(2);
+        TakeOff(cut, 0, byItsChip);
+        vm.SelectedCharacters.Should().ContainSingle().Which.CustomName.Should().BeNull();
+        cut.FindComponent<TagSelector>().FindComponents<TagChip>().Should().ContainSingle();
+    }
+
     // ── "Also posted on" per-link verification (WU39) ────────────────
 
-    private static readonly ExternalPlatformDto Ao3Platform = new(1, "Archive of Our Own", "archiveofourown.org");
+    private static readonly ExternalPlatformDto Ao3Platform = new(1, "Archive of Our Own", "archiveofourown.org", true);
+    private static readonly ExternalPlatformDto OtherPlatform = new(7, "Other", null, false);
 
     private IRenderedComponent<StoryPropertiesForm> RenderWithSavedLink(
-        VerificationStatusEnum status, bool requested, IReadOnlySet<short>? verifiedPlatformIds = null)
+        VerificationStatusEnum status, bool requested, IReadOnlySet<short>? verifiedPlatformIds = null, short platformId = 1)
     {
         StoryPropertiesViewModel vm = MakeValidViewModel();
         vm.ExternalLinks =
@@ -466,7 +515,7 @@ public class StoryPropertiesFormTests : BunitContext
             new StoryExternalLinkEditDto
             {
                 StoryExternalLinkId = 42,
-                ExternalPlatformId = 1,
+                ExternalPlatformId = platformId,
                 Url = "https://archiveofourown.org/works/123",
                 VerificationStatus = status,
                 VerificationRequested = requested
@@ -476,9 +525,20 @@ public class StoryPropertiesFormTests : BunitContext
         return Render<StoryPropertiesForm>(p =>
         {
             p.Add(f => f.ViewModel, vm);
-            p.Add(f => f.ExternalPlatforms, (IReadOnlyList<ExternalPlatformDto>)[Ao3Platform]);
+            p.Add(f => f.ExternalPlatforms, (IReadOnlyList<ExternalPlatformDto>)[Ao3Platform, OtherPlatform]);
             p.Add(f => f.VerifiedPlatformIds, verifiedPlatformIds ?? new HashSet<short>());
         });
+    }
+
+    // /settings offers no account of Other to verify, so its link was sent there for one, and said to await a request, for good.
+    [Fact]
+    public void SavedLink_OnAPlatformWithoutVerification_ShowsNoStatus_NoRequest_AndNoHint()
+    {
+        IRenderedComponent<StoryPropertiesForm> cut = RenderWithSavedLink(
+            VerificationStatusEnum.Unverified, requested: false, platformId: OtherPlatform.ExternalPlatformId);
+
+        cut.FindAll("button[aria-label='Request verification']").Should().BeEmpty();
+        cut.Markup.Should().NotContain("account in Settings first").And.NotContain("Not yet requested");
     }
 
     [Fact]
@@ -596,7 +656,7 @@ public class StoryPropertiesFormTests : BunitContext
         IRenderedComponent<StoryPropertiesForm> cut = Render<StoryPropertiesForm>(p =>
         {
             p.Add(f => f.ViewModel, vm);
-            p.Add(f => f.ExternalPlatforms, (IReadOnlyList<ExternalPlatformDto>)[Ao3Platform, new(7, "Other", null)]);
+            p.Add(f => f.ExternalPlatforms, (IReadOnlyList<ExternalPlatformDto>)[Ao3Platform, OtherPlatform]);
         });
 
         cut.Find("input[placeholder='https://…']").Change(url);

@@ -89,6 +89,7 @@ public class StoryExternalLinkTests(PostgresFixture postgres) : IntegrationTestB
         platforms.Single(p => p.Name == "Other").DomainPattern.Should().BeNull();
         platforms.Single(p => p.Name == "Archive of Our Own").DomainPattern
             .Should().Be("archiveofourown.org");
+        platforms.Where(p => !p.SupportsVerification).Should().ContainSingle().Which.Name.Should().Be("Other");
     }
 
     // ── Create + projection ──────────────────────────────────────────────────────

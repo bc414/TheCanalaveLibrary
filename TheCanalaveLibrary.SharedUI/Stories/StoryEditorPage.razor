@@ -698,13 +698,14 @@ else
 
     private static string CoverRefusalKey(int storyId) => $"cover-refusal:story:{storyId}";
 
-    // The first interactive render is the earliest the device's store can be read, and the form's own first one the earliest
-    // its tags, characters and pairings stand in its order.
+    // Done once, at the form's own first render: the earliest its tags, characters and pairings stand in its order, and the
+    // earliest it can show what the device keeps for it, which a visit that never comes to the form leaves there.
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_form is not null) _storedFields ??= FieldsJson();
-        if (!firstRender || StoryId is not int storyId) return;
-        if (await DeviceStore.LoadAsync<string>(CoverRefusalKey(storyId)) is not { } refusal) return;
+        if (_form is null || _storedFields is not null) return;
+        _storedFields = FieldsJson();
+        if (StoryId is not int storyId) return;
+        if (await DeviceStore.LoadAsync<string>(CoverRefusalKey(storyId)) is not { } refusal || _reloading) return;
         _viewModel.ShowServerError(new ImageUploadValidationException(refusal));
         StateHasChanged();
         await DeviceStore.ClearAsync(CoverRefusalKey(storyId));

@@ -1057,6 +1057,40 @@ public class StoryEditorPageTests : BunitContext
             "it is told once");
     }
 
+    // It was read and cleared before the load had answered, so the author whose load failed never heard of it.
+    [Theory]
+    [InlineData("the load failed")]
+    [InlineData("another member's story")]
+    [InlineData("taken down")]
+    [InlineData("left as the message came")]
+    public async Task TheMessageOfARefusedCover_StaysOnTheDevice_UntilTheEditorHasShownIt(string visit)
+    {
+        string key = $"cover-refusal:story:{StoryId}";
+        JSRuntimeInvocationHandler<string?> load = JSInterop.Setup<string?>("canalaveDeviceStore.load", key);
+        void answer() => load.SetResult("\"The cover was not saved.\"");
+        if (visit != "left as the message came") answer();
+        if (visit == "the load failed") _reads.EditFailure = new InvalidOperationException("A fault.");
+        if (visit == "another member's story") _reads.EditFailure = new UnauthorizedAccessException();
+
+        RenderEditor(StoryStatusEnum.Draft, isTakenDown: visit == "taken down");
+        await this.LeaveAsync();
+        if (visit == "left as the message came")
+            await Renderer.Dispatcher.InvokeAsync(async () =>
+            {
+                Task read = Services.GetRequiredService<DeviceStore>().LoadAsync<string>(key); // answered after the page's own
+                answer();
+                await read;
+            });
+
+        Cleared().Should().BeFalse();
+        _reads.EditFailure = null;
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.Draft);
+        cut.Find("form [role='alert']").TextContent.Should().Contain("The cover was not saved.");
+        Cleared().Should().BeTrue();
+
+        bool Cleared() => JSInterop.Invocations["canalaveDeviceStore.clear"].Any(i => Equals(i.Arguments[0], key));
+    }
+
     [Fact]
     public async Task CreateMode_ACoverThatFailsUnexpectedly_DoesNotSayToTryAgain()
     {
@@ -1971,7 +2005,7 @@ public class StoryEditorPageTests : BunitContext
             new StoryExternalLinkEditDto { Url = "https://a.test/changed" },
             new StoryExternalLinkEditDto
             {
-                StoryExternalLinkId = 12, ExternalPlatformId = 7, Url = "https://a.test/asked",
+                StoryExternalLinkId = 12, ExternalPlatformId = 1, Url = "https://archiveofourown.org/asked",
                 VerificationStatus = VerificationStatusEnum.Rejected, RejectionReason = "Not yours.",
             },
             new StoryExternalLinkEditDto { Url = "https://a.test/unsaved" },
@@ -1980,22 +2014,22 @@ public class StoryEditorPageTests : BunitContext
         [
             new StoryExternalLinkEditDto { StoryExternalLinkId = 10, Url = "https://a.test/removed" },
             new StoryExternalLinkEditDto { StoryExternalLinkId = 11, Url = "https://a.test/as-saved" },
-            new StoryExternalLinkEditDto { StoryExternalLinkId = 12, ExternalPlatformId = 7, Url = "https://a.test/asked", VerificationRequested = true },
+            new StoryExternalLinkEditDto { StoryExternalLinkId = 12, ExternalPlatformId = 1, Url = "https://archiveofourown.org/asked", VerificationRequested = true },
         ];
 
         Task asking = cut.InvokeAsync(() => form.OnRequestLinkVerification.InvokeAsync((12, null)));
-        if (changedMeanwhile) cut.FindAll("input[placeholder='https://…']")[1].Change("https://a.test/other");
+        if (changedMeanwhile) cut.FindAll("input[placeholder='https://…']")[1].Change("https://archiveofourown.org/other");
         request.SetResult();
         await asking;
         if (changedMeanwhile)
         {
             cut.Markup.Should().NotContain("Pending moderator review");
-            cut.FindAll("input[placeholder='https://…']")[1].Change("https://a.test/asked");
+            cut.FindAll("input[placeholder='https://…']")[1].Change("https://archiveofourown.org/asked");
         }
 
         form.ViewModel.ExternalLinks.Select(l => (l.Url, l.VerificationStatus, l.VerificationRequested, l.RejectionReason)).Should().Equal(
             ("https://a.test/changed", VerificationStatusEnum.Unverified, false, null),
-            ("https://a.test/asked", VerificationStatusEnum.Unverified, true, null),
+            ("https://archiveofourown.org/asked", VerificationStatusEnum.Unverified, true, null),
             ("https://a.test/unsaved", VerificationStatusEnum.Unverified, false, null));
         cut.Markup.Should().Contain("Pending moderator review").And.NotContain("Not yours.");
     }
@@ -2008,15 +2042,15 @@ public class StoryEditorPageTests : BunitContext
             ScriptedProxy.Create<IExternalVerificationWriteService>(out ScriptedProxy script);
         script
             .On(nameof(IExternalVerificationReadService.GetMyExternalAccountsAsync), _ => Task.FromResult<IReadOnlyList<ExternalAccountDto>>(
-                [new(7, "Other", "https://a.test/me", "me", VerificationStatusEnum.Verified, null)]))
+                [new(1, "Archive of Our Own", "https://archiveofourown.org/me", "me", VerificationStatusEnum.Verified, null)]))
             .On(nameof(IExternalVerificationWriteService.RequestLinkVerificationAsync), _ => Task.CompletedTask);
         Services.AddSingleton<IExternalVerificationReadService>(verification);
         Services.AddSingleton(verification);
         static StoryExternalLinkEditDto link(int id, string name, bool requested = false) =>
-            new() { StoryExternalLinkId = id, ExternalPlatformId = 7, Url = $"https://a.test/{name}", VerificationRequested = requested };
+            new() { StoryExternalLinkId = id, ExternalPlatformId = 1, Url = $"https://archiveofourown.org/{name}", VerificationRequested = requested };
         IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.InProgress,
             with: dto => dto.ExternalLinks = [link(11, "asked"), link(12, "other"), link(13, "last")]);
-        void type(int row, string name) => cut.FindAll("input[placeholder='https://…']")[row].Change($"https://a.test/{name}");
+        void type(int row, string name) => cut.FindAll("input[placeholder='https://…']")[row].Change($"https://archiveofourown.org/{name}");
         IReadOnlyList<IElement> requests() => cut.FindAll("[aria-label='Request verification']");
         IEnumerable<string> reviews() => requests().Select(b => b.PreviousElementSibling!.TextContent);
         const string none = "Not yet requested", pending = "Pending moderator review";

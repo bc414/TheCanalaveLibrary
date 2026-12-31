@@ -114,9 +114,9 @@ internal sealed class FakeStoryReadService : IStoryReadService
     public Task<IReadOnlyList<ExternalPlatformDto>> GetExternalPlatformsAsync() =>
         Task.FromResult<IReadOnlyList<ExternalPlatformDto>>(
         [
-            new ExternalPlatformDto(1, "Archive of Our Own", "archiveofourown.org"),
-            new ExternalPlatformDto(2, "FanFiction.Net", "fanfiction.net"),
-            new ExternalPlatformDto(7, "Other", null)
+            new ExternalPlatformDto(1, "Archive of Our Own", "archiveofourown.org", true),
+            new ExternalPlatformDto(2, "FanFiction.Net", "fanfiction.net", true),
+            new ExternalPlatformDto(7, "Other", null, false)
         ]);
 }
 

@@ -120,7 +120,7 @@
         @* Characters + per-entry detail + pairings. A species may repeat with distinct custom names,
            so what is told apart is the row, never its tag. *@
         <div class="flex flex-col gap-2">
-            <TagSelector @key="_characterRows"
+            <TagSelector @key="_characterReseeds"
                          TagType="TagTypeEnum.Character"
                          Label="Characters"
                          SelectedTags="@_characterRows.Select(r => r.Chip).ToList()"
@@ -132,7 +132,7 @@
                                 OfficialNameLookup="@OfficialNameLookup"
                                 OnConvertToOfficial="@(chip => ConvertRowToOfficial(row, chip))"
                                 OnChanged="@(dto => OnCharacterDtoChanged(row, dto))"
-                                OnRemoved="@(() => RemoveCharacterRow(row))" />
+                                OnRemoved="@(() => { RemoveCharacterRow(row); _characterReseeds++; })" />
             }
         </div>
 
@@ -148,8 +148,7 @@
 
         @* Settings — every chip gets the quiet overlay affordance (WU-TagFanon) *@
         <div class="flex flex-col gap-2">
-            <TagSelector @key="@string.Join(",", _settingChips.Select(c => c.TagId))"
-                         TagType="TagTypeEnum.Setting"
+            <TagSelector TagType="TagTypeEnum.Setting"
                          Label="Settings"
                          SelectedTags="@_settingChips"
                          OnSelectionChanged="HandleSettingChange" />
@@ -234,8 +233,10 @@
                     <button type="button" data-single-click @onclick="() => ViewModel.ExternalLinks.Remove(link)" aria-label="Remove link"
                             class="shrink-0 text-(--color-text-muted) hover:text-(--color-danger)">✕</button>
                 </div>
-                @* Verification status is only meaningful once the link is saved (has a real id). *@
-                @if (link.StoryExternalLinkId != 0)
+                @* Verification status is only meaningful once the link is saved (has a real id), on a platform whose accounts
+                   the site verifies, as those of Other are not. *@
+                @if (link.StoryExternalLinkId != 0 && ExternalPlatforms.FirstOrDefault(p => p.ExternalPlatformId == link.ExternalPlatformId)
+                         is { SupportsVerification: true } linked)
                 {
                     <div class="flex flex-wrap items-center gap-2 pl-1 text-xs text-(--color-text-muted)">
                         <span>@StatusLabel(link)</span>
@@ -253,7 +254,7 @@
                             </button>
                             @if (!canRequest)
                             {
-                                <span>— verify your @PlatformName(link.ExternalPlatformId) account in Settings first</span>
+                                <span>— verify your @linked.Name account in Settings first</span>
                             }
                         }
                     </div>
@@ -344,8 +345,7 @@
 
     /// <summary>
     /// Seeded platform lookup for the "Also posted on" section (WU38d) — loaded by the page
-    /// (this form stays injection-free). Empty list hides nothing; rows just default to the
-    /// first option.
+    /// (this form stays injection-free).
     /// </summary>
     [Parameter] public IReadOnlyList<ExternalPlatformDto> ExternalPlatforms { get; set; } = [];
 
@@ -368,9 +368,10 @@
     private List<TagChipDto> _crossoverChips = new();
 
     // Structured state
-    // A new list whenever a row or its chip changes, never the same one: it keys the character selector, which takes its
-    // chips once.
     private List<StoryCharacterRow> _characterRows = new();
+    // Raised by a change of the characters made outside their selector, which takes its chips once and is made anew for it:
+    // never by its own, since the keyboard's focus would go with the search box a character was picked in.
+    private int _characterReseeds;
     private Dictionary<int, (string? CustomName, string? Nuance)> _flatOverlayMap = new();
     private Dictionary<int, TagPriority> _genrePriorityMap = new();
     private List<StoryCharacterPairingDto> _pairings = new();
@@ -486,8 +487,8 @@
 
     // ── Character handlers (row-based — WU-TagFanon) ──────────────────────────
 
-    // The selector hands back the rows' own chips, so the row that goes is the one whose chip was taken off, also where
-    // its species repeats.
+    // The selector hands back the rows' own chips, a new row's being the one it goes on holding, so the row that goes is the
+    // one whose chip was taken off, also where its species repeats.
     private void HandleCharacterChange(IReadOnlyList<TagChipDto> chips)
     {
         foreach (StoryCharacterRow gone in _characterRows.Where(r => !chips.Contains(r.Chip)).ToList())
@@ -496,7 +497,7 @@
         [
             .._characterRows,
             ..chips.Where(c => _characterRows.All(r => r.Chip != c))
-                .Select(c => new StoryCharacterRow(c, new StoryCharacterDto { CharacterTagId = c.TagId })),
+                .Select(c => new StoryCharacterRow(c, new StoryCharacterDto { CharacterTagId = c.TagId }) { Chip = c }),
         ];
         RebuildViewModel();
     }
@@ -520,7 +521,7 @@
             CustomName = null,
             Nuance = row.Dto.Nuance
         };
-        _characterRows = [.._characterRows];
+        _characterReseeds++;
         RebuildViewModel();
     }
 
@@ -718,9 +719,6 @@
                 : "Not confirmed",
             _ => "Not yet requested",
         };
-
-    private string PlatformName(short platformId) =>
-        ExternalPlatforms.FirstOrDefault(p => p.ExternalPlatformId == platformId)?.Name ?? "this platform";
 
     private async Task HandleValidSubmit() => await OnValidSubmit.InvokeAsync();
 

@@ -239,7 +239,9 @@ and recreates every instance, re-running `OnInitialized` with the fresh paramete
 the key from `{tagType}-{generation}` — the type keeps siblings distinct; a `_selectionGeneration` int
 bumped once per apply forces all of them to remount together. Reach for this pattern whenever a child
 component is deliberately init-only-seeded (typeahead/editor-style "the child owns it after that") but
-a parent later needs to hard-replace its contents from an external source.
+a parent later needs to hard-replace its contents from an external source. The key never changes with
+the child's own changes, as one made of what it has selected does: each pick would make the child anew
+under the keyboard's focus, which goes with it.
 
 **When adoption beats a remount.** `UserStoryInteractionPanel` re-adopts a changed `State` in
 `OnParametersSet` instead (§"Optimistic Updates & Debounce" item 5), and that is deliberate, not a

@@ -44,5 +44,6 @@ public class StoryExternalLinkEditDto
     public string? RejectionReason { get; set; }
 }
 
-/// <summary>One seeded platform row for the form dropdown + URL auto-detection.</summary>
-public record ExternalPlatformDto(short ExternalPlatformId, string Name, string? DomainPattern);
+/// <summary>One seeded platform row for the form dropdown + URL auto-detection. <see cref="SupportsVerification"/>: the site
+/// verifies accounts there, without which no link to it can be reviewed.</summary>
+public record ExternalPlatformDto(short ExternalPlatformId, string Name, string? DomainPattern, bool SupportsVerification);

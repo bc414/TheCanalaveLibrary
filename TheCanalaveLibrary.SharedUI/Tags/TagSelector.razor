@@ -97,7 +97,8 @@
     {
         if (AllowRepeatSelection || _selected.All(s => s.TagId != tag.TagId))
         {
-            _selected.Add(tag);
+            // The chips' keys and the host tell the picks of one tag apart by instance, and a late second press brings the same.
+            _selected.Add(tag.Copy());
             await OnSelectionChanged.InvokeAsync(_selected);
         }
     }

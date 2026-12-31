@@ -278,7 +278,7 @@ public class ServerStoryReadService(
         await using ReadOnlyApplicationDbContext readDb = await readDbFactory.CreateDbContextAsync();
         return await readDb.ExternalPlatforms
             .OrderBy(p => p.ExternalPlatformId)
-            .Select(p => new ExternalPlatformDto(p.ExternalPlatformId, p.Name, p.DomainPattern))
+            .Select(p => new ExternalPlatformDto(p.ExternalPlatformId, p.Name, p.DomainPattern, p.SupportsVerification))
             .ToListAsync();
     }
 
