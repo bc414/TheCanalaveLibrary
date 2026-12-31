@@ -15,6 +15,9 @@ What The Canalave Library is built from and on.
   feature unasked; plumbing that nothing drives may be removed unless a ruling of Brian's protects
   it, such as the Spotlight allocator seam. Queuing them as the run's work, as the plugin's own
   reading of the spec would, was rejected (chosen 2026-11-27).
+- **What the site offers and lacks only the last step of is a gap in what is built, not an unfinished feature, and is
+  filled:** six notifications were about to leave the settings because nothing sent them (typed 2026-12-31: "those seem
+  like gaps in implementation").
 - **TCL stays on Blazor and .NET:** a rewrite in TypeScript sharing StoryPlanner 3's stack and kit
   was weighed and not chosen (chosen 2026-11-27).
 - **The global `InteractiveAuto` render mode is Brian's choice, not Claude's default:** it was set

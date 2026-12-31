@@ -11,7 +11,7 @@ Nothing here is for Brian's hands-on pass of the site: that pass is free use, wi
 
 when values: beta, launch
 
-next id: TO-0017
+next id: TO-0018
 
 ## Entries
 
@@ -96,4 +96,10 @@ next id: TO-0017
 - meanwhile: the two lists on a story's page share one filter, which starts from one group of defaults in the settings, named for both since TA-0388 (5ea55e99) took off a group for Also Recommended that no page went by
 - why: the design has it so: on 2025-10-26 Brian asked that each way of searching have defaults of its own for each member, as each is used for something else and can want other stories left out (entry 1500 of `GeminiDiscussions/MyActivity September to November 2025_filtered.md` at commit c77bb52a), and on 2025-10-27 for Also Recommended beside Also Favorited (entry 1383); the spec lists both as search modes (§4) and has each start from its own defaults (§5.28); on 2026-07-13 they were given one filter because their defaults were the same then, with the note to part it once they differ, and it was not parted when the settings let them differ; building it means a filter over each list, or one that says which list it is for, and the group in the settings again
 - code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor, TheCanalaveLibrary.SharedUI/Profiles/DiscoverySettingsForm.razor, TheCanalaveLibrary.Server/Discovery/ServerDiscoveryFilterSettingsService.cs, TheCanalaveLibrary.Core/Discovery/DiscoveryFilterModeDto.cs
+- added: 2026-12-31
+
+### TO-0017 · decide · launch · Feature: what a member is reading now, shown on their profile, with a choice in the privacy settings to hide it
+- meanwhile: a profile shows how many stories its member is reading, under the choice for their statistics, and never which; the privacy settings offer no choice about it, since TA-0104 (6236ce1b) took off one that nothing went by
+- why: the choice comes from the same proposal of 2025-11-03 as the one of TO-0015 (entry 872 of `GeminiDiscussions/MyActivity September to November 2025_filtered.md`), a switch for whether others see a member's stories in progress, and stands in the spec's `PrivacySettings` (§4); the list it would show or hide was never designed: where on the profile it stands, how many stories it holds, whether mature ones and those a member has hidden are left out, and whether it is shown from the start
+- code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Profiles/PrivacySettingsForm.razor, TheCanalaveLibrary.Core/Profiles/PrivacySettingsDto.cs
 - added: 2026-12-31

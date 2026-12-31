@@ -24,6 +24,15 @@ built; this file adds how TCL runs the pass.
   and what a person cannot do at all by the keyboard or a screen reader; any other fault of
   accessibility is `polish`. A `ruling` or a `feature` is new behaviour (incident 2026-12-24: thirteen
   faults, listed as rulings and features by their source, stood behind the hold on those kinds).
+- **What the site offers without effect, or does without offering it, is taken out only once its origin is known,
+  also where its entry says to take it out** (incident 2026-12-31: a setting went that Brian had asked for in the
+  design talks). The spec, the `*_Deliberations.md` files, the design talks in `GeminiDiscussions/` and git
+  history are searched for what it was for. Where all but its last step is built, and what it does, for whom and
+  when is settled by the code or on record, as for a notification that is offered, worded and linked but never
+  sent, that step is built. Otherwise it goes, unless a rule line keeps it. Where the design has it, with a
+  reason or without, the same commit keeps it as a feature in a `decide` entry of `TODO-OWNER.md`, which says
+  where the design has it and what building it takes. That entry puts it to Brian, so taking it out is no fix
+  against a choice of his.
 - **A defect is fixed at its root cause, everywhere it is:** where every path sharing the defect
   already goes through one piece of code, the fix goes there. Before fixing, search the codebase for
   every other place with the same mistake and correct them all in the item; its commit names the
