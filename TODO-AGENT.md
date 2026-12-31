@@ -765,10 +765,10 @@ next id: TA-0644
 - code: TheCanalaveLibrary.Server/Notifications/NotificationEnricher.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationPresenter.cs
 - added: 2026-12-24
 
-### TA-0410 · bug · The notification settings offer notifications that the site never sends
-- do: the notification settings list only what the site sends, and a new story by someone followed, which is to be built; a new recommendation by someone followed, a new favorite, a new follower of a story, a highlighted recommendation and one that helped a reader are listed once something sends them
-- why: nothing makes a notification of these types nor of a new story, and `.claude/rules/cross-cutting/product.md` leaves the others unbuilt until someone asks, but the settings describe each as if it came; the reader of the use pass of 2026-12-24 waited for three of them and its author for a followed author's new story three times
-- code: TheCanalaveLibrary.Server/Notifications/ServerNotificationReadService.cs, TheCanalaveLibrary.SharedUI/Notifications/NotificationSettingsPage.razor, TheCanalaveLibrary.Server/Data/Configurations/NotificationConfigurations.cs
+### TA-0410 · bug · Six notifications that the settings offer are never sent
+- do: each of the six is sent, once for each event, to whom its setting's description names and as their setting for it says, and opens what it is about: a new story by someone followed, the first time it is published, by its author or by a moderator's approval, whatever its rating, as `.claude/rules/features/content-gate.md` has it; a new recommendation by someone followed, once readers can see it; to a story's author a new favorite, never a hidden one, and a new follower of the story; to a recommendation's writer that the author highlighted it, and that it helped a reader; and doing the same again after taking it back, as a favorite taken off and given anew, tells nobody a second time
+- why: the types are seeded, offered in the settings, worded and linked, and the acts they are about exist, but nothing makes a notification of them; the reader of the use pass of 2026-12-24 waited for three of them and its author three times for a followed author's new story, whose new chapters and blog posts did notify; Brian calls them gaps to be filled, so none is taken off the settings; that a hidden favorite tells nobody is his rule already; whether the writer of a recommendation is told which reader it helped is on no record, and a reader has not agreed to be named
+- code: TheCanalaveLibrary.Server/Notifications, TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/UserStoryInteractions, TheCanalaveLibrary.Core/Notifications, TheCanalaveLibrary.Server/Data/Configurations/NotificationConfigurations.cs, .claude/rules/features/notifications.md
 - added: 2026-12-24
 
 ### TA-0415 · bug · A claim on a report that another moderator has, and a story already in the group, are answered as if they went through
@@ -938,13 +938,6 @@ next id: TA-0644
 - why: nothing leads from a tag to its stories but typing its name again into the matching filter; missed by two visitors of the use pass of 2026-12-24, the reader and the one on a phone, and seen by its newcomer
 - code: TheCanalaveLibrary.SharedUI/Tags/TagChip.razor, TheCanalaveLibrary.SharedUI/Tags/TagDirectoryPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/Stories/StoryPage.razor, TheCanalaveLibrary.SharedUI/Discovery/SearchPage.razor
 - source: .claude/rules/features/discovery.md
-- added: 2026-12-24
-
-### TA-0469 · ruling · A follower is told when a person they follow publishes a new story
-- do: the first time a story is published, by its author or by a moderator's approval, everyone who follows the author with alerts on gets one notification that opens the story, as the settings for that type say; its rating keeps no follower from being told, as `.claude/rules/features/content-gate.md` has it, and publishing it again tells no one
-- why: the settings describe the type and nothing sends it; waited for three times by the author of the use pass of 2026-12-24, whose new chapters and blog posts did notify
-- code: TheCanalaveLibrary.Server/Stories/ServerStoryWriteService.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Notifications, TheCanalaveLibrary.Core/Notifications/NotificationType.cs
-- source: .claude/rules/features/notifications.md
 - added: 2026-12-24
 
 ### TA-0470 · ruling · A member can open the list of the people they follow

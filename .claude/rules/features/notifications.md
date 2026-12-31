@@ -79,3 +79,6 @@ What a notification row may say and who receives it, and why.
 
 - **A follower is told when a person they follow publishes a new story,** which is what most people follow an author for
   (typed 2026-12-24: "2 and 3 are clear things that should be made.").
+- **What the settings offer is sent:** a new recommendation by a person followed, a new favorite and a new follower of
+  one's story, and one's recommendation highlighted or found helpful are built like the new story, not taken off the
+  settings for being unbuilt (typed 2026-12-31: "those seem like gaps in implementation").
