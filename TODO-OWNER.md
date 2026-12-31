@@ -11,7 +11,7 @@ Nothing here is for Brian's hands-on pass of the site: that pass is free use, wi
 
 when values: beta, launch
 
-next id: TO-0015
+next id: TO-0017
 
 ## Entries
 
@@ -85,3 +85,15 @@ next id: TO-0015
 - why: `.claude/rules/features/series.md` keeps `SeriesDetailDto.OrderedStoryIds` the raw set, picked on 2026-07-11 after the group's data, which since TA-0019 leaves such ids out; an unattended build follows a pick as written, so the series was left as it is
 - code: TheCanalaveLibrary.Server/Series/ServerSeriesReadService.cs, TheCanalaveLibrary.Core/Series/SeriesDetailDto.cs
 - added: 2026-12-24
+
+### TO-0015 · decide · launch · Feature: comment threads that fold to their first comment, with a choice in the settings to have them folded from the start
+- meanwhile: every reply shows under its comment, and /settings offers no choice about it, since TA-0388 (5ea55e99) took off one that was on for everybody and folded nothing
+- why: the choice comes from the design talk of 2025-11-03 (entry 872 of `GeminiDiscussions/MyActivity September to November 2025_filtered.md` at commit c77bb52a), where Brian asked which settings of a member a fanfiction site should have and it was proposed, all threads folded by default to their top comment, with no reason given beyond that; the spec's `ReaderSettings` (§4) took it over and no section says how folding works; an old tracker (B15, 2026-07-31) left it for Brian to answer once he has used the site: whether a folded thread shows how many replies it has, whether one with something new or one's own stays open, and whether it starts folded, which hides replies from everybody who never opens the settings
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.SharedUI/Comments/CommentItem.razor, TheCanalaveLibrary.SharedUI/Profiles/ReaderSettingsForm.razor, TheCanalaveLibrary.Core/Profiles/ReaderSettingsDto.cs
+- added: 2026-12-31
+
+### TO-0016 · decide · launch · Feature: Also Recommended with a filter and defaults of its own, apart from Also Favorited
+- meanwhile: the two lists on a story's page share one filter, which starts from one group of defaults in the settings, named for both since TA-0388 (5ea55e99) took off a group for Also Recommended that no page went by
+- why: the design has it so: on 2025-10-26 Brian asked that each way of searching have defaults of its own for each member, as each is used for something else and can want other stories left out (entry 1500 of `GeminiDiscussions/MyActivity September to November 2025_filtered.md` at commit c77bb52a), and on 2025-10-27 for Also Recommended beside Also Favorited (entry 1383); the spec lists both as search modes (§4) and has each start from its own defaults (§5.28); on 2026-07-13 they were given one filter because their defaults were the same then, with the note to part it once they differ, and it was not parted when the settings let them differ; building it means a filter over each list, or one that says which list it is for, and the group in the settings again
+- code: TheCanalaveLibrary.SharedUI/Discovery/RelatedStoriesSection.razor, TheCanalaveLibrary.SharedUI/Profiles/DiscoverySettingsForm.razor, TheCanalaveLibrary.Server/Discovery/ServerDiscoveryFilterSettingsService.cs, TheCanalaveLibrary.Core/Discovery/DiscoveryFilterModeDto.cs
+- added: 2026-12-31
