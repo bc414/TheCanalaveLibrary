@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0634
+next id: TA-0636
 
 ## Entries
 
@@ -1507,4 +1507,16 @@ next id: TA-0634
 - do: `Leave` by the group's only admin asks first whenever that is so by then, on a page from before the other admin left, or from before the member was made its admin, too: nothing is changed, and the page shows the question it shows to one it knows to be the only admin
 - why: the page asks by the number of admins it last read and the server removes the membership without looking, so two admins who each opened the page while both were there can leave one after the other unasked, and the group waits for a moderator to give it an admin; found on 2026-12-31 by TA-0589's finisher by reading, in the search for other presses that skip a question their page would ask by now, not driven; older than that item; the last admin may still leave once asked
 - code: TheCanalaveLibrary.Core/Groups/IGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/ServerGroupWriteService.cs, TheCanalaveLibrary.Server/Groups/GroupEndpoints.cs, TheCanalaveLibrary.Client/Groups/ClientGroupWriteService.cs, TheCanalaveLibrary.SharedUI/Groups/GroupPage.razor
+- added: 2026-12-31
+
+### TA-0634 · bug · A confirmation or reset mail that the mail server refuses is told as sent
+- do: where the mail server answers a mail that a form asked for with a refusal of its recipient, for good or for now, the page says that the mail could not be sent, as it does where the server does not answer
+- why: `SmtpMailTransport.SendAsync` logs such a refusal and drops the mail without telling its caller, so the pages say `Verification email sent.`, a registration leads on to its confirmation page, and the member waits for a mail that never comes; a queue tries a mail again later, this path has none; seen on 2026-12-31 by TA-0394's correctness reviewer on the running app against a mail server that refuses the recipient, on the page that sends the confirmation again and on the one for a forgotten password, the registration by reading; older than that item; `SendSingle_ARecipientAnsweredWith452_IsDropped_NotThrown` of the unit tests holds the present behaviour
+- code: TheCanalaveLibrary.Server/Email/SmtpMailTransport.cs, TheCanalaveLibrary.Server/Email/IMailTransport.cs, TheCanalaveLibrary.Tests.Unit/SmtpMailTransportClassificationTests.cs
+- added: 2026-12-31
+
+### TA-0635 · bug · A form that sends a mail waits two minutes on a mail server that takes the connection and never answers
+- do: where the mail server takes the connection and then stays silent, a form that sends a mail is answered within seconds, not minutes, and says then that the mail could not be sent, as it does where the connection is refused
+- why: `SmtpMailTransport` sets no timeout on its `SmtpClient`, whose own is two minutes, so the visitor looks at a page that does not load for that long and may well leave or press again; seen on 2026-12-31 by TA-0394's correctness reviewer on the running app, where the form for a forgotten password was answered after 120 seconds and within about one with the connection refused; the registration and the account's email page send by the same path, by reading; older than that item; the queue of notification mails uses the same client, and a server that is slow to take a mail must not have it sent twice there
+- code: TheCanalaveLibrary.Server/Email/SmtpMailTransport.cs
 - added: 2026-12-31
