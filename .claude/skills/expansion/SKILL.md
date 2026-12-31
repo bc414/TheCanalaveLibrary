@@ -47,13 +47,13 @@ built; this file adds how TCL runs the pass.
   change and its entry stays, with what was found; the others go on without it, and it is worked by itself.
 - **A fault seen while an item is worked** is corrected in it in two cases. What the item's own change brought
   in is the item's, however minor, the finisher's to correct after the reviews and a mender's after the second
-  look; only one with no plain, small correction gets an entry, which says that the item brought it in. An
-  older fault is corrected with the item where all of this holds: its builder or a reviewer saw it, it stands
-  in one or two product files that the change already holds, its mistake in no other place, the right answer is
-  plain, it needs no migration, no new default and nothing of Brian's to decide, and no `blocked:` line marks
-  its entry; a bundle takes in none of the order's first step. At most three of them, each named in the commit's
-  message, its entry removed where it has one. Every other fault gets an entry, for the triage to put in order
-  and to bundle.
+  look, where a comment that is merely inexact, and claims no control that is missing, is left to the batch
+  outside the run; only a fault with no plain, small correction gets an entry, which says that the item brought it in. An older fault is corrected
+  with the item where all of this holds: its builder or a reviewer saw it, it stands in one or two product files
+  that the change already holds, its mistake in no other place, the right answer is plain, it needs no
+  migration, no new default and nothing of Brian's to decide, and no `blocked:` line marks its entry; a bundle
+  takes in none of the order's first step. At most three of them, each named in the commit's message, its entry
+  removed where it has one. Every other fault gets an entry, for the triage to put in order and to bundle.
 - **A bug is left unfixed only where all three hold:** only someone deliberately doing something odd
   can cause it, never an ordinary person, however rarely (two tabs, a slow connection, a double
   click, a delete at that moment, an ordinary copy and paste); only they are affected, and nothing is

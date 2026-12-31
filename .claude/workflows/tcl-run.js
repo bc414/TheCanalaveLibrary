@@ -37,8 +37,9 @@ export const meta = {
 //   relaunches: launch.
 // - On a return: set the tree aside, so a halt leaves it clean; write the result's `next` to state.json's args, clear
 //   `active`, and append to log.md the status, the reason, the steps, every item accounted for with its outcome and
-//   commit, and any stash. A step saying `outside the item, not queued` gets its TODO-AGENT.md entry, committed, before
-//   any relaunch, its id added to the args' `urgent` if the step calls it urgent. Then by status:
+//   commit, and any stash. A step saying `outside the item, not queued` gets its TODO-AGENT.md entry, an inexact comment
+//   a place in the one on comments, committed, before any relaunch, its id added to the args' `urgent` if the step calls
+//   it urgent. Then by status:
 //   - `checkpoint`: launch again at once.
 //   - `halted` by a dead agent or the preflight: after a dead agent, stop the app it may have left running
 //     (`scripts/stop-dev-server.ps1`, and with `-Port 5038` the second copy's). The watchdog's next firing relaunches, since a usage limit kills every agent
@@ -284,7 +285,7 @@ ${w.lane ? `First: ${toMaster(w)}
 ` : ''}${p.mended ? `Look only at the mend: \`git -C ${R} show ${p.commit}\`` : `Look only at what changed after the review: \`git -C ${R} diff ${p.tree} ${p.fixed ?? p.commit}\`${p.fixed ? `, the finisher's; and what the lander made of it, its mends and the lines in the lists: \`cd "${R}" && git diff ${p.fixed} ${p.commit} -- $(git diff --name-only --no-renames ${p.fixed}^ ${p.fixed}; git diff --name-only --no-renames ${p.commit}^ ${p.commit})\`. A line there that neither \`git -C ${R} show ${p.commit}\` nor \`git -C ${R} show ${p.fixed}\` has is another item's` : ''}`}.
 1. Read the diff against the findings: does each fix do what its finding asked, does any change break behaviour, a check, a ruling of Brian's (.claude/rules/) or a DEFAULTS.md line, and was any must-fix refuted wrongly?${p.fixed && !p.mended ? ' A place left in a file of the item it landed with, an entry listing it, was rightly left. Is the item whole on master, its entry gone and its lines in the lists there?' : ''}
 2. Run the tests that cover the changed code. If the diff changes what the app does, start the app, drive the surfaces it touches with your own browsers as the users they serve, in server and WebAssembly mode as the run-server skill says, and stop the app.
-3. Return pass false only with a must-fix: a fix that does not do what its finding asked, a wrongly refuted must-fix, or a change that breaks something; its evidence is what you ran or read and saw. ${p.mended ? `One marked \`${SIDE}\` that the mender left as it was is no must-fix, and the mender has reported it. Leave \`sideEffects\` empty.` : "In `sideEffects` goes each smaller fault that the item's own change brought in, its finisher's corrections included, and that has a plain, small correction: it is corrected at once and fails nothing."} Every other fault you saw, however small, goes in \`outside\` with the id of the TODO-AGENT.md entry that covers it, or none, the item's own among them${p.mended ? ', but what the mend brought in only when you pass it, since a failed one is undone' : ''}.`
+3. Return pass false only with a must-fix: a fix that does not do what its finding asked, a wrongly refuted must-fix, or a change that breaks something; its evidence is what you ran or read and saw. ${p.mended ? `One marked \`${SIDE}\` that the mender left as it was is no must-fix, and the mender has reported it. Leave \`sideEffects\` empty.` : "In `sideEffects` goes each smaller fault that the item's own change brought in, its finisher's corrections included, and that has a plain, small correction: it is corrected at once and fails nothing. A comment that claims a guard, a filter or another control that is not there is one of them too. One that is merely inexact is not: it goes in \`outside\` with no entry named, since the session itself adds it to the entry on comments, for the batch outside the run."} Every other fault you saw, however small, goes in \`outside\` with the id of the TODO-AGENT.md entry that covers it, or none, the item's own among them${p.mended ? ', but what the mend brought in only when you pass it, since a failed one is undone' : ''}.`
 
 const mendPrompt = (item, mode, p) => `You are the mender of ${item.id}, in a fresh context. ${COMMON}
 ${describe(item, mode)}. The mode's rules: ${skill(mode)}. It was built, reviewed, corrected and committed to master as \`${p.commit}\`, and its second look ${p.side ? 'passed it, and saw these smaller faults that its change had brought in' : 'found this'}:
@@ -397,7 +398,7 @@ async function look(item, mode, w = MAIN) {
 }
 async function settle(item, mode) {
   const { id, attempt, account, block, died, failed } = tracker(item), p = next.pending[id]
-  // What the item's change brought in is not left behind, however minor (owner ruling, 2026-12-29). The item has passed, so
+  // What the item's change brought in is not left behind, however minor (owner ruling, 2026-12-29), but for an inexact comment, which waits for the batch outside the run. The item has passed, so
   // nothing that becomes of this mend undoes more than the mend.
   if (p.side) {
     const { side, ...sound } = p
