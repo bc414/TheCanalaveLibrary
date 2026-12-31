@@ -584,7 +584,7 @@ public class SaveBroadcastTests : BunitContext
         await cut.InvokeAsync(count.SetResult);
         cut.Find("a[href='/messages']").GetAttribute("aria-label").Should().Be("Messages — 1 unread");
 
-        _unreadConversations = 2; // a message has come in since, which the thread has not shown
+        _unreadConversations = 3; // a message has come in since in this one, which the reply brings into the thread, and in another
         await cut.InvokeAsync(() => cut.FindComponent<MessageThread>().Instance.OnSendReply.InvokeAsync("<p>Hi</p>"));
         cut.Find("a[href='/messages']").GetAttribute("aria-label").Should().Be("Messages — 2 unread");
     }

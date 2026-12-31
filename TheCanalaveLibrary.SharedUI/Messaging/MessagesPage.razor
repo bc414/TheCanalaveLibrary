@@ -68,7 +68,7 @@ else
 
             <div class="flex flex-1 flex-col gap-2 overflow-y-auto p-2">
                 <ErrorAlert Message="@_listError"
-                            Messages="@(_listReloadError is null ? null : [$"{(_listReloadConfirms ? "Your action went through, but the" : "The")} conversation list is out of date. {_listReloadError}"])"
+                            Messages="@(_listReloadError is null ? null : [$"{(_listReloadConfirms ? "Your action went through, but the" : "The")} {_listReloadError}"])"
                             ShowSignIn="@(_listErrorIsSessionExpired || _listReloadErrorIsSessionExpired)" />
                 @if (_loadingArchived && _tab == MessageTab.Archived)
                 {
@@ -88,8 +88,9 @@ else
                     @* A refused Archived load leaves no list beside its error. *@
                     @foreach (var conv in VisibleConversations ?? [])
                     {
-                        <ConversationListItem Conversation="@conv"
-                                             IsSelected="@(conv.ConversationId == ConversationId)" />
+                        <ConversationListItem @key="conv.ConversationId" Conversation="@conv"
+                                             IsSelected="@(conv.ConversationId == ConversationId)"
+                                             OnPress="@(() => HandlePressAsync(conv.ConversationId))" />
                     }
                 }
             </div>
@@ -176,23 +177,20 @@ else
     private bool _loadingArchived;
     private string? _listError; // the Archived tab's own load's, which goes with the tab
     private bool _listErrorIsSessionExpired;
-    private string? _listReloadError; // why the list is out of date, until it has been read again
+    private string? _listReloadError; // that the list, or the open conversation, is out of date, and why, until the list has been read again
     private bool _listReloadErrorIsSessionExpired;
     private bool _listReloadConfirms; // says too that the action went through, where _stayNotice has not
 
     // ── Thread state ──────────────────────────────────────────────────────────
 
-    private ConversationThreadDto? _threadHeader;
+    private ConversationThreadDto? _threadHeader; // with the newest page as it was last read
 
     // The thread pane, for emptying its reply composer after a successful send.
     private MessageThread? _thread;
     private ReportDialog _reportDialog = default!;
     private NoticeDialog _notice = null!; // a refused reply's, once its conversation has been left
 
-    /// <summary>
-    /// Accumulated messages in newest-first order ([newest,...,oldest]).
-    /// Page 1 messages are reversed on load; subsequent "load older" pages are appended.
-    /// </summary>
+    /// <summary>Accumulated messages in newest-first order ([newest,...,oldest]), each put among them by <see cref="Show"/>.</summary>
     private List<MessageDto> _allMessages = [];
     private int _totalMessageCount;
     private int _currentPage;
@@ -297,19 +295,8 @@ else
 
         try
         {
-            var thread = await WriteService.GetConversationThreadAsync(
-                conversationId, page: 1, MessagingConstants.ThreadPageSize);
-            if (load != _loads) return; // never shown, so not marked read either
-
-            _threadHeader = thread;
-            // Reverse so _allMessages is newest-first — matches flex-col-reverse rendering.
-            _allMessages = thread.Messages.Reverse().ToList();
-            _totalMessageCount = thread.TotalMessageCount;
-
-            // Mark what is shown read, up to the other party's highest id, as only theirs are ever unread (where the page
-            // holds none, theirs are all older) + refresh list (updates unread counts in sidebar).
-            long newestShown = _allMessages.MaxBy(m => (!m.IsOwnMessage, m.MessageId))?.MessageId ?? 0;
-            await ShowReadAsync(conversationId, newestShown, load);
+            ConversationThreadDto? thread = await ReadNewestAsync(conversationId, load);
+            if (thread is not null && await ShowNewestAsync(thread, load)) await RefreshListsAfterActionAsync(confirms: false);
         }
         catch (KeyNotFoundException)
         {
@@ -318,25 +305,63 @@ else
         if (load == _loads) _isLoading = false;
     }
 
-    // The conversation is there by now, so neither failure takes the page: the list keeps what it says, and says so.
-    private async Task ShowReadAsync(int conversationId, long newestShown, int load)
+    private int _newestReads; // a press on the open conversation, or a reply, can ask for one while another is on its way
+
+    /// <summary>The newest page of the open conversation, or null once that has been left or read again.</summary>
+    private async Task<ConversationThreadDto?> ReadNewestAsync(int conversationId, int load)
     {
+        int read = ++_newestReads;
         try
         {
-            await WriteService.MarkConversationReadAsync(conversationId, newestShown);
-            Saves?.Announce(this, new ConversationRead());
+            ConversationThreadDto thread = await WriteService.GetConversationThreadAsync(
+                conversationId, page: 1, MessagingConstants.ThreadPageSize);
+            return load == _loads && read == _newestReads ? thread : null; // never shown, so not marked read either
+        }
+        catch (Exception ex) when (load != _loads || read != _newestReads)
+        {
+            Logger.LogUnshown(ex, "Reading conversation {ConversationId} failed after it was left or read again", conversationId);
+            return null;
+        }
+    }
+
+    /// <summary>Puts the newest page read among what is shown and marks it read: true once it is, for the list to be read again
+    /// with its unread counts. The conversation is there by now, so a failure takes nothing away: the list keeps what it
+    /// says, and says so.</summary>
+    private async Task<bool> ShowNewestAsync(ConversationThreadDto thread, int load)
+    {
+        // More has come in than a page holds: the page alone is shown, as when the conversation is opened, and Load older
+        // brings the rest, which would otherwise be marked read with nothing to say that it is missing.
+        if (_threadHeader is not null && !thread.Messages.IntersectBy(_threadHeader.Messages.Select(m => m.MessageId), m => m.MessageId).Any())
+            (_allMessages, _currentPage) = ([], 1);
+        // An archiving answered while this was read may not be in it.
+        _threadHeader = thread with { IsArchived = _threadHeader?.IsArchived ?? thread.IsArchived };
+        _totalMessageCount = thread.TotalMessageCount;
+        Show(thread.Messages);
+
+        try
+        {
+            // Up to the other party's highest id, as only theirs are ever unread; where the page holds none, theirs are all older.
+            long newestShown = thread.Messages.MaxBy(m => (!m.IsOwnMessage, m.MessageId))?.MessageId ?? 0;
+            await WriteService.MarkConversationReadAsync(thread.ConversationId, newestShown);
+            return true;
         }
         catch (Exception ex) when (load != _loads)
         {
-            Logger.LogUnshown(ex, "Marking conversation {ConversationId} read failed after it was left", conversationId);
-            return;
+            Logger.LogUnshown(ex, "Marking conversation {ConversationId} read failed after it was left", thread.ConversationId);
         }
         catch (Exception ex)
         {
-            ShowListOutOfDate(ex, confirms: false);
-            return;
+            ShowOutOfDate(ex, "conversation list", confirms: false);
         }
-        await RefreshListsAfterActionAsync(confirms: false);
+        return false;
+    }
+
+    // Each message once, in the order the server has them, newest first, which matches flex-col-reverse rendering.
+    private void Show(IEnumerable<MessageDto> messages)
+    {
+        _allMessages = _allMessages.UnionBy(messages, m => m.MessageId)
+            .OrderByDescending(m => m.DateSent).ThenByDescending(m => m.MessageId).ToList();
+        StateHasChanged(); // before what follows is answered
     }
 
     private int _listReads;
@@ -359,28 +384,39 @@ else
         (_listReloadError, _listReloadErrorIsSessionExpired) = (null, false);
     }
 
-    /// <summary>The re-read after an accepted action. Only a failure is shown, over the list: that the action went through,
-    /// unless a notice has said so, and the list is out of date. Beside the reply box it would read as the reply's.</summary>
+    /// <summary>The re-read after an accepted action, for which the header counts its unread conversations anew too. Only a
+    /// failure is shown, over the list: that the action went through, unless a notice has said so, and the list is out of
+    /// date. Beside the reply box it would read as the reply's.</summary>
     private async Task RefreshListsAfterActionAsync(bool confirms = true)
     {
+        Saves?.Announce(this, new ConversationRead());
         try
         {
             await RefreshListsAsync().UnlessOvertaken(() => _listReads, Logger);
         }
         catch (Exception ex)
         {
-            ShowListOutOfDate(ex, confirms && _stayNotice is null);
+            ShowOutOfDate(ex, "conversation list", confirms);
         }
     }
 
-    private void ShowListOutOfDate(Exception ex, bool confirms)
+    private void ShowOutOfDate(Exception ex, string what, bool confirms)
     {
-        _listReloadError = Logger.ReloadMessageFor(ex, "Bringing the conversation list up to date failed unexpectedly");
+        _listReloadError = $"{what} is out of date. {Logger.ReloadMessageFor(ex, "Bringing the {What} up to date failed unexpectedly", what)}";
         _listReloadErrorIsSessionExpired = ex is SessionExpiredException;
-        _listReloadConfirms = confirms;
+        _listReloadConfirms = confirms && _stayNotice is null;
     }
 
     // ── Event handlers ────────────────────────────────────────────────────────
+
+    // On the row of the conversation that is open: the link of any other opens it, which reads it.
+    private async Task HandlePressAsync(int conversationId)
+    {
+        if (conversationId != ConversationId || _threadHeader is null) return;
+        int load = _loads;
+        ConversationThreadDto? thread = await ReadNewestAsync(conversationId, load);
+        if (thread is not null && await ShowNewestAsync(thread, load)) await RefreshListsAfterActionAsync(confirms: false);
+    }
 
     // `thread` and `load` are those of the conversation whose Send Reply was pressed, never the open one's: on a circuit
     // the text comes a round trip later, when another may be open.
@@ -398,15 +434,7 @@ else
         try
         {
             MessageDto sent = await KeepUntilSentAsync(thread.ConversationId, html, WriteService.SendMessageAsync(thread.ConversationId, html));
-            Saves?.Announce(this, new ConversationRead()); // the header counts anew, as the sidebar does below
-            if (load == _loads)
-            {
-                // Prepend newest message at index 0 — appears at bottom in flex-col-reverse.
-                _allMessages.Insert(0, sent);
-                _totalMessageCount++;
-                await ClearComposerAfterSendAsync(load);
-            }
-            await RefreshListsAfterActionAsync(); // the sidebar's preview
+            await TakeInReplyAsync(sent, load);
         }
         catch (Exception ex) when (load != _loads)
         {
@@ -421,6 +449,33 @@ else
         {
             if (load == _loads) _replying = false;
         }
+    }
+
+    // Shows a stored reply, and with it what has come in since, while the conversation it was sent in stays open.
+    private async Task TakeInReplyAsync(MessageDto sent, int load)
+    {
+        Exception? failure = null;
+        if (load == _loads)
+        {
+            if (_allMessages.All(m => m.MessageId != sent.MessageId)) _totalMessageCount++; // else a press has brought it already
+            Show([sent]);
+            Task emptying = ClearComposerAfterSendAsync(load); // not waited for, so that a press's read from before the reply is overtaken at once
+            try
+            {
+                ConversationThreadDto? thread = await ReadNewestAsync(ConversationId!.Value, load);
+                if (thread is not null) await ShowNewestAsync(thread, load);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+            await emptying;
+        }
+
+        await RefreshListsAfterActionAsync(); // the sidebar's preview
+        if (failure is null) return;
+        if (load == _loads) ShowOutOfDate(failure, "page", confirms: true); // only now, as the list's own reading takes such a word away
+        else Logger.LogUnshown(failure, "Reading conversation {ConversationId} after a reply failed before it was left", sent.ConversationId);
     }
 
     // What the browser keeps a conversation's unsent reply under.
@@ -504,23 +559,27 @@ else
 
     private async Task HandleLoadOlderAsync()
     {
-        if (!ConversationId.HasValue || _threadHeader is null || _loadingOlder) return; // a second press would add the page twice
+        if (!ConversationId.HasValue || _threadHeader is null || _loadingOlder) return; // a second press would ask for the same page
         if (_totalMessageCount <= _allMessages.Count) return;
 
-        int load = _loads;
+        (int load, int shown, MessageDto oldest) = (_loads, _allMessages.Count, _allMessages[^1]);
         _loadingOlder = true;
         _replyError = null;
         _replyErrorIsSessionExpired = false;
 
         try
         {
-            var olderThread = await WriteService.GetConversationThreadAsync(
-                ConversationId.Value, _currentPage + 1, MessagingConstants.ThreadPageSize);
-            if (load != _loads) return;
-            _currentPage++;
-
-            // Append reversed page (oldest of this page at the end = visually at top).
-            _allMessages.AddRange(olderThread.Messages.Reverse());
+            ConversationThreadDto older;
+            do
+            {
+                older = await WriteService.GetConversationThreadAsync(
+                    ConversationId.Value, _currentPage + 1, MessagingConstants.ThreadPageSize);
+                if (load != _loads || !_allMessages.Contains(oldest)) return; // left, or begun anew from its newest page
+                _currentPage++;
+                Show(older.Messages);
+            }
+            // What has come in since moves the pages on: one can hold nothing but what is shown.
+            while (_allMessages.Count == shown && _currentPage * MessagingConstants.ThreadPageSize < older.TotalMessageCount);
         }
         catch (Exception ex)
         {

@@ -538,6 +538,265 @@ public class MessagesPageTests : BunitContext
         desk.JSInterop.Invocations["canalaveEditor.answered"].Should().ContainSingle().Which.Arguments.Should().Equal([.. reply, sent]);
     }
 
+    // ── What has come in since the open conversation was read (2026-12-31) ────────────
+    // It was read only as another one was left for it, so a press on it and a reply sent in it brought nothing.
+
+    /// <param name="ids">Oldest first; the viewer's own are negative.</param>
+    private static ConversationThreadDto Holding(int total, params int[] ids) => NewThread(7, isArchived: false) with
+    {
+        Messages = [.. ids.Select(id => new MessageDto(Math.Abs(id), 7, 107, "Ash", "/img/default-avatar.svg", $"<p>Message {Math.Abs(id)}</p>",
+            new DateTime(2026, 12, 31, 0, Math.Abs(id), 0, DateTimeKind.Utc), IsOwnMessage: id < 0))],
+        TotalMessageCount = total,
+    };
+
+    private static async Task<IRenderedComponent<DynamicComponent>> OpenHoldingAsync(AnswerDesk desk, ConversationThreadDto thread)
+    {
+        desk.Answers["GetConversationsAsync"] = new[] { NewConversation(7, "Ash").Dto, NewConversation(8, "Brock").Dto };
+        desk.Answers["GetConversationThreadAsync"] = thread;
+        return await OpenWithReplyAsync(desk, "<p>Half a reply</p>");
+    }
+
+    /// <summary>The ids of the messages on the page, newest first.</summary>
+    private static IEnumerable<long> Shown(IRenderedComponent<IComponent> cut) => cut.FindComponents<MessageItem>().Select(m => m.Instance.Message.MessageId);
+
+    private static int[] From(int oldest, int newest) => [.. Enumerable.Range(oldest, newest - oldest + 1)];
+
+    private static IEnumerable<long> NewestFirst(int oldest, int newest) => From(oldest, newest).Reverse().Select(id => (long)id);
+
+    private static void LoadOlder(IRenderedComponent<IComponent> cut, int more) =>
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == $"Load older messages ({more} more)").Click();
+
+    private static int BoxesMadeOrEmptied(AnswerDesk desk) => desk.JSInterop.Invocations.Count(i => i.Identifier is "canalaveEditor.start" or "canalaveEditor.loadHtml");
+
+    [Fact]
+    public async Task APressOnTheOpenConversation_BringsWhatHasComeInSince_AndMarksItRead_AndLeavesTheReplyBox()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(2, 1, -2));
+        desk.Answers["GetConversationThreadAsync"] = Holding(4, 1, -2, 3, 4);
+        (int already, int boxes) = (desk.Calls.Count, BoxesMadeOrEmptied(desk));
+
+        cut.Find("a[href='/messages/8']").Click();
+        await desk.SettleAsync();
+        desk.Calls.Skip(already).Should().BeEmpty("its link opens the other one");
+
+        cut.Find("a[href='/messages/7']").Click();
+        cut.FindComponents<MessageComposer>().Should().ContainSingle("no Loading… takes the place of what is typed");
+        await desk.SettleAsync();
+
+        Shown(cut).Should().Equal(4, 3, 2, 1);
+        desk.Calls.Skip(already).Should().Equal("GetConversationThreadAsync(7, 1, 20)", "MarkConversationReadAsync(7, 4)", "GetConversationsAsync(Active)");
+        BoxesMadeOrEmptied(desk).Should().Be(boxes);
+    }
+
+    [Fact]
+    public async Task APressOnTheOpenConversation_WhoseReadFails_SaysSoAndKeepsWhatIsShown_UntilTheNextPress()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(2, 1, -2));
+        desk.RefuseNext("GetConversationThreadAsync", new SessionExpiredException());
+        int marks() => desk.Calls.Count(c => c.StartsWith("MarkConversationReadAsync("));
+        int already = marks();
+
+        cut.Find("a[href='/messages/7']").Click();
+        await desk.SettleAsync();
+        cut.FindAll("[role=alert]").Should().ContainSingle();
+        cut.FindComponents<ConversationListItem>().Single(row => row.Instance.IsSelected).Find("[role=alert]").TextContent.Should()
+            .Contain(new SessionExpiredException().Message, "the row that was pressed says it");
+        cut.SignInLinks().Should().Be(1);
+        Shown(cut).Should().Equal(2, 1);
+        marks().Should().Be(already);
+
+        desk.Answers["GetConversationThreadAsync"] = Holding(3, 1, -2, 3);
+        cut.Find("a[href='/messages/7']").Click();
+        await desk.SettleAsync();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+        Shown(cut).Should().Equal(3, 2, 1);
+    }
+
+    [Fact]
+    public async Task AReply_BringsWhatHasComeInSince_AndMarksItRead()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(3, -2, 3));
+        desk.Answers["SendMessageAsync"] = Holding(5, -5).Messages[0];
+        desk.Answers["GetConversationThreadAsync"] = Holding(5, -2, 3, 4, -5);
+        desk.HoldNext("GetConversationThreadAsync");
+
+        cut.Find("[aria-label='Send Reply']").Click();
+        await desk.SettleAsync();
+        Shown(cut).Should().Equal(5, 3, 2);
+        cut.Markup.Should().Contain("Load older messages (1 more)", "the reply is counted as it is shown");
+
+        await desk.ReleaseAsync();
+        Shown(cut).Should().Equal(5, 4, 3, 2);
+        cut.Markup.Should().Contain("Load older messages (1 more)");
+        desk.Calls.Should().ContainInConsecutiveOrder("MarkConversationReadAsync(7, 4)", "GetConversationsAsync(Active)");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AReply_AfterWhichTheConversationCannotBeRead_IsShown_AndSaidToHaveGoneThroughOnce(bool broughtByAPress)
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(3, -2, 3));
+        desk.Answers["SendMessageAsync"] = Holding(4, -4).Messages[0];
+        desk.HoldNext("SendMessageAsync");
+        cut.Find("[aria-label='Send Reply']").Click();
+        await desk.SettleAsync();
+        if (broughtByAPress)
+        {
+            desk.Answers["GetConversationThreadAsync"] = Holding(4, -2, 3, -4);
+            cut.Find("a[href='/messages/7']").Click();
+            await desk.SettleAsync();
+        }
+        int already = desk.Calls.Count;
+
+        desk.RefuseNext("GetConversationThreadAsync", new InvalidOperationException("A fault."));
+        await desk.ReleaseAsync();
+
+        Shown(cut).Should().Equal(4, 3, 2);
+        cut.Markup.Should().Contain("Load older messages (1 more)");
+        cut.FindAll("[role=alert]").Should().ContainSingle().Which.TextContent.Trim().Should().StartWith("Your action went through, but the page is out of date.");
+        desk.Calls.Skip(already).Should().Contain("GetConversationsAsync(Active)", "the list shows the reply");
+    }
+
+    [Fact]
+    public async Task AReply_WhoseConversationIsLeftWhileItIsReadAgain_IsStillInTheList()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(3, -2, 3));
+        desk.HoldNext("GetConversationThreadAsync", new InvalidOperationException("A fault."));
+        cut.Find("[aria-label='Send Reply']").Click();
+        await desk.SettleAsync();
+        AnswerDesk.Move(cut, new Route { ["ConversationId"] = null });
+        await desk.SettleAsync();
+        int already = desk.Calls.Count;
+
+        await desk.ReleaseAsync();
+
+        desk.Calls.Skip(already).Should().Equal("GetConversationsAsync(Active)");
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+    }
+
+    // It knows nothing of the reply, nor of what has come in with it.
+    [Fact]
+    public async Task APressesReadFromBeforeAReply_ChangesNothingOnceTheReplysOwnIsThere()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(3, -2, 3));
+        desk.HoldNext("GetConversationThreadAsync");
+        cut.Find("a[href='/messages/7']").Click();
+        desk.Answers["SendMessageAsync"] = Holding(4, -4).Messages[0];
+        desk.Answers["GetConversationThreadAsync"] = Holding(4, -2, 3, -4);
+        cut.Find("[aria-label='Send Reply']").Click();
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        Shown(cut).Should().Equal(4, 3, 2);
+        cut.Markup.Should().Contain("Load older messages (1 more)");
+    }
+
+    // Beside what was shown it would leave a gap that nothing speaks of, with what is missing marked read.
+    [Fact]
+    public async Task MoreThanAPageComeInSince_IsShownFromItsNewestPage_WithTheRestToLoad()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(2, 1, -2));
+        desk.Answers["GetConversationThreadAsync"] = Holding(25, From(6, 25));
+
+        cut.Find("a[href='/messages/7']").Click();
+        await desk.SettleAsync();
+        Shown(cut).Should().Equal(NewestFirst(6, 25));
+
+        desk.Answers["GetConversationThreadAsync"] = Holding(25, 1, -2, 3, 4, 5);
+        LoadOlder(cut, more: 5);
+        await desk.SettleAsync();
+        desk.Calls.Last().Should().Be("GetConversationThreadAsync(7, 2, 20)");
+        Shown(cut).Should().Equal(NewestFirst(1, 25));
+        cut.Markup.Should().NotContain("Load older");
+    }
+
+    // The older page would stand below a gap as well.
+    [Fact]
+    public async Task AnOlderPageAskedForBeforeThat_IsNotShownBesideTheNewestOne()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(25, From(6, 25)));
+        desk.Answers["GetConversationThreadAsync"] = Holding(25, From(1, 5));
+        desk.HoldNext("GetConversationThreadAsync");
+        LoadOlder(cut, more: 5);
+        desk.Answers["GetConversationThreadAsync"] = Holding(50, From(31, 50));
+        cut.Find("a[href='/messages/7']").Click();
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+        Shown(cut).Should().Equal(NewestFirst(31, 50));
+
+        desk.Answers["GetConversationThreadAsync"] = Holding(50, From(11, 30));
+        LoadOlder(cut, more: 30);
+        await desk.SettleAsync();
+        desk.Calls.Should().EndWith("GetConversationThreadAsync(7, 2, 20)");
+        Shown(cut).Should().Equal(NewestFirst(11, 50));
+    }
+
+    // An older page is asked for by its number, which whatever has come in since moves on, so messages came twice.
+    [Fact]
+    public async Task LoadOlder_BringsEachMessageOnce_PastAPageOfWhatIsShownAlready()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(45, From(26, 45)));
+        desk.Answers["GetConversationThreadAsync"] = Holding(48, From(29, 48));
+        cut.Find("a[href='/messages/7']").Click();
+        await desk.SettleAsync();
+
+        // Twenty more have come in, which nothing has asked for yet.
+        desk.Answers["GetConversationThreadAsync"] = Holding(68, From(29, 48));
+        desk.HoldNext("GetConversationThreadAsync");
+        LoadOlder(cut, more: 25);
+        desk.Answers["GetConversationThreadAsync"] = Holding(68, From(9, 28));
+        await desk.ReleaseAsync();
+
+        desk.Calls.Should().EndWith(["GetConversationThreadAsync(7, 2, 20)", "GetConversationThreadAsync(7, 3, 20)"]);
+        Shown(cut).Should().Equal(NewestFirst(9, 48));
+        cut.Markup.Should().Contain("Load older messages (8 more)");
+    }
+
+    // What was loaded further up stays, and the button goes on counting what is not.
+    [Fact]
+    public async Task APressOnTheOpenConversation_KeepsTheOlderMessagesLoaded()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(9, 6, 7, 8));
+        desk.Answers["GetConversationThreadAsync"] = Holding(9, 3, 4, 5);
+        LoadOlder(cut, more: 6);
+        await desk.SettleAsync();
+
+        desk.Answers["GetConversationThreadAsync"] = Holding(10, 7, 8, 9);
+        cut.Find("a[href='/messages/7']").Click();
+        await desk.SettleAsync();
+
+        Shown(cut).Should().Equal(9, 8, 7, 6, 5, 4, 3);
+        cut.Markup.Should().Contain("Load older messages (3 more)");
+    }
+
+    [Fact]
+    public async Task AnArchiving_OutlastsAReadOfTheConversationMadeBeforeIt()
+    {
+        await using AnswerDesk desk = new();
+        IRenderedComponent<DynamicComponent> cut = await OpenHoldingAsync(desk, Holding(2, 1, -2));
+        desk.HoldNext("GetConversationThreadAsync");
+        cut.Find("a[href='/messages/7']").Click();
+        Press("Archive")(cut);
+        await desk.SettleAsync();
+
+        await desk.ReleaseAsync();
+
+        cut.FindAll("button").Should().Contain(b => b.TextContent.Trim() == "Unarchive");
+    }
+
     // ── Reply composer reset (WU-UserDeletion browser pass, 2026-10-13) ───────────────
 
     // Quill keeps its content across renders, so the only way the reply box empties is an explicit

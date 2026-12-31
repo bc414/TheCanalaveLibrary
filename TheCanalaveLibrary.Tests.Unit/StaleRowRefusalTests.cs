@@ -23,6 +23,7 @@ public class StaleRowRefusalTests
         ["TagAdoptionsPage.razor UndismissAsync"] = "only a deleted tag is refused, and a listed one, which a fanon link names, cannot be",
         ["GroupPage.razor HandleLeaveAsync"] = "a group already left is accepted",
         ["MessagesPage.razor LoadThreadAsync"] = "a first load, whose refusal is the thread's own",
+        ["MessagesPage.razor HandleSendReplyAsync"] = "a member's place in a conversation goes only with their account",
         ["MessagesPage.razor HandleSubmitComposeAsync"] = "starts a new conversation, whose refusal is about none that is listed",
         ["MessagesPage.razor HandleToggleArchiveAsync"] = "a member's place in a conversation goes only with their account",
         ["ModReportsPage.razor ClaimAsync"] = "a report already claimed or resolved is accepted",

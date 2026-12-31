@@ -4,14 +4,15 @@
    Shows the other participant's avatar + username, the conversation subject, a last-message
    excerpt (HTML-stripped, truncated by the read service), the time since the last message,
    and an unread-count badge when UnreadCount > 0. The entire card is a link to
-   /messages/{ConversationId}. No service injection.
+   /messages/{ConversationId}; a press on it raises OnPress too, since the link of the conversation that is
+   open leads nowhere new, and what that could not read is said under the row. No service injection.
 
    No per-row archived marker: MessagesPage splits Inbox and Archived into separate tabs, so
    every row in the archived list is archived and a chip would carry no information
    (WU-MsgArchive, 2026-07-26). The unread badge deliberately still renders for archived rows;
    that is what keeps sticky archiving honest. *@
 
-<a href="/messages/@Conversation.ConversationId"
+<a href="/messages/@Conversation.ConversationId" @onclick="PressAsync"
    class="block rounded-xl border @(IsSelected ? "border-(--color-action-ink) bg-(--color-action-ink)/10" : "border-(--color-border) bg-(--color-surface)") p-3 transition-colors hover:bg-(--color-surface-hover)">
     <div class="flex items-start gap-3">
         @* alt="" (WU-A11y, 2026-07-31): the adjacent username <span> already carries the name -
@@ -66,12 +67,20 @@
         </div>
     </div>
 </a>
+<ReadFailure @ref="_failure" Shown="@Conversation" What="What has come in could not be read." />
 
 @code {
     [Parameter, EditorRequired] public ConversationSummaryDto Conversation { get; set; } = null!;
 
     /// <summary>Highlights this item when its conversation is the currently viewed one.</summary>
     [Parameter] public bool IsSelected { get; set; }
+
+    /// <summary>Raised beside the link's own navigation.</summary>
+    [Parameter] public EventCallback OnPress { get; set; }
+
+    private ReadFailure _failure = null!;
+
+    private Task PressAsync() => _failure.CatchAsync(() => OnPress.InvokeAsync());
 
     private static string FormatDate(DateTime date)
     {

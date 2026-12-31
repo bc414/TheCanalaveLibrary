@@ -25,7 +25,7 @@ public sealed record NotificationRead(long NotificationId, bool AndOlder = false
 /// <summary>A notification was pressed: one pressed before it, in the bell or on the page, no longer opens once it is marked.</summary>
 public sealed record NotificationPressed;
 
-/// <summary>One of the viewer's conversations was read, or the list of them read again after a reply.</summary>
+/// <summary>One of the viewer's conversations was read, or the list of them is read again after an action.</summary>
 public sealed record ConversationRead;
 
 /// <summary>A story was put on one of the viewer's lists, or taken off it.</summary>

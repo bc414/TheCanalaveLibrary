@@ -4,10 +4,9 @@
    and the reply composer. Injection-free; the owning page holds the write service and
    handles OnSendReply and OnLoadOlderMessages.
 
-   Message ordering: Thread.Messages is expected newest-first ([newest,...,oldest]).
+   Message ordering: Thread.Messages is expected newest-first ([newest,...,oldest]), each message once.
    Combined with flex-col-reverse on the scroll container, the browser renders newest
-   at the bottom — the natural chat convention. The owning page stores _allMessages
-   in newest-first order and prepends sent messages at index 0 (they appear at bottom). *@
+   at the bottom — the natural chat convention. *@
 
 @if (Thread is null)
 {
@@ -81,7 +80,7 @@ else
         <div class="flex flex-1 flex-col-reverse overflow-y-auto px-4 py-3 gap-4">
             @foreach (var msg in Thread.Messages)
             {
-                <MessageItem Message="@msg" OnReport="OnReportMessage" />
+                <MessageItem @key="msg.MessageId" Message="@msg" OnReport="OnReportMessage" />
             }
         </div>
 

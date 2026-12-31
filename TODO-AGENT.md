@@ -440,12 +440,6 @@ next id: TA-0638
 - code: TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenuInner.razor, TheCanalaveLibrary.SharedUI/CustomLists/AddToCustomListMenu.razor, TheCanalaveLibrary.SharedUI/Stories/StoryCard.razor, TheCanalaveLibrary.SharedUI/UserStoryInteractions/UserStoryInteractionPanel.razor, TheCanalaveLibrary.SharedUI/Recommendations/ReadItLaterRecommendationCard.razor, TheCanalaveLibrary.SharedUI/Discovery/DeepDiveTab.razor, TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.SharedUI/Following/FollowButton.razor, TheCanalaveLibrary.SharedUI/Following/VouchButton.razor, TheCanalaveLibrary.SharedUI/Profiles/ProfileBanner.razor, TheCanalaveLibrary.SharedUI/Dialogs/NoticeDialog.razor, TheCanalaveLibrary.SharedUI/Fanon/FanonAxisPage.razor
 - added: 2026-12-23
 
-### TA-0307 · bug · Load older messages shows a message twice once the conversation has a new one
-- do: on /messages, Load older messages brings each older message once and leaves none out, whatever was sent or received since the conversation was opened
-- why: it asks for the next page by its number, and every new message moves the pages by one, so the last message shown comes again; seen by TA-0255's second look in WebAssembly on 2026-12-23, 34 messages on screen of which 33 were different after one reply, and none twice without one
-- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.Core/Messaging/IMessagingReadService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingReadService.cs, TheCanalaveLibrary.Server/Messaging/MessagingEndpoints.cs, TheCanalaveLibrary.Client/Messaging/ClientMessagingReadService.cs
-- added: 2026-12-23
-
 ### TA-0308 · bug · A typed text is compared or quoted with the direction marks its save leaves out
 - do: where a service compares or quotes a typed plain text before the save has cleaned it, it uses the text as it will be stored: a poll sent again with nothing changed but such a mark does not count as edited, and a refused repeat of a group's or folder's name quotes the name without it
 - why: `PlainText` cleans a text only as it is stored, so a poll with votes tells its voters of an edit that changed nothing, which DF-0047 already forbids, and a mark in a quoted name turns the refusal around for the person who typed it; the names seen by TA-0227's second look in WebAssembly on /group/5/folders on 2026-12-23, the poll by its first finisher's reading
@@ -564,7 +558,7 @@ next id: TA-0638
 
 ### TA-0343 · bug · Show more in the tree search's Explore tab takes the tab away once its list has moved by one
 - do: in the Explore tab, Show more under a member's favorites, authored stories, vouched-for authors' stories and recommendations, and under a story's recommendations and favoriters, brings each once and leaves none out, whatever was published, added or taken back since the first were read, and the tab stays as it was
-- why: the next page is asked for by its number, and a story published meanwhile moves every page by one, so the last one shown comes again; the rows are keyed by their id, and two rows with one key fail the render, which puts the tab's error message in place of the map, the lists and the filter; the failed render seen by TA-0263's builder on 2026-12-23 in a component test, on a story's favoriters, which that item keyed and now shows once each, though one can still be left out; the other lists by reading; the messages page has the same mistake in TA-0307
+- why: the next page is asked for by its number, and a story published meanwhile moves every page by one, so the last one shown comes again; the rows are keyed by their id, and two rows with one key fail the render, which puts the tab's error message in place of the map, the lists and the filter; the failed render seen by TA-0263's builder on 2026-12-23 in a component test, on a story's favoriters, which that item keyed and now shows once each, though one can still be left out; the other lists by reading
 - code: TheCanalaveLibrary.SharedUI/Discovery/ExploreTab.razor, TheCanalaveLibrary.Server/Discovery/ServerManualTreeSearchReadService.cs, TheCanalaveLibrary.Tests.RazorComponents/ExploreTabTests.cs
 - added: 2026-12-23
 
@@ -674,10 +668,10 @@ next id: TA-0638
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor
 - added: 2026-12-24
 
-### TA-0375 · bug · A reply still on its way when its conversation is left and opened again is not shown there
-- do: on /messages, a reply that is stored after its conversation was left and opened again is shown in that conversation once, as one stored while it stays open is, without taking away what is typed in its box meanwhile
-- why: the conversation opened again is read before the reply is stored, and the reply's answer goes by which opening it was sent in, so only the list beside it shows the new message and the member may send it a second time; found by the reading of TA-0373's builder on 2026-12-24, not driven, older than that item
-- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
+### TA-0375 · bug · A reply, a like, or a change of a series, a group or its folders still on its way when its page is left and opened again is not shown there
+- do: what is stored after its page was left and opened again is shown there as one stored while the page stays open is, and takes nothing away of what is typed there meanwhile: a reply on /messages, once, in its conversation; a like on a blog post; a story added to a series, taken off it or moved in its editor, and the series' name and description saved there; a folder of a group created, renamed, deleted or moved; and a group's name, description and audience; whether the page was left for another of its kind or for another page of the site
+- why: the page opened again is read before the write is stored, and the write's answer goes by the opening it was made in (`_loads`, `_opening`) and not by what is open, so the page shows the old state until it is loaded anew, a member may send the same reply or make the same folder twice, and a form opened again holds the old name, which its next save stores; the reply found by the reading of TA-0373's builder on 2026-12-24; the like, a story added and a folder created seen by TA-0472's correctness reviewer in WebAssembly on 2026-12-31, left for another of its kind and opened again, the rest by reading; older than that item, whose builder corrected /messages alone, by the conversation's id for a page that was only moved and by a record of `SaveBroadcast` for one made anew: it was taken out of that bundle, since the others make it six product files; since TA-0472 a press on the open conversation brings the reply; the page of a group, a list, a profile, a tag's adoption, a fanon axis and a member under moderation go by the id already, by that reviewer's reading, and the folders page has no link to another group's folders, so only a step in the browser's history leaves it in place
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupFolderManagementPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Layout/SaveBroadcast.cs
 - added: 2026-12-24
 
 ### TA-0378 · bug · Once the session has ended, a member's own shelves, series, lists, profile and comments look emptied or gone, and a group's pages say that a member is none
@@ -983,12 +977,6 @@ next id: TA-0638
 - why: Hide content has no way back, so a removal made by mistake stands until someone edits the database; missed by the moderator of the use pass of 2026-12-24; what a moderator sees of hidden content is TA-0417's; the report that hid the content is not told apart in what is stored from a later one that the standing takedown answered (TA-0558), whose reason the takedown does not hold
 - code: TheCanalaveLibrary.SharedUI/Moderation/ModReportsPage.razor, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Core/Moderation/IModerationWriteService.cs, TheCanalaveLibrary.Server/Moderation/ModerationEndpoints.cs
 - source: .claude/rules/features/moderation.md
-- added: 2026-12-24
-
-### TA-0472 · bug · A message that comes in is not shown in the conversation that is open, not even when it is pressed in the list
-- do: on /messages, a press on the conversation that is open, and a reply sent in it, bring the messages that have come in since into the thread and mark them read, and take nothing away of what is typed in the reply box meanwhile
-- why: the page reads a conversation only when another one was open before, so with one unread message counted beside the open conversation and in the header a press on it does nothing, and it can be read only by opening another conversation or loading the page anew; seen by TA-0285's builder in WebAssembly on 2026-12-24, after a reply sent with a message come in since, which until that item was stored as read unseen
-- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor, TheCanalaveLibrary.SharedUI/Messaging/ConversationListItem.razor
 - added: 2026-12-24
 
 ### TA-0474 · bug · A chapter published while its reader was on the story is never marked New

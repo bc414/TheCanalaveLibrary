@@ -307,8 +307,7 @@ Indicators that a child holds per-item state:
 A row with a button that takes it off the list or moves it needs one too, whatever the row is made of:
 `DEFAULTS.md`. So does a component handed a callback, as `BlogPostCard` and `NotificationItem` are: its button reads the
 row from a parameter when the press comes, and on a circuit that can be once the list has moved, so unkeyed it reports or
-opens the row that stands in its place by then. Where two rows can share their id, the component copies the id beside its
-button instead (`MessageItem`).
+opens the row that stands in its place by then.
 
 The same holds outside a `@foreach`: a **single** slot whose item swaps underneath it (Deep Dive's
 floating panel re-pointing its `StoryCard` and recommendation card at the newly opened node) is
@@ -320,7 +319,7 @@ Two safe categories do **not** require a key, unless they are handed a callback:
 
 **Pure-display leaves** — children whose *only* state is their `[Parameter]`s. Blazor overwrites all
 `[Parameter]` values correctly on every positional reuse, so no bleed is possible. Examples:
-`GroupCard`, `ConversationListItem`, a `TagChip` without its Remove. Keying them changes nothing
+`GroupCard`, a `TagChip` without its Remove. Keying them changes nothing
 observable; prefer to omit so a key's presence signals "this row is more than its place" at a glance.
 
 **Self-healing children** — children that *do* hold a private derived field but recompute it from

@@ -41,9 +41,9 @@ public class UnkeyedRowTests
         keeping.Should().Contain(["CharacterEntry", "UserStoryInteractionPanel"]).And.NotContain("TagChip");
 
         string.Join(", ", sources.SelectMany(f => UnkeyedRows(f.Text, keeping).Select(row => $"{f.Name} {row}")))
-            .Should().Be("MessageThread.razor <MessageItem, RecommendationSection.razor <button, TagDirectoryPage.razor <details, TagDirectoryPage.razor <TagDirectorySection, TagDirectoryPage.razor <TagDirectorySection",
-                "what a row keeps goes with it, whatever is taken off before it; a thread can hold a message twice, which no key survives, so its Report names the "
-                + "message it was drawn for, a revision is asked for in the one panel open, which its answer closes, and the tag directory lists every type, so no section moves");
+            .Should().Be("RecommendationSection.razor <button, TagDirectoryPage.razor <details, TagDirectoryPage.razor <TagDirectorySection, TagDirectoryPage.razor <TagDirectorySection",
+                "what a row keeps goes with it, whatever is taken off before it; a revision is asked for in the one panel open, which its answer closes, "
+                + "and the tag directory lists every type, so no section moves");
     }
 
     [Theory]

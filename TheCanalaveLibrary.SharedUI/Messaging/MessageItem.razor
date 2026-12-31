@@ -30,13 +30,10 @@
             @* Report — the other party's messages only, host-wired *@
             @if (!Message.IsOwnMessage && OnReport.HasDelegate)
             {
-                // On a circuit a press can come once a new message has moved the thread on, and this item shows another by
-                // then: a thread can hold a message twice, so its items have no key.
-                long messageId = Message.MessageId;
                 <button type="button"
                         class="hover:text-danger transition-colors"
                         aria-label="Report this message"
-                        @onclick="() => OnReport.InvokeAsync(messageId)">
+                        @onclick="() => OnReport.InvokeAsync(Message.MessageId)">
                     Report
                 </button>
             }
