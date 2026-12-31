@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0638
+next id: TA-0641
 
 ## Entries
 
@@ -1513,4 +1513,22 @@ next id: TA-0638
 - do: in the text editor, a numbered list that follows a bulleted one directly, or the reverse, has the space before it that readers get also where the last item above it stands in a level, as `1. c` below `• a` with `1. b` within it
 - why: Quill holds both in one flat `<ol>`, and a selector that has to look past the items of a level for the kind of the item they stand in cannot be written, so the rule asks for two items of the outermost level beside each other; the Preview and readers have the space; seen by TA-0617's builder on 2026-12-31 in WebAssembly in the comment box of /blog/2; that item brought it in for a text written in the editor, whose levels were stored flat until then, without the space in either or with it in both, and only for a list that an import had stored in levels is it older; a typed empty line there would be a second one for readers
 - code: TheCanalaveLibrary.Server/Styles/app.css, TheCanalaveLibrary.SharedUI/wwwroot/js/rich-text-editor.js
+- added: 2026-12-31
+
+### TA-0638 · bug · A comment still on its way when its page is left and opened again is not shown there
+- do: a comment or a reply to one that is stored after its page was left and opened again is shown there, as one stored while the page stays open is, on a chapter, a blog post, a group and a member's wall
+- why: the page opened again has a comment section of its own, which has read the comments before the new one was stored, and the answer goes to the section that was taken away, which reads them again for nobody, so the member sees no comment and may post it a second time; seen by TA-0472's correctness reviewer in WebAssembly on 2026-12-31 on a blog post, the comment there once the post was opened once more, the other pages by reading; older than that item, and next to TA-0375, whose answers reach the page that is open and are dropped there
+- code: TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor
+- added: 2026-12-31
+
+### TA-0639 · bug · Messages in the header counts a new message that the list of conversations beside it does not show
+- do: a press on Messages in the header, while /messages or one of its conversations is open, reads the list of conversations again, so that it shows what the header then counts
+- why: the header counts anew at every navigation, also to the address that is open already, while the page reads its list only as it is first opened, as a conversation is opened or pressed and after an action, so with no conversation open the header went from one unread to two and no row was marked; seen by TA-0472's correctness reviewer in WebAssembly on 2026-12-31, the press from an open conversation by reading; older than that item, which brings what has come in only into the conversation that is open and pressed
+- code: TheCanalaveLibrary.SharedUI/Messaging/MessagesPage.razor
+- added: 2026-12-31
+
+### TA-0640 · bug · A component test of a stored draft whose read is lost fails now and then
+- do: `DraftBackupTests.AStoredDraft_WhoseReadIsLost_IsNotSavedOver_AndIsOfferedOnceItIsRead` passes on every run, and still fails where the draft is saved over or never offered
+- why: in one of three runs of the whole component tier by TA-0472's finisher on 2026-12-31, with the run's other copy at work beside it, the draft was not on offer a minute after the browser had answered; why is not known, and that item touches nothing of drafts; TA-0636 is about another test of the same class
+- code: TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
 - added: 2026-12-31
