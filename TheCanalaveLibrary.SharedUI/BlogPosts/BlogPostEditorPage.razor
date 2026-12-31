@@ -248,9 +248,15 @@
         _pollEditing = PollEditorForm.NewModel();
     }
 
-    private void StartPollEdit(PollDto poll)
+    private Task StartPollEdit(PollDto poll)
     {
-        if (_pollSaving && _pollEditing is not null) return; // the editor stays the poll's being saved: a refusal is said in it
+        EventCallback open = EventCallback.Factory.Create(this, () => OpenPollEditor(poll));
+        return _pollEditing is null ? open.InvokeAsync() : _pollForm.MakeWayAsync(open);
+    }
+
+    private void OpenPollEditor(PollDto poll)
+    {
+        poll = _polls.FirstOrDefault(p => p.PollId == poll.PollId) ?? poll; // it may have been voted on while the question was open
         _pollEditingId = poll.PollId;
         _pollEditingConfigLocked = poll.ConfigLocked;
         _pollErrors = null;
@@ -317,7 +323,7 @@
         {
             _polls = polls;
             if (_pollEditing is null || polls.FirstOrDefault(p => p.PollId == _pollEditingId) is not { } stored) return;
-            PollEditorForm.DropRefused(_pollEditing, stored);
+            _pollForm.DropRefused(stored);
             _pollEditingConfigLocked = stored.ConfigLocked;
         };
     }

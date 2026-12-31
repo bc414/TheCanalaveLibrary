@@ -19,9 +19,10 @@
         Import chapters… @(_open ? "▴" : "▾")
     </button>
 
-    @if (_open)
+    @* Closed, a review stays on the page unseen: what was typed in it is nowhere else. *@
+    @if (_open || _drafts is not null)
     {
-        <div class="mt-3 flex flex-col gap-4">
+        <div class="mt-3 flex flex-col gap-4" hidden="@(!_open)">
 
             @* ── Mode picker (settled: explicit modes, no ambiguity) ────────────── *@
             <fieldset class="flex flex-col gap-1.5">
@@ -42,17 +43,17 @@
                 @(_isParsing ? "Reading…" : UploadLabel)
                 @if (_mode == BulkMode.FilePerChapter)
                 {
-                    <InputFile OnChange="HandleFilesSelected" accept="@ImportFormats.AcceptBulkFiles"
+                    <InputFile OnChange="e => ReplaceReviewAsync(() => HandleFilesSelected(e))" accept="@ImportFormats.AcceptBulkFiles"
                                multiple disabled="@_isParsing" class="hidden" />
                 }
                 else if (_mode == BulkMode.OneDocument)
                 {
-                    <InputFile OnChange="HandleDocumentSelected" accept="@ImportFormats.AcceptDocument"
+                    <InputFile OnChange="e => ReplaceReviewAsync(() => HandleDocumentSelected(e))" accept="@ImportFormats.AcceptDocument"
                                disabled="@_isParsing" class="hidden" />
                 }
                 else
                 {
-                    <InputFile OnChange="HandleEpubSelected" accept="@ImportFormats.AcceptEpub"
+                    <InputFile OnChange="e => ReplaceReviewAsync(() => HandleEpubSelected(e))" accept="@ImportFormats.AcceptEpub"
                                disabled="@_isParsing" class="hidden" />
                 }
             </label>
@@ -105,7 +106,8 @@
             @* ── Review + commit ────────────────────────────────────────────────── *@
             @if (_drafts is not null)
             {
-                <ImportReviewPanel Drafts="@_drafts" IsCommitting="@_isCommitting" OnCommit="CommitAsync" />
+                <ImportReviewPanel @ref="_review" Drafts="@_drafts" IsCommitting="@_isCommitting" IsBeingReplaced="@_isParsing"
+                                   OnCommit="CommitAsync" />
             }
 
             @if (_successMessage is not null)
@@ -115,6 +117,15 @@
         </div>
     }
 </section>
+
+<ConfirmDialog IsOpen="@(_replace is not null)"
+               Title="Discard your changes?"
+               Message="Your changes to the chapters of this import, their titles included, will be lost."
+               ConfirmText="Discard"
+               CancelText="Keep editing"
+               IsDestructive="true"
+               OnConfirm="DiscardReviewAsync"
+               OnCancel="KeepReview" />
 
 @code {
     [Parameter, EditorRequired] public int StoryId { get; set; }
@@ -166,10 +177,43 @@
         _ => strategy.ToString()
     };
 
-    private void SelectMode(BulkMode mode)
+    private ImportReviewPanel _review = null!;
+    private Func<Task>? _replace; // what the open question is about
+
+    // What the review was made with. A pick shows at once, also while it is asked about, and gives way to this if it is not
+    // carried out.
+    private (BulkMode Mode, SplitStrategy Strategy) _made;
+
+    // Every pick that puts another review, or none, in the place of this one, whose titles have no draft.
+    private Task ReplaceReviewAsync(Func<Task> replace)
     {
+        if (_drafts is null || _isParsing || !_review.IsChanged) return replace(); // _isParsing: it is being replaced already
+        _replace = replace;
+        return Task.CompletedTask;
+    }
+
+    private Task DiscardReviewAsync()
+    {
+        Func<Task> replace = _replace!;
+        _replace = null;
+        return replace();
+    }
+
+    private void KeepReview()
+    {
+        _replace = null;
+        (_mode, _strategy) = _made;
+    }
+
+    private Task SelectMode(BulkMode mode)
+    {
+        if (mode == _mode) return Task.CompletedTask; // a change sent again as the connection comes back
         _mode = mode;
-        ResetResults();
+        return ReplaceReviewAsync(() =>
+        {
+            ResetResults();
+            return Task.CompletedTask;
+        });
     }
 
     // Counts the imports begun and given up: another kind can be chosen while a file is read or its chapters are created,
@@ -179,6 +223,7 @@
     private void ResetResults()
     {
         _imports++;
+        _replace = null; // the review it asks about goes, as once its chapters are created
         _isParsing = false;
         _parsed = null;
         _drafts = null;
@@ -235,7 +280,7 @@
             }
             if (drafts.Count > 0)
             {
-                _drafts = drafts;
+                (_drafts, _made) = (drafts, (_mode, _strategy));
             }
         }
         catch (Exception ex) when (import != _imports) { LogGivenUp(ex); }
@@ -296,7 +341,7 @@
     {
         _parsed = parsed;
         _strategy = parsed.SuggestedStrategy;
-        _drafts = parsed.Drafts;
+        (_drafts, _made) = (parsed.Drafts, (_mode, _strategy));
         _documentWarnings = parsed.Warnings.ToList();
     }
 
@@ -315,41 +360,43 @@
         _errorsIsSessionExpired = ex is SessionExpiredException;
     }
 
+    private Task HandleStrategyChanged(ChangeEventArgs e)
+    {
+        if (_parsed is not { } parsed || !Enum.TryParse((string?)e.Value, out SplitStrategy strategy) || strategy == _strategy)
+            return Task.CompletedTask;
+        _strategy = strategy;
+        return ReplaceReviewAsync(() => ResplitAsync(parsed, strategy));
+    }
+
     /// <summary>
     /// Re-splits the parsed document (no re-upload). Awaited: on WASM it is an HTTP round-trip, and
     /// the picker is disabled until it lands so two answers can't race. A refused re-split shows its
     /// message here and keeps the previous drafts (WU-ParityAndRemaining browser pass, 2026-10-13 —
     /// the synchronous call crashed the page on WASM, and nothing caught a refusal on either phase).
     /// </summary>
-    private async Task HandleStrategyChanged(ChangeEventArgs e)
+    private async Task ResplitAsync(ImportParseResult parsed, SplitStrategy strategy)
     {
-        if (_parsed is null || !Enum.TryParse((string?)e.Value, out SplitStrategy strategy))
-        {
-            return;
-        }
-        SplitStrategy previous = _strategy;
-        _strategy = strategy;
         _errors.Clear();
         _errorsIsSessionExpired = false;
         int import = _imports;
         _isParsing = true;
         try
         {
-            IReadOnlyList<ImportedChapterDraft> drafts = await ImportService.ResplitAsync(_parsed, strategy);
-            if (import == _imports) _drafts = drafts;
+            IReadOnlyList<ImportedChapterDraft> drafts = await ImportService.ResplitAsync(parsed, strategy);
+            if (import == _imports) (_drafts, _made.Strategy) = (drafts, strategy);
         }
         catch (Exception ex) when (import != _imports) { LogGivenUp(ex); }
         catch (ImportException ex)
         {
             _errors.Add(ex.Message); // presentation-safe by contract, as on the parse paths
-            _strategy = previous; // the drafts on screen are still the previous strategy's
+            _strategy = _made.Strategy; // the drafts on screen are still the previous strategy's
         }
         catch (Exception ex)
         {
             Logger.LogUnexpected(ex, "Re-splitting an imported document failed for story {StoryId}", StoryId);
             _errors.AddRange(ExceptionPresenter.GetUserMessages(ex));
             _errorsIsSessionExpired = ex is SessionExpiredException;
-            _strategy = previous; // the drafts on screen are still the previous strategy's
+            _strategy = _made.Strategy; // the drafts on screen are still the previous strategy's
         }
         finally
         {
@@ -393,7 +440,8 @@
 
     private async Task CommitAsync(IReadOnlyList<ImportedChapterDraft> finalDrafts)
     {
-        if (_isCommitting || _drafts is null) return; // null once they are created
+        if (_isCommitting || _isParsing || _drafts is null) return; // null once they are created
+        KeepReview(); // what is being saved is not to be discarded
         _errors.Clear();
         _errorsIsSessionExpired = false;
         int import = _imports;

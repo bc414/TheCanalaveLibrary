@@ -134,6 +134,15 @@
                OnConfirm="SubmitRemovalAsync"
                OnCancel="() => _votedAndRemoved = []" />
 
+<ConfirmDialog IsOpen="@_next.HasDelegate"
+               Title="Discard your changes?"
+               Message="@($"Your unsaved changes to {(_name == "" ? "the new poll" : $"\"{_name}\"")} will be lost{(Gone is null ? ", except for its description" : "")}.")"
+               ConfirmText="Discard"
+               CancelText="Keep editing"
+               IsDestructive="true"
+               OnConfirm="_next"
+               OnCancel="() => _next = default" />
+
 @code {
     [Parameter, EditorRequired] public PollEditDto Model { get; set; } = null!;
 
@@ -197,18 +206,47 @@
             .ToList(),
     };
 
-    /// <summary>Takes out of <paramref name="model"/> what the poll no longer takes, as <paramref name="poll"/> was read
-    /// after a refused save: an option since removed and, once it has votes, another choice of a voting setting.</summary>
-    public static void DropRefused(PollEditDto model, PollDto poll)
+    /// <summary>Takes out of the form what the poll no longer takes, as <paramref name="poll"/> was read again: an option
+    /// since removed and, once it has votes, another choice of a voting setting.</summary>
+    public void DropRefused(PollDto poll)
     {
-        model.Options.RemoveAll(o => o.PollOptionId is int id && poll.Options.All(stored => stored.PollOptionId != id));
-        if (!poll.ConfigLocked) return;
-        (model.DateOpened, model.AllowMultiple, model.ResultsVisibility, model.AnonymityMode) =
-            (poll.DateOpened, poll.AllowMultiple, poll.ResultsVisibility, poll.AnonymityMode);
+        bool untouched = Filled == _opened;
+        Model.Options.RemoveAll(o => o.PollOptionId is int id && poll.Options.All(stored => stored.PollOptionId != id));
+        if (poll.ConfigLocked)
+            (Model.DateOpened, Model.AllowMultiple, Model.ResultsVisibility, Model.AnonymityMode) =
+                (poll.DateOpened, poll.AllowMultiple, poll.ResultsVisibility, poll.AnonymityMode);
+        if (untouched) _opened = Filled; // no change of the user's
+    }
+
+    // As the form was opened.
+    private string _name = "";
+    private string _description = "";
+    private string _opened = "";
+
+    private EventCallback _next; // what the open question is to make way for
+
+    // Not the description, nor a row added and left blank.
+    private string Filled => string.Join('\n', [Model.PollName, Model.DateOpened, Model.DateClosed, Model.AllowMultiple,
+        Model.ResultsVisibility, Model.AnonymityMode, .. Model.Options.Select(o => o.Text).Where(t => t != "")]);
+
+    protected override void OnInitialized() =>
+        (_name, _description, _opened) = (Model.PollName, Model.Description ?? "", Filled);
+
+    /// <summary>For a press that has <paramref name="open"/> put another form in this one's place: at once, or, where
+    /// something typed or picked here would be lost, once the user has said yes. The description would be only where the poll
+    /// is gone, since its box keeps it for the next time the form is opened. While this one is being saved it stays, since a
+    /// refusal is said in it.</summary>
+    public Task MakeWayAsync(EventCallback open)
+    {
+        if (IsBusy) return Task.CompletedTask;
+        if (Filled == _opened && (Gone is null || (Model.Description ?? "") == _description)) return open.InvokeAsync();
+        (_votedAndRemoved, _next) = ([], open); // one question at a time: the page behind a dialog is still reached by the keyboard
+        return Task.CompletedTask;
     }
 
     private Task SubmitAsync()
     {
+        _next = default; // what is being saved is not to be discarded
         // datetime-local yields Kind=Unspecified; entered values are UTC by contract
         // (Npgsql rejects non-UTC writes to timestamptz).
         if (Model.DateOpened is DateTime opened)

@@ -15,7 +15,7 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 /// on WASM blocked on an HTTP request and crashed the story editor ("Cannot wait on monitors on this
 /// runtime"), and nothing caught a refused re-split on either phase. The handler now awaits
 /// <see cref="IContentImportService.ResplitAsync"/>, disables the picker until the answer lands, and
-/// shows a refusal while keeping the drafts on screen.
+/// shows a refusal while keeping the drafts on screen. Also when it asks before another pick takes the place of its review.
 /// <para>The WASM runtime's refusal itself is invisible to every tier (they run on the multi-threaded
 /// runtime, where a blocking wait succeeds); the async interface is the guard, and these tests pin the
 /// component's side of it. Tier: RazorComponents (bUnit).</para>
@@ -64,6 +64,186 @@ public class StoryChapterImportTests : BunitContext
         cut.Find("[role=alert]").TextContent.Should().Contain("That split would make more than 500 chapters.");
         TitlesOnScreen(cut).Should().Equal("Part One", "Part Two");
         cut.Find("#chapter-import-split-strategy").HasAttribute("disabled").Should().BeFalse();
+    }
+
+    // Another split, another kind or another file put a new review, or none, in the place of the one whose titles were typed.
+    public static TheoryData<string> Picks => new("split", "kind", "file");
+
+    [Theory]
+    [MemberData(nameof(Picks))]
+    public void AnotherPick_AsksBeforeItTakesThePlaceOfAReviewThatHoldsAChange(string pick)
+    {
+        Action<IRenderedComponent<StoryChapterImport>>[] changes =
+        [
+            cut => TypeTitle(cut, "Typed"),
+            cut => cut.FindButton("Merge into previous").Click(),
+            cut => cut.Find("button[aria-label='Move down']").Click(),
+            cut => cut.FindButton("Remove").Click(),
+        ];
+        foreach (Action<IRenderedComponent<StoryChapterImport>> change in changes)
+        {
+            IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+            change(cut);
+            string?[] titles = [.. TitlesOnScreen(cut)];
+
+            Pick(cut, pick);
+            cut.Find("[role=dialog] p").TextContent.Should().Be("Your changes to the chapters of this import, their titles included, will be lost.");
+            cut.FindButton("Keep editing").Click();
+            cut.FindAll("[role=dialog]").Should().BeEmpty();
+            TitlesOnScreen(cut).Should().Equal(titles);
+            ShowsWhatTheReviewWasMadeWith(cut);
+
+            Pick(cut, pick);
+            cut.FindButton("Discard").Click();
+            cut.FindAll("[role=dialog]").Should().BeEmpty();
+            TitlesOnScreen(cut).Should().Equal(pick switch { "split" => ["Whole"], "kind" => [], _ => ["Part One", "Part Two"] });
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Picks))]
+    public void AReviewWithNothingToLose_MakesWayAtOnce(string pick)
+    {
+        Action<IRenderedComponent<StoryChapterImport>>[] untouched =
+        [
+            _ => { },
+            cut => { TypeTitle(cut, "Typed"); TypeTitle(cut, "Part One"); },
+            cut => { cut.FindButton("Remove").Click(); cut.FindButton("Remove").Click(); },
+        ];
+        foreach (Action<IRenderedComponent<StoryChapterImport>> leave in untouched)
+        {
+            IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+            leave(cut);
+
+            Pick(cut, pick);
+
+            cut.FindAll("[role=dialog]").Should().BeEmpty();
+            TitlesOnScreen(cut).Should().Equal(pick switch { "split" => ["Whole"], "kind" => [], _ => ["Part One", "Part Two"] });
+        }
+    }
+
+    // On a circuit a second pick can come before the browser shows the question about the first.
+    [Fact]
+    public void KeepingTheReview_PutsEveryPickBack()
+    {
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+        TypeTitle(cut, "Typed");
+        Pick(cut, "split");
+        Pick(cut, "kind");
+        cut.FindAll("input[name=import-mode]")[0].Change(true);
+
+        cut.FindButton("Keep editing").Click();
+
+        TitlesOnScreen(cut).Should().Equal("Typed", "Part Two");
+        ShowsWhatTheReviewWasMadeWith(cut);
+    }
+
+    [Fact]
+    public void AReviewGivenUpForAnotherSplit_TakesNoTyping_AndIsBackWhereThatIsRefused()
+    {
+        TaskCompletionSource<IReadOnlyList<ImportedChapterDraft>> pending = new();
+        _import.Resplit = (_, _) => pending.Task;
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+        TypeTitle(cut, "Typed");
+        Pick(cut, "split");
+        cut.FindButton("Discard").Click();
+        cut.Find("input[aria-label='Chapter title']").Closest("[inert]").Should().NotBeNull("what is typed now would go with the answer");
+        cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().HasAttribute("disabled").Should().BeTrue();
+
+        pending.SetException(new ImportException("That split would make more than 500 chapters."));
+
+        cut.WaitForAssertion(() => cut.Find("input[aria-label='Chapter title']").Closest("[inert]").Should().BeNull());
+        TitlesOnScreen(cut).Should().Equal("Typed", "Part Two");
+        ShowsWhatTheReviewWasMadeWith(cut);
+    }
+
+    [Fact]
+    public void AnotherKindPickedWhileTheTextIsSplitAnew_IsNotAskedAboutAgain()
+    {
+        _import.Resplit = (_, _) => new TaskCompletionSource<IReadOnlyList<ImportedChapterDraft>>().Task;
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+        TypeTitle(cut, "Typed");
+        Pick(cut, "split");
+        cut.FindButton("Discard").Click();
+
+        Pick(cut, "kind");
+
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        TitlesOnScreen(cut).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AReviewClosedAndOpenedAgain_HoldsWhatWasTyped()
+    {
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+        TypeTitle(cut, "Typed");
+
+        cut.Find("section > button").Click();
+        cut.Find("section > div").HasAttribute("hidden").Should().BeTrue();
+        cut.Find("section > button").Click();
+
+        cut.Find("section > div").HasAttribute("hidden").Should().BeFalse();
+        TitlesOnScreen(cut).Should().Equal("Typed", "Part Two");
+    }
+
+    // Its Import was pressed before the browser showed the question.
+    [Fact]
+    public void AReviewBeingImported_IsNotAskedAboutAnyMore()
+    {
+        Services.AddSingleton(ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script));
+        script.On(nameof(IChapterWriteService.CreateImportedChaptersAsync), _ => Task.FromException<int>(new SessionExpiredException()));
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+        TypeTitle(cut, "Typed");
+        Pick(cut, "kind");
+
+        cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
+
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+        TitlesOnScreen(cut).Should().Equal("Typed", "Part Two");
+        ShowsWhatTheReviewWasMadeWith(cut);
+    }
+
+    [Fact]
+    public void APickMadeWhileTheReviewIsImported_IsAskedAboutUntilItsChaptersAreCreated()
+    {
+        TaskCompletionSource<int> answer = new();
+        Services.AddSingleton(ScriptedProxy.Create<IChapterWriteService>(out ScriptedProxy script));
+        script.On(nameof(IChapterWriteService.CreateImportedChaptersAsync), _ => answer.Task);
+        IRenderedComponent<StoryChapterImport> cut = RenderWithParsedDocument();
+        TypeTitle(cut, "Typed");
+        cut.FindComponent<ImportReviewPanel>().FindAll("button").Last().Click();
+
+        Pick(cut, "kind");
+        cut.FindAll("[role=dialog]").Should().ContainSingle("a refusal would leave the titles nowhere");
+        answer.SetResult(2);
+
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("2 chapters created"));
+        cut.FindAll("[role=dialog]").Should().BeEmpty();
+    }
+
+    private static void Pick(IRenderedComponent<StoryChapterImport> cut, string pick)
+    {
+        switch (pick)
+        {
+            case "split":
+                cut.Find("#chapter-import-split-strategy").Change(nameof(SplitStrategy.None));
+                break;
+            case "kind":
+                cut.FindAll("input[name=import-mode]")[2].Change(true);
+                break;
+            default:
+                cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromText("# Part One\n", "another.md"));
+                break;
+        }
+    }
+
+    private static void TypeTitle(IRenderedComponent<StoryChapterImport> cut, string title) =>
+        cut.Find("input[aria-label='Chapter title']").Change(title);
+
+    private static void ShowsWhatTheReviewWasMadeWith(IRenderedComponent<StoryChapterImport> cut)
+    {
+        cut.Find("#chapter-import-split-strategy").GetAttribute("value").Should().Be(nameof(SplitStrategy.TopHeading));
+        cut.FindAll("input[name=import-mode]").Select(i => i.HasAttribute("checked")).Should().Equal(false, true, false);
     }
 
     [Fact]
@@ -172,7 +352,7 @@ public class StoryChapterImportTests : BunitContext
     private sealed class FakeImportService : IContentImportService
     {
         public Func<ImportParseResult, SplitStrategy, Task<IReadOnlyList<ImportedChapterDraft>>> Resplit { get; set; }
-            = (_, _) => Task.FromResult<IReadOnlyList<ImportedChapterDraft>>([]);
+            = (_, _) => Task.FromResult<IReadOnlyList<ImportedChapterDraft>>([Draft("Whole")]);
 
         public SplitStrategy? LastStrategy { get; private set; }
 

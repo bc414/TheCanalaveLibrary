@@ -14,8 +14,8 @@
     }
     else
     {
-        @* Takes nothing while the drafts are created: what was changed then would be neither in them nor left here. *@
-        <SaveHold Held="@IsCommitting">
+        @* Takes nothing while the drafts are created or split anew: what was changed then would be neither in them nor left here. *@
+        <SaveHold Held="@(IsCommitting || IsBeingReplaced)">
         <ol aria-label="Chapters to import" class="flex flex-col gap-2">
             @for (int i = 0; i < _rows.Count; i++)
             {
@@ -79,7 +79,7 @@
         </SaveHold>
 
         <button type="button" data-saves
-                disabled="@IsCommitting"
+                disabled="@(IsCommitting || IsBeingReplaced)"
                 @onclick="CommitAsync"
                 class="self-start rounded-md bg-(--color-action) px-4 py-2 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50">
             @(IsCommitting ? "Importing…" : $"Import {_rows.Count} chapter{(_rows.Count == 1 ? "" : "s")} as drafts")
@@ -96,6 +96,13 @@
 
     /// <summary>Parent-owned busy flag while the commit runs.</summary>
     [Parameter] public bool IsCommitting { get; set; }
+
+    /// <summary>True while the parent fetches the drafts that take the place of these.</summary>
+    [Parameter] public bool IsBeingReplaced { get; set; }
+
+    /// <summary>Whether a title was typed here, or a chapter merged, moved or removed, that would go with the rows.</summary>
+    public bool IsChanged => _rows.Count > 0
+        && !_rows.Select(r => (r.Title ?? "", r.Html)).SequenceEqual(Drafts.Select(d => (d.Title ?? "", d.Html)));
 
     private sealed class DraftRow
     {

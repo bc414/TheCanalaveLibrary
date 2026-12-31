@@ -92,6 +92,9 @@ An editor without a draft has its tab keep the text (`EditorView.KeepAs`), and s
 `KeptBox` around it (what the host of either owes the tab, and why: `DEFAULTS.md`). Such a text holds its page at an
 action that leads away from it (when, what the page does then, and why: `DEFAULTS.md`; the shape:
 `MessagesPage.LeaveConversationAsync`).
+A form of several fields without a draft asks before another one takes its place where what was changed in it would go
+(when, and why: `DEFAULTS.md`; the shapes: `PollEditorForm.MakeWayAsync`, to which its page hands what opens the other, and
+`StoryChapterImport.ReplaceReviewAsync` for a pick, which shows the old choice again where the answer is no).
 A draft holds all that its form holds, the choices as well as the texts, and a restore puts all of it back, whatever
 a draft restored before has left in the form (`RestoredDraftTests` holds each editor to both). A restore names
 what can no longer be brought back, such as a tag deleted since (`OnRestore` answers with it, which no test asks

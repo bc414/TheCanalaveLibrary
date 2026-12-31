@@ -1009,6 +1009,8 @@ public class StaleRowReloadTests : BunitContext
         IRenderedComponent<PollEditorForm> form = await SaveWithoutTwoAsync();
         form.Find("[role=dialog] p").TextContent.Should().Be("\"Kanto\" and its 1 vote will be deleted. This cannot be undone.");
         await cut.FindAll("button").Last(b => b.TextContent.Trim() == "Edit").ClickAsync(new());
+        cut.FindAll("[role=dialog]").Should().ContainSingle("the question about the save makes way for the one about the form");
+        await ClickAsync(form, "Discard");
         cut.FindAll("[role=dialog]").Should().BeEmpty("the other poll's editor asks nothing about this one's votes");
 
         form = await SaveWithoutTwoAsync();

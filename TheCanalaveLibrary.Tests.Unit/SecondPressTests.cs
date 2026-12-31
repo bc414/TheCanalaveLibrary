@@ -26,7 +26,7 @@ public class SecondPressTests
         ["StoryChapterImport.razor HandleFilesSelected"] = "stores nothing: it reads the picked files",
         ["StoryChapterImport.razor HandleDocumentSelected"] = "stores nothing: it reads the picked file",
         ["StoryChapterImport.razor HandleEpubSelected"] = "stores nothing: it reads the picked file",
-        ["StoryChapterImport.razor HandleStrategyChanged"] = "stores nothing: it splits the read text again",
+        ["StoryChapterImport.razor ResplitAsync"] = "stores nothing: it splits the read text again",
         ["StoryEditorPage.razor SaveEditAsync"] = "both of its callers return while another write of the page runs",
         ["StoryEditorPage.razor UploadCoverAsync"] = "both of its callers return while another write of the page runs",
         ["CommentSection.razor PostAsync"] = "both of its callers return while another save is on its way",
