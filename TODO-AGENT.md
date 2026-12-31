@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0642
+next id: TA-0643
 
 ## Entries
 
@@ -1507,4 +1507,10 @@ next id: TA-0642
 - do: a double click on a result of a search box picks it once, also while the answer to the first click is on its way, so that a character of a story picked so is added once
 - why: on a circuit the results stand until that answer comes, and the page runs the second click too, with the same result; a story's characters may repeat, so it adds a second one, and the save is refused until the two have different names; seen by TA-0630's builder on 2026-12-31 on the running app's circuit for two clicks that a script sent at once, for a person's double click by reading: `single-click.js` drops a second click on the same button only where the button is marked for it, and the results are not; older than that item
 - code: TheCanalaveLibrary.SharedUI/Controls/CanalaveTypeahead.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/single-click.js
+- added: 2026-12-31
+
+### TA-0642 · polish · The index on a story's Updated date, which no query uses, is dropped
+- do: a migration drops `ix_stories_last_updated_date`, once a search of the queries confirms that none orders or filters by the Updated date, and the comment at the story's indexes and layer6-indexes.md no longer name it
+- why: its last reader, a list of recently updated stories, went on 2026-07-28, and the tie-break it was kept for sorts by relevance first, which it cannot serve; TA-0036 took the date out of that tie-break and of the three other lists, so it only costs each write of a story; found by TA-0036's finisher on 2026-12-31 by reading, no query plan measured; older than that item
+- code: TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs, .claude/skills/canalave-conventions/layer6-indexes.md
 - added: 2026-12-31
