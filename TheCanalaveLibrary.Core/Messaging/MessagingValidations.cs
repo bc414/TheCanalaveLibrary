@@ -18,7 +18,7 @@ public static class MessagingValidations
     {
         var errors = new List<string>();
 
-        if (string.IsNullOrWhiteSpace(dto.Subject))
+        if (PlainTextContent.IsBlank(dto.Subject))
             errors.Add("Subject is required.");
         else if (dto.Subject.Trim().Length > MessagingConstants.MaxSubjectLength)
             errors.Add($"Subject must be {MessagingConstants.MaxSubjectLength} characters or fewer.");

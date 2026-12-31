@@ -159,10 +159,10 @@ public class ServerChapterWriteService(
 
     /// <summary>The title a chapter is stored with. A blank one is the default the form names (spec: nullable title).</summary>
     private static string TitleOrDefault(string? title, int chapterNumber) =>
-        string.IsNullOrWhiteSpace(title) ? $"Chapter {chapterNumber}" : title;
+        PlainTextContent.NullIfBlank(title) ?? $"Chapter {chapterNumber}";
 
     /// <summary>The name a version is stored with. A blank one is none: the pages then call it "Primary" or "Version N".</summary>
-    private static string? VersionNameOrNone(string? name) => string.IsNullOrWhiteSpace(name) ? null : name;
+    private static string? VersionNameOrNone(string? name) => PlainTextContent.NullIfBlank(name);
 
     public async Task<long> AddAlternateVersionAsync(int chapterId, CreateChapterDto dto)
     {

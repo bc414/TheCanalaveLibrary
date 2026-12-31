@@ -8,7 +8,7 @@ namespace TheCanalaveLibrary.Core;
 /// </summary>
 public static class GroupFolderValidations
 {
-    /// <summary>Refusal for a null, empty or whitespace-only name.</summary>
+    /// <summary>Refusal for a name with nothing visible in it.</summary>
     public const string NameRequired = "A folder name is required.";
 
     /// <summary>Refusal for a name longer than <see cref="GroupConstants.MaxFolderNameLength"/> once trimmed.</summary>
@@ -21,9 +21,8 @@ public static class GroupFolderValidations
     /// </summary>
     public static List<string> NameErrors(string? name)
     {
-        string trimmed = name?.Trim() ?? string.Empty;
-        if (trimmed.Length == 0) return [NameRequired];
-        if (trimmed.Length > GroupConstants.MaxFolderNameLength) return [NameTooLong];
+        if (PlainTextContent.IsBlank(name)) return [NameRequired];
+        if (name.Trim().Length > GroupConstants.MaxFolderNameLength) return [NameTooLong];
         return [];
     }
 

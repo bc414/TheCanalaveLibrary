@@ -194,8 +194,8 @@
         {
             TagName = _model.TagName?.Trim() ?? string.Empty,
             TagTypeId = _model.TagTypeId,
-            Description = string.IsNullOrWhiteSpace(_model.Description) ? null : _model.Description.Trim(),
-            SpriteIdentifier = string.IsNullOrWhiteSpace(_model.SpriteIdentifier) ? null : _model.SpriteIdentifier.Trim(),
+            Description = PlainTextContent.NullIfBlank(_model.Description)?.Trim(),
+            SpriteIdentifier = PlainTextContent.NullIfBlank(_model.SpriteIdentifier)?.Trim(),
             IsFanon = _model.IsFanon,
             AllowCustomName = _model.AllowCustomName,
             ParentTagId = _model.ParentTagId

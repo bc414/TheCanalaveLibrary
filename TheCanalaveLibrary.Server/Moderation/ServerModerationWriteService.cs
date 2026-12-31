@@ -488,7 +488,7 @@ public class ServerModerationWriteService(
             User targetUser = await LockTargetUserAsync(targetUserId)
                 ?? throw new KeyNotFoundException($"User {targetUserId} was not found.");
 
-            if (string.IsNullOrWhiteSpace(reason))
+            if (PlainTextContent.IsBlank(reason))
                 throw new ModerationValidationException(["A reason is required."]);
             string trimmed = reason.Trim();
             // Report.ActionTaken's existing column cap — refused as a 400 rather than a 500. Picks no new number.
@@ -529,7 +529,7 @@ public class ServerModerationWriteService(
         if (!await writeDb.Groups.AnyAsync(g => g.GroupId == groupId))
             throw new KeyNotFoundException($"Group {groupId} was not found.");
 
-        if (string.IsNullOrWhiteSpace(notes))
+        if (PlainTextContent.IsBlank(notes))
             throw new ModerationValidationException(["Notes are required: say why this member is being made an admin."]);
         string trimmed = notes.Trim();
         // Report.ActionTaken's existing column cap — a 400 rather than a 500. Picks no new number.
@@ -743,7 +743,7 @@ public class ServerModerationWriteService(
             if (!await writeDb.ReportReasons.AnyAsync(rr => rr.ReportReasonId == reasonId))
                 throw new ModerationValidationException(["Choose a reason for this action."]);
 
-            if (string.IsNullOrWhiteSpace(reason))
+            if (PlainTextContent.IsBlank(reason))
                 throw new ModerationValidationException(["A reason is required."]);
 
             // Refused, not passed over: only a change files the audit row, which is where the typed reason is kept.

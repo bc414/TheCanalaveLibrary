@@ -39,7 +39,7 @@ public static class BlogPostValidations
     internal static List<string> TitleAndContentErrors(string title, string content)
     {
         var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(title))
+        if (PlainTextContent.IsBlank(title))
             errors.Add("Title must not be empty.");
         else if (title.Length > TitleMaxLength)
             errors.Add($"Title must be {TitleMaxLength} characters or fewer.");

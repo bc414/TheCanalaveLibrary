@@ -19,7 +19,7 @@ public static class StoryValidations
         List<string> errorReasons = new List<string>();
 
         //1. Checking for empty fields, and for text past its column's length
-        if (string.IsNullOrWhiteSpace(story.Title))
+        if (PlainTextContent.IsBlank(story.Title))
         {
             errorReasons.Add("Title is required");
         }
@@ -28,7 +28,7 @@ public static class StoryValidations
             errorReasons.Add($"Title must be {MaxTitleLength} characters or fewer.");
         }
 
-        if (string.IsNullOrWhiteSpace(story.ShortDescription))
+        if (PlainTextContent.IsBlank(story.ShortDescription))
         {
             errorReasons.Add("Short description is required");
         }

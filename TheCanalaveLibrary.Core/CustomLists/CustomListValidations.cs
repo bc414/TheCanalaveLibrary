@@ -28,7 +28,7 @@ public static class CustomListValidations
     {
         List<string> errors = [];
 
-        if (string.IsNullOrWhiteSpace(listName))
+        if (PlainTextContent.IsBlank(listName))
             errors.Add("List name must not be empty.");
         else if (listName.Trim().Length > MaxListNameLength)
             errors.Add($"List name must be {MaxListNameLength} characters or fewer.");

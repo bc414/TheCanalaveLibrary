@@ -21,7 +21,7 @@ public static class SavedTagSelectionValidations
     {
         List<string> errors = [];
 
-        if (string.IsNullOrWhiteSpace(dto.Nickname))
+        if (PlainTextContent.IsBlank(dto.Nickname))
             errors.Add("Nickname must not be empty.");
         else if (dto.Nickname.Trim().Length > MaxNicknameLength)
             errors.Add($"Nickname must be {MaxNicknameLength} characters or fewer.");

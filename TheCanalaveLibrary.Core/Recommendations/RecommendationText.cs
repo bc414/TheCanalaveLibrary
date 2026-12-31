@@ -15,7 +15,7 @@ public static class RecommendationText
     /// </summary>
     public static int CountPlainTextLength(string? sanitizedHtml)
     {
-        if (string.IsNullOrWhiteSpace(sanitizedHtml)) return 0;
+        if (RichTextContent.IsBlank(sanitizedHtml)) return 0;
         string stripped = RichTextContent.HtmlTag().Replace(sanitizedHtml, string.Empty);
         string decoded = HttpUtility.HtmlDecode(stripped).Replace(' ', ' ');
         return decoded.Trim().Length;

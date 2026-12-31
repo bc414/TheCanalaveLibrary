@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using System.Web;
 
@@ -23,12 +24,11 @@ public static partial class RichTextContent
     /// <summary>True when <paramref name="html"/> is null, whitespace, or markup with no visible
     /// text (<c>&lt;p&gt;&lt;br&gt;&lt;/p&gt;</c>, <c>&lt;p&gt;&amp;nbsp;&lt;/p&gt;</c>, empty
     /// formatting tags).</summary>
-    public static bool IsBlank(string? html)
+    public static bool IsBlank([NotNullWhen(false)] string? html)
     {
         if (string.IsNullOrWhiteSpace(html)) return true;
         string text = HttpUtility.HtmlDecode(HtmlTag().Replace(html, string.Empty));
-        // string.IsNullOrWhiteSpace treats U+00A0 (&nbsp;) and the other Unicode spaces as white space.
-        return string.IsNullOrWhiteSpace(text);
+        return PlainTextContent.IsBlank(text); // the U+FEFF too that Quill puts at the caret when Bold is pressed first
     }
 
     /// <summary>For an optional field's save: <paramref name="html"/>, or null when it

@@ -398,12 +398,6 @@ next id: TA-0644
 - code: TheCanalaveLibrary.SharedUI/Chapters/ChapterEditorPage.razor, TheCanalaveLibrary.SharedUI/Stories/StoryEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/SiteAnnouncementEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupBlogPostEditorPage.razor, TheCanalaveLibrary.SharedUI/Groups/GroupCreateEditPage.razor, TheCanalaveLibrary.SharedUI/Series/SeriesCreateEditPage.razor
 - added: 2026-12-23
 
-### TA-0297 · bug · A name made of nothing but invisible characters is accepted
-- do: a required name, title, reason or other plain text with nothing visible in it, such as one of zero-width spaces (U+200B) or of right-to-left marks (U+200F) alone, is refused as an empty one is, on the circuit and over HTTP alike
-- why: the checks for an empty text ask only whether it is white space, which .NET does not count these characters as, so a group, a story or a tag is stored with a name nobody sees and a link nobody can find; the null character and the marks TA-0227 leaves out are refused already; found by TA-0227's builder on 2026-12-23, by reading
-- code: TheCanalaveLibrary.Server/Data/PlainText.cs, TheCanalaveLibrary.Server/Identity/Pages/Manage/RenamePasskey.razor, TheCanalaveLibrary.Core/Groups/CreateGroupDto.cs, TheCanalaveLibrary.Core/Groups/GroupFolderValidations.cs, TheCanalaveLibrary.Core/Series/CreateSeriesDto.cs, TheCanalaveLibrary.Core/Stories/StoryValidations.cs, TheCanalaveLibrary.Core/Tags/TagValidations.cs, TheCanalaveLibrary.Core/Tags/SavedTagSelectionValidations.cs, TheCanalaveLibrary.Core/CustomLists/CustomListValidations.cs, TheCanalaveLibrary.Core/BlogPosts/BlogPostValidations.cs, TheCanalaveLibrary.Core/BlogPosts/PollEditDto.cs, TheCanalaveLibrary.Core/Messaging/MessagingValidations.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs, TheCanalaveLibrary.Server/Recommendations/ServerRecommendationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerExternalVerificationWriteService.cs, TheCanalaveLibrary.Server/Stories/ServerStoryArcWriteService.cs, TheCanalaveLibrary.Server/Tags/ServerFanonWriteService.cs
-- added: 2026-12-23
-
 ### TA-0298 · bug · A name pasted with an invisible direction mark finds nobody and nothing
 - do: a username typed as a message's recipient, and the term of the search for a member, a story's title, a tag or a custom name, find what they would without the marks TA-0227 leaves out of stored text (U+202A to U+202E, U+2066 to U+2069); and on /settings an outside account's address and handle typed with such marks are known for the ones already stored, so a second Request review sends nothing
 - why: such a mark comes along unseen with a copied name, and no stored name holds one, so the lookup matches nothing and the page says there is no such member or result; the null character is left out of a lookup already; found by TA-0227's finisher on 2026-12-23, by reading; the outside account's by TA-0381's second look in WebAssembly on 2026-12-24, where `IsPendingOrVerified` compared the text as typed with the cleaned one, which DF-0047 rules out, and the repeat put the account last in the moderators' queue
@@ -441,7 +435,7 @@ next id: TA-0644
 - added: 2026-12-23
 
 ### TA-0309 · polish · A refusal of a text of nothing but invisible characters names the column, not the box
-- do: such a refusal names the box by the label the person sees beside it, as `Reason`, `Notes / reason`, the revision note's or `Font`, never by the name of the column it is stored in
+- do: such a refusal names the box by the label the person sees beside it, as `Reason`, `Notes / reason` or `Font`, never by the name of the column it is stored in
 - why: the write context makes the label from the column's name, so a moderator who filled in a reason reads `Action taken holds nothing but invisible characters`; seen by TA-0227's second looks on the running app on 2026-12-23
 - code: TheCanalaveLibrary.Server/Data/PlainText.cs, TheCanalaveLibrary.Server/Moderation/ServerModerationWriteService.cs
 - added: 2026-12-23
@@ -593,12 +587,6 @@ next id: TA-0644
 - why: the arc's title carries `shrink-0 truncate`, so it is never shortened: it is cut at the box's edge without an ellipsis and squeezes the chapter's title to nothing; seen by TA-0229's correctness reviewer on 2026-12-24 in the browser on /story/1/edit at 1280 pixels; the use pass of the same day met it on a phone, at 375 pixels
 - code: TheCanalaveLibrary.SharedUI/Stories/StoryArcManagerPanel.razor
 - blocked: small, for the batch outside the run, 2026-12-24
-- added: 2026-12-24
-
-### TA-0353 · bug · A comment with nothing in it is posted once Bold has been pressed in the editor
-- do: a rich text that holds nothing visible, such as the mark U+FEFF alone, counts as blank: a comment, a message, a chapter, a blog post or a story's long description of it is refused as an empty one is, and an optional text of it, such as an author's note, a vouch or a profile's text, is stored as none
-- why: the editor puts U+FEFF at the caret when a style such as Bold is pressed before anything is typed, and `RichTextContent.IsBlank` asks only for white space, which .NET does not count that mark as; seen by TA-0229's correctness reviewer on 2026-12-24 on the running app, where Bold and then Post Comment stored an empty comment on /group/1; the mark in the published source of Quill 2.0.3 and .NET's answer in a throwaway program by its finisher, the other texts by reading; the same question for plain text is TA-0297's
-- code: TheCanalaveLibrary.Core/RichText/RichTextContent.cs, TheCanalaveLibrary.Tests.Unit/RichTextBlankTests.cs
 - added: 2026-12-24
 
 ### TA-0354 · bug · A poll's block and the page around it do not tell each other that the poll is gone, moved or back

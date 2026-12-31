@@ -13,10 +13,11 @@ namespace TheCanalaveLibrary.Tests.Integration;
 
 /// <summary>
 /// A plain text is stored without the null character, which Postgres refuses (a 500), and without the marks that
-/// force a direction, which turn around the sentence that quotes it; one that is then blank or repeats another is
-/// refused. <see cref="TextColumnLengthTests"/> stores such a text in the bounded columns a tracked save writes; these
-/// are what it cannot see: a write that goes around that save, a text inside a JSON column, rich text, a search, a
-/// comparison with what is stored, and the refusals.
+/// force a direction, which turn around the sentence that quotes it; one that then repeats another, or that is of
+/// nothing but invisible characters, is refused, and an optional one its service knows for blank is none.
+/// <see cref="TextColumnLengthTests"/> sends such texts to the bounded columns a tracked save writes; these are what it
+/// cannot see: a write that goes around that save, a text inside a JSON column, rich text, a search, a comparison with
+/// what is stored, and what the refusals say.
 /// Tier: Integration, since Postgres is what refuses the character and holds the unique names.
 /// </summary>
 [Collection("Postgres")]
@@ -26,9 +27,6 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
     /// character.</summary>
     private const string Typed = "\u2068 Ty\0ped \u202E\u2069";
     private const string Kept = "Typed";
-
-    /// <summary>What a text of nothing else holds.</summary>
-    private const string Nothing = "\u202E\0";
 
     private int _userId; // the author and a moderator
 
@@ -178,6 +176,7 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
     /// <summary>The page shows no refusal of the save, so its form refuses such a name itself.</summary>
     [Theory]
     [InlineData("\u202E", HttpStatusCode.OK, "Before")]
+    [InlineData("\u200B", HttpStatusCode.OK, "Before")]
     [InlineData("\u2068 My \u202Ekey \u2069", HttpStatusCode.Redirect, "My key")]
     public async Task APasskeysNewName_IsStoredWithoutThem_AndRefusedByItsForm_WhenItHoldsNothingElse(
         string sent, HttpStatusCode answer, string stored)
@@ -306,12 +305,15 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
             .Should().Be($"{Kept}|{Kept}|");
     }
 
-    // ── What is left once they are out ───────────────────────────────────────────
+    // ── A text with nothing visible in it, and one that then repeats another ─────
 
-    /// <summary>Whether its service requires it or not: where the column takes none, it would otherwise be stored as
-    /// none past that service's own check.</summary>
-    [Fact]
-    public async Task ATextOfNothingElse_IsRefused()
+    /// <summary>By its service's own check, as an empty one is, or by <see cref="PlainText.Stored"/>, which the save asks,
+    /// and a service before a write that goes around the save: where the column takes none, it would otherwise be stored
+    /// as none past that service's own check.</summary>
+    [Theory]
+    [InlineData("\u202E\0")]
+    [InlineData("\u200B")]
+    public async Task ATextOfNothingVisible_IsRefused(string nothing)
     {
         int postId = await SeedProfileBlogPostAsync(_userId);
         int tagId = await SeedTagAsync("Before");
@@ -321,28 +323,77 @@ public class PlainTextStorageTests(PostgresFixture postgres) : IntegrationTestBa
         int pendingId = await SeedStoryAsync(otherId, status: StoryStatusEnum.PendingApproval);
         List<IStoryTag> storyTags = await SeedStoryTagsAsync();
 
-        (await RefusalAsync<IGroupWriteService>(s => s.CreateGroupAsync(new() { GroupName = Nothing })))
-            .Should().Be("Group name holds nothing but invisible characters. Clear it or type something.");
-        await RefusalAsync<ISeriesWriteService>(s => s.CreateSeriesAsync(new() { Name = Nothing }));
-        await RefusalAsync<IBlogPostWriteService>(s =>
-            s.UpdateBlogPostAsync(new() { BlogPostId = postId, Title = Nothing, Content = "<p>text</p>" }));
-        await RefusalAsync<ITagWriteService>(s =>
-            s.UpdateTagAsync(new() { TagId = tagId, TagName = Nothing, TagTypeId = TagTypeEnum.Genre }));
+        int groupId = 0;
+        await CallAsync<IGroupWriteService>(async s => groupId = await s.CreateGroupAsync(new() { GroupName = "Before" }));
 
-        await RefusalAsync<IGroupWriteService>(s => s.CreateGroupAsync(new() { GroupName = "Group", Description = Nothing }));
-        await RefusalAsync<IPollWriteService>(s => s.CreateSitePollAsync(new()
+        (await RefusalAsync<IGroupWriteService>(s => s.CreateGroupAsync(new() { GroupName = nothing })))
+            .Should().Be("Group name must not be empty.");
+        (await RefusalAsync<ISeriesWriteService>(s => s.CreateSeriesAsync(new() { Name = nothing })))
+            .Should().Be("Series name must not be empty.");
+        (await RefusalAsync<IStoryArcWriteService>(s => s.CreateArcAsync(new(storyId, nothing, 1, 1, []))))
+            .Should().Be("Arc title is required.");
+        (await RefusalAsync<IFanonWriteService>(s => s.LinkGroupAsync(new(nothing, tagId, tagId))))
+            .Should().Be("A fanon link needs a non-empty group name.");
+        (await RefusalAsync<IStoryWriteService>(s => s.UpdateStoryAsync(new()
         {
-            PollName = "Poll", Description = Nothing, Options = [new(null, "One"), new(null, "Two")],
-        }));
-        await RefusalAsync<IStoryWriteService>(s => s.UpdateStoryAsync(new()
-        {
-            StoryId = storyId, Title = "Title", ShortDescription = Nothing, LongDescription = "<p>long</p>", StoryTags = storyTags,
-        }));
-        await RefusalAsync<IRecommendationWriteService>(s => s.RequestRevisionAsync(recommendationId, Nothing, SeededRecommendation));
-        await RefusalAsync<IModerationWriteService>(s => s.SetCanAutoApproveAsync(otherId, false, 1, Nothing));
+            StoryId = storyId, Title = "Title", ShortDescription = nothing, LongDescription = "<p>long</p>", StoryTags = storyTags,
+        }))).Should().Be("Short description is required");
+        (await RefusalAsync<IRecommendationWriteService>(s => s.RequestRevisionAsync(recommendationId, nothing, SeededRecommendation)))
+            .Should().Be("A revision request needs a note telling the recommender what to fix.");
+        (await RefusalAsync<IModerationWriteService>(s => s.SetCanAutoApproveAsync(otherId, false, 1, nothing)))
+            .Should().Be("A reason is required.");
+        (await RefusalAsync<IModerationWriteService>(s => s.ReinstateUserAsync(otherId, nothing))).Should().Be("A reason is required.");
+        (await RefusalAsync<IModerationWriteService>(s => s.AssignGroupAdminAsync(groupId, otherId, nothing)))
+            .Should().StartWith("Notes are required");
+
+        (await RefusalAsync<IGroupWriteService>(s => s.CreateGroupAsync(new() { GroupName = "Group", Description = nothing })))
+            .Should().Be("Description holds nothing but invisible characters. Clear it or type something.");
+        await RefusalAsync<IBlogPostWriteService>(s =>
+            s.UpdateBlogPostAsync(new() { BlogPostId = postId, Title = nothing, Content = "<p>text</p>" }));
+        await RefusalAsync<ITagWriteService>(s =>
+            s.UpdateTagAsync(new() { TagId = tagId, TagName = nothing, TagTypeId = TagTypeEnum.Genre }));
+        await RefusalAsync<IExternalVerificationWriteService>(s =>
+            s.SubmitAccountForVerificationAsync(new(1, "https://archiveofourown.org/", nothing, null)));
         await RefusalAsync<IModerationWriteService>(s =>
-            s.ApplyAccountActionToUserAsync(otherId, 1, ModeratorActionType.WarnUser, Nothing));
-        await RefusalAsync<IModerationWriteService>(s => s.RejectStoryAsync(pendingId, Nothing));
+            s.ApplyAccountActionToUserAsync(otherId, 1, ModeratorActionType.WarnUser, nothing));
+        await RefusalAsync<IModerationWriteService>(s => s.RejectStoryAsync(pendingId, nothing));
+    }
+
+    /// <summary>Where its service stores a blank one as none, or as a default. A poll with votes that had none tells no
+    /// voter of an edit that sends one.</summary>
+    [Theory]
+    [InlineData("\u202E\0")]
+    [InlineData("\u200B")]
+    public async Task AnOptionalText_OfNothingVisible_IsNone(string nothing)
+    {
+        int storyId = await SeedStoryAsync(_userId);
+        int tagId = await SeedTagAsync("A tag");
+
+        await CallAsync<IChapterWriteService>(s => s.CreateChapterAsync(new()
+        {
+            StoryId = storyId, ChapterText = "<p>text</p>", Title = nothing, VersionName = nothing,
+            TopAuthorsNote = $"<p>{nothing}</p>", BottomAuthorsNote = "<p><strong><span class=\"ql-cursor\">\uFEFF</span></strong></p>",
+        }));
+        await CallAsync<ISavedTagSelectionWriteService>(s => s.CreateAsync(new("Nickname", nothing, false, [tagId], [])));
+        await CallAsync<IPollWriteService>(async s =>
+        {
+            int pollId = await s.CreateSitePollAsync(new()
+            {
+                PollName = "Poll", Description = nothing, Options = [new(null, "One"), new(null, "Two")],
+            });
+            PollOptionResultDto[] options = (await s.GetPollAsync(pollId))!.Options;
+            await s.VoteAsync(pollId, [options[0].PollOptionId], voteAnonymously: false, PollAnonymityMode.Anonymous);
+            await s.UpdatePollAsync(pollId, new()
+            {
+                PollName = "Poll", Description = nothing, Options = [.. options.Select(o => new PollOptionEditDto(o.PollOptionId, o.Text))],
+            });
+        });
+
+        (await ReadAsync(db => db.Chapters.Select(c => c.Title))).Should().Be("Chapter 1");
+        (await ReadAsync(db => db.ChapterContents.Select(c => c.VersionName + "|" + c.TopAuthorsNote + "|" + c.BottomAuthorsNote)))
+            .Should().Be("||");
+        (await ReadAsync(db => db.SavedTagSelections.Select(s => s.Description))).Should().BeNull();
+        (await ReadAsync(db => db.Polls.Select(p => p.Description + "|" + p.LastEditedAt))).Should().Be("|");
     }
 
     [Fact]

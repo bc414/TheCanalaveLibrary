@@ -123,7 +123,7 @@ public class ServerStoryArcWriteService(
 
         List<string> errors = [];
 
-        if (title.Length == 0) errors.Add("Arc title is required.");
+        if (PlainTextContent.IsBlank(title)) errors.Add("Arc title is required.");
         if (title.Length > 255) errors.Add("Arc title must be 255 characters or fewer.");
         if (start < 1) errors.Add("Start chapter must be 1 or greater.");
         if (end < start) errors.Add("End chapter must not be before the start chapter.");

@@ -9,8 +9,8 @@ namespace TheCanalaveLibrary.SharedUI;
 /// </summary>
 public class ChapterEditorViewModel : EditorFormViewModel
 {
-    /// <summary>Spaces alone are no title, as for the server: the box then shows the default one.</summary>
-    public string Title { get; set => field = string.IsNullOrWhiteSpace(value) ? string.Empty : value; } = string.Empty;
+    /// <summary>One with nothing visible in it is no title, as for the server: the box then shows the default one.</summary>
+    public string Title { get; set => field = PlainTextContent.NullIfBlank(value) ?? string.Empty; } = string.Empty;
 
     /// <summary>
     /// Populated from EditorView.GetHtmlAsync() by the page before mapping to the write DTO.

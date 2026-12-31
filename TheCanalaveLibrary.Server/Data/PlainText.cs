@@ -40,27 +40,29 @@ internal static partial class PlainText
     internal static string? Clean(string? text) =>
         text.AsSpan().ContainsAny(LeftOut) ? string.Concat(text!.Where(c => !LeftOut.Contains(c))).Trim() : text;
 
-    /// <summary>The text as it is stored. One of nothing else is refused, not stored as none: only its service knows
-    /// whether it is required, and a service's check for a blank text lets it through.</summary>
+    /// <summary>The text as it is stored. One of nothing but invisible characters, these or any other
+    /// (<see cref="PlainTextContent.IsBlank"/>), is refused, not stored as none: only its service knows whether it is
+    /// required. One of spaces alone passes.</summary>
     [return: NotNullIfNotNull(nameof(text))]
     internal static string? Stored(string? text, string label)
     {
         string? kept = Clean(text);
-        if (kept is "" && text != "")
+        if (PlainTextContent.IsBlank(kept) && !string.IsNullOrWhiteSpace(text))
             throw new PlainTextException($"{label} holds nothing but invisible characters. Clear it or type something.");
         return kept;
     }
 
-    /// <summary>Cleans every plain text a save is about to store.</summary>
+    /// <summary>Puts every plain text a save is about to store through <see cref="Stored"/>.</summary>
     internal static void CleanTracked(ChangeTracker tracker)
     {
         foreach (EntityEntry entry in tracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified))
             foreach (IProperty column in entry.Metadata.GetFlattenedProperties()) // those inside a JSON column too
             {
                 PropertyEntry property = entry.Property(column);
-                if (property.CurrentValue is string text && text.AsSpan().ContainsAny(LeftOut)
-                    && !RichText.Contains((column.DeclaringType.ClrType, column.Name)))
-                    property.CurrentValue = Stored(text, Label(column));
+                if (property.CurrentValue is not string text || RichText.Contains((column.DeclaringType.ClrType, column.Name)))
+                    continue;
+                string kept = Stored(text, Label(column));
+                if (kept != text) property.CurrentValue = kept;
             }
     }
 
@@ -72,5 +74,5 @@ internal static partial class PlainText
     private static partial Regex WordStart();
 }
 
-/// <summary>A typed text that holds nothing once <see cref="PlainText"/> has cleaned it.</summary>
+/// <summary>A typed text of nothing but invisible characters, which <see cref="PlainText.Stored"/> refuses.</summary>
 public sealed class PlainTextException(string error) : CanalaveValidationException(error, [error]);

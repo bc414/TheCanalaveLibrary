@@ -54,7 +54,7 @@ public class PollEditDto
     {
         List<string> errors = [];
 
-        if (string.IsNullOrWhiteSpace(PollName))
+        if (PlainTextContent.IsBlank(PollName))
             errors.Add("A poll needs a name.");
         else if (PollName.Trim().Length > 256)
             errors.Add("Poll name must be 256 characters or fewer.");
@@ -73,7 +73,7 @@ public class PollEditDto
 
         if (texts.Count < 2)
             errors.Add("A poll needs at least two options.");
-        if (texts.Any(string.IsNullOrWhiteSpace))
+        if (texts.Any(PlainTextContent.IsBlank))
             errors.Add("Options cannot be blank.");
         if (texts.Any(t => t.Length > 2048))
             errors.Add("Options must be 2048 characters or fewer.");

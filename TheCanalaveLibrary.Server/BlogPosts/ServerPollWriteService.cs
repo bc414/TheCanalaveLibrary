@@ -169,7 +169,7 @@ public class ServerPollWriteService(
                                     && byId[id].Text != o.Text.Trim());          // renames
 
         poll.PollName = dto.PollName.Trim();
-        poll.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+        poll.Description = dto.Description?.Trim();
         poll.DateOpened = opened;
         poll.DateClosed = dto.DateClosed;
         if (!hasVotes)
@@ -403,7 +403,7 @@ public class ServerPollWriteService(
     private static void ValidateOrThrow(PollEditDto dto, DateTime now)
     {
         dto.PollName = PlainText.Clean(dto.PollName);
-        dto.Description = PlainText.Stored(dto.Description, "Description"); // CanSave takes a blank one, stored as none
+        dto.Description = PlainTextContent.NullIfBlank(PlainText.Clean(dto.Description)); // a blank one is none
         dto.Options = [.. dto.Options.Select(o => o with { Text = PlainText.Clean(o.Text) })];
 
         List<string> errors = dto.CanSave(now);
@@ -414,7 +414,7 @@ public class ServerPollWriteService(
     {
         poll.OwnerId = ownerId;
         poll.PollName = dto.PollName.Trim();
-        poll.Description = string.IsNullOrWhiteSpace(dto.Description) ? null : dto.Description.Trim();
+        poll.Description = dto.Description?.Trim();
         poll.DateOpened = dto.DateOpened ?? now;
         poll.DateClosed = dto.DateClosed;
         poll.AllowMultiple = dto.AllowMultiple;

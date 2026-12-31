@@ -9,11 +9,13 @@ namespace TheCanalaveLibrary.Tests.Unit;
 /// Quill's empty markup, <c>&lt;p&gt;&lt;br&gt;&lt;/p&gt;</c>, which <c>string.IsNullOrWhiteSpace</c>
 /// passed, and an empty comment box was posted to a public thread. The same check guarded messages,
 /// chapters, blog posts and the story summary. Each case below fails with its validation reverted to
-/// <c>IsNullOrWhiteSpace</c>. Tier: Unit (Core-only, directly constructed).
+/// <c>IsNullOrWhiteSpace</c>. So was an editor in which Bold had been pressed and nothing typed (2026-12-24),
+/// whose mark at the caret .NET does not count as white space. Tier: Unit (Core-only, directly constructed).
 /// </summary>
 public class RichTextBlankTests
 {
     private const string EmptyEditor = "<p><br></p>";
+    private const string BoldPressed = "<p><strong><span class=\"ql-cursor\">\uFEFF</span></strong></p>";
 
     [Theory]
     [InlineData(null)]
@@ -26,6 +28,8 @@ public class RichTextBlankTests
     [InlineData("<p><strong></strong><em> </em></p>")]
     [InlineData("<p><a href=\"https://example.com\"></a></p>")]
     [InlineData("<ul><li><br></li></ul>")]
+    [InlineData(BoldPressed)]
+    [InlineData("<p>&#8203;&shy;</p>")]
     public void IsBlank_MarkupWithNoVisibleText_IsBlank(string? html) =>
         RichTextContent.IsBlank(html).Should().BeTrue();
 
@@ -35,6 +39,7 @@ public class RichTextBlankTests
     [InlineData("<p><br></p><p>x</p>")]
     [InlineData("<p>&amp;</p>")]
     [InlineData("<p><a href=\"https://example.com\">link</a></p>")]
+    [InlineData("<p><strong><span class=\"ql-cursor\">\uFEFF</span>x</strong></p>")]
     public void IsBlank_MarkupWithText_IsNotBlank(string html) =>
         RichTextContent.IsBlank(html).Should().BeFalse();
 
@@ -62,6 +67,7 @@ public class RichTextBlankTests
     public void RequiredRichTextField_AnEmptiedEditor_IsRefused(string field, Func<string, List<string>> validate)
     {
         validate(EmptyEditor).Should().ContainSingle(because: $"the {field} holds no text");
+        validate(BoldPressed).Should().Equal(validate(EmptyEditor));
         validate("<p>Some text.</p>").Should().BeEmpty(because: $"the {field} fixture is otherwise valid");
     }
 

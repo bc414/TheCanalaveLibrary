@@ -196,10 +196,13 @@ public class TagEditorFormTests : BunitContext
             .Add(c => c.OnSave, EventCallback.Factory.Create<TagEditorFormResult>(this, r => captured = r)));
 
         cut.Find("input#tag-name").Change("ANewTag");
+        cut.Find("textarea#tag-description").Change("\u200B");
+        cut.Find("input#tag-sprite").Change("\u200B");
         await cut.Find("form").SubmitAsync();
 
         captured.Should().NotBeNull();
         captured!.TagName.Should().Be("ANewTag");
+        (captured.Description, captured.SpriteIdentifier).Should().Be((null, null), "nothing in them is visible");
     }
 
     // ── OnCancel fires ────────────────────────────────────────────────────────

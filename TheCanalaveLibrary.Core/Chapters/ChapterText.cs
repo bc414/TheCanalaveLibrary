@@ -20,11 +20,11 @@ public static class ChapterText
     /// </param>
     /// <returns>
     /// Number of whitespace-delimited tokens in the plain-text content;
-    /// 0 for null, empty, or whitespace-only input.
+    /// 0 for a text with nothing visible in it.
     /// </returns>
     public static int CountWords(string? sanitizedHtml)
     {
-        if (string.IsNullOrWhiteSpace(sanitizedHtml)) return 0;
+        if (RichTextContent.IsBlank(sanitizedHtml)) return 0; // CreateImportedChaptersAsync leaves out a chapter of none
 
         // Strip all HTML tags.
         string stripped = RichTextContent.HtmlTag().Replace(sanitizedHtml, " ");

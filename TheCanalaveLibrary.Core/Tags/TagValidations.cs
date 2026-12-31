@@ -77,7 +77,7 @@ public static class TagValidations
 
     private static void ValidateName(string? name)
     {
-        if (string.IsNullOrWhiteSpace(name))
+        if (PlainTextContent.IsBlank(name))
             throw new TagValidationException("Tag name is required.");
 
         if (name.Length > MaxNameLength)

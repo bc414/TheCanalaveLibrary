@@ -145,7 +145,7 @@
 
     private async Task HandleCustomNameChange(ChangeEventArgs e)
     {
-        string? name = NullIfBlank((string?)e.Value);
+        string? name = PlainTextContent.NullIfBlank((string?)e.Value);
         await OnChanged.InvokeAsync(new StoryCharacterDto
         {
             CharacterTagId = Dto.CharacterTagId, Priority = Dto.Priority,
@@ -176,11 +176,8 @@
         await OnChanged.InvokeAsync(new StoryCharacterDto
         {
             CharacterTagId = Dto.CharacterTagId, Priority = Dto.Priority,
-            IsOc = Dto.IsOc, CustomName = Dto.CustomName, Nuance = NullIfBlank((string?)e.Value)
+            IsOc = Dto.IsOc, CustomName = Dto.CustomName, Nuance = PlainTextContent.NullIfBlank((string?)e.Value)
         });
-
-    private static string? NullIfBlank(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null : value;
 
     private async Task HandleRemove() => await OnRemoved.InvokeAsync();
 }

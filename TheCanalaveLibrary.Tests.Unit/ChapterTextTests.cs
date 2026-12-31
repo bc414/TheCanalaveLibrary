@@ -24,6 +24,12 @@ public class ChapterTextTests
     public void CountWords_WhitespaceOnly_ReturnsZero()
         => ChapterText.CountWords("   \t\n  ").Should().Be(0);
 
+    /// <summary><c>CreateImportedChaptersAsync</c> leaves out a chapter without a word, titled or not, and would refuse the
+    /// whole import over one that is blank.</summary>
+    [Fact]
+    public void CountWords_InvisibleCharactersOnly_ReturnsZero()
+        => ChapterText.CountWords("<p>\u200B</p><p>\uFEFF</p>").Should().Be(0);
+
     // --- Plain text (no markup) ---
 
     [Theory]

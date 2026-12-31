@@ -258,6 +258,7 @@ public class ChapterEditorPageErrorTests : BunitContext
     [Theory]
     [InlineData("")]
     [InlineData("  ")]
+    [InlineData("\u200B")]
     public async Task Publish_WithTheTitleCleared_ShowsTheDefaultOneThatIsStored_AndPutsNothingInTheBox(string cleared)
     {
         IRenderedComponent<ChapterEditorPage> cut = OpenAnAlternate(published: false);

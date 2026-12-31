@@ -34,7 +34,7 @@ public class ServerFanonWriteService(
         ActiveUser.RequireModerator();
 
         string normalized = Normalize(dto.Name);
-        if (normalized.Length == 0)
+        if (PlainTextContent.IsBlank(normalized))
             throw new TagValidationException("A fanon link needs a non-empty group name.");
         if (normalized.Length > TagValidations.MaxCustomNameLength)
             throw new TagValidationException(

@@ -106,6 +106,32 @@ public class CharacterEntryTests : BunitContext
         received!.Priority.Should().Be(TagPriority.Supporting);
     }
 
+    /// <summary>As white space is. The save would refuse it, which the author could not see the cause of.</summary>
+    [Fact]
+    public void ANameOrANote_OfNothingVisible_IsNone_ForACharacterAndForAnyOtherTag()
+    {
+        StoryCharacterDto character = MakeDto(isOc: true);
+        IRenderedComponent<CharacterEntry> row = null!;
+        row = Render<CharacterEntry>(p => p
+            .Add(c => c.Chip, MakeChip(allowOc: true))
+            .Add(c => c.Dto, character)
+            .Add(c => c.OnChanged, (StoryCharacterDto dto) => row.Render(q => q.Add(c => c.Dto, character = dto))));
+        row.Find("input[type='text']").Change("\u200B");
+        row.Find("textarea").Change("\u200B");
+        (character.CustomName, character.Nuance).Should().Be((null, null));
+
+        (string? CustomName, string? Nuance) setting = ("Hearthome", "A note");
+        IRenderedComponent<FlatTagOverlayEntry> overlay = Render<FlatTagOverlayEntry>(p => p
+            .Add(c => c.Chip, MakeChip(allowOc: true))
+            .Add(c => c.CustomName, setting.CustomName)
+            .Add(c => c.Nuance, setting.Nuance)
+            .Add(c => c.OnOverlayChanged, ((string?, string?) typed) => setting = typed));
+        overlay.Find("input").Change("\u200B");
+        setting.Should().Be((null, "A note"));
+        overlay.Find("textarea").Change("\u200B");
+        setting.Should().Be(("Hearthome", null));
+    }
+
     [Fact]
     public async Task ANamesLookup_AnsweredOnceAnotherIsTyped_LeavesTheOfferToThatOne()
     {

@@ -163,7 +163,7 @@ public class ServerSavedTagSelectionWriteService(
     }
 
     private static string? NormalizeDescription(string? description) =>
-        string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        PlainTextContent.NullIfBlank(description)?.Trim();
 
     /// <summary>
     /// Builds the entry set from an input DTO. Defensive dedup: a tag can only appear once per

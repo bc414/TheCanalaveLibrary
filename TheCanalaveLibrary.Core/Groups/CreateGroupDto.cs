@@ -31,7 +31,7 @@ public static class CreateGroupDtoValidations
     internal static List<string> GroupErrors(string groupName, string? description, GroupAudienceType audienceType)
     {
         var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(groupName))
+        if (PlainTextContent.IsBlank(groupName))
             errors.Add("Group name must not be empty.");
         else if (groupName.Trim().Length > GroupConstants.MaxGroupNameLength)
             errors.Add($"Group name must be {GroupConstants.MaxGroupNameLength} characters or fewer.");

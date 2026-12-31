@@ -13,7 +13,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// overlays, the reader's font name) while other writes still held the mistake, so every bounded text column
 /// of the model is in one of the two tables here: <see cref="Writes"/> drives the writes that store a caller's
 /// text, and <see cref="NotCallerText"/> names the columns no write stores a caller's free text in. A new
-/// bounded column fails the inventory until it is placed. Tier: Integration.
+/// bounded column fails the inventory until it is placed. The same writes are sent what a plain text cannot hold, and
+/// one with nothing visible in it. Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
 public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBase(postgres)
@@ -202,13 +203,30 @@ public class TextColumnLengthTests(PostgresFixture postgres) : IntegrationTestBa
     {
         (await ErrorsAsync(name, "a\0\u202Ea")).Should().BeEmpty();
 
+        (await StoredAsync(ColumnOf(name))).Should().Contain(text => text.Contains("aa"))
+            .And.NotContain(text => text.Contains('\u202E'));
+    }
+
+    /// <summary>Refused, or stored as none: .NET does not count a zero-width space as white space, so a check for that
+    /// alone lets it through, and a group was stored with a name nobody could see. What each says is
+    /// <see cref="PlainTextStorageTests"/>'.</summary>
+    [Theory]
+    [MemberData(nameof(StoringWriteNames))]
+    public async Task TextWithNothingVisibleInIt_IsNeverStored(string name)
+    {
+        await ErrorsAsync(name, "\u200B");
+
+        (await StoredAsync(ColumnOf(name))).Should().NotContain("\u200B");
+    }
+
+    private async Task<List<string>> StoredAsync(string columnName)
+    {
         using IServiceScope scope = Factory.Services.CreateScope();
         ApplicationDbContext db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        IEntityType table = db.Model.GetEntityTypes().Single(e => e.ClrType.Name == ColumnOf(name).Split('.')[0]);
-        string column = table.FindProperty(ColumnOf(name).Split('.')[1])!.GetColumnName();
+        IEntityType table = db.Model.GetEntityTypes().Single(e => e.ClrType.Name == columnName.Split('.')[0]);
+        string column = table.FindProperty(columnName.Split('.')[1])!.GetColumnName();
         string sql = $"SELECT {column} AS \"Value\" FROM \"{table.GetTableName()}\" WHERE {column} IS NOT NULL";
-        List<string> stored = await db.Database.SqlQueryRaw<string>(sql).ToListAsync();
-        stored.Should().Contain(text => text.Contains("aa")).And.NotContain(text => text.Contains('\u202E'));
+        return await db.Database.SqlQueryRaw<string>(sql).ToListAsync();
     }
 
     [Fact]

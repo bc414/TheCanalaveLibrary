@@ -23,6 +23,10 @@ public class RecommendationTextTests
     public void CountPlainTextLength_WhitespaceOnly_ReturnsZero()
         => RecommendationText.CountPlainTextLength("   \t\n  ").Should().Be(0);
 
+    [Fact]
+    public void CountPlainTextLength_InvisibleCharactersOnly_ReturnsZero()
+        => RecommendationText.CountPlainTextLength($"<p>{new string('\u200B', 500)}</p>").Should().Be(0);
+
     // --- Plain text (no markup) ---
 
     [Theory]

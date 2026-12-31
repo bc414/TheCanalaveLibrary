@@ -27,7 +27,7 @@ public static class CreateSeriesDtoValidations
     internal static List<string> NameAndDescriptionErrors(string name, string? description)
     {
         var errors = new List<string>();
-        if (string.IsNullOrWhiteSpace(name))
+        if (PlainTextContent.IsBlank(name))
             errors.Add("Series name must not be empty.");
         else if (name.Trim().Length > SeriesConstants.MaxNameLength)
             errors.Add($"Series name must be {SeriesConstants.MaxNameLength} characters or fewer.");

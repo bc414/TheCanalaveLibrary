@@ -607,7 +607,8 @@ direction or close an isolate, which turn around any sentence that quotes it (`P
 holds the list).
 
 - **A tracked save is cleaned by `ApplicationDbContext`,** a text inside a JSON column included, which also refuses
-  a text of nothing but such characters. The service calls nothing.
+  a text of nothing but invisible characters, these or any other. The service calls nothing; a text of spaces alone
+  passes, so where the text is required the service refuses it.
 - **A write that stores typed text without a save** (`ExecuteUpdate`, `ExecuteSql`) calls `PlainText.Stored` on it
   before it validates it, and gets a case in `PlainTextStorageTests`. So does one that stores a list of texts, which
   the context's save does not look into; a list nobody typed, as a passkey's transports are, is only cleaned.
@@ -618,9 +619,9 @@ holds the list).
 - **An address typed on an account page is refused with one, never cleaned** (`NoInvisibleCharacters`, which
   `AccountInputLengthTests` asks of every such field): the page mails the address as it was typed, so what is
   stored, or looked up, must be that same address.
-- **An account page's form refuses a text of nothing else itself,** since these pages show no refusal of a save:
-  by the text's own format, or by cleaning it in the model's setter, as a passkey's name is, so that `[Required]`
-  answers. `AccountInputLengthTests` asks it of every text such a form takes.
+- **An account page's form refuses a text with nothing visible in it itself,** since these pages show no refusal of
+  a save: by the text's own format, or by emptying it in the model's setter, as a passkey's name is, so that
+  `[Required]` answers. `AccountInputLengthTests` asks it of every text such a form takes.
 
 ### Word Count Is Computed Server-Side, On Save — From Stripped Text
 
@@ -1830,6 +1831,12 @@ field tests it with `RichTextContent.IsBlank` (`.claude/rules/layers/validation.
 rich-text field joins them; `RichTextBlankTests` (Unit) lists each one. An **optional** rich-text field
 (authors' notes, vouch text, the profile bio) stores null for blank markup instead: its save passes the
 sanitized HTML through `RichTextContent.NullIfBlank`.
+
+**A plain text is blank when nothing in it is visible:** a check whether one was given asks
+`PlainTextContent.IsBlank`, and an optional one that is stored as none when blank goes through its
+`NullIfBlank`. `string.IsNullOrWhiteSpace` lets a zero-width space or a direction mark through, and the
+save then refuses the text by its column's name (§"Plain Text Is Cleaned As It Is Stored").
+`PlainTextBlankTests` (Unit) lists the required texts whose validation is in Core.
 
 ## Story Lifecycle — transition table, trust waiver, publish anchors
 

@@ -446,7 +446,7 @@ public class ServerRecommendationWriteService(
             await RequireBodyShownAsync(recommendationId, bodyShown);
 
             string trimmedNote = note?.Trim() ?? string.Empty;
-            if (trimmedNote.Length == 0)
+            if (PlainTextContent.IsBlank(trimmedNote))
                 throw new RecommendationValidationException(
                     ["A revision request needs a note telling the recommender what to fix."]);
             if (trimmedNote.Length > MaxRevisionNoteLength)

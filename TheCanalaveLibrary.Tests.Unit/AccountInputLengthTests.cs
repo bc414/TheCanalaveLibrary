@@ -76,12 +76,12 @@ public class AccountInputLengthTests
                 && property.GetCustomAttributes<DataTypeAttribute>().All(attribute => attribute.DataType != DataType.Password))];
 
         texts.Should().Contain(property => property.DeclaringType!.DeclaringType == typeof(RenamePasskey));
-        texts.Where(Accepts).Should().BeEmpty();
+        texts.Where(property => Accepts(property, "\u202E") || Accepts(property, "\u200B")).Should().BeEmpty();
 
-        static bool Accepts(PropertyInfo property)
+        static bool Accepts(PropertyInfo property, string text)
         {
             object input = Activator.CreateInstance(property.DeclaringType!)!;
-            property.SetValue(input, "\u202E");
+            property.SetValue(input, text);
             return Validator.TryValidateProperty(property.GetValue(input),
                 new ValidationContext(input) { MemberName = property.Name }, validationResults: []);
         }
