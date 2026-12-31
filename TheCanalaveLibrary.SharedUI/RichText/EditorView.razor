@@ -79,7 +79,20 @@
     Preview
 </button>
 
-@if (_mayBeSent)
+@if (_kept is not null && _initialHtml is not null)
+{
+    <div class="mt-2 flex flex-col items-start gap-2">
+        <InlineAlert Variant="InlineAlertVariant.Warning" Message="@UnsavedEdit(_kept)" />
+        <button type="button" class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)"
+                @onclick="() => _askingBack = true">
+            Go back to the saved text
+        </button>
+    </div>
+    <ConfirmDialog @bind-IsOpen="_askingBack" Title="Go back to the saved text?"
+                   Message="@($"The changes {(BesideGoesBack(_kept) ? $"to this box and to {BesideName}" : "to this box")} that you have not saved are then gone for good.")"
+                   ConfirmText="Go back" IsDestructive="true" OnConfirm="PutSavedBackAsync" />
+}
+else if (_kept is { Sent: true })
 {
     <div class="mt-2">
         <InlineAlert Variant="InlineAlertVariant.Warning"
@@ -122,12 +135,24 @@
     [Parameter] public string Placeholder { get; set; } = "Write something...";
 
     /// <summary>
-    /// A name to keep the text under in the browser tab's own storage until it is emptied or sent: an editor that opens empty
-    /// under it later has the text again, and says so where it may have been sent. It holds the member's id, since the tab can
-    /// outlive their session. The host tells the browser of a send, by <c>canalaveEditor.sending</c> and <c>answered</c>, as
-    /// <c>MessagesPage</c> does, or a text sent as its box was left would be in the box again. Read at the first render alone.
+    /// A name to keep the text under in the browser tab's own storage until it is emptied, sent or given up: an editor that
+    /// opens under it later has the text again. It says so where the text may have been sent, and where <see cref="Html"/> is
+    /// not null, even if empty, since the text is then an unsaved edit of that. The name holds the member's id, since the tab
+    /// can outlive their session. The host sends the text through <see cref="KeptTexts.UntilSentAsync"/>, or one sent as
+    /// its box was left would be in the box again, calls <see cref="Rebase"/> where the box stays once an edit is saved, and
+    /// its Cancel calls <see cref="KeptTexts.Drop"/>. Read at the first render alone.
     /// </summary>
     [Parameter] public string? KeepAs { get; set; }
+
+    /// <summary>What the host has beside the text and sends with it, as a spoiler mark, to be kept with the text once it has
+    /// been changed.</summary>
+    [Parameter] public string? KeepBeside { get; set; }
+
+    /// <summary>What <see cref="KeepBeside"/> is, as in "the tagline", for what is said of an unsaved edit.</summary>
+    [Parameter] public string? BesideName { get; set; }
+
+    /// <summary>Raised with the <see cref="KeepBeside"/> that belongs to the text the editor has put in its box.</summary>
+    [Parameter] public EventCallback<string> OnKeptBeside { get; set; }
 
     /// <summary>
     /// Sends the text, where the button that does was pressed once this editor had left the page: a circuit's browser shows
@@ -145,7 +170,11 @@
     private ElementReference _host;
     private bool _isPreviewMode;
     private string? _previewHtml;
-    private bool _mayBeSent; // the text it opened with
+    private bool _started; // the browser has the editor
+    private KeptText? _kept; // the text it opened with, while there is something to say of it
+    private string? _besideSaved; // what the site has beside the text
+    private (string? Value, string? Of) _besideKept; // as the browser keeps it with the text: null while it is as the site has it
+    private bool _askingBack;
     private string? _readError;
     private int _reads;
     private int _unread; // presses whose text has not come yet
@@ -169,13 +198,41 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        _quillOwnsContent = true;
+        if (firstRender)
+        {
+            _quillOwnsContent = true;
+            _besideSaved = KeepBeside;
 
-        // Again until the browser answers: where a circuit loses the call, the box would stay dead.
-        _mayBeSent = await JS.InvokeUntilAnsweredAsync<bool?>(() => true, "canalaveEditor.start", _host, Placeholder, _host.Id, KeepAs) is true;
-        if (_mayBeSent) StateHasChanged();
+            // Again until the browser answers: where a circuit loses the call, the box would stay dead.
+            _kept = await JS.InvokeUntilAnsweredAsync<KeptText>(() => true, "canalaveEditor.start", _host, Placeholder, _host.Id, KeepAs);
+            _started = true;
+            if (_hasLeft) return;
+            if (_kept is not null)
+            {
+                _besideKept = (_kept.Beside, _kept.BesideOf);
+                // Left out where the site has the same by now, or something else was picked or typed there meanwhile.
+                if (_kept.Beside is not null && _kept.Beside != _besideSaved && KeepBeside == _besideSaved) await OnKeptBeside.InvokeAsync(_kept.Beside);
+                else _kept = _kept with { Beside = null };
+                StateHasChanged();
+                return;
+            }
+        }
+
+        (string? Value, string? Of) beside = KeepBeside == _besideSaved ? default : (KeepBeside, _besideKept.Value is null ? _besideSaved : _besideKept.Of);
+        if (KeepAs is null || !_started || beside == _besideKept) return;
+        _besideKept = beside;
+        await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => beside == _besideKept && !_hasLeft, "canalaveEditor.beside", _host.Id, beside.Value, beside.Of);
     }
+
+    private string UnsavedEdit(KeptText kept)
+    {
+        string unsaved = $"This box {(kept.Beside is null ? "has" : $"and {BesideName} have")} changes that you made here earlier and have not saved.";
+        if (!kept.Newer && (kept.Beside is null || kept.BesideOf == _besideSaved)) return unsaved;
+        return $"{unsaved} What is saved has been changed since{(kept.Sent ? ", perhaps by your own save, which got no answer" : null)}, and saving these puts them in its place.";
+    }
+
+    // What was picked or typed there on this visit stays.
+    private bool BesideGoesBack(KeptText kept) => kept.Beside is not null && KeepBeside == kept.Beside;
 
     // Mirrors RichTextView's typography (layer4-style.md "Reader Settings as CSS") so the editing
     // surface matches what preview/reading will look like. Width/justify stay structural — the
@@ -280,9 +337,33 @@
     {
         if (_hasLeft) return;
         await JS.InvokeOnceAsync<IJSVoidResult>("canalaveEditor.loadHtml", _host, html);
-        if (!_mayBeSent) return;
-        _mayBeSent = false;
+        if (_kept is not null) Rebase(_besideSaved);
+    }
+
+    /// <summary>For a host whose box stays once an edit is saved: nothing in it is an unsaved change from then on but what was
+    /// typed since the press.</summary>
+    /// <param name="beside">The <see cref="KeepBeside"/> that was saved with it.</param>
+    public void Rebase(string? beside)
+    {
+        _kept = null;
+        _besideSaved = beside;
+        _besideKept.Value = null; // one changed since was begun on what the site has now
         StateHasChanged();
+    }
+
+    private async Task PutSavedBackAsync()
+    {
+        bool besideToo = _kept is { } kept && BesideGoesBack(kept);
+        try
+        {
+            await SetHtmlAsync(_initialHtml!);
+        }
+        catch (Exception ex)
+        {
+            _readError = Logger.UserMessageFor(ex, "Putting the saved text back in the editor failed unexpectedly");
+            return;
+        }
+        if (besideToo) await OnKeptBeside.InvokeAsync(_besideSaved);
     }
 
     private async Task OpenPreview()

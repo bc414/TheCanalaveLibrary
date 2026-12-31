@@ -205,6 +205,12 @@ body {
     }
 }
 
+/* Quill has its box as tall as what it stands in. In a comment's edit, whose card gives that a height, the toolbar above it
+   and what stands below it went over the edge, under Save and Cancel. */
+.ql-container.ql-snow {
+    height: auto;
+}
+
 /* The text editor's lists look as they will to readers (rich-text-editor.js, htmlOf). Quill holds them in one flat <ol>,
    whatever their kinds and levels, and numbers each level by a counter of its own: 1, a, i, and on from before a bulleted
    item, where readers get another list. */

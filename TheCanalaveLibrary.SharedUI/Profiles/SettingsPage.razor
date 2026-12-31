@@ -3,7 +3,9 @@
 @attribute [Authorize]
 @using Microsoft.AspNetCore.Authorization
 @using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
 @inject ILogger<SettingsPage> Logger
+@inject IJSRuntime JS
 @inject IUserSettingsService SettingsService
 @inject IUserProfileReadService ProfileReadService
 @inject IThemeReadService ThemeReadService
@@ -43,12 +45,13 @@ else
                     ShowSignIn="@((_refusedDiscoveryRow is null && _errorMessageIsSessionExpired) || AccountsLoader.OutOfDateIsSessionExpired)" />
 
         @* Profile sub-form *@
-        <ProfileSettingsForm
+        <ProfileSettingsForm @ref="_profileForm"
             InitialTagline="@Settings.Tagline"
             InitialBioHtml="@BioHtml"
             InitialPictureUrl="@_pictureUrl"
             Busy="@_saving.Contains(Section.Profile)"
             UploadBusy="@_saving.Contains(Section.Picture)"
+            KeepAs="@AboutMeKeptAs"
             OnSaveProfile="HandleSaveProfileAsync"
             OnPictureSelected="HandlePictureSelectedAsync" />
 
@@ -233,11 +236,19 @@ else
 
     // ── Save handlers ────────────────────────────────────────────────────────────
 
+    private ProfileSettingsForm? _profileForm;
+
+    private string AboutMeKeptAs => $"about-me:{ActiveUser.UserId}"; // what the browser keeps an unsaved edit of it under
+
     private async Task HandleSaveProfileAsync(UpdateProfileDto dto)
     {
         await RunWithFeedbackAsync(
             Section.Profile,
-            () => SettingsService.UpdateProfileAsync(dto),
+            async () =>
+            {
+                await KeptTexts.UntilSentAsync(JS, Logger, AboutMeKeptAs, dto.ProfileTextHtml!, SettingsService.UpdateProfileAsync(dto));
+                _profileForm?.Saved(dto);
+            },
             "Profile saved.");
     }
 

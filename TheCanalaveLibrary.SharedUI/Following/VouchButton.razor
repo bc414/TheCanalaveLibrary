@@ -1,6 +1,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 @using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
 @inject IFollowingWriteService FollowingService
+@inject IJSRuntime JS
 @inject ILogger<VouchButton> Logger
 
 @* Self-contained-write composite. Visible only when the viewer already follows TargetUserId
@@ -59,7 +61,7 @@
     <p class="mb-2 text-sm text-(--color-text-muted)">Add an optional note (rich text supported):</p>
     <SaveHold Held="@_busy">
         <ContentSurface Variant="ContentSurfaceVariant.Input">
-            <EditorView @ref="_editorRef" Placeholder="Why are you vouching for this user? (optional)" />
+            <EditorView @ref="_editorRef" KeepAs="@KeptAs" Placeholder="Why are you vouching for this user? (optional)" />
         </ContentSurface>
     </SaveHold>
     @if (_error is not null)
@@ -77,6 +79,10 @@
 
 @code {
     [Parameter, EditorRequired] public int TargetUserId { get; set; }
+
+    /// <summary>The viewer, under whose id the browser keeps a note that was not sent.</summary>
+    [Parameter, EditorRequired] public int? CurrentUserId { get; set; }
+
     [Parameter] public bool IsFollowing { get; set; }
     [Parameter] public bool IsVouched { get; set; }
     [Parameter] public bool AtVouchLimit { get; set; }
@@ -101,6 +107,8 @@
     private EditorView? _editorRef;
     private string? _error;
     private bool _errorIsSessionExpired;
+
+    private string KeptAs => $"vouch:{CurrentUserId}:{TargetUserId}";
 
     private int VouchesLeft => _atVouchLimit ? 0 : FollowingConstants.MaxVouchesPerUser - OutgoingVouchCount;
 
@@ -131,6 +139,7 @@
 
     private void CancelDialog()
     {
+        KeptTexts.Drop(JS, Logger, KeptAs);
         ClearError();
         _dialogOpen = false;
     }
@@ -146,7 +155,9 @@
             if (note is null) return; // unread, which the editor says under itself
             ClearError();
             // VouchAsync stores a blank note as no note.
-            bool noteSaved = await FollowingService.VouchAsync(TargetUserId, note);
+            Task<bool> vouching = FollowingService.VouchAsync(TargetUserId, note);
+            await KeptTexts.UntilSentAsync(JS, Logger, KeptAs, note, vouching, stored: () => vouching.Result);
+            bool noteSaved = await vouching;
             _isVouched = true;
             if (noteSaved) _dialogOpen = false;
             else _error = "You have already vouched for this user, so this note was not saved. "

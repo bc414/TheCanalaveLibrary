@@ -29,6 +29,7 @@ public class SecondPressTests
         ["StoryChapterImport.razor HandleStrategyChanged"] = "stores nothing: it splits the read text again",
         ["StoryEditorPage.razor SaveEditAsync"] = "both of its callers return while another write of the page runs",
         ["StoryEditorPage.razor UploadCoverAsync"] = "both of its callers return while another write of the page runs",
+        ["CommentSection.razor PostAsync"] = "both of its callers return while another save is on its way",
         ["ChapterEditorPage.razor SaveVersionAsync"] = "both of its callers return while the form is being saved",
         ["StoryEditorPage.razor HandleRemoveCoverAsync"] = "it returns while another write of the page runs, which RunCoverChangeAsync marks",
         ["NotificationSettingsPage.razor HandleToggleAsync"] = "it queues each change, and an accepted one takes its box's refusal away",

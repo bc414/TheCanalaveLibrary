@@ -95,7 +95,10 @@ class Editor {
 function load(storage) {
   const page = {
     Event,
-    Quill: class extends Editor { static find = (box) => box.__quill; },
+    Quill: class extends Editor {
+      static find = (box) => box.__quill;
+      constructor(box) { super(); this.setContents(box.stored); }
+    },
     sessionStorage: {
       getItem: (name) => storage.get(name) ?? null,
       setItem: (name, html) => storage.set(name, html),
@@ -107,10 +110,16 @@ function load(storage) {
   const { canalaveEditor } = page;
   return {
     canalaveEditor,
-    open(name, closest) {
-      const box = { dispatchEvent() { } }, host = { children: [{}, box], querySelector: () => box, closest };
-      const start = () => canalaveEditor.start(host, '', 'id', name);
-      return { mayBeSent: start(), keptAs: box.__quill.keptAs, start, type: (text) => box.__quill.setContents(text), text: () => box.__quill.text, empty: () => canalaveEditor.loadHtml(host, '') };
+    /** @param stored what the site has of the text, for an edit. */
+    open(name, { closest, stored = '' } = {}) {
+      const box = { dispatchEvent() { }, stored }, host = { children: [{}, box], querySelector: () => box, closest };
+      const start = (as = name) => canalaveEditor.start(host, '', 'id', as);
+      const opened = start();
+      return {
+        opened, mayBeSent: !!opened?.sent, keptAs: box.__quill.keptAs, start,
+        type: (text) => box.__quill.setContents(text), text: () => box.__quill.text, load: (text) => canalaveEditor.loadHtml(host, text),
+        beside: (value, of = null) => canalaveEditor.beside('id', value, of),
+      };
     },
     send(name, text) {
       canalaveEditor.sending(name, markup(text));
@@ -144,7 +153,7 @@ test('a sent text is not in its box again, whether the box was still there or no
     const tab = new Map(), page = load(tab), box = page.open('reply:1:7');
     box.type('A reply');
     const answer = page.send('reply:1:7', 'A reply\ufeff'); // with the mark that a style picked since leaves, which is no change of the text
-    if (stays) box.empty();
+    if (stays) box.load('');
     answer(true);
     answer(true); // made again
     assert.equal(page.open('reply:1:7').text(), '');
@@ -177,7 +186,7 @@ test('a text whose answer never came is in its box again, which says that it may
     for (const box of [page.open('reply:1:7'), load(tab).open('reply:1:7')]) {
       assert.equal(box.text(), 'A reply');
       assert.equal(box.mayBeSent, true);
-      assert.equal(box.start(), true, 'made again');
+      assert.equal(box.start().sent, true, 'made again');
     }
     page.open('reply:1:7').type('Another');
     assert.equal(page.open('reply:1:7').mayBeSent, false);
@@ -213,10 +222,141 @@ test('what is typed while the text before it is on its way stays once that one i
   assert.equal(page.open('reply:1:7').text(), 'The next one');
 });
 
+// A new reply that was refused could come back with the word that an earlier visit's text had left (2026-12-30).
+test('what a box holds already as its text comes to be kept takes the place of what an earlier visit left there', () => {
+  const tab = new Map(), page = load(tab);
+  page.open('reply:1:7').type('Earlier');
+  page.send('reply:1:7', 'Earlier')(null);
+
+  const box = page.open(null);
+  box.type('A new reply');
+  assert.equal(box.start('reply:1:7'), undefined);
+
+  assert.equal(box.text(), 'A new reply');
+  page.send('reply:1:7', 'A new reply')(false);
+  const again = load(tab).open('reply:1:7');
+  assert.equal(again.text(), 'A new reply');
+  assert.equal(again.mayBeSent, false);
+});
+
+test('the refusal of a box that holds nothing to keep, as an empty one or an edit that changed nothing, leaves nothing in the tab', () => {
+  for (const stored of ['', 'Stored']) {
+    const tab = new Map(), page = load(tab);
+    page.open('about-me:1', { stored });
+    page.send('about-me:1', stored)(false);
+    assert.equal(tab.size, 0);
+  }
+});
+
+test('a text that an earlier version of the script kept is let go, and its box works', () => {
+  const box = load(new Map([['reply:1:7', '<p>A reply</p>']])).open('reply:1:7');
+  assert.equal(box.text(), '');
+  box.type('Another');
+  assert.equal(box.text(), 'Another');
+});
+
+// It was gone once another page was opened (2026-12-30).
+test('an unsaved edit is in its box again, with whether the site has another text by then than it was begun on', () => {
+  const tab = new Map(), page = load(tab), name = 'comment-edit:1:5';
+  page.open(name, { stored: 'Stored' }).type('Stored, and more');
+
+  assert.equal(page.open('comment-edit:1:6', { stored: 'Other' }).opened, undefined);
+  const again = load(tab).open(name, { stored: 'Stored' });
+  assert.equal(again.text(), 'Stored, and more');
+  assert.deepEqual({ ...again.opened }, { sent: false, newer: false, beside: undefined, besideOf: undefined });
+
+  for (const more of ['', '!']) {
+    const later = load(tab).open(name, { stored: 'Newer' });
+    assert.equal(later.text(), 'Stored, and more', 'as it was left');
+    assert.equal(later.opened.newer, true, 'also at a visit after the one that was told of it');
+    later.start(); // made again
+    later.type(`Stored, and more${more}`);
+  }
+
+  again.type('Stored');
+  assert.equal(tab.size, 0, 'the tab keeps nothing of an edit that was taken back by hand');
+});
+
+test('an edit is not in its box again once the site has it, whether its answer came or not', () => {
+  for (const answered of [true, null]) {
+    const tab = new Map(), page = load(tab);
+    page.open('about-me:1', { stored: 'Stored' }).type('Edited');
+    page.send('about-me:1', 'Edited')(answered);
+
+    const again = load(tab).open('about-me:1', { stored: 'Edited' });
+    assert.equal(again.opened, undefined);
+    assert.equal(tab.size, 0);
+  }
+});
+
+test('what is typed on in a box that stays once its edit is saved, or while it is, is a change of what was saved', () => {
+  for (const meanwhile of [false, true]) {
+    const tab = new Map(), page = load(tab), box = page.open('about-me:1', { stored: '' });
+    box.type('Saved');
+    const answer = page.send('about-me:1', 'Saved');
+    if (meanwhile) box.type('Saved, and more');
+    answer(true);
+    if (!meanwhile) box.type('Saved, and more');
+
+    const again = load(tab).open('about-me:1', { stored: 'Saved' });
+    assert.equal(again.text(), 'Saved, and more');
+    assert.equal(again.opened.newer, false);
+    box.type('Saved');
+    assert.equal(tab.size, 0);
+
+    box.type('Saved, and more');
+    page.send('about-me:1', 'Saved, and more')(true);
+    answer(true); // made again
+    box.beside('A tagline', '');
+    assert.equal(tab.size, 0, 'the later save is what the site has');
+  }
+});
+
+test('a box that is given its saved text back has nothing unsaved, and one that was emptied after a send keeps the same text anew', () => {
+  const tab = new Map(), page = load(tab);
+  page.open('about-me:1', { stored: 'Stored' }).type('Edited');
+  page.open('about-me:1', { stored: 'Stored' }).load('Stored');
+  assert.equal(tab.size, 0);
+
+  const composer = page.open('comment:1:Group:3');
+  composer.type('Thanks!');
+  page.send('comment:1:Group:3', 'Thanks!')(true);
+  composer.load('');
+  composer.type('Thanks!');
+  assert.equal(load(tab).open('comment:1:Group:3').text(), 'Thanks!');
+});
+
+test('what stands beside a text is kept with it, whichever was changed last, and never alone', () => {
+  const tab = new Map(), page = load(tab), box = page.open('comment:1:Chapter:3');
+  box.beside('True', 'False');
+  assert.equal(tab.size, 0);
+  box.type('He dies.');
+  assert.equal(load(tab).open('comment:1:Chapter:3').opened.beside, 'True');
+  box.beside(null);
+  assert.equal(load(tab).open('comment:1:Chapter:3').opened.beside, null);
+  box.beside('True', 'False');
+
+  page.send('comment:1:Chapter:3', 'He dies.')(null);
+  const again = load(tab).open('comment:1:Chapter:3');
+  assert.deepEqual({ ...again.opened }, { sent: true, newer: false, beside: 'True', besideOf: 'False' });
+  again.beside(null);
+  assert.equal(load(tab).open('comment:1:Chapter:3').mayBeSent, true, 'the text is still the one that was sent');
+  again.beside('True', 'False');
+  again.type('He dies!');
+  const later = load(tab).open('comment:1:Chapter:3');
+  later.type('He dies?');
+  const { beside, besideOf } = load(tab).open('comment:1:Chapter:3').opened;
+  assert.deepEqual([beside, besideOf], ['True', 'False'], 'what the box opened with stays beside it');
+
+  box.start();
+  page.canalaveEditor.forget('id');
+  page.canalaveEditor.beside('id', 'False'); // it has left the page
+});
+
 // A reply pressed as another conversation was opened was never sent, and nobody was told (2026-12-30).
 test('the text of an editor that has left is handed over where the press that sends it was not heard, until it is let go', () => {
   const send = {}, archive = {}, fields = { parentElement: { contains: (button) => button === send } };
-  const page = load(new Map()), box = page.open(null, () => fields);
+  const page = load(new Map()), box = page.open(null, { closest: () => fields });
   box.type('A reply');
 
   for (const unheard of [undefined, null, archive]) {

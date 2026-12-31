@@ -37,18 +37,19 @@
     }
 
     // What the page would lose with its circuit, or null: only the texts of more than a line are taken along, and of those
-    // only the ones that neither the tab nor a draft keeps, with the ones that a NoticeDialog had given back and that are
+    // only the ones that neither the tab nor a draft keeps, with the ones that a NoticeDialog had given back and that may be
     // nowhere else. Whether a text was saved is not known here.
     function unsaved() {
         const fields = [...document.querySelectorAll('input, select, textarea')].filter(field =>
             // Else the page has changed it since, as a box that its save empties. A tick box always counts: its value never changes.
             filled.get(field) === field.value
             && (!field.hasAttribute('data-stores-at-once') || unheard.has(field)));
-        const editors = [...document.querySelectorAll('.ql-container')].filter(({ __quill: quill, loadedHtml }) =>
-            quill && canalaveEditor.htmlOf(quill) !== loadedHtml && !(quill.keptAs && canalaveEditor.kept(quill.keptAs)));
+        const editors = [...document.querySelectorAll('.ql-container')].filter(({ __quill: quill, loadedHtml, openedHtml }) =>
+            quill && ![loadedHtml, openedHtml].includes(canalaveEditor.htmlOf(quill))); // else nothing was typed there on this page
         const givenBack = [...document.querySelectorAll('[data-only-here]')];
         if (!fields.length && !editors.length && !givenBack.length) return null;
-        const alone = box => !canalaveDraftAutosave.holds(box);
+        const inTab = quill => quill?.keptAs && canalaveEditor.kept(quill.keptAs);
+        const alone = box => !canalaveDraftAutosave.holds(box) && !inTab(box.__quill);
         const plain = box => box.localName === 'p'; // else a RichTextView is in it
         return {
             html: [...editors.filter(alone).map(box => canalaveEditor.htmlOf(box.__quill)),

@@ -9,7 +9,6 @@
 @inject ILogger<MessagesPage> Logger
 @using Microsoft.Extensions.Logging
 @using Microsoft.JSInterop
-@using Microsoft.JSInterop.Infrastructure
 
 @* Page for private messaging.
    Holds all state + handles all mutations. Renders the MessagesDesktop two-pane layout
@@ -126,6 +125,7 @@ else
     @* Compose modal renders as a fixed overlay; position is independent of layout. *@
     <ComposeConversationModal @key="_composed" IsOpen="_composeOpen"
                               RecipientPreset="_composePreset"
+                              KeepAs="@NewMessageKeptAs"
                               OnSubmit="HandleSubmitComposeAsync"
                               OnCancel="HandleCancelCompose"
                               Busy="_composeBusy"
@@ -433,8 +433,9 @@ else
 
         try
         {
-            MessageDto sent = await KeepUntilSentAsync(thread.ConversationId, html, WriteService.SendMessageAsync(thread.ConversationId, html));
-            await TakeInReplyAsync(sent, load);
+            Task<MessageDto> sending = WriteService.SendMessageAsync(thread.ConversationId, html);
+            await KeptTexts.UntilSentAsync(JS, Logger, KeptAs(thread.ConversationId), html, sending);
+            await TakeInReplyAsync(await sending, load);
         }
         catch (Exception ex) when (load != _loads)
         {
@@ -481,43 +482,8 @@ else
     // What the browser keeps a conversation's unsent reply under.
     private string KeptAs(int conversationId) => $"reply:{_viewerId}:{conversationId}";
 
-    // The browser is told, so that a sent reply is not in its box again once its conversation is opened next, a refused one
-    // is, and one that got no answer is with a word that it may have been sent.
-    private async Task<MessageDto> KeepUntilSentAsync(int conversationId, string html, Task<MessageDto> sending)
-    {
-        string keptAs = KeptAs(conversationId);
-        bool? sent = false;
-        _ = TellAsync(JS.InvokeVoidAsync("canalaveEditor.sending", keptAs, html).AsTask());
-        try
-        {
-            MessageDto message = await sending;
-            sent = true;
-            return message;
-        }
-        catch (UnansweredCreateException)
-        {
-            sent = null;
-            throw;
-        }
-        finally
-        {
-            _ = TellAsync(JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => true, "canalaveEditor.answered", keptAs, html, sent));
-        }
-    }
-
-    // Nobody waits for it: the reply's answer does not hang on it.
-    private async Task TellAsync(Task call)
-    {
-        try { await call; }
-        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
-        {
-            // Expected as the page goes with its circuit, and where `sending` is lost, without which the tab has the text too.
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "Telling the browser of a reply's send or of its answer failed unexpectedly");
-        }
-    }
+    // One that the address opens for a member (ComposeForUsername) apart from the others, or it could go to another recipient.
+    private string NewMessageKeptAs => $"message:{_viewerId}:{_composePreset?.UserId}";
 
     // Once the reply's conversation has been left, and its box with the text in it.
     private void ShowUnsent(ConversationThreadDto thread, string why, bool isSessionExpired, string? html, string wasNot = "was not sent") =>
@@ -723,6 +689,7 @@ else
 
     private void HandleCancelCompose()
     {
+        KeptTexts.Drop(JS, Logger, NewMessageKeptAs);
         _composeOpen = false;
         _composed++;
         _composeError = null;
@@ -761,8 +728,10 @@ else
                 }
             }
 
-            int newId = await WriteService.StartConversationAsync(
+            Task<int> starting = WriteService.StartConversationAsync(
                 new StartConversationDto(recipient.UserId, args.Subject, args.MessageHtml));
+            await KeptTexts.UntilSentAsync(JS, Logger, NewMessageKeptAs, args.MessageHtml, starting);
+            int newId = await starting;
 
             // Close the modal before navigating — same-route navigation reuses this component
             // instance, so _composeOpen survives into the new thread view otherwise

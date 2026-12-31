@@ -13,7 +13,10 @@
 <div class="flex flex-col gap-3">
     <SaveHold Held="@_saving">
         <ContentSurface Variant="ContentSurfaceVariant.Input">
-            <EditorView @ref="_editor" Html="@Html" OnLatePress="@(_saving ? null : SaveAsync)" OnLateUnread="GiveBackAsync" />
+            <EditorView @ref="_editor" Html="@Html" KeepAs="@KeepAs"
+                        KeepBeside="@(ShowSpoilerToggle ? Spoiler.ToString() : null)" BesideName="the spoiler mark"
+                        OnKeptBeside="spoiler => SpoilerChanged.InvokeAsync(bool.Parse(spoiler))"
+                        OnLatePress="@(_saving ? null : SaveAsync)" OnLateUnread="GiveBackAsync" />
         </ContentSurface>
 
         @if (ShowSpoilerToggle)
@@ -51,8 +54,11 @@
 </div>
 
 @code {
-    /// <summary>Seed HTML for the editor — set for edit-in-place, null/empty for new/reply compose.</summary>
+    /// <summary>Seed HTML for the editor — set for edit-in-place, null for new/reply compose.</summary>
     [Parameter] public string? Html { get; set; }
+
+    /// <summary><see cref="EditorView.KeepAs"/> of the text, with which the spoiler mark is kept.</summary>
+    [Parameter] public string? KeepAs { get; set; }
 
     /// <summary>Primary button label: "Save" for edit, "Reply" for reply, "Post Comment" for new.</summary>
     [Parameter] public string SaveLabel { get; set; } = "Save";

@@ -89,6 +89,7 @@
                                   OnChanged="OnRelationshipChanged" />
                     <VouchButton @ref="_vouchButton"
                                  TargetUserId="@Header.UserId"
+                                 CurrentUserId="@CurrentUserId"
                                  IsFollowing="@RelationshipState.IsFollowing"
                                  IsVouched="@RelationshipState.IsVouched"
                                  AtVouchLimit="@(RelationshipState.OutgoingVouchCount >= FollowingConstants.MaxVouchesPerUser)"

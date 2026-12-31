@@ -1,6 +1,8 @@
 @namespace TheCanalaveLibrary.SharedUI
 @using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
 @inject ICommentWriteService Comments
+@inject IJSRuntime JS
 @inject ILogger<CommentSection> Logger
 
 @* Coordination composite — owns a paginated comment section for a chapter, blog post, group,
@@ -47,6 +49,7 @@ else
                          IsOwnComment="@(root.AuthorId is not null && root.AuthorId == CurrentUserId)"
                          ViewerIsStoryAuthor="@ViewerIsStoryAuthor"
                          IsEditing="@(_editingId == root.CommentId)"
+                         KeepEditAs="@EditKeptAs(root.CommentId)"
                          EditBusy="@_busy"
                          AllowSpoilerEdit="@(_target == CommentTarget.Chapter)"
                          @bind-EditSpoiler="_editSpoiler"
@@ -70,6 +73,7 @@ else
                                  IsOwnComment="@(reply.AuthorId is not null && reply.AuthorId == CurrentUserId)"
                                  ViewerIsStoryAuthor="@ViewerIsStoryAuthor"
                                  IsEditing="@(_editingId == reply.CommentId)"
+                                 KeepEditAs="@EditKeptAs(reply.CommentId)"
                                  EditBusy="@_busy"
                                  UserHasCompletedStory="@UserHasCompletedStory"
                                  OnToggleLike="@LikeCallback"
@@ -87,6 +91,7 @@ else
             {
                 <div @key="@($"reply-to-{root.CommentId}")" class="ml-8 mt-1">
                     <CommentEditor @ref="_replyBox"
+                                   KeepAs="@ReplyKeptAs(root.CommentId)"
                                    ShowSpoilerToggle="false"
                                    SaveLabel="Reply"
                                    Busy="@_busy"
@@ -113,6 +118,7 @@ else
         <h3 class="mb-2 text-sm font-semibold text-(--color-text)">Leave a comment</h3>
         @* Spoiler toggle is chapter-only — hidden for blog-post, group, and profile comments *@
         <CommentEditor @ref="_composer"
+                       KeepAs="@NewKeptAs"
                        ShowSpoilerToggle="@(_target == CommentTarget.Chapter)"
                        @bind-Spoiler="_composeSpoiler"
                        SaveLabel="Post Comment"
@@ -448,6 +454,11 @@ else
         _boxes++;
     }
 
+    // What the browser keeps the text of each box under.
+    private string NewKeptAs => $"comment:{CurrentUserId}:{_target}:{TargetId()}";
+    private string ReplyKeptAs(long rootId) => $"comment-reply:{CurrentUserId}:{rootId}";
+    private string EditKeptAs(long commentId) => $"comment-edit:{CurrentUserId}:{commentId}";
+
     // The box a save was pressed in still holds its text: it has not been closed, nor has a reload taken its comment away.
     private bool IsOpen(int box, CommentDto comment) => box == _boxes && _comments.Exists(c => c.CommentId == comment.CommentId);
 
@@ -540,6 +551,7 @@ else
 
     private void HandleReplyCancel()
     {
+        if (_replyingToId is long rootId) KeptTexts.Drop(JS, Logger, ReplyKeptAs(rootId));
         SetBox(null, null);
         ClearEditorError();
     }
@@ -554,38 +566,7 @@ else
         ClearErrors();
         try
         {
-            switch (_target)
-            {
-                case CommentTarget.Chapter:
-                    await Comments.PostChapterCommentAsync(new PostChapterCommentDto
-                    {
-                        ChapterId       = ChapterId!.Value,
-                        ParentCommentId = parentId,
-                        CommentText     = html,
-                        IsSpoiler       = false  // replies don't carry a spoiler flag
-                    });
-                    break;
-                case CommentTarget.BlogPost:
-                    await Comments.PostBlogPostCommentAsync(new PostBlogPostCommentDto
-                    {
-                        BlogPostId      = BlogPostId!.Value,
-                        ParentCommentId = parentId,
-                        CommentText     = html
-                    });
-                    break;
-                case CommentTarget.Group:
-                    await Comments.PostGroupCommentAsync(new PostGroupCommentDto
-                    {
-                        GroupId         = GroupId!.Value,
-                        ParentCommentId = parentId,
-                        CommentText     = html
-                    });
-                    break;
-                case CommentTarget.UserProfile:
-                    await Comments.PostUserProfileCommentAsync(new PostUserProfileCommentDto(
-                        ProfileUserId!.Value, parentId, html));
-                    break;
-            }
+            await PostAsync(ReplyKeptAs(parentId), parentId, html, isSpoiler: false); // replies don't carry a spoiler flag
             if (box == _boxes) SetBox(null, null); // another may have been opened meanwhile
             await ShowNewestAsync();
         }
@@ -614,6 +595,7 @@ else
 
     private void HandleEditCancel()
     {
+        if (_editingId is long id) KeptTexts.Drop(JS, Logger, EditKeptAs(id));
         SetBox(null, null);
         ClearEditorError();
     }
@@ -628,12 +610,12 @@ else
         ClearErrors();
         try
         {
-            await Comments.EditCommentAsync(new UpdateCommentDto
+            await KeptTexts.UntilSentAsync(JS, Logger, EditKeptAs(id), html, Comments.EditCommentAsync(new UpdateCommentDto
             {
                 CommentId   = id,
                 CommentText = html,
                 IsSpoiler   = spoiler
-            });
+            }));
             if (box == _boxes) SetBox(null, null);
             await ReloadAfterActionAsync();
         }
@@ -688,37 +670,9 @@ else
         ClearErrors();
         try
         {
-            switch (_target)
-            {
-                case CommentTarget.Chapter:
-                    bool spoiler = _composeSpoiler;
-                    await Comments.PostChapterCommentAsync(new PostChapterCommentDto
-                    {
-                        ChapterId   = ChapterId!.Value,
-                        CommentText = html,
-                        IsSpoiler   = spoiler
-                    });
-                    if (_composeSpoiler == spoiler) _composeSpoiler = false; // ticked meanwhile, it is the next comment's
-                    break;
-                case CommentTarget.BlogPost:
-                    await Comments.PostBlogPostCommentAsync(new PostBlogPostCommentDto
-                    {
-                        BlogPostId  = BlogPostId!.Value,
-                        CommentText = html
-                    });
-                    break;
-                case CommentTarget.Group:
-                    await Comments.PostGroupCommentAsync(new PostGroupCommentDto
-                    {
-                        GroupId     = GroupId!.Value,
-                        CommentText = html
-                    });
-                    break;
-                case CommentTarget.UserProfile:
-                    await Comments.PostUserProfileCommentAsync(new PostUserProfileCommentDto(
-                        ProfileUserId!.Value, null, html));
-                    break;
-            }
+            bool spoiler = _composeSpoiler;
+            await PostAsync(NewKeptAs, null, html, spoiler);
+            if (_composeSpoiler == spoiler) _composeSpoiler = false; // ticked meanwhile, it is the next comment's
             await ShowNewestAsync();
             await ClearComposerAfterPostAsync();
         }
@@ -734,6 +688,31 @@ else
             _busy = false;
         }
     }
+
+    private Task PostAsync(string keptAs, long? parentId, string html, bool isSpoiler) =>
+        KeptTexts.UntilSentAsync(JS, Logger, keptAs, html, _target switch
+        {
+            CommentTarget.Chapter => Comments.PostChapterCommentAsync(new PostChapterCommentDto
+            {
+                ChapterId       = ChapterId!.Value,
+                ParentCommentId = parentId,
+                CommentText     = html,
+                IsSpoiler       = isSpoiler
+            }),
+            CommentTarget.BlogPost => Comments.PostBlogPostCommentAsync(new PostBlogPostCommentDto
+            {
+                BlogPostId      = BlogPostId!.Value,
+                ParentCommentId = parentId,
+                CommentText     = html
+            }),
+            CommentTarget.Group => Comments.PostGroupCommentAsync(new PostGroupCommentDto
+            {
+                GroupId         = GroupId!.Value,
+                ParentCommentId = parentId,
+                CommentText     = html
+            }),
+            _ => Comments.PostUserProfileCommentAsync(new PostUserProfileCommentDto(ProfileUserId!.Value, parentId, html)),
+        });
 
     // A profile's owner may have closed the wall, or a text may be refused: the host's read tells.
     private bool IsClosedWall(Exception ex) => _target == CommentTarget.UserProfile && ex is CommentValidationException;

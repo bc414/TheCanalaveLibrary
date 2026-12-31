@@ -10,7 +10,7 @@
    put one back, and what went with a circuit that was gone when its connection came back. Mounted once in Routes.razor. *@
 
 <NoticeDialog @ref="_notice" Title="Your connection was away" OnClose="ForgetAsync"
-              TextNote="Look where you wrote it whether it was saved after all. If not, copy it before you close this: it is kept only here." />
+              TextNote="Look where you wrote it whether it was saved after all. If not, copy it before you close this: it may be kept nowhere else." />
 
 @code {
     private const string LoadedAnew =
@@ -55,7 +55,9 @@
             .. lost.Html.Where(h => RichTextContent.NullIfBlank(h) is not null).Select(h => (h, (string?)null)),
             .. lost.Text.Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => ((string?)null, t)),
         ];
-        if (texts.Length == 0) _notice.Show($"{LoadedAnew} Where a long form has kept a draft, it offers you that.", isSessionExpired: false);
+        if (texts.Length == 0)
+            _notice.Show($"{LoadedAnew} Where a long form has kept a draft, it offers you that. What you had begun in any other text editor, as a comment or a message, is in its box again once you open it.",
+                isSessionExpired: false);
         for (int i = 0; i < texts.Length; i++)
             _notice.Show(i == 0 ? $"{LoadedAnew} This text was in one of its boxes." : "This text was in another of its boxes.",
                 isSessionExpired: false, texts[i].Html, texts[i].Text);

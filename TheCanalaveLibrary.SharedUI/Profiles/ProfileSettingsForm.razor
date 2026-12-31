@@ -41,7 +41,8 @@
         <div class="flex flex-col gap-1" role="group" aria-labelledby="profile-about-me-label">
             <span id="profile-about-me-label" class="text-sm font-medium text-(--color-text)">About me</span>
             <ContentSurface Variant="ContentSurfaceVariant.Input">
-                <EditorView @ref="_editor" Html="@InitialBioHtml" Placeholder="Write something about yourself…" />
+                <EditorView @ref="_editor" Html="@(InitialBioHtml ?? "")" Placeholder="Write something about yourself…"
+                            KeepAs="@KeepAs" KeepBeside="@(_tagline?.Trim() ?? "")" BesideName="the tagline" OnKeptBeside="tagline => _tagline = tagline" />
             </ContentSurface>
         </div>
 
@@ -76,6 +77,9 @@
     [Parameter] public bool Busy { get; set; }
     [Parameter] public bool UploadBusy { get; set; }
 
+    /// <summary><see cref="EditorView.KeepAs"/> of About me, with which a changed tagline is kept.</summary>
+    [Parameter] public string? KeepAs { get; set; }
+
     /// <summary>Raised when the user saves tagline + bio.</summary>
     [Parameter] public EventCallback<UpdateProfileDto> OnSaveProfile { get; set; }
 
@@ -108,6 +112,9 @@
         if (_editor is null || await _editor.TryGetHtmlAsync() is not { } bioHtml) return;
         await OnSaveProfile.InvokeAsync(new UpdateProfileDto(_tagline?.Trim(), bioHtml));
     }
+
+    /// <summary>For the page, once the save it was asked for is accepted.</summary>
+    public void Saved(UpdateProfileDto saved) => _editor?.Rebase(saved.Tagline ?? "");
 
     private async Task HandlePictureSelected(InputFileChangeEventArgs e)
     {

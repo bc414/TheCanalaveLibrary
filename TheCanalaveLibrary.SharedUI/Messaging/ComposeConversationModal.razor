@@ -1,4 +1,5 @@
 @namespace TheCanalaveLibrary.SharedUI
+@using System.Text.Json
 
 @* Coordination composite — modal overlay for starting a new 1-on-1 conversation.
    Injection-free; owning page provides OnSubmit and OnCancel callbacks.
@@ -17,11 +18,14 @@
             <MessageComposer @ref="_composer"
                              Label="Message"
                              SendLabel="Send"
+                             KeepAs="@KeepAs"
+                             KeepBeside="@JsonSerializer.Serialize(new Beside(_pickedRecipient, _picker?.TypedName ?? "", Subject))"
+                             OnKeptBeside="PutBack"
                              OnSend="HandleSendAsync"
                              OnCancel="CancelAsync"
                              Busy="@Busy">
-                @* Recipient *@
-                <div class="flex flex-col gap-1" role="group" aria-labelledby="compose-recipient-label">
+                @* Recipient. The handler, empty as it is, has this drawn again at each letter of a name, which the picker alone holds. *@
+                <div class="flex flex-col gap-1" role="group" aria-labelledby="compose-recipient-label" @oninput="() => { }">
                     <span id="compose-recipient-label" class="text-sm font-medium text-(--color-text)">
                         To
                     </span>
@@ -105,10 +109,22 @@
     /// <summary>True when <see cref="ErrorMessage"/> came from an expired session: offers Sign in.</summary>
     [Parameter] public bool ErrorIsSessionExpired { get; set; }
 
+    /// <summary><see cref="EditorView.KeepAs"/> of the message, with which its recipient and its subject are kept.</summary>
+    [Parameter] public string? KeepAs { get; set; }
+
     private string Subject { get; set; } = string.Empty;
     private UserCardDto? _pickedRecipient;
     private UserPicker? _picker;
     private MessageComposer? _composer;
+
+    // A name typed and not picked is kept too: Send looks either up.
+    private sealed record Beside(UserCardDto? Recipient, string TypedName, string Subject);
+
+    private void PutBack(string kept)
+    {
+        (_pickedRecipient, string typedName, Subject) = JsonSerializer.Deserialize<Beside>(kept)!;
+        _picker?.PutBack(typedName);
+    }
 
     // Ignored from the press of Send until its answer: whom the message is for is read once the browser has given its text.
     private void ChangeRecipient()

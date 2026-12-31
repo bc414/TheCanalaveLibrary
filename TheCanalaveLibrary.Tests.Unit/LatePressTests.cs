@@ -46,6 +46,7 @@ public class LatePressTests
         "BlogPostPage.razor Spoiler warning",
         "CommentItem.razor Spoiler warning",
         "CustomListPage.razor Delete list?",
+        "EditorView.razor Go back to the saved text?",
         "GroupPage.razor Leave as the only admin?",
         "PollEditorForm.razor Remove options with votes?",
         "PollView.razor Close poll?",

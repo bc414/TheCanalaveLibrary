@@ -38,6 +38,9 @@
     /// <summary>The name typed and not picked: for an owner that looks it up itself.</summary>
     public string TypedName => _typeahead?.Term.Trim() ?? string.Empty;
 
+    /// <summary>Puts a <see cref="TypedName"/> that its owner has kept in the box again.</summary>
+    public void PutBack(string typedName) => _typeahead?.PutBack(typedName);
+
     private CanalaveTypeahead<UserCardDto>? _typeahead;
 
     private async Task<IEnumerable<UserCardDto>> SearchMethod(string term)

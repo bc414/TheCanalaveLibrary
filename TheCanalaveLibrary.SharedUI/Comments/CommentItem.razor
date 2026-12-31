@@ -50,6 +50,7 @@
     {
         <CommentEditor @ref="_editBox"
                        Html="@Comment.CommentText"
+                       KeepAs="@KeepEditAs"
                        ShowSpoilerToggle="AllowSpoilerEdit"
                        Spoiler="EditSpoiler"
                        SpoilerChanged="EditSpoilerChanged"
@@ -188,6 +189,9 @@
 
     /// <summary>Section-owned edit flag (_editingId == Comment.CommentId). Swaps body to CommentEditor.</summary>
     [Parameter] public bool IsEditing { get; set; }
+
+    /// <summary><see cref="CommentEditor.KeepAs"/> of the edit's box.</summary>
+    [Parameter] public string? KeepEditAs { get; set; }
 
     /// <summary>Disables the edit's buttons while the section is performing a write.</summary>
     [Parameter] public bool EditBusy { get; set; }

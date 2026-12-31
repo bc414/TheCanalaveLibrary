@@ -316,7 +316,7 @@ test('a page loaded anew while its connection is down gives them back, and one t
   assert.equal(page.tab.size, 0, 'in WebAssembly nothing is lost');
 });
 
-test('the user is told of what was only a line, a pick or in a draft, and not of what the page has let go of or stored', async () => {
+test('the user is told of what was only a line, a pick or kept in a draft or the tab, and not of what the page has let go of or stored', async () => {
   const told = async (work) => {
     const page = open();
     work(page);
@@ -330,6 +330,10 @@ test('the user is told of what was only a line, a pick or in a draft, and not of
     (page) => tick(page.field('box', { type: 'checkbox', checked: true })),
     (page) => page.editor('', '<p>In the draft</p>', { inDraft: true }),
     (page) => {
+      page.editor('', '<p>In the tab, for a box that is closed on the next page</p>', { keptAs: 'comment-reply:1:7' });
+      page.tab.set('comment-reply:1:7', 'kept');
+    },
+    (page) => {
       page.up = false; // not stored
       tick(page.field('box', { type: 'checkbox', checked: false, mark: 'False' }));
     },
@@ -337,6 +341,11 @@ test('the user is told of what was only a line, a pick or in a draft, and not of
 
   for (const work of [
     () => {},
+    (page) => {
+      page.editor('', '<p>In the tab since an earlier page, and in its box here</p>',
+        { keptAs: 'comment:1:Group:7', openedHtml: '<p>In the tab since an earlier page, and in its box here</p>' });
+      page.tab.set('comment:1:Group:7', 'kept');
+    },
     (page) => page.field('untouched', { value: 'Stored' }),
     (page) => {
       const box = page.field('box');

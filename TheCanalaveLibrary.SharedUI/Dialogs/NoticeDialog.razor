@@ -24,7 +24,7 @@
                 <ErrorAlert Message="@notice.Message" ShowSignIn="@notice.IsSessionExpired" />
                 @if (notice.HasText)
                 {
-                    <p class="text-sm text-(--color-text)">@(TextNote ?? "What you wrote is kept only here. Copy it before you close this or leave the page.")</p>
+                    <p class="text-sm text-(--color-text)">@(TextNote ?? "What you wrote may be kept nowhere else. Copy it before you close this or leave the page.")</p>
                 }
                 @if (notice.Html is not null)
                 {
@@ -53,8 +53,10 @@
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
 
-    /// <summary>What becomes of a text that is given back, for a host that keeps it elsewhere too. Without it the text is
-    /// marked <c>data-only-here</c>, by which <c>lost-changes.js</c> gives it back again where the page's circuit is gone.</summary>
+    /// <summary>What becomes of a text that is given back, for a host that has it in its box again (<see cref="EditorView.KeepAs"/>).
+    /// Left out where the tab may have let go of it, as at a Cancel pressed while it was sent, or where its box can be gone for
+    /// good, as with its comment: the text is then marked <c>data-only-here</c>, by which <c>lost-changes.js</c> gives it back again
+    /// where the page's circuit is gone.</summary>
     [Parameter] public string? TextNote { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }

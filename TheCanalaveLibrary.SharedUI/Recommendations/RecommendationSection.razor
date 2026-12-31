@@ -1,8 +1,10 @@
 @namespace TheCanalaveLibrary.SharedUI
 @using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
 @inject IRecommendationWriteService Recommendations
 @inject IUserStoryInteractionWriteService Interactions
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 @inject ILogger<RecommendationSection> Logger
 
 @* Coordination composite — owns the story recommendation section: load, submission composer
@@ -73,6 +75,7 @@
                         <RecommendationEditor @ref="_editBox"
                                               SaveLabel="Save Changes"
                                               Html="@rec.BodyHtml"
+                                              KeepAs="@EditKeptAs(rec.RecommendationId)"
                                               Busy="@_busy"
                                               OnSave="html => HandleEditSaveAsync(rec.RecommendationId, box, note, html)"
                                               OnCancel="HandleEditCancel" />
@@ -139,6 +142,7 @@
                 <h3 class="mb-2 text-sm font-semibold text-(--color-text)">Write a recommendation</h3>
                 <RecommendationEditor @ref="_composeBox"
                                        SaveLabel="Submit Recommendation"
+                                       KeepAs="@NewKeptAs"
                                        Busy="@_busy"
                                        OnSave="html => HandleSubmitAsync(box, html)"
                                        OnUnread="unread => ShowSaveRefusal(NotSubmitted, unread.Why, false, unread.Html, editorOpen: false)"
@@ -367,6 +371,10 @@
         _boxes++;
     }
 
+    // What the browser keeps the text of each box under.
+    private string NewKeptAs => $"recommendation:{CurrentUserId}:{StoryId}";
+    private string EditKeptAs(int id) => $"recommendation-edit:{CurrentUserId}:{id}";
+
     // A reload after another action may have taken the card away, and the box or panel below it.
     private bool IsListed(int id) => Listed(id) is not null;
 
@@ -390,7 +398,7 @@
         ClearErrors();
         try
         {
-            await Recommendations.SubmitAsync(new RecommendationSubmitDto(StoryId, html));
+            await KeptTexts.UntilSentAsync(JS, Logger, NewKeptAs, html, Recommendations.SubmitAsync(new RecommendationSubmitDto(StoryId, html)));
             if (box == _boxes) SetBox(composing: false, editing: null); // another may have been opened meanwhile
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }
@@ -418,6 +426,7 @@
 
     private void HandleComposeCancel()
     {
+        KeptTexts.Drop(JS, Logger, NewKeptAs);
         SetBox(composing: false, editing: null);
         ClearEditorError();
     }
@@ -478,6 +487,7 @@
 
     private void HandleEditCancel()
     {
+        if (_editingId is int id) KeptTexts.Drop(JS, Logger, EditKeptAs(id));
         SetBox(composing: false, editing: null);
         ClearEditorError();
     }
@@ -491,7 +501,7 @@
         ClearErrors();
         try
         {
-            await Recommendations.EditAsync(new UpdateRecommendationDto(editId, html, note));
+            await KeptTexts.UntilSentAsync(JS, Logger, EditKeptAs(editId), html, Recommendations.EditAsync(new UpdateRecommendationDto(editId, html, note)));
             if (box == _boxes) SetBox(composing: false, editing: null); // opened anew meanwhile, it stays
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }

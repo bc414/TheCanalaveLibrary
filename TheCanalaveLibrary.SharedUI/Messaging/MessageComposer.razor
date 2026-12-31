@@ -15,7 +15,8 @@
                 <span id="compose-message-label" class="text-sm font-medium text-(--color-text)">@Label</span>
             }
             <ContentSurface Variant="ContentSurfaceVariant.Input">
-                <EditorView @ref="_editor" Placeholder="Write your message…" KeepAs="@KeepAs"
+                <EditorView @ref="_editor" Placeholder="Write your message…"
+                            KeepAs="@KeepAs" KeepBeside="@KeepBeside" OnKeptBeside="OnKeptBeside"
                             OnLatePress="@(IsSending ? null : SendAsync)" OnLateUnread="GiveBackAsync" />
             </ContentSurface>
         </div>
@@ -75,6 +76,12 @@
 
     /// <summary><see cref="EditorView.KeepAs"/> of the text.</summary>
     [Parameter] public string? KeepAs { get; set; }
+
+    /// <summary><see cref="EditorView.KeepBeside"/> of the text: the owner's fields above it.</summary>
+    [Parameter] public string? KeepBeside { get; set; }
+
+    /// <summary><see cref="EditorView.OnKeptBeside"/> of the text.</summary>
+    [Parameter] public EventCallback<string> OnKeptBeside { get; set; }
 
     /// <summary>True from the press of Send until it is answered. <see cref="Busy"/> starts only once the browser has
     /// given the text.</summary>

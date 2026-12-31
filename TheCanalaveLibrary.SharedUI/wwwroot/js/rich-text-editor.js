@@ -2,15 +2,15 @@
 window.canalaveEditor = {
     // Every editor's host by its id, until forget: Blazor finds none that has left the page, and its text may still be asked for.
     hosts: new Map(),
-    // Makes the editor, once however often a circuit makes the call. No host: the editor has left the page. Answers whether
-    // the text it opened with may have been sent already.
+    // Makes the editor, once however often a circuit makes the call. No host: the editor has left the page. Answers what it
+    // opened with (KeptText), where that is a text kept in the tab.
     start: function (host, placeholder, id, keepAs) {
         if (!host) return;
         canalaveEditor.hosts.set(id, host);
         const [toolbar, box] = host.children;
         const quill = box.__quill ??= canalaveEditor.make(toolbar, box, placeholder);
-        if (keepAs) canalaveEditor.keep(host, quill, keepAs);
-        return quill.mayBeSent;
+        if (keepAs && !quill.keptAs) canalaveEditor.keep(host, quill, keepAs);
+        return quill.opened;
     },
     make: function (toolbar, box, placeholder) {
         const quill = new Quill(box, {
@@ -99,16 +99,35 @@ window.canalaveEditor = {
         /^[^\s\/?#:@]+@[^\s\/?#:@]+\.[^\s\/?#:@]+(\?|$)/.test(typed) ? `mailto:${typed}`
         : /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*\.(?!x?html?(?![\p{L}\p{N}-]))\p{L}[\p{L}\p{M}\p{N}-]+|\d+(\.\d+){3})\.?(:\d+)?([\/?#]|$)/iu.test(typed) ? `https://${typed}`
         : typed,
-    // Keeps the text under a name in the tab's own storage from its first letter until it is emptied or sent, and opens the
-    // box with one kept there: the tab may have loaded other pages since.
+    // Keeps what is typed under a name in the tab's own storage, until it is what the site has, emptied, sent or given up, and
+    // opens the box with a text kept there: the tab may have loaded other pages since.
     keep: function (host, quill, name) {
-        const kept = canalaveEditor.kept(name), unanswered = kept?.[0] === '?', text = unanswered ? kept.slice(1) : kept;
-        if (text && quill.getLength() === 1 && !canalaveEditor.onItsWay.has(name + text)) {
-            canalaveEditor.loadHtml(host, text);
-            quill.mayBeSent = unanswered;
+        const box = host.children[1], untouched = canalaveEditor.htmlOf(quill) === box.loadedHtml;
+        const kept = untouched ? canalaveEditor.read(name) : null; // else what is typed here already takes its place
+        const waits = kept && canalaveEditor.onItsWay.has(name + kept.html);
+        quill.of = box.loadedHtml;
+        if (kept && !waits && kept.html !== box.loadedHtml) {
+            canalaveEditor.loadHtml(host, kept.html);
+            box.openedHtml = canalaveEditor.htmlOf(quill);
+            quill.opened = { sent: !!kept.sent, newer: kept.of !== box.loadedHtml, beside: kept.beside, besideOf: kept.besideOf };
+            [quill.of, quill.beside, quill.besideOf] = [kept.of, kept.beside, kept.besideOf];
         }
-        quill.keptAs = name; // for lost-changes.js
-        quill.on('text-change', () => canalaveEditor.store(name, quill.getText().trim() && canalaveEditor.htmlOf(quill)));
+        quill.keptAs = name;
+        quill.keep = () => {
+            const html = canalaveEditor.htmlOf(quill), before = canalaveEditor.read(name);
+            canalaveEditor.write(name, quill.getText().trim() && html !== box.loadedHtml
+                ? { html, of: quill.of, beside: quill.beside, besideOf: quill.besideOf, sent: before?.html === html && before.sent } : null);
+        };
+        quill.on('text-change', quill.keep);
+        if (!waits && !quill.opened) quill.keep();
+    },
+    // What the host has beside the text by now (EditorView.KeepBeside), and what the site had there as that was begun. Both are
+    // null where it is as the site has it.
+    beside: function (id, value, of) {
+        const quill = canalaveEditor.hosts.get(id)?.children[1].__quill;
+        if (!quill) return;
+        [quill.beside, quill.besideOf] = [value, of];
+        quill.keep();
     },
     // The tab may refuse its storage, or have no room left: the text is then in its box alone.
     kept: function (name) {
@@ -124,20 +143,40 @@ window.canalaveEditor = {
             else sessionStorage.removeItem(name);
         } catch { }
     },
-    // The kept texts being sent, each behind its name: a box opened meanwhile stays empty, or the text could be sent twice from it.
-    // With each is what to keep of it once it is refused.
+    // A kept text: its `html`, what stands `beside` it, what the site had of either as it was begun (`of`, `besideOf`), and
+    // whether it was `sent` and no answer has come: the page may be gone by then, and the text may have been stored. An edit
+    // takes that away.
+    read: function (name) {
+        try {
+            return JSON.parse(canalaveEditor.kept(name));
+        } catch {
+            return null; // as an earlier version of this script kept it
+        }
+    },
+    write: (name, text) => canalaveEditor.store(name, text && JSON.stringify(text)),
+    // The kept texts being sent, each behind its name: a box opened meanwhile stays as it is, or the text could be sent twice
+    // from it. With each is whether it had been sent before.
     onItsWay: new Map(),
-    // The '?' before the text stays until the answer or an edit: the page may be gone by then, and the text may have been sent.
     sending: function (name, html) {
-        // A refusal says nothing of an earlier send of the text that got no answer.
-        canalaveEditor.onItsWay.set(name + html, canalaveEditor.kept(name)?.[0] === '?' ? '?' + html : html);
-        canalaveEditor.store(name, '?' + html); // also since the editor's markup can have changed without its text
+        const kept = canalaveEditor.read(name);
+        canalaveEditor.onItsWay.set(name + html, !!kept?.sent);
+        if (kept) canalaveEditor.write(name, { ...kept, html, sent: true }); // the html too: the editor's markup can have changed without its text
     },
     // `sent` is null where no answer will come. What was typed in such a box since is still to be sent.
     answered: function (name, html, sent) {
-        const left = sent ? '' : canalaveEditor.onItsWay.get(name + html); // none where a circuit makes the call again
+        const sentBefore = canalaveEditor.onItsWay.get(name + html); // none where a circuit makes the call again
         canalaveEditor.onItsWay.delete(name + html);
-        if (sent !== null && left !== undefined && [html, '?' + html].includes(canalaveEditor.kept(name))) canalaveEditor.store(name, left);
+        const kept = canalaveEditor.read(name);
+        if (sent) {
+            if (kept?.html === html) canalaveEditor.store(name);
+            if (sentBefore === undefined) return; // the box may hold another text, or a later save's, by now
+            // What was typed since in a box that stays, as About me's, is a change of what the site has by now.
+            for (const { children: [, box] } of canalaveEditor.hosts.values())
+                if (box.__quill.keptAs === name) box.loadedHtml = box.__quill.of = html;
+            if (kept && kept.html !== html) canalaveEditor.write(name, { ...kept, of: html });
+        } else if (sent === false && sentBefore !== undefined && kept?.html === html) {
+            canalaveEditor.write(name, { ...kept, sent: sentBefore }); // a refusal says nothing of an earlier send that got no answer
+        }
     },
     forget: function (id) {
         canalaveEditor.hosts.delete(id);
@@ -156,7 +195,10 @@ window.canalaveEditor = {
     },
     // No setSelection after it: a load never takes focus, so a draft restore filling three editors leaves the page where it was.
     loadHtml: function (host, html) {
-        const quill = Quill.find(host.querySelector('.ql-container'));
+        const box = host.querySelector('.ql-container'), quill = Quill.find(box);
         quill.setContents(quill.clipboard.convert({ html: html }));
+        if (!quill.keptAs) return;
+        box.loadedHtml = quill.of = canalaveEditor.htmlOf(quill); // its host empties it once the text was sent, or puts the saved one back
+        quill.keep();
     }
 };

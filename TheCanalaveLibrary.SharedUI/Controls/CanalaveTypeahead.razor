@@ -89,6 +89,13 @@
     /// <summary>What is typed and not picked, empty after a pick: for an owner that also takes a name typed in full.</summary>
     public string Term => _term;
 
+    /// <summary>Puts a <see cref="Term"/> that its owner has kept in the box again, and searches nothing until more is typed.</summary>
+    public void PutBack(string term)
+    {
+        _term = term;
+        StateHasChanged();
+    }
+
     private string _term = string.Empty;
     private bool _open;
     private bool _searching;
