@@ -26,6 +26,9 @@ What deleting a comment leaves behind, where a profile's comment setting is enfo
 
 ## `AllowProfileComments` Gate
 
+- **A member lets everyone who is signed in comment on their profile, only the people they follow, or nobody:** the
+  middle choice is there since no member can block another, and without it whoever is bothered can only report or close
+  the wall to all; taking the unfinished choice out of the code was put to him and not taken (chosen 2026-12-31).
 - `User.PrivacySettings.AllowProfileComments` is enforced **in the write service** (`ServerCommentWriteService.PostUserProfileCommentAsync`), on every post by anyone but the wall's owner — root posts and replies alike. The setting was honored only by the `ProfilePage` dispatcher (which hides the wall for `Nobody`), so a direct POST bypassed it — the affordance-not-control anti-pattern (`identity-and-authorization.md` §`Security vs affordance`). (incident 2026-09-30: a direct POST bypassed a profile's `AllowProfileComments` setting, which only the page honored)
 
 ## Recommendation lifecycle + leak fix + author content control

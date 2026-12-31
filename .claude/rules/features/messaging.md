@@ -17,6 +17,11 @@ paths:
 
 Why private-message email belongs to Messaging and not to Notifications, why messaging is never real-time, why starting a conversation is one save, and where a conversation preview's `Substring` must sit.
 
+## Who may start a conversation
+
+- **A member takes private messages from everyone who is signed in, only from the people they follow, or from nobody,**
+  for the reason in `comments.md` on the profile's wall (chosen 2026-12-31).
+
 ## Private-message email
 
 - **Ratify the absence in the notification catalogue — PMs never produce `Notification` rows and never take a `NotificationTypeEnum` value. Messaging owns private-message email end-to-end; the only thing shared with Notifications is the mail transport.** The email itself gets built (the audit is right that it is the highest-value email on the site); what is rejected is routing it through the notification cluster. (chosen 2026-08-07)
