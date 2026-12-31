@@ -8,7 +8,8 @@ using TheCanalaveLibrary.SharedUI;
 namespace TheCanalaveLibrary.Tests.RazorComponents;
 
 /// <summary>
-/// What was typed on a page whose circuit was gone when its connection came back went without a word (2026-12-27).
+/// What was typed on a page whose circuit was gone when its connection came back went without a word (2026-12-27), and so did
+/// what was typed on one that the browser threw out of a hidden tab to save memory (2026-12-30).
 /// <see cref="LostChanges"/> says so on the page that took its place, and gives back the texts that the browser hands over;
 /// which those are, <c>lost-changes.test.mjs</c> of the unit tests has. Tier: RazorComponents (bUnit).
 /// </summary>
@@ -28,7 +29,8 @@ public class LostChangesTests : BunitContext
         await GiveBackAsync(cut, ["<p><br></p>", "<p>A <em>comment</em></p>"], [" ", "A note\nof two lines"]);
 
         string dialog = cut.Find("[role=dialog]").InnerHtml;
-        dialog.Should().Contain("<p>A <em>comment</em></p>").And.Contain("A note\nof two lines").And.Contain("connection was away for too long");
+        dialog.Should().Contain("<p>A <em>comment</em></p>").And.Contain("A note\nof two lines")
+            .And.Contain("connection was away for too long, or your browser had closed the page");
         cut.FindAll("[role=alert]").Should().HaveCount(2, "one for each text");
         cut.FindAll("[data-only-here]").Should().BeEmpty("the tab keeps them until the dialog is closed");
     }

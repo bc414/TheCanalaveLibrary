@@ -1,5 +1,5 @@
 // What lost-changes.js sends again or puts back once a dropped connection is back, what it gives back of a page whose circuit
-// was gone by then, and when ReconnectModal lets go of the page.
+// was gone by then or that the browser threw out while it was hidden, and when ReconnectModal lets go of the page.
 // LostChangesTests runs this file.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,11 +10,12 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const script = read('TheCanalaveLibrary.SharedUI/wwwroot/js/lost-changes.js');
 const dialog = read('TheCanalaveLibrary.Server/Components/ReconnectModal.razor.js');
 
-/** A page on a circuit, whose browser hands it the changes and the questions in `page.sent` while `page.up`. */
-function open(onCircuit = true) {
-  const page = { sent: [], said: [], given: [], up: true, answering: true, waiting: [], modalOpen: false, fields: [], editors: [], notices: [], tab: new Map() };
+/** A page on a circuit, whose browser hands it the changes and the questions in `page.sent` while `page.up`. `tab` is what the
+ * browser tab has kept of the pages before it. */
+function open(onCircuit = true, tab = new Map()) {
+  const page = { sent: [], said: [], given: [], up: true, answering: true, waiting: [], modalOpen: false, fields: [], editors: [], notices: [], timers: [], tab };
   let stateChanged;
-  const heard = {};
+  const heard = {}, heardOfTab = {};
   const window = { addEventListener: (type, listener) => (heard[type] = listener) };
   const document = {
     getElementById: () => ({
@@ -25,14 +26,22 @@ function open(onCircuit = true) {
     }),
     querySelectorAll: (selector) =>
       selector === '.ql-container' ? page.editors : selector === '[data-only-here]' ? page.notices : page.fields.filter((field) => field.isConnected),
-    addEventListener: () => {},
+    hidden: false,
+    addEventListener: (type, listener) => (heardOfTab[type] = listener),
   };
   const context = {
     window,
     document,
     Event: class { constructor(type) { this.type = type; } },
     canalaveDraftAutosave: { holds: (box) => !!box.inDraft },
-    canalaveEditor: { htmlOf: (quill) => quill.html, kept: (name) => page.tab.get(name) ?? null, store: (name, text) => (text ? page.tab.set(name, text) : page.tab.delete(name)) },
+    canalaveEditor: {
+      htmlOf: (quill) => quill.html,
+      kept: (name) => tab.get(name) ?? null,
+      store: (name, text) => (text ? tab.set(name, text) : tab.delete(name)),
+      read: (name) => JSON.parse(tab.get(name) ?? null),
+      write: (name, text) => (text ? tab.set(name, JSON.stringify(text)) : tab.delete(name)),
+    },
+    setTimeout: (work) => page.timers.push(work),
     Blob: class { constructor(parts) { this.text = parts.join(''); } },
     DotNet: { createJSStreamReference: (blob) => ({ stream: blob.text }) },
   };
@@ -54,7 +63,23 @@ function open(onCircuit = true) {
     window.canalaveLostChanges.start(page.circuit, member, circuit);
     return page.settled();
   };
-  page.leaves = () => heard.pagehide();
+  const turn = (hidden) => {
+    document.hidden = hidden;
+    heardOfTab.visibilitychange();
+  };
+  /** The page goes for another in its tab. The browser calls it hidden only after it has said that. */
+  page.leaves = () => {
+    heard.pagehide();
+    turn(true);
+    page.waits();
+  };
+  page.isPutAway = () => turn(true);
+  page.isShown = () => turn(false);
+  page.stepsBack = () => {
+    turn(false);
+    heard.pageshow();
+  };
+  page.waits = () => page.timers.splice(0).forEach((work) => work());
   page.closes = window.canalaveLostChanges.closed;
   /** `is` may have `mark`, the field's data-stores-at-once, and `inDraft`. */
   page.field = (name, is = {}) => {
@@ -88,7 +113,7 @@ function open(onCircuit = true) {
   page.settled = () => new Promise(setImmediate);
   /** An editor that opened with `loaded`. */
   page.editor = (loaded, html, is = {}) => page.editors.push({ loadedHtml: loaded, ...is, __quill: { html } });
-  page.start();
+  if (onCircuit !== null) page.start(); // else nothing on it is interactive
   return page;
 }
 
@@ -230,7 +255,7 @@ test('nothing is sent for a field that has left the page, or to another circuit 
   }
 });
 
-test('a page in WebAssembly, where nothing is lost, is left alone', async () => {
+test('a page in WebAssembly, where no change is lost, is left alone', async () => {
   const page = open(false);
   page.field('title').fill('Heard');
   page.comesBack();
@@ -316,7 +341,85 @@ test('a page loaded anew while its connection is down gives them back, and one t
 
   page.closes();
   page.leaves();
-  assert.equal(page.tab.size, 0, 'in WebAssembly nothing is lost');
+  assert.equal(page.tab.size, 0, 'in WebAssembly there is no connection to lose');
+});
+
+test('a page thrown out while it was hidden gives back what neither its draft nor its tab keeps, on a circuit and in WebAssembly', async () => {
+  for (const onCircuit of [true, false]) {
+    const page = open(onCircuit);
+    page.field('description', { localName: 'textarea' }).fill('Two\nlines');
+    page.field('reason', { localName: 'textarea', keptAs: 'box:1:report:Story:7' }).fill('In the tab');
+    page.tab.set('box:1:report:Story:7', 'kept');
+    page.editor('', '<p>A chapter</p>');
+    await page.settled();
+
+    page.isPutAway();
+    assert.deepEqual(open(onCircuit, new Map(page.tab)).given, [{ html: ['<p>A chapter</p>'], text: ['Two\nlines'] }], 'thrown out at once');
+
+    page.editors[0].inDraft = true; // its backup has been answered
+    page.waits();
+    const next = open(false, page.tab);
+    assert.deepEqual(next.given, [{ html: [], text: ['Two\nlines'] }]);
+    assert.deepEqual(open(true, page.tab).given, next.given, 'nobody has closed it yet');
+    next.closes();
+    assert.deepEqual(open(true, page.tab).given, []);
+  }
+});
+
+test('a hidden page has lost nothing where nothing was typed, or a save that was on its way has emptied the box since', () => {
+  const page = open(false);
+  page.field('untouched', { value: 'Stored' });
+  page.isPutAway();
+  assert.equal(page.tab.size, 0);
+
+  const box = page.field('box');
+  box.fill('Sent');
+  page.isPutAway();
+  box.value = '';
+  page.waits();
+  assert.equal(page.tab.size, 0);
+});
+
+test('a page that is shown again, or left, has not been thrown out', () => {
+  const page = open(false);
+  page.field('description', { localName: 'textarea' }).fill('Typed');
+  for (const goes of [page.isShown, page.leaves]) {
+    page.isPutAway();
+    assert.equal(page.tab.size, 1);
+    goes();
+    page.waits();
+    assert.equal(page.tab.size, 0);
+  }
+
+  page.stepsBack();
+  page.isPutAway();
+  assert.equal(page.tab.size, 1, 'the browser had kept it for a step back');
+});
+
+test('what a page thrown out has lost waits for its member, where the next one has them sign in first', () => {
+  const page = open(false);
+  page.field('description', { localName: 'textarea' }).fill('Typed');
+  page.isPutAway();
+
+  const signIn = open(null, page.tab);
+  signIn.field('email').fill('me@example.com');
+  signIn.isPutAway();
+  assert.equal(page.tab.size, 1, 'an account page puts nothing by');
+  signIn.isShown();
+  signIn.leaves();
+  const other = open(null, page.tab);
+  other.start('lost:2');
+  assert.deepEqual(other.given, []);
+
+  assert.deepEqual(open(true, page.tab).given, [{ html: [], text: ['Typed'] }]);
+});
+
+test('a hidden page does not take what it put by itself for lost, where its circuit makes the start again', async () => {
+  const page = open();
+  page.field('description', { localName: 'textarea' }).fill('Typed');
+  page.isPutAway();
+  await page.start();
+  assert.deepEqual(page.given, []);
 });
 
 test('the user is told of what was only a line, a pick or kept in a draft or the tab, and not of what the page has let go of or stored', async () => {

@@ -7,14 +7,15 @@
 @inject IToastService Toasts
 
 @* Answers lost-changes.js, which by that knows which fields' changes have reached the circuit, and tells the user where it
-   put one back, and what went with a circuit that was gone when its connection came back. Mounted once in Routes.razor. *@
+   put one back, and what went with a circuit that was gone when its connection came back, or with a page that the browser
+   threw out while it was hidden. Mounted once in Routes.razor. *@
 
-<NoticeDialog @ref="_notice" Title="Your connection was away" OnClose="ForgetAsync"
+<NoticeDialog @ref="_notice" Title="Your page was loaded anew" OnClose="ForgetAsync"
               TextNote="Look where you wrote it whether it was saved after all. If not, copy it before you close this: it may be kept nowhere else." />
 
 @code {
     private const string LoadedAnew =
-        "Your connection was away for too long, so the page you had open was loaded anew, without what you had typed or picked on it and not saved.";
+        "The page you had open was loaded anew, without what you had typed or picked on it and not saved: your connection was away for too long, or your browser had closed the page while it was in the background.";
 
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 

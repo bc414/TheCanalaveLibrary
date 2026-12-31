@@ -130,10 +130,10 @@ that attribute says instead, and a toast says so. The attribute is drawn from th
 box's `bool` by `ToString()`, a list's value, `""` where nothing is picked since `null` leaves the attribute out, and
 bare on a file picker, which is disabled while its file is on its way.
 
-What goes with a circuit that is gone by the time its connection is back, `LostChanges` gives back on the next page
-(what, and why: `DEFAULTS.md`). An editor or a `<textarea>` that stands within a long form and is not in its draft, as a
-poll's description in a post's editor, stands in a `SaveHold` of its own form's: in the long form's it would count as
-kept, and be lost without a word. Nothing finds one that does not.
+What goes with a circuit that is gone by the time its connection is back, or with a page that the browser throws out of a
+hidden tab, `LostChanges` gives back on the next page (what, and why: `DEFAULTS.md`). An editor or a `<textarea>` that
+stands within a long form and is not in its draft, as a poll's description in a post's editor, stands in a `SaveHold` of
+its own form's: in the long form's it would count as kept, and be lost without a word. Nothing finds one that does not.
 
 ## The API error envelope
 
