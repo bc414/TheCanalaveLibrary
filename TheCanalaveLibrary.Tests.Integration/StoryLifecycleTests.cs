@@ -172,7 +172,8 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
     }
 
     /// <summary>Withdraw, Return to draft and Submit on a page from before a moderator, or the author's other tab, moved the
-    /// story on. Unpublish, on a page that shows it as published, still takes it back, whatever its status is by then.</summary>
+    /// story on. Unpublish, on a page that shows it as published, still takes it back, whatever its status is by then but a
+    /// rejection.</summary>
     [Theory]
     [InlineData(StoryStatusEnum.PendingApproval, StoryStatusEnum.InProgress, StoryStatusEnum.Draft, "published")]
     [InlineData(StoryStatusEnum.Rejected, StoryStatusEnum.OpenBeta, StoryStatusEnum.Draft, "published")]

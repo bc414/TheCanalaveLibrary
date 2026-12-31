@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0636
+next id: TA-0637
 
 ## Entries
 
@@ -1519,4 +1519,10 @@ next id: TA-0636
 - do: where the mail server takes the connection and then stays silent, a form that sends a mail is answered within seconds, not minutes, and says then that the mail could not be sent, as it does where the connection is refused
 - why: `SmtpMailTransport` sets no timeout on its `SmtpClient`, whose own is two minutes, so the visitor looks at a page that does not load for that long and may well leave or press again; seen on 2026-12-31 by TA-0394's correctness reviewer on the running app, where the form for a forgotten password was answered after 120 seconds and within about one with the connection refused; the registration and the account's email page send by the same path, by reading; older than that item; the queue of notification mails uses the same client, and a server that is slow to take a mail must not have it sent twice there
 - code: TheCanalaveLibrary.Server/Email/SmtpMailTransport.cs
+- added: 2026-12-31
+
+### TA-0636 · bug · A component test of a page left while the browser is silent fails now and then
+- do: `DraftBackupTests.APage_IsLeft_ThoughTheBrowserDoesNotAnswer_AndTheLogSaysSo` passes in its `canalaveDraftAutosave.letGo` case however slow the machine is, and still fails where the page is not left, or nothing is logged
+- why: in that case the browser is silent for the one call alone, so the autosave's own round, due while the page waits, stores what was typed as soon as the page has gone, and the test expects the older draft by itself; on the site the form goes with its page, in the test it stays; seen on 2026-12-31 by TA-0589's mender in a full check, whose three runs of the test alone passed and whose two with a pause of 300 ms before that look each failed; not brought in by that item
+- code: TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
 - added: 2026-12-31
