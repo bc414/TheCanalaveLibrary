@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0643
+next id: TA-0644
 
 ## Entries
 
@@ -1489,4 +1489,10 @@ next id: TA-0643
 - do: a migration drops `ix_stories_last_updated_date`, once a search of the queries confirms that none orders or filters by the Updated date, and the comment at the story's indexes and layer6-indexes.md no longer name it
 - why: its last reader, a list of recently updated stories, went on 2026-07-28, and the tie-break it was kept for sorts by relevance first, which it cannot serve; TA-0036 took the date out of that tie-break and of the three other lists, so it only costs each write of a story; found by TA-0036's finisher on 2026-12-31 by reading, no query plan measured; older than that item
 - code: TheCanalaveLibrary.Server/Data/Configurations/StoryConfigurations.cs, .claude/skills/canalave-conventions/layer6-indexes.md
+- added: 2026-12-31
+
+### TA-0643 · bug · Two of the three choices for the comment wall and for private messages do the same thing
+- do: for the profile comment wall and for private messages /settings offers one choice that lets every signed-in member, and says so, beside Off, in place of `Public` and `Users only`; the value that goes leaves the code, and what is stored as it counts as the one that stays
+- why: commenting and messaging both need a signed-in member, so both gates let `Public` and `Users only` through alike, and `anyone can comment` and `anyone can message you` are not so; by the reading of TA-0388's correctness reviewer and finisher on 2026-12-31, not driven; older than that item; Off works; the same places as TA-0627, which waits for Brian's word on the value `Following`
+- code: TheCanalaveLibrary.SharedUI/Profiles/PrivacySettingsForm.razor, TheCanalaveLibrary.Core/Lookups/ModelEnums.cs, TheCanalaveLibrary.Core/Identity/User.cs, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, .claude/skills/canalave-conventions/layer2-services.md
 - added: 2026-12-31
