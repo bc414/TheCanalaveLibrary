@@ -1191,6 +1191,7 @@ next id: TA-0633
 - do: where a profile takes comments only from the people its owner follows, a member who is not one of them is told so in place of the comment box and of Reply, while the comments stay
 - why: the page knows only whether the wall is off, so the box is offered and every comment typed in it refused; by reading, met by TA-0323's builder; no member can choose that setting, which only a hand-made request stores (TA-0627), so nobody meets this on the site as it is, and it is worth building only once /settings offers the choice; taken out of the bundle of TA-0412 on 2026-12-30 for that and for its size, four product files; built there and driven in WebAssembly and on the circuit: the profile's header says whether the viewer is left out, by the same question as the post's gate asks, and the comment section takes a line that stands in place of the box and of Reply, while likes and a member's edit of their own comment stay and what was typed is given back once a refusal shows the change; that line needs a container of its own, as the owner's notice on the same page has
 - code: TheCanalaveLibrary.SharedUI/Profiles/ProfilePage.razor, TheCanalaveLibrary.SharedUI/Comments/CommentSection.razor, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Core/Profiles/ProfileHeaderDto.cs, TheCanalaveLibrary.Server/Profiles/ServerUserProfileReadService.cs
+- blocked: until Brian says whether the choice `Following` is finished or goes, put to him on 2026-12-30
 - added: 2026-12-28
 
 ### TA-0567 · bug · A moderator can warn, suspend or ban their own account from a report about them
@@ -1493,6 +1494,7 @@ next id: TA-0633
 - do: the value `Following` of the two settings, the comment wall's and private messages', goes from the code: from both gates with their refusals and tests, from the conventions' two tables and from the database's check on the stored settings; TA-0566 goes with it
 - why: /settings offers Public, Users only and Off for both and shows a stored `Following` as Public, so only a hand-made request to `/api/user-settings/privacy` brings it about; the choice was never finished, and `.claude/rules/cross-cutting/product.md` has such a feature stay unbuilt and lets what nothing drives go; seen by TA-0412's correctness reviewer on 2026-12-30 in the page as the server sends it, with the value put into the database by hand, the rest by its finisher's reading; older than that item
 - code: TheCanalaveLibrary.Core/Lookups/ModelEnums.cs, TheCanalaveLibrary.SharedUI/Profiles/PrivacySettingsForm.razor, TheCanalaveLibrary.Server/Comments/ServerCommentWriteService.cs, TheCanalaveLibrary.Server/Messaging/ServerMessagingWriteService.cs, TheCanalaveLibrary.Server/Data/Configurations/IdentityConfigurations.cs, .claude/skills/canalave-conventions/layer2-services.md
+- blocked: until Brian says whether the choice `Following` is finished or goes, put to him on 2026-12-30
 - added: 2026-12-30
 
 ### TA-0628 · bug · A new message can be written whole to a member who takes none, and only Send says so
