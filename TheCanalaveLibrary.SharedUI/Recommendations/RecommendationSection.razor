@@ -86,15 +86,18 @@
                 @if (_revisionRequestId == rec.RecommendationId)
                 {
                     string body = _revisionBody; // beside this button: on a circuit, a press on it can come after a refusal has brought another
-                    <div class="ml-4 mt-1 rounded-md border border-(--color-border) bg-(--color-surface-raised) p-3">
+                    <div @key="@($"revision-{_revisionPanels}")" class="ml-4 mt-1 rounded-md border border-(--color-border) bg-(--color-surface-raised) p-3">
                         <label class="mb-1 block text-sm font-semibold text-(--color-text)" for="revision-note-@rec.RecommendationId">
                             What should the recommender fix?
                         </label>
-                        <textarea id="revision-note-@rec.RecommendationId"
-                                  class="w-full rounded-md border border-(--color-border) bg-(--color-surface) p-2 text-sm text-(--color-text)"
-                                  rows="3" maxlength="500"
-                                  placeholder="e.g. This mentions the chapter 12 twist — could you reword to avoid the spoiler?"
-                                  @bind="_revisionNote" @bind:event="oninput"></textarea>
+                        @* The name holds the text, as an edit of it has no date: a note about what its recommender has put right since would be sent anew. *@
+                        <KeptBox @ref="_revisionNoteBox" Name="@($"revision-note:{rec.RecommendationId}:{body}")">
+                            <textarea id="revision-note-@rec.RecommendationId"
+                                      class="w-full rounded-md border border-(--color-border) bg-(--color-surface) p-2 text-sm text-(--color-text)"
+                                      rows="3" maxlength="500"
+                                      placeholder="e.g. This mentions the chapter 12 twist — could you reword to avoid the spoiler?"
+                                      @bind="_revisionNote" @bind:event="oninput"></textarea>
+                        </KeptBox>
                         <p class="mt-1 text-xs text-(--color-text-muted)">
                             The recommendation is hidden from readers until they edit it — editing brings it right back.
                         </p>
@@ -107,7 +110,7 @@
                             </button>
                             <button type="button"
                                     class="rounded-md border border-(--color-border) px-3 py-1.5 text-sm text-(--color-text-muted) transition-colors hover:text-(--color-text)"
-                                    @onclick="() => { if (_revisionRequestId == rec.RecommendationId) HandleRequestRevisionCancel(); }">
+                                    @onclick="() => { if (_revisionRequestId == rec.RecommendationId) { _revisionNoteBox.Drop(); HandleRequestRevisionCancel(); } }">
                                 Cancel
                             </button>
                         </div>
@@ -267,6 +270,7 @@
     // WU-RecLifecycle author-action state
     private int? _revisionRequestId;
     private string _revisionNote = string.Empty;
+    private KeptBox _revisionNoteBox = null!;
     private string _revisionBody = string.Empty; // the text the note is about: a reload may change the card above it
     private string? _sentNote; // the note being sent, which a refusal of that request gives back
     private bool _showRemoveConfirm;
@@ -658,7 +662,7 @@
         ClearErrors();
         try
         {
-            await Recommendations.RequestRevisionAsync(recId, note, body);
+            await _revisionNoteBox.UntilSentAsync(note, Recommendations.RequestRevisionAsync(recId, note, body));
             if (panel == _revisionPanels && _revisionNote == note) HandleRequestRevisionCancel(); // more typed since is still to be sent
             await Loader.ReloadAsync(ReadRecommendationsAsync);
         }

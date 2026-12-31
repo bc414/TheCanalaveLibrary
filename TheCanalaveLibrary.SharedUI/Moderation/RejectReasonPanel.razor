@@ -10,9 +10,11 @@
             <label class="mb-1 block text-sm font-medium text-text" for="@InputId">
                 Rejection reason
             </label>
-            <textarea id="@InputId" rows="2" maxlength="@MaxLength"
-                      class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                      @bind="State.Reason"></textarea>
+            <KeptBox @key="State.Openings" @ref="State.ReasonBox" Name="@KeepAs">
+                <textarea id="@InputId" rows="2" maxlength="@MaxLength"
+                          class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                          @bind="State.Reason"></textarea>
+            </KeptBox>
         </SaveHold>
         @if (State.Error is not null)
         {
@@ -42,6 +44,10 @@
 
     [Parameter, EditorRequired] public string InputId { get; set; } = "";
 
+    /// <summary><see cref="KeptBox.Name"/> of the reason: the row, and what of it, as the panel was opened on it, a reason is about
+    /// that the member can change, or one typed about what they sent first would stand under what they sent since.</summary>
+    [Parameter, EditorRequired] public string KeepAs { get; set; } = "";
+
     /// <summary>The reason column's length: a refusal closes the panel, which would lose a longer reason.</summary>
     [Parameter, EditorRequired] public int MaxLength { get; set; }
 
@@ -58,6 +64,6 @@
     // On a circuit a press can come once Confirm was pressed, before `disabled` shows, or once another row's panel is open.
     private void Cancel()
     {
-        if (!Busy && State.RejectingId == RowId) State.Cancel();
+        if (!Busy && State.RejectingId == RowId) State.GiveUp();
     }
 }

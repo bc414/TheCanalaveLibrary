@@ -1,0 +1,92 @@
+@namespace TheCanalaveLibrary.SharedUI
+@using Microsoft.Extensions.Logging
+@using Microsoft.JSInterop
+@using Microsoft.JSInterop.Infrastructure
+@inject IJSRuntime JS
+@inject ILogger<KeptBox> Logger
+
+@* Goes around a plain box of several lines whose text no draft holds, and has the browser tab keep what is typed in it, as an
+   EditorView's KeepAs does: a box that opens under the same name later has the text again, which its own binding hears of as
+   of typing. The host sends the text through UntilSentAsync, and its Cancel calls Drop. Until the browser has
+   answered, which on a circuit is later than it draws the box, nothing can be typed there: it would take the kept text's place. *@
+
+<div class="contents" inert="@_waits" @ref="_host">@ChildContent</div>
+<KeptTextNotice Kept="_kept" IsEdit="@(_saved is not null)" OnGoBack="PutSavedBackAsync" />
+@if (_error is not null)
+{
+    <div class="mt-2"><ErrorAlert Message="@_error" /></div>
+}
+
+@code {
+    /// <summary>The box, with whatever else stands around it.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    /// <summary>What the text is about, by which no two boxes that it could wrongly pass between share a name. Read as the box
+    /// opens, as is <see cref="Saved"/>: the box of something else is another one, by a <c>@key</c> where it stands in the same
+    /// place.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    /// <summary>For the edit of a stored text, that text, even if empty; null for a new one.</summary>
+    [Parameter] public string? Saved { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private ElementReference _host;
+    private string? _saved;
+    private string? _keptAs; // with the member's id, since the tab can outlive their session; null until it is known
+    private bool _started;
+    private bool _waits = true; // for the browser's answer, where the text is a member's
+    private KeptText? _kept; // the text it opened with, while there is something to say of it
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _saved = Saved;
+        if (AuthState is not null && (await AuthState).User.GetUserId() is int memberId) _keptAs = $"box:{memberId}:{Name}";
+        else _waits = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_started || _keptAs is null) return;
+        _started = true;
+        _kept = await JS.InvokeUntilAnsweredAsync<KeptText>(() => true, "canalaveEditor.startPlain", _host, _keptAs, _saved);
+        _waits = false;
+        StateHasChanged();
+    }
+
+    /// <summary>Awaits <paramref name="sending"/>, which stores <paramref name="text"/>, as <see cref="KeptTexts.UntilSentAsync"/> does.</summary>
+    public async Task UntilSentAsync(string? text, Task sending)
+    {
+        if (_keptAs is null) await sending;
+        else await KeptTexts.UntilSentAsync(JS, Logger, _keptAs, text ?? "", sending);
+        _kept = null;
+        StateHasChanged();
+    }
+
+    /// <inheritdoc cref="UntilSentAsync(string?, Task)"/>
+    public async Task<T> UntilSentAsync<T>(string? text, Task<T> sending)
+    {
+        await UntilSentAsync(text, (Task)sending);
+        return await sending;
+    }
+
+    /// <summary>For a Cancel, which gives the text up.</summary>
+    public void Drop()
+    {
+        if (_keptAs is not null) KeptTexts.Drop(JS, Logger, _keptAs);
+    }
+
+    private async Task PutSavedBackAsync()
+    {
+        try
+        {
+            await JS.InvokeOnceAsync<IJSVoidResult>("canalaveEditor.putBack", _host);
+            (_kept, _error) = (null, null);
+        }
+        catch (Exception ex)
+        {
+            _error = Logger.UserMessageFor(ex, "Putting the saved text back in a box failed unexpectedly");
+        }
+    }
+}

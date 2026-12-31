@@ -115,11 +115,13 @@
                                             <input type="text" maxlength="@SavedTagSelectionValidations.MaxNicknameLength"
                                                    class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-xs text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
                                                    @bind="_renameNickname" @bind:event="oninput" @bind:after="() => { _renameNicknameTyped = true; _uses++; }" />
-                                            <textarea rows="2" maxlength="@SavedTagSelectionValidations.MaxDescriptionLength"
-                                                      class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-xs text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                                                      @bind="_renameDescription" @bind:event="oninput" @bind:after="() => { _renameDescriptionTyped = true; _uses++; }"></textarea>
+                                            <KeptBox @key="_renames" @ref="_renameNoteBox" Name="@($"tag-selection:{row.Id}")" Saved="@(row.Description ?? "")">
+                                                <textarea rows="2" maxlength="@SavedTagSelectionValidations.MaxDescriptionLength"
+                                                          class="rounded-md border border-(--color-border) bg-surface px-2 py-1 text-xs text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                                                          @bind="_renameDescription" @bind:event="oninput" @bind:after="() => { _renameDescriptionTyped = true; _uses++; }"></textarea>
+                                            </KeptBox>
                                             <div class="flex justify-end gap-2">
-                                                <button type="button" class="rounded-md border border-(--color-border) px-2 py-1 text-xs transition-colors hover:bg-(--color-surface-hover)" @onclick="() => { if (_renamingId == row.Id) CancelRename(); }">Cancel</button>
+                                                <button type="button" class="rounded-md border border-(--color-border) px-2 py-1 text-xs transition-colors hover:bg-(--color-surface-hover)" @onclick="() => { if (_renamingId == row.Id) { _renameNoteBox.Drop(); CancelRename(); } }">Cancel</button>
                                                 <button type="button" class="rounded-md bg-(--color-mission) px-2 py-1 text-xs font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50" disabled="@_inFlight.Contains((RenameOperation, row.Id))" @onclick="() => SaveRenameAsync(row.Id)">Save</button>
                                             </div>
                                         </div>
@@ -192,6 +194,7 @@
     private int? _renamingId;
     private string _renameNickname = string.Empty;
     private string _renameDescription = string.Empty;
+    private KeptBox _renameNoteBox = null!;
     private bool _renameNicknameTyped;
     private bool _renameDescriptionTyped;
     private int? _confirmDeleteId;
@@ -367,7 +370,7 @@
 
     private void BeginRename(SavedTagSelectionSummaryDto row)
     {
-        CancelRename(); // what was typed in the box open so far goes, and its message with it
+        CancelRename(); // what was typed in the box open so far goes, but for the note, and its message with it
         ClearRefusedRename(row.Id); // one given up before it was refused
         _uses++;
         _menuOpenId = null;
@@ -482,7 +485,8 @@
         ClearRefusal();
         try
         {
-            await WriteService.UpdateAsync(id, update);
+            Task updating = WriteService.UpdateAsync(id, update);
+            await (update.Description is { } note ? _renameNoteBox.UntilSentAsync(note, updating) : updating);
         }
         catch (Exception ex)
         {

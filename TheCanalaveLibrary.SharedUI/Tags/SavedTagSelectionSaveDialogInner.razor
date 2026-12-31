@@ -17,7 +17,7 @@
 
 @* Built on the shared Modal primitive (extracted WU-A11y, 2026-07-31 — see
    layer3.5-structure.md "Container Composite"). *@
-<Modal IsOpen="_open" IsOpenChanged="(bool open) => { if (!open) Close(); }"
+<Modal IsOpen="_open" IsOpenChanged="(bool open) => { if (!open) Cancel(); }"
        Title="Save current tag selection" PanelClass="w-full max-w-sm">
     <ChildContent>
         <div class="flex flex-col gap-3">
@@ -33,9 +33,11 @@
 
                 <div class="flex flex-col gap-1">
                     <label for="stsd-description" class="text-sm font-medium text-text">Note (optional)</label>
-                    <textarea id="stsd-description" rows="2" maxlength="@SavedTagSelectionValidations.MaxDescriptionLength"
-                              class="rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                              @bind="_description" @bind:event="oninput"></textarea>
+                    <KeptBox @ref="_noteBox" Name="tag-selection:">
+                        <textarea id="stsd-description" rows="2" maxlength="@SavedTagSelectionValidations.MaxDescriptionLength"
+                                  class="rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                                  @bind="_description" @bind:event="oninput"></textarea>
+                    </KeptBox>
                 </div>
 
                 <label class="flex cursor-pointer items-center gap-2 text-sm text-text">
@@ -49,7 +51,7 @@
     </ChildContent>
     <Footer>
         <button type="button" class="rounded-md border border-(--color-border) bg-surface px-3 py-1 text-text transition-colors hover:bg-(--color-surface-hover)"
-                @onclick="Close">
+                @onclick="Cancel">
             Cancel
         </button>
         <button type="button" data-saves
@@ -74,6 +76,7 @@
     private bool _saving;
     private string _nickname = string.Empty;
     private string _description = string.Empty;
+    private KeptBox _noteBox = null!;
     private bool _isPublic;
     private List<string> _errors = [];
     private bool _errorsIsSessionExpired;
@@ -97,6 +100,12 @@
         _open = true;
     }
 
+    private void Cancel()
+    {
+        _noteBox.Drop();
+        Close();
+    }
+
     private void Close()
     {
         _opens++;
@@ -113,7 +122,7 @@
         _errorsIsSessionExpired = false;
         try
         {
-            await WriteService.CreateAsync(input);
+            await _noteBox.UntilSentAsync(_description, WriteService.CreateAsync(input));
             if (open == _opens) Close();
         }
         catch (Exception ex) when (open != _opens)

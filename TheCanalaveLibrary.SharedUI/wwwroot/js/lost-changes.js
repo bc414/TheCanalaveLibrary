@@ -42,14 +42,13 @@
     function unsaved() {
         const fields = [...document.querySelectorAll('input, select, textarea')].filter(field =>
             // Else the page has changed it since, as a box that its save empties. A tick box always counts: its value never changes.
-            filled.get(field) === field.value
+            filled.get(field) === field.value && ![field.loadedHtml, field.openedHtml].includes(field.value) // as of an editor, below
             && (!field.hasAttribute('data-stores-at-once') || unheard.has(field)));
         const editors = [...document.querySelectorAll('.ql-container')].filter(({ __quill: quill, loadedHtml, openedHtml }) =>
             quill && ![loadedHtml, openedHtml].includes(canalaveEditor.htmlOf(quill))); // else nothing was typed there on this page
         const givenBack = [...document.querySelectorAll('[data-only-here]')];
         if (!fields.length && !editors.length && !givenBack.length) return null;
-        const inTab = quill => quill?.keptAs && canalaveEditor.kept(quill.keptAs);
-        const alone = box => !canalaveDraftAutosave.holds(box) && !inTab(box.__quill);
+        const alone = box => !canalaveDraftAutosave.holds(box) && !(box.keptAs && canalaveEditor.kept(box.keptAs));
         const plain = box => box.localName === 'p'; // else a RichTextView is in it
         return {
             html: [...editors.filter(alone).map(box => canalaveEditor.htmlOf(box.__quill)),

@@ -32,7 +32,8 @@
                 @(_editingPollId is null ? "New site poll" : "Edit poll")
             </h2>
             @* Keyed, so that the question a save asks about one poll's votes is never answered for another's. *@
-            <PollEditorForm @key="_editing" Model="_editing"
+            <PollEditorForm @key="_editing" @ref="_form" Model="_editing"
+                            KeepAs="@($"poll:{_editingPollId?.ToString() ?? "of the site"}")"
                             Stored="@Polls?.FirstOrDefault(p => p.PollId == _editingPollId)"
                             ConfigLocked="@_editingConfigLocked"
                             Gone="@PollEditorForm.GoneFrom(Polls, _editingPollId)"
@@ -118,6 +119,7 @@
 
     // Inline editor state (mods only).
     private PollEditDto? _editing;
+    private PollEditorForm _form = null!;
     private int? _editingPollId;          // null = creating
     private bool _editingConfigLocked;
     private bool _saving;
@@ -233,9 +235,9 @@
         try
         {
             if (_editingPollId is int pollId)
-                await PollService.UpdatePollAsync(pollId, _editing);
+                await _form.DescriptionBox.UntilSentAsync(_editing.Description, PollService.UpdatePollAsync(pollId, _editing));
             else
-                await PollService.CreateSitePollAsync(_editing);
+                await _form.DescriptionBox.UntilSentAsync(_editing.Description, PollService.CreateSitePollAsync(_editing));
 
             CancelEditor();
             await ReloadAsync();

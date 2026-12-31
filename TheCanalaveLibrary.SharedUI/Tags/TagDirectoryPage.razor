@@ -97,20 +97,20 @@ else
 
     @* Create / Edit modal — built on the shared Modal primitive (extracted WU-A11y, 2026-07-31 —
        see layer3.5-structure.md "Container Composite"). *@
-    <Modal IsOpen="_editorOpen" IsOpenChanged="(bool open) => { if (!open) CloseEditor(); }"
+    <Modal IsOpen="_editorOpen" IsOpenChanged="(bool open) => { if (!open) CancelEditor(); }"
            Title="@(_editingTag is null ? "New Tag" : $"Edit: {_editingTag.TagName}")" PanelClass="max-w-lg w-full">
         @* ServerError needs @: string-typed parameters take attribute text LITERALLY (the
            form rendered the text "_editorError" in red on every open — browser pass
            2026-07-01). Non-string params (EditingTag/Directory) compile as expressions.
            Keyed on its opening, as the dialog below is on its tag, so that what is typed or pressed for one tag never
            lands on the next one. *@
-        <TagEditorForm @key="_editors" Directory="Directory"
+        <TagEditorForm @key="_editors" @ref="_form" Directory="Directory"
                        EditingTag="_editingTag"
                        ServerError="@_editorError"
                        ServerErrorIsSessionExpired="@_editorErrorIsSessionExpired"
                        Busy="@_saving.Contains(_editingTag?.TagId)"
                        OnSave="HandleEditorSaveAsync"
-                       OnCancel="CloseEditor" />
+                       OnCancel="CancelEditor" />
     </Modal>
 
     @* Delete confirmation modal *@
@@ -137,6 +137,7 @@ else
 
     // ── Editor modal state ────────────────────────────────────────────────────
     private bool _editorOpen;
+    private TagEditorForm _form = null!;
     private TagChipDto? _editingTag;   // null = create mode; carries admin fields when from directory
     private string? _editorError;
     private bool _editorErrorIsSessionExpired;
@@ -207,6 +208,12 @@ else
         _deleteOpen = true;
     }
 
+    private void CancelEditor()
+    {
+        _form.DescriptionBox.Drop();
+        CloseEditor();
+    }
+
     private void CloseEditor()
     {
         _editors++;
@@ -229,7 +236,7 @@ else
         {
             if (tag is null)
             {
-                TagSaveResult created = await TagWriteService.CreateTagAsync(new CreateTagDto
+                TagSaveResult created = await _form.DescriptionBox.UntilSentAsync(result.Description, TagWriteService.CreateTagAsync(new CreateTagDto
                 {
                     TagName = result.TagName,
                     TagTypeId = result.TagTypeId,
@@ -238,12 +245,12 @@ else
                     IsFanon = result.IsFanon,
                     AllowCustomName = result.AllowCustomName,
                     ParentTagId = result.ParentTagId
-                });
+                }));
                 _spriteWarning = created.SpriteWarning ?? _spriteWarning;
             }
             else
             {
-                _spriteWarning = await TagWriteService.UpdateTagAsync(new UpdateTagDto
+                _spriteWarning = await _form.DescriptionBox.UntilSentAsync(result.Description, TagWriteService.UpdateTagAsync(new UpdateTagDto
                 {
                     TagId = tag.TagId,
                     TagName = result.TagName,
@@ -253,7 +260,7 @@ else
                     IsFanon = result.IsFanon,
                     AllowCustomName = result.AllowCustomName,
                     ParentTagId = result.ParentTagId
-                }) ?? _spriteWarning;
+                })) ?? _spriteWarning;
             }
             if (editor == _editors) CloseEditor();
         }

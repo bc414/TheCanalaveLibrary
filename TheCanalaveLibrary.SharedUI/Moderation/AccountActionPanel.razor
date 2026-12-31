@@ -17,7 +17,7 @@
     <h2 class="mb-2 text-base font-semibold text-text">
         @ActionVerb on @TargetLabel
     </h2>
-    @{ AccountStatusDto? shown = Standing; } @* Confirm hands on what it was drawn beside, also once another has been read *@
+    @{ (AccountStatusDto? shown, ModeratorActionType action) = (Standing, Action); } @* Each button hands on what it was drawn beside, also once another has been read *@
     @if (shown is not null)
     {
         <p class="mb-2 text-sm text-(--color-text-muted)">The account's standing now: @shown.InWords()</p>
@@ -40,9 +40,11 @@
             <label class="mb-1 block text-sm font-medium text-text" for="@($"action-reason-{_uid}")">
                 Reason (required)
             </label>
-            <textarea id="@($"action-reason-{_uid}")" rows="2"
-                      class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                      @bind="_reason"></textarea>
+            <KeptBox @key="Action" @ref="ReasonBox" Name="@($"account-action:{About}:{Action}")">
+                <textarea id="@($"action-reason-{_uid}")" rows="2"
+                          class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                          @bind="_reason"></textarea>
+            </KeptBox>
         </div>
     </SaveHold>
 
@@ -60,7 +62,7 @@
         </button>
         <button type="button"
                 class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text"
-                @onclick="OnCancel">
+                @onclick="() => CancelAsync(action)">
             Cancel
         </button>
     </div>
@@ -72,6 +74,9 @@
     public record Submission(string Reason, DateTime? SuspendedUntilUtc, AccountStatusDto? Shown = null);
 
     [Parameter, EditorRequired] public string TargetLabel { get; set; } = "";
+
+    /// <summary>The report or the account that the action is taken on, for the reason's <see cref="KeptBox.Name"/>.</summary>
+    [Parameter, EditorRequired] public string About { get; set; } = "";
 
     /// <summary>How the account the action lands on stands, which the action holds for; null where a report has none.</summary>
     [Parameter] public AccountStatusDto? Standing { get; set; }
@@ -97,6 +102,9 @@
 
     /// <summary>The reason as typed, for a host whose reload takes the panel away.</summary>
     public string? Reason => _reason;
+
+    /// <summary>Through which the host sends the reason.</summary>
+    public KeptBox ReasonBox { get; private set; } = null!;
 
     private string? _reason;
     private DateTime? _suspendUntil;
@@ -132,6 +140,14 @@
     private string ConfirmClass => Action == ModeratorActionType.ReinstateUser
         ? "rounded-md bg-(--color-success)/15 px-3 py-1 text-sm text-(--color-success) ring-1 ring-(--color-success)/30 transition-colors hover:bg-(--color-success)/25 disabled:opacity-50"
         : "rounded-md bg-danger px-3 py-1 text-sm text-white transition-colors hover:bg-(--color-danger-strong) disabled:opacity-50";
+
+    // On a circuit a press can come once another action's fields have taken the place of the one it gives up.
+    private Task CancelAsync(ModeratorActionType action)
+    {
+        if (action != Action) return Task.CompletedTask;
+        ReasonBox.Drop();
+        return OnCancel.InvokeAsync();
+    }
 
     private async Task ConfirmAsync(AccountStatusDto? shown)
     {

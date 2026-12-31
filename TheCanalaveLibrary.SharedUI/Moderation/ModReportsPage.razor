@@ -120,7 +120,8 @@
        Suspend end-date and its UTC Kind re-tag. Content actions keep the notes box below. *@
     @if (_panel is not null && _pendingAccountAction is { } pendingAction)
     {
-        <AccountActionPanel TargetLabel="@_panel.Report.TargetLabel"
+        <AccountActionPanel @ref="_accountPanel" TargetLabel="@_panel.Report.TargetLabel"
+                            About="@($"report {_panel.Report.ReportId}")"
                             Standing="_panel.Report.AccountStanding"
                             Action="pendingAction"
                             Busy="_acting"
@@ -146,9 +147,11 @@
             <SaveHold Held="@_acting">
                 <div class="mb-3">
                     <label class="mb-1 block text-sm font-medium text-text" for="action-notes">Notes / reason</label>
-                    <textarea id="action-notes" rows="3"
-                              class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                              @bind="panel.Notes"></textarea>
+                    <KeptBox @key="panel" @ref="panel.NotesBox" Name="@($"report-notes:{report.ReportId}")">
+                        <textarea id="action-notes" rows="3"
+                                  class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                                  @bind="panel.Notes"></textarea>
+                    </KeptBox>
                 </div>
             </SaveHold>
 
@@ -204,7 +207,7 @@
                 }
                 <button type="button"
                         class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text hover:bg-(--color-surface-hover)"
-                        @onclick="() => { if (panel == _panel) CloseActionPanel(); }">
+                        @onclick="() => { if (panel == _panel) { panel.NotesBox.Drop(); CloseActionPanel(); } }">
                     Cancel
                 </button>
             </div>
@@ -229,6 +232,7 @@
     {
         public ReportQueueItemDto Report = report; // as the queue was read last
         public string? Notes;
+        public KeptBox NotesBox = null!;
         public bool Closed; // by its Cancel, or since its report is resolved, not by another's Act: a later press on it does nothing
     }
 
@@ -236,6 +240,7 @@
 
     // Non-null while the account-action panel is showing instead of the content-action panel.
     private ModeratorActionType? _pendingAccountAction;
+    private AccountActionPanel _accountPanel = null!;
 
     private bool _acting;
     // Reports whose claim is being sent. A further click on one is ignored: accepted after the first was refused, it
@@ -383,7 +388,7 @@
         ClearErrors();
         try
         {
-            await ModerationService.ResolveNoActionAsync(report.ReportId, notes);
+            await panel.NotesBox.UntilSentAsync(notes, ModerationService.ResolveNoActionAsync(report.ReportId, notes));
             CloseActionPanelOf(panel, opened);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
@@ -413,7 +418,7 @@
         _acting = true;
         try
         {
-            await ModerationService.ResolveWithRemovalAsync(report.ReportId, notes);
+            await panel.NotesBox.UntilSentAsync(notes, ModerationService.ResolveWithRemovalAsync(report.ReportId, notes));
             CloseActionPanelOf(panel, opened);
             await Loader.ReloadAsync(ReadQueueAsync);
         }
@@ -464,8 +469,8 @@
         ClearErrors();
         try
         {
-            await ModerationService.ApplyAccountActionAsync(
-                report.ReportId, action, submission.Reason, shown, submission.SuspendedUntilUtc);
+            await _accountPanel.ReasonBox.UntilSentAsync(submission.Reason, ModerationService.ApplyAccountActionAsync(
+                report.ReportId, action, submission.Reason, shown, submission.SuspendedUntilUtc));
             CloseActionPanelOf(panel, opened);
             await Loader.ReloadAsync(ReadQueueAsync);
         }

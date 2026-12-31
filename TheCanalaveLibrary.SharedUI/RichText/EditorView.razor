@@ -79,26 +79,8 @@
     Preview
 </button>
 
-@if (_kept is not null && _initialHtml is not null)
-{
-    <div class="mt-2 flex flex-col items-start gap-2">
-        <InlineAlert Variant="InlineAlertVariant.Warning" Message="@UnsavedEdit(_kept)" />
-        <button type="button" class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)"
-                @onclick="() => _askingBack = true">
-            Go back to the saved text
-        </button>
-    </div>
-    <ConfirmDialog @bind-IsOpen="_askingBack" Title="Go back to the saved text?"
-                   Message="@($"The changes {(BesideGoesBack(_kept) ? $"to this box and to {BesideName}" : "to this box")} that you have not saved are then gone for good.")"
-                   ConfirmText="Go back" IsDestructive="true" OnConfirm="PutSavedBackAsync" />
-}
-else if (_kept is { Sent: true })
-{
-    <div class="mt-2">
-        <InlineAlert Variant="InlineAlertVariant.Warning"
-                     Message="The text this box opened with may have been sent already: no answer came back when it was sent. Reload the page to see whether it is there before you send it again." />
-    </div>
-}
+<KeptTextNotice Kept="_kept" IsEdit="@(_initialHtml is not null)" BesideName="@BesideName" BesideSaved="@_besideSaved"
+                BesideGoesBack="BesideGoesBack" OnGoBack="PutSavedBackAsync" />
 
 @if (_readError is not null)
 {
@@ -174,7 +156,6 @@ else if (_kept is { Sent: true })
     private KeptText? _kept; // the text it opened with, while there is something to say of it
     private string? _besideSaved; // what the site has beside the text
     private (string? Value, string? Of) _besideKept; // as the browser keeps it with the text: null while it is as the site has it
-    private bool _askingBack;
     private string? _readError;
     private int _reads;
     private int _unread; // presses whose text has not come yet
@@ -224,15 +205,8 @@ else if (_kept is { Sent: true })
         await JS.InvokeUntilAnsweredAsync<IJSVoidResult>(() => beside == _besideKept && !_hasLeft, "canalaveEditor.beside", _host.Id, beside.Value, beside.Of);
     }
 
-    private string UnsavedEdit(KeptText kept)
-    {
-        string unsaved = $"This box {(kept.Beside is null ? "has" : $"and {BesideName} have")} changes that you made here earlier and have not saved.";
-        if (!kept.Newer && (kept.Beside is null || kept.BesideOf == _besideSaved)) return unsaved;
-        return $"{unsaved} What is saved has been changed since{(kept.Sent ? ", perhaps by your own save, which got no answer" : null)}, and saving these puts them in its place.";
-    }
-
     // What was picked or typed there on this visit stays.
-    private bool BesideGoesBack(KeptText kept) => kept.Beside is not null && KeepBeside == kept.Beside;
+    private bool BesideGoesBack => _kept?.Beside is { } beside && KeepBeside == beside;
 
     // Mirrors RichTextView's typography (layer4-style.md "Reader Settings as CSS") so the editing
     // surface matches what preview/reading will look like. Width/justify stay structural — the
@@ -353,7 +327,7 @@ else if (_kept is { Sent: true })
 
     private async Task PutSavedBackAsync()
     {
-        bool besideToo = _kept is { } kept && BesideGoesBack(kept);
+        bool besideToo = BesideGoesBack;
         try
         {
             await SetHtmlAsync(_initialHtml!);

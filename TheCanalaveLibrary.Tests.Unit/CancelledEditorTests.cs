@@ -17,7 +17,7 @@ public class CancelledEditorTests
 {
     // Each shows its message only inside what Cancel closes, and opens without it.
     private static readonly string[] InsideOnly =
-        ["FanonAxisPage.razor", "RejectReasonPanel.razor", "ReportDialog.razor", "SavedTagSelectionSaveDialogInner.razor"];
+        ["AccountActionPanel.razor", "FanonAxisPage.razor", "RejectReasonPanel.razor", "ReportDialog.razor", "SavedTagSelectionSaveDialogInner.razor"];
 
     [Fact]
     public void EveryCancelTakesItsEditorsMessageAway() =>

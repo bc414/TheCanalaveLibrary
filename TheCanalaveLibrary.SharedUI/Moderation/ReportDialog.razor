@@ -49,11 +49,13 @@
 
                 <div class="mb-4">
                     <label class="mb-1 block text-sm font-medium text-text" for="report-notes">Additional notes (optional)</label>
-                    <textarea id="report-notes" rows="3"
-                              class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                              @bind="_notes"
-                              placeholder="Provide any context that may help a moderator.">
-                    </textarea>
+                    <KeptBox @key="_opens" @ref="_notesBox" Name="@($"report:{_entityType}:{_entityId}")">
+                        <textarea id="report-notes" rows="3"
+                                  class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                                  @bind="_notes"
+                                  placeholder="Provide any context that may help a moderator.">
+                        </textarea>
+                    </KeptBox>
                 </div>
             </SaveHold>
 
@@ -110,6 +112,7 @@
     private ReportReasonDto[]? _reasons;
     private short _selectedReasonId;
     private string? _notes;
+    private KeptBox? _notesBox; // none until the reasons have been read
     private bool _submitting;
     private bool _submitted;
     private bool _gone;
@@ -162,6 +165,7 @@
 
     private void Cancel()
     {
+        _notesBox?.Drop();
         _opens++;
         _isOpen = false;
         StateHasChanged();
@@ -180,8 +184,8 @@
 
         try
         {
-            await ReportSubmission.SubmitReportAsync(new SubmitReportRequest(
-                _entityType, _entityId, _selectedReasonId, notes));
+            await _notesBox!.UntilSentAsync(notes, ReportSubmission.SubmitReportAsync(new SubmitReportRequest(
+                _entityType, _entityId, _selectedReasonId, notes)));
             if (open == _opens) _submitted = true;
         }
         catch (Exception ex) when (open != _opens)

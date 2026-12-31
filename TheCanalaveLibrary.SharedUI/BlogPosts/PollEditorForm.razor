@@ -18,11 +18,13 @@
                    class="rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-1.5" />
         </label>
 
-        <label class="flex flex-col gap-1 text-sm text-(--color-text)">
-            <span class="font-medium">Description <span class="font-normal text-(--color-text-muted)">(optional)</span></span>
-            <textarea rows="2" maxlength="2048" @bind="Model.Description"
-                      class="rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-1.5"></textarea>
-        </label>
+        <KeptBox @ref="DescriptionBox" Name="@KeepAs" Saved="@(Stored is null ? null : Stored.Description ?? "")">
+            <label class="flex flex-col gap-1 text-sm text-(--color-text)">
+                <span class="font-medium">Description <span class="font-normal text-(--color-text-muted)">(optional)</span></span>
+                <textarea rows="2" maxlength="2048" @bind="Model.Description"
+                          class="rounded-md border border-(--color-border) bg-(--color-surface-raised) px-3 py-1.5"></textarea>
+            </label>
+        </KeptBox>
 
         <div class="flex flex-col gap-2">
             <span class="text-sm font-medium text-(--color-text)">Options</span>
@@ -135,6 +137,12 @@
 @code {
     [Parameter, EditorRequired] public PollEditDto Model { get; set; } = null!;
 
+    /// <summary><see cref="KeptBox.Name"/> of the description: the poll, or for a new one where it is to stand.</summary>
+    [Parameter, EditorRequired] public string KeepAs { get; set; } = "";
+
+    /// <summary>Through which the page sends the description.</summary>
+    public KeptBox DescriptionBox { get; private set; } = null!;
+
     /// <summary>The poll being edited as it was last read, whose votes a save asks about before it deletes them; null for a
     /// new one.</summary>
     [Parameter] public PollDto? Stored { get; set; }
@@ -229,7 +237,12 @@
     }
 
     // `disabled` reaches a circuit's browser a round trip after Save, whose refusal is said in this form.
-    private Task CancelAsync() => IsBusy ?Task.CompletedTask : OnCancel.InvokeAsync();
+    private Task CancelAsync()
+    {
+        if (IsBusy) return Task.CompletedTask;
+        DescriptionBox.Drop();
+        return OnCancel.InvokeAsync();
+    }
 
     private void HandleChoicesChanged(ChangeEventArgs e) =>
         Model.AllowMultiple = e.Value?.ToString() == "multiple";

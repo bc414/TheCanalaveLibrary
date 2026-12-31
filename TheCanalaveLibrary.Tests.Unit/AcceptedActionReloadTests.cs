@@ -233,8 +233,9 @@ public class AcceptedActionReloadTests
         HandlersCatchingBoth(source, @"(?!Get|Search|Find|Invoke)\w+Async", @"Get\w+");
 
     private static IEnumerable<string> HandlersOfferingTheCreateAgain(string source) =>
-        // A call to the device's store or to a component can fail as well as a service's; DraftAutosave catches its own.
-        HandlersCatchingBoth(source, $@"(?:{Creates})\w*Async", $@"(?!Get|Search|Find|Invoke|{Creates})\w+Async", @"|DeviceStore|_(?!autosave\b)\w+");
+        // A call to the device's store or to a component can fail as well as a service's; DraftAutosave catches its own, and what a
+        // KeptBox awaits is the create itself.
+        HandlersCatchingBoth(source, $@"(?:{Creates})\w*Async", $@"(?!Get|Search|Find|Invoke|UntilSent|{Creates})\w+Async", @"|DeviceStore|_(?!autosave\b)\w+");
 
     /// <summary>The methods of a component that read a service, clear an action's message, themselves or through a
     /// method that only does that, and are run, directly or not, by a method that writes.</summary>

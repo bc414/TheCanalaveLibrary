@@ -59,9 +59,12 @@
                             <label for="series-description" class="text-sm font-semibold text-(--color-text)">
                                 Description <span class="font-normal text-(--color-text-muted)">(optional)</span>
                             </label>
-                            <textarea id="series-description" @bind="opening.Description" rows="4" maxlength="@SeriesConstants.MaxDescriptionLength"
-                                      class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink) resize-y"
-                                      placeholder="Describe this series…"></textarea>
+                            <KeptBox @key="opening" @ref="opening.DescriptionBox" Name="@($"series:{opening.SeriesId}")"
+                                     Saved="@(opening.SeriesId is null ? null : LoadedSeries?.Description ?? "")">
+                                <textarea id="series-description" @bind="opening.Description" rows="4" maxlength="@SeriesConstants.MaxDescriptionLength"
+                                          class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink) resize-y"
+                                          placeholder="Describe this series…"></textarea>
+                            </KeptBox>
                         </div>
                     </SaveHold>
 
@@ -80,7 +83,7 @@
                                 @(opening.Busy ? "Saving…" : (SeriesId.HasValue ? "Save Changes" : "Create Series"))
                             </button>
                         }
-                        <a href="@(SeriesId.HasValue && !opening.Gone ? $"/series/{SeriesId.Value}" : "/series")"
+                        <a href="@(SeriesId.HasValue && !opening.Gone ? $"/series/{SeriesId.Value}" : "/series")" @onclick="() => opening.DescriptionBox.Drop()"
                            class="rounded-md border border-(--color-border) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
                             Cancel
                         </a>
@@ -211,6 +214,7 @@
         // from being typed: a browser takes input in it all the same, and the repopulation then overwrote it.
         public string Name = string.Empty;
         public string? Description;
+        public KeptBox DescriptionBox = null!;
         public bool Busy;
         public List<string> Errors = [];
         public bool ErrorsIsSessionExpired;
@@ -375,23 +379,23 @@
         {
             if (seriesId.HasValue)
             {
-                await SeriesService.UpdateSeriesAsync(new UpdateSeriesDto
+                await opening.DescriptionBox.UntilSentAsync(opening.Description, SeriesService.UpdateSeriesAsync(new UpdateSeriesDto
                 {
                     SeriesId    = seriesId.Value,
                     Name        = opening.Name,
                     Description = opening.Description
-                });
+                }));
                 opening.SavedMessage = SavedNotice.Saved;
             }
             else
             {
                 // Straight into edit mode — a brand-new series has nothing to add stories to until
                 // it exists, so this is where membership management picks up.
-                seriesId = await SeriesService.CreateSeriesAsync(new CreateSeriesDto
+                seriesId = await opening.DescriptionBox.UntilSentAsync(opening.Description, SeriesService.CreateSeriesAsync(new CreateSeriesDto
                 {
                     Name        = opening.Name,
                     Description = opening.Description
-                });
+                }));
                 if (opening == _opening) Nav.GoOnTo($"/series/{seriesId.Value}/edit");
             }
         }

@@ -11,15 +11,32 @@ namespace TheCanalaveLibrary.SharedUI;
 public sealed class RejectReasonState
 {
     public int? RejectingId { get; private set; }
+
+    /// <summary>Counts the openings, each of which has a box of its own: pressed again on its row, Reject opens the panel on what
+    /// the row shows by then, which the reason typed so far may not be about.</summary>
+    public int Openings { get; private set; }
+
     public string? Reason { get; set; }
+
+    /// <summary>The open panel's, through which the host sends the reason.</summary>
+    public KeptBox ReasonBox { get; set; } = null!;
+
     public string? Error { get; private set; }
     public bool ErrorIsSessionExpired { get; private set; }
 
-    /// <summary>Opens the panel on <paramref name="id"/>, empty.</summary>
+    /// <summary>Opens the panel on <paramref name="id"/>, empty but for what the tab keeps for it.</summary>
     public void Open(int id)
     {
         Cancel();
+        Openings++;
         RejectingId = id;
+    }
+
+    /// <summary><see cref="Cancel"/> where the moderator wants the reason no more, which the tab forgets too.</summary>
+    public void GiveUp()
+    {
+        ReasonBox.Drop();
+        Cancel();
     }
 
     /// <summary>Closes the panel and forgets its reason and error.</summary>

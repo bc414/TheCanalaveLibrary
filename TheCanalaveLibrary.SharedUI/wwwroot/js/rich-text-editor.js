@@ -1,4 +1,5 @@
-// EditorView's calls to its editor (SharedUI/RichText/), which is Quill's.
+// EditorView's calls to its editor (SharedUI/RichText/), which is Quill's, and what the tab keeps of a text typed there or in a
+// plain box of several lines (KeptBox).
 window.canalaveEditor = {
     // Every editor's host by its id, until forget: Blazor finds none that has left the page, and its text may still be asked for.
     hosts: new Map(),
@@ -9,8 +10,11 @@ window.canalaveEditor = {
         canalaveEditor.hosts.set(id, host);
         const [toolbar, box] = host.children;
         const quill = box.__quill ??= canalaveEditor.make(toolbar, box, placeholder);
-        if (keepAs && !quill.keptAs) canalaveEditor.keep(host, quill, keepAs);
-        return quill.opened;
+        if (keepAs && !box.keptAs) {
+            canalaveEditor.keep(box, keepAs, () => canalaveEditor.htmlOf(quill), html => canalaveEditor.loadHtml(host, html), () => !quill.getText().trim());
+            quill.on('text-change', box.keep);
+        }
+        return box.opened;
     },
     make: function (toolbar, box, placeholder) {
         const quill = new Quill(box, {
@@ -99,35 +103,54 @@ window.canalaveEditor = {
         /^[^\s\/?#:@]+@[^\s\/?#:@]+\.[^\s\/?#:@]+(\?|$)/.test(typed) ? `mailto:${typed}`
         : /^([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*\.(?!x?html?(?![\p{L}\p{N}-]))\p{L}[\p{L}\p{M}\p{N}-]+|\d+(\.\d+){3})\.?(:\d+)?([\/?#]|$)/iu.test(typed) ? `https://${typed}`
         : typed,
+    // As `start`, for a plain box, whose text is its value: `saved` is what the site has of it, null for a new one. The host hears
+    // of what is put in it as of what is typed.
+    startPlain: function (host, name, saved) {
+        const box = host?.querySelector('textarea');
+        if (!box) return;
+        if (!box.keptAs) {
+            box.loadedHtml = saved ?? '';
+            canalaveEditor.keep(box, name, () => box.value, text => canalaveEditor.fill(box, text), () => !box.value.trim());
+            box.addEventListener('input', box.keep);
+        }
+        return box.opened;
+    },
+    fill: function (box, text) {
+        box.value = text;
+        for (const type of ['input', 'change']) box.dispatchEvent(new Event(type, { bubbles: true }));
+    },
+    // The box's saved text takes the place of what the tab had kept.
+    putBack: function (host) {
+        const box = host.querySelector('textarea');
+        canalaveEditor.fill(box, box.loadedHtml);
+    },
     // Keeps what is typed under a name in the tab's own storage, until it is what the site has, emptied, sent or given up, and
     // opens the box with a text kept there: the tab may have loaded other pages since.
-    keep: function (host, quill, name) {
-        const box = host.children[1], untouched = canalaveEditor.htmlOf(quill) === box.loadedHtml;
-        const kept = untouched ? canalaveEditor.read(name) : null; // else what is typed here already takes its place
+    keep: function (box, name, get, put, isBlank) {
+        const kept = get() === box.loadedHtml ? canalaveEditor.read(name) : null; // else what stands here already takes its place
         const waits = kept && canalaveEditor.onItsWay.has(name + kept.html);
-        quill.of = box.loadedHtml;
+        box.of = box.loadedHtml;
         if (kept && !waits && kept.html !== box.loadedHtml) {
-            canalaveEditor.loadHtml(host, kept.html);
-            box.openedHtml = canalaveEditor.htmlOf(quill);
-            quill.opened = { sent: !!kept.sent, newer: kept.of !== box.loadedHtml, beside: kept.beside, besideOf: kept.besideOf };
-            [quill.of, quill.beside, quill.besideOf] = [kept.of, kept.beside, kept.besideOf];
+            put(kept.html);
+            box.openedHtml = get();
+            box.opened = { sent: !!kept.sent, newer: kept.of !== box.loadedHtml, beside: kept.beside, besideOf: kept.besideOf };
+            [box.of, box.beside, box.besideOf] = [kept.of, kept.beside, kept.besideOf];
         }
-        quill.keptAs = name;
-        quill.keep = () => {
-            const html = canalaveEditor.htmlOf(quill), before = canalaveEditor.read(name);
-            canalaveEditor.write(name, quill.getText().trim() && html !== box.loadedHtml
-                ? { html, of: quill.of, beside: quill.beside, besideOf: quill.besideOf, sent: before?.html === html && before.sent } : null);
+        box.keptAs = name;
+        box.keep = () => {
+            const html = get(), before = canalaveEditor.read(name);
+            canalaveEditor.write(name, isBlank() || html === box.loadedHtml ? null
+                : { html, of: box.of, beside: box.beside, besideOf: box.besideOf, sent: before?.html === html && before.sent });
         };
-        quill.on('text-change', quill.keep);
-        if (!waits && !quill.opened) quill.keep();
+        if (!waits && !box.opened) box.keep();
     },
     // What the host has beside the text by now (EditorView.KeepBeside), and what the site had there as that was begun. Both are
     // null where it is as the site has it.
     beside: function (id, value, of) {
-        const quill = canalaveEditor.hosts.get(id)?.children[1].__quill;
-        if (!quill) return;
-        [quill.beside, quill.besideOf] = [value, of];
-        quill.keep();
+        const box = canalaveEditor.hosts.get(id)?.children[1];
+        if (!box) return;
+        [box.beside, box.besideOf] = [value, of];
+        box.keep();
     },
     // The tab may refuse its storage, or have no room left: the text is then in its box alone.
     kept: function (name) {
@@ -171,8 +194,8 @@ window.canalaveEditor = {
             if (kept?.html === html) canalaveEditor.store(name);
             if (sentBefore === undefined) return; // the box may hold another text, or a later save's, by now
             // What was typed since in a box that stays, as About me's, is a change of what the site has by now.
-            for (const { children: [, box] } of canalaveEditor.hosts.values())
-                if (box.__quill.keptAs === name) box.loadedHtml = box.__quill.of = html;
+            for (const box of document.querySelectorAll('.ql-container, textarea'))
+                if (box.keptAs === name) box.loadedHtml = box.of = html;
             if (kept && kept.html !== html) canalaveEditor.write(name, { ...kept, of: html });
         } else if (sent === false && sentBefore !== undefined && kept?.html === html) {
             canalaveEditor.write(name, { ...kept, sent: sentBefore }); // a refusal says nothing of an earlier send that got no answer
@@ -197,8 +220,8 @@ window.canalaveEditor = {
     loadHtml: function (host, html) {
         const box = host.querySelector('.ql-container'), quill = Quill.find(box);
         quill.setContents(quill.clipboard.convert({ html: html }));
-        if (!quill.keptAs) return;
-        box.loadedHtml = quill.of = canalaveEditor.htmlOf(quill); // its host empties it once the text was sent, or puts the saved one back
-        quill.keep();
+        if (!box.keptAs) return;
+        box.loadedHtml = box.of = canalaveEditor.htmlOf(quill); // its host empties it once the text was sent, or puts the saved one back
+        box.keep();
     }
 };

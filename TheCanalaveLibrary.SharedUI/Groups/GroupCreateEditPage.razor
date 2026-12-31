@@ -60,9 +60,12 @@
                             <label for="group-description" class="text-sm font-semibold text-(--color-text)">
                                 Description <span class="font-normal text-(--color-text-muted)">(optional)</span>
                             </label>
-                            <textarea id="group-description" @bind="form.Description" rows="4" maxlength="@GroupConstants.MaxDescriptionLength"
-                                      class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink) resize-y"
-                                      placeholder="Describe what this group is about…"></textarea>
+                            <KeptBox @key="form" @ref="form.DescriptionBox" Name="@($"group:{form.GroupId}")"
+                                     Saved="@(form.GroupId is null ? null : EditSource?.Description ?? "")">
+                                <textarea id="group-description" @bind="form.Description" rows="4" maxlength="@GroupConstants.MaxDescriptionLength"
+                                          class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-2 text-(--color-text) focus:outline-none focus:ring-2 focus:ring-(--color-action-ink) resize-y"
+                                          placeholder="Describe what this group is about…"></textarea>
+                            </KeptBox>
                         </div>
 
                         @* ── Audience type (preset radio) ─────────────────────────── *@
@@ -104,7 +107,7 @@
                                 @(form.Busy ? "Saving…" : (GroupId.HasValue ? "Save Changes" : "Create Group"))
                             </button>
                         }
-                        <a href="@(GroupId.HasValue && !form.Gone ? $"/group/{GroupId.Value}" : "/groups")"
+                        <a href="@(GroupId.HasValue && !form.Gone ? $"/group/{GroupId.Value}" : "/groups")" @onclick="() => form.DescriptionBox.Drop()"
                            class="rounded-md border border-(--color-border) px-5 py-2 font-medium text-(--color-text) transition-colors hover:bg-(--color-surface-hover)">
                             Cancel
                         </a>
@@ -137,6 +140,7 @@
         public int Load => load;
         public string Name = string.Empty;
         public string? Description;
+        public KeptBox DescriptionBox = null!;
         public GroupAudienceType AudienceType = GroupAudienceType.Standard;
         public bool Gone; // so a save of what was typed was refused, and any other would be
         public bool Busy;
@@ -225,23 +229,23 @@
             string saved;
             if (form.GroupId is int groupId)
             {
-                await GroupService.UpdateGroupAsync(new UpdateGroupDto
+                await form.DescriptionBox.UntilSentAsync(form.Description, GroupService.UpdateGroupAsync(new UpdateGroupDto
                 {
                     GroupId      = groupId,
                     GroupName    = form.Name,
                     Description  = form.Description,
                     AudienceType = form.AudienceType
-                });
+                }));
                 saved = $"/group/{groupId}";
             }
             else
             {
-                int newId = await GroupService.CreateGroupAsync(new CreateGroupDto
+                int newId = await form.DescriptionBox.UntilSentAsync(form.Description, GroupService.CreateGroupAsync(new CreateGroupDto
                 {
                     GroupName    = form.Name,
                     Description  = form.Description,
                     AudienceType = form.AudienceType
-                });
+                }));
                 saved = $"/group/{newId}/{StorySlug.Slugify(form.Name)}";
             }
             if (form.Load == _loads) Nav.GoOnTo(saved);

@@ -228,9 +228,11 @@
                     <label class="mb-1 block text-sm font-medium text-text" for="auto-approve-reason">
                         Reason for @(enable ? "restoring" : "revoking") auto-approve (required)
                     </label>
-                    <textarea id="auto-approve-reason" rows="2"
-                              class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
-                              @bind="_autoApproveReason"></textarea>
+                    <KeptBox @key="_autoApproveForms" @ref="_autoApproveReasonBox" Name="@($"auto-approve:{userId}:{enable}")">
+                        <textarea id="auto-approve-reason" rows="2"
+                                  class="w-full rounded-md border border-(--color-border) bg-surface px-3 py-2 text-sm text-text"
+                                  @bind="_autoApproveReason"></textarea>
+                    </KeptBox>
                     @if (_autoApproveError is not null)
                     {
                         <div class="mt-1"><ErrorAlert Message="@_autoApproveError" ShowSignIn="@_autoApproveErrorIsSessionExpired" /></div>
@@ -244,7 +246,7 @@
                         </button>
                         <button type="button"
                                 class="rounded border border-(--color-border) bg-surface px-3 py-1 text-sm text-text"
-                                @onclick="CancelAutoApproveChange">
+                                @onclick="() => { _autoApproveReasonBox.Drop(); CancelAutoApproveChange(); }">
                             Cancel
                         </button>
                     </div>
@@ -256,6 +258,7 @@
         {
             <AccountActionPanel @ref="_panel"
                                 TargetLabel="@_history.Username"
+                                About="@($"user {_history.UserId}")"
                                 Standing="new(_history.AccountStatus, _history.SuspendedUntilUtc)"
                                 Action="pending"
                                 Busy="_acting"
@@ -374,6 +377,7 @@
     private bool? _autoApproveTo;
     private int _autoApproveForms; // counts the form's openings and closings, as _panels does the action panel's
     private string? _autoApproveReason;
+    private KeptBox _autoApproveReasonBox = null!;
     private string? _autoApproveError;
     private bool _autoApproveErrorIsSessionExpired;
 
@@ -507,16 +511,15 @@
         try
         {
             // Reinstate has its own method (no reason category — the audit row carries "Other").
-            if (action == ModeratorActionType.ReinstateUser)
-                await ModerationWriteService.ReinstateUserAsync(userId, submission.Reason, shown);
-            else
-                await ModerationWriteService.ApplyAccountActionToUserAsync(
+            await _panel!.ReasonBox.UntilSentAsync(submission.Reason, action == ModeratorActionType.ReinstateUser
+                ? ModerationWriteService.ReinstateUserAsync(userId, submission.Reason, shown)
+                : ModerationWriteService.ApplyAccountActionToUserAsync(
                     userId,
                     _reasonId,
                     action,
                     submission.Reason,
                     shown,
-                    submission.SuspendedUntilUtc);
+                    submission.SuspendedUntilUtc));
 
             if (panel == _panels) CancelAccountAction();
             await ReloadAfterActionAsync(userId, reportsToo: true);
@@ -592,7 +595,7 @@
         _autoApproveError = null;
         try
         {
-            await ModerationWriteService.SetCanAutoApproveAsync(userId, enable, _reasonId, reason.Trim());
+            await _autoApproveReasonBox.UntilSentAsync(reason, ModerationWriteService.SetCanAutoApproveAsync(userId, enable, _reasonId, reason.Trim()));
             if (userId != UserId) return;
 
             if (form == _autoApproveForms && _autoApproveReason == reason) CancelAutoApproveChange();

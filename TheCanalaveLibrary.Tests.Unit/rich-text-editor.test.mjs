@@ -1,5 +1,5 @@
 // What rich-text-editor.js makes of an address typed in an editor's link box, what the page hears of the text, and when a
-// text that is kept under a name is in its box again, on stand-ins for Quill and the tab.
+// text that is kept under a name is in its box again, an editor's or a plain one, on stand-ins for Quill and the tab.
 // HtmlSanitizationServiceTests runs this file.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -93,8 +93,10 @@ class Editor {
 
 /** A page the tab has loaded. `storage` is the tab's own, which outlives the page. */
 function load(storage) {
+  const boxes = [];
   const page = {
     Event,
+    document: { querySelectorAll: () => boxes },
     Quill: class extends Editor {
       static find = (box) => box.__quill;
       constructor(box) { super(); this.setContents(box.stored); }
@@ -113,17 +115,41 @@ function load(storage) {
     /** @param stored what the site has of the text, for an edit. */
     open(name, { closest, stored = '' } = {}) {
       const box = { dispatchEvent() { }, stored }, host = { children: [{}, box], querySelector: () => box, closest };
+      boxes.push(box);
       const start = (as = name) => canalaveEditor.start(host, '', 'id', as);
       const opened = start();
       return {
-        opened, mayBeSent: !!opened?.sent, keptAs: box.__quill.keptAs, start,
+        opened, mayBeSent: !!opened?.sent, keptAs: box.keptAs, start,
         type: (text) => box.__quill.setContents(text), text: () => box.__quill.text, load: (text) => canalaveEditor.loadHtml(host, text),
         beside: (value, of = null) => canalaveEditor.beside('id', value, of),
       };
     },
-    send(name, text) {
-      canalaveEditor.sending(name, markup(text));
-      return (sent) => canalaveEditor.answered(name, markup(text), sent);
+    /** A plain box, which shows `stored` or, where its page still holds what was `typed` in the one before it, that. */
+    openPlain(name, { stored = null, typed = stored ?? '' } = {}) {
+      const listeners = [], heard = [];
+      const box = {
+        value: typed,
+        addEventListener: (_, listener) => listeners.push(listener),
+        dispatchEvent: ({ type, bubbles }) => {
+          heard.push([type, bubbles, box.value]);
+          if (type === 'input') listeners.forEach((listener) => listener());
+        },
+      };
+      boxes.push(box);
+      const host = { querySelector: () => box };
+      const start = () => canalaveEditor.startPlain(host, name, stored);
+      return {
+        opened: start(), start, box, heard,
+        type: (text) => {
+          box.value = text;
+          box.dispatchEvent(new Event('input', { bubbles: true }));
+        },
+        putBack: () => canalaveEditor.putBack(host),
+      };
+    },
+    send(name, text, html = markup(text)) {
+      canalaveEditor.sending(name, html);
+      return (sent) => canalaveEditor.answered(name, html, sent);
     },
   };
 }
@@ -351,6 +377,73 @@ test('what stands beside a text is kept with it, whichever was changed last, and
   box.start();
   page.canalaveEditor.forget('id');
   page.canalaveEditor.beside('id', 'False'); // it has left the page
+});
+
+// A group's description, a report's notes and every other such text were gone once another page was opened (2026-12-30).
+test('what is typed in a plain box is in it again, of which its page hears as of typing, until it is emptied', () => {
+  const tab = new Map(), page = load(tab);
+  page.openPlain('box:1:group:').type('Two\nlines');
+
+  assert.equal(page.openPlain('box:1:group:7', { stored: '' }).box.value, '', 'another box');
+  const again = load(tab).openPlain('box:1:group:');
+  assert.equal(again.box.value, 'Two\nlines');
+  assert.deepEqual(again.heard, [['input', true, 'Two\nlines'], ['change', true, 'Two\nlines']]);
+  assert.equal(again.opened.sent, false);
+
+  again.type('Two\nlines, and more');
+  again.start(); // a circuit makes the call again where its answer was lost
+  assert.equal(again.box.value, 'Two\nlines, and more');
+  again.type(' \n');
+  assert.equal(tab.size, 0);
+  assert.equal(page.canalaveEditor.startPlain(null, 'box:1:group:', null), undefined, 'a box that has left the page');
+});
+
+test('an unsaved edit of a plain text is in its box again, says whether the site has another by then, and can be given up for it', () => {
+  const tab = new Map(), name = 'box:1:series:5';
+  load(tab).openPlain(name, { stored: 'Stored' }).type('Stored, and more');
+
+  for (const stored of ['Stored', 'Newer']) {
+    const again = load(tab).openPlain(name, { stored });
+    assert.equal(again.box.value, 'Stored, and more');
+    assert.equal(again.opened.newer, stored === 'Newer');
+  }
+  const again = load(tab).openPlain(name, { stored: 'Newer' });
+  again.putBack();
+  assert.deepEqual(again.heard.at(-1), ['change', true, 'Newer']);
+  assert.equal(tab.size, 0);
+});
+
+test('a plain text is not in its box again once it was sent, is once it was refused, and may have been sent where no answer came', () => {
+  for (const [sent, text, mayBeSent] of [[true, ''], [false, 'Notes', false], [null, 'Notes', true]]) {
+    const page = load(new Map());
+    page.openPlain('box:1:report:Story:7').type('Notes');
+    page.send('box:1:report:Story:7', 'Notes', 'Notes')(sent);
+    const again = page.openPlain('box:1:report:Story:7');
+    assert.equal(again.box.value, text);
+    assert.equal(again.opened?.sent, mayBeSent);
+  }
+});
+
+test('what is typed in a plain box after its edit was saved is a change of what was saved', () => {
+  const tab = new Map(), page = load(tab), series = page.openPlain('box:1:series:5', { stored: 'Stored' });
+  series.type('Edited');
+  page.send('box:1:series:5', 'Edited', 'Edited')(true);
+  assert.equal(tab.size, 0);
+
+  series.type('Edited again');
+  assert.equal(load(tab).openPlain('box:1:series:5', { stored: 'Edited' }).opened.newer, false);
+  series.type('Edited');
+  assert.equal(tab.size, 0);
+});
+
+test('what a page still holds of a plain text stays in the box, and takes the place of what an earlier visit left', () => {
+  const tab = new Map(), page = load(tab);
+  page.openPlain('box:1:reject-link:5').type('Earlier');
+
+  const held = page.openPlain('box:1:reject-link:5', { typed: 'Held' });
+  assert.equal(held.opened, undefined);
+  assert.deepEqual(held.heard, []);
+  assert.equal(load(tab).openPlain('box:1:reject-link:5').box.value, 'Held');
 });
 
 // A reply pressed as another conversation was opened was never sent, and nobody was told (2026-12-30).

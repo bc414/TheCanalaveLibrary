@@ -5,7 +5,8 @@ using TheCanalaveLibrary.Core;
 
 namespace TheCanalaveLibrary.SharedUI;
 
-/// <summary>The text that an editor opened with, as the browser tab kept it (<see cref="EditorView.KeepAs"/>).</summary>
+/// <summary>The text that an editor or a plain box opened with, as the browser tab kept it (<see cref="EditorView.KeepAs"/>,
+/// <see cref="KeptBox"/>).</summary>
 /// <param name="Sent">It was sent and no answer came, so it may have been stored.</param>
 /// <param name="Newer">The text that the site has is no longer the one it was begun on.</param>
 /// <param name="Beside">What stood beside it (<see cref="EditorView.KeepBeside"/>), null where nothing there was changed.</param>

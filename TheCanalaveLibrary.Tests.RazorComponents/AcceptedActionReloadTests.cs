@@ -488,7 +488,7 @@ public class AcceptedActionReloadTests
             .And.Contain("Reload the page").And.NotContain("try again").And.NotContain("went through");
     }
 
-    private static readonly Action<IRenderedComponent<DynamicComponent>> EditAPoll = Raise<PollView>(p => p.OnEditRequested.InvokeAsync(p.Poll));
+    internal static readonly Action<IRenderedComponent<DynamicComponent>> EditAPoll = Raise<PollView>(p => p.OnEditRequested.InvokeAsync(p.Poll));
     private static readonly Action<IRenderedComponent<DynamicComponent>> SaveThePoll = Raise<PollEditorForm>(p => p.OnSubmit.InvokeAsync());
 
     /// <summary>A story's recommendations as its author sees them.</summary>

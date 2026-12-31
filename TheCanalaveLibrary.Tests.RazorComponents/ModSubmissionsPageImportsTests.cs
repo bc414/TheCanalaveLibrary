@@ -247,8 +247,10 @@ public class ModSubmissionsPageImportsTests : BunitContext
         (_verification.ApprovedAccount?.Reviewed.Handle, _verification.RejectedAccount?.Id).Should().Be(reject ? (null, 7) : ("someone-else", null));
     }
 
-    [Fact]
-    public async Task ARejectReason_IsForTheAccountAsItWasWhenThePanelWasOpened()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARejectReason_IsForTheAccountAsItWasWhenThePanelWasOpened(bool openedAgain)
     {
         SeedOneRow(link: false);
         PendingAccountVerificationDto shown = _verification.PendingAccounts[0];
@@ -261,10 +263,11 @@ public class ModSubmissionsPageImportsTests : BunitContext
         _verification.PendingAccounts[0] = shown with { Handle = "someone-else" };
         await cut.FindAll("button").Last(b => b.TextContent.Trim() == "Approve").ClickAsync(new());
         cut.Markup.Should().Contain("Handle: someone-else");
+        if (openedAgain) await cut.FindButton("Reject").ClickAsync(new());
         await cut.FindButton("Confirm reject").ClickAsync(new());
 
         _verification.RejectedAccount.Should().BeNull();
-        cut.Find("[role=alert]").TextContent.Should().Contain("This request has changed.");
+        cut.Find("[role=alert]").TextContent.Should().Contain(openedAgain ? "A rejection reason is required." : "This request has changed.");
     }
 
     [Theory]

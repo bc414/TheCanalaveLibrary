@@ -95,7 +95,8 @@
                                         @(_pollEditingId is null ? "New poll" : "Edit poll")
                                     </h3>
                                     @* Keyed, so that the question a save asks about one poll's votes is never answered for another's. *@
-                                    <PollEditorForm @key="_pollEditing" Model="_pollEditing"
+                                    <PollEditorForm @key="_pollEditing" @ref="_pollForm" Model="_pollEditing"
+                                                    KeepAs="@($"poll:{_pollEditingId?.ToString() ?? $"of post {BlogPostId}"}")"
                                                     Stored="@_polls.FirstOrDefault(p => p.PollId == _pollEditingId)"
                                                     ConfigLocked="@_pollEditingConfigLocked"
                                                     Gone="@(_viewModel.Gone is null ? PollEditorForm.GoneFrom(_polls, _pollEditingId) : "This post is gone.")"
@@ -159,6 +160,7 @@
     // ── Polls ─────────────────────────────────────────────────────
     private PollDto[] _polls = [];
     private PollEditDto? _pollEditing;
+    private PollEditorForm _pollForm = null!;
     private int? _pollEditingId;          // null = creating
     private bool _pollEditingConfigLocked;
     private bool _pollSaving;
@@ -274,9 +276,9 @@
         try
         {
             if (_pollEditingId is int pollId)
-                await PollService.UpdatePollAsync(pollId, _pollEditing);
+                await _pollForm.DescriptionBox.UntilSentAsync(_pollEditing.Description, PollService.UpdatePollAsync(pollId, _pollEditing));
             else
-                await PollService.CreateBlogPostPollAsync(BlogPostId.Value, _pollEditing);
+                await _pollForm.DescriptionBox.UntilSentAsync(_pollEditing.Description, PollService.CreateBlogPostPollAsync(BlogPostId.Value, _pollEditing));
 
             CancelPollEditor();
             await ReloadPollsAsync();

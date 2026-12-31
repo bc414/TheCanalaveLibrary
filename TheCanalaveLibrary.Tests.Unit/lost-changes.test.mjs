@@ -87,7 +87,7 @@ function open(onCircuit = true) {
   };
   page.settled = () => new Promise(setImmediate);
   /** An editor that opened with `loaded`. */
-  page.editor = (loaded, html, is = {}) => page.editors.push({ loadedHtml: loaded, ...is, __quill: { html, keptAs: is.keptAs } });
+  page.editor = (loaded, html, is = {}) => page.editors.push({ loadedHtml: loaded, ...is, __quill: { html } });
   page.start();
   return page;
 }
@@ -253,6 +253,9 @@ test('a page whose circuit has gone gives back the texts that nothing else keeps
   page.field('title').fill('Mine');
   page.field('description', { localName: 'textarea' }).fill('Two\nlines');
   page.field('note', { localName: 'textarea', inDraft: true }).fill('In the draft');
+  page.field('reason', { localName: 'textarea', keptAs: 'box:1:report:Story:7' }).fill('In the tab');
+  page.field('notes', { localName: 'textarea', keptAs: 'box:1:report:Story:8' }).fill('Refused by the tab');
+  page.tab.set('box:1:report:Story:7', 'kept');
   page.editor('<p>Stored</p>', '<p>Stored, and more</p>');
   page.editor('<p>Stored</p>', '<p>Stored</p>');
   page.editor('', '<p>In the draft</p>', { inDraft: true });
@@ -269,7 +272,7 @@ test('a page whose circuit has gone gives back the texts that nothing else keeps
   page.up = true;
   await page.start('lost:1', false); // loaded anew, in WebAssembly
 
-  assert.deepEqual(page.given, [{ html: ['<p>Stored, and more</p>', '<p>A reply the tab refused to keep</p>'], text: ['Two\nlines'] }]);
+  assert.deepEqual(page.given, [{ html: ['<p>Stored, and more</p>', '<p>A reply the tab refused to keep</p>'], text: ['Two\nlines', 'Refused by the tab'] }]);
 });
 
 test('what was given back is given back again on the next page, with what was lost since, until its member has closed it', async () => {
@@ -347,6 +350,8 @@ test('the user is told of what was only a line, a pick or kept in a draft or the
       page.tab.set('comment:1:Group:7', 'kept');
     },
     (page) => page.field('untouched', { value: 'Stored' }),
+    (page) => page.field('in the tab since an earlier page', { keptAs: 'box:1:group:', loadedHtml: '', openedHtml: 'Kept' }).fill('Kept'),
+    (page) => page.field('taken back', { keptAs: 'box:1:series:5', loadedHtml: 'Stored' }).fill('Stored'),
     (page) => {
       const box = page.field('box');
       box.fill('Sent');

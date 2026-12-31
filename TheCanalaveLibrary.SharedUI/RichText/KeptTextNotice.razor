@@ -1,0 +1,53 @@
+@namespace TheCanalaveLibrary.SharedUI
+
+@* What an EditorView or a KeptBox says below itself of the text that the tab had kept for it. *@
+
+@if (Kept is not null && IsEdit)
+{
+    <div class="mt-2 flex flex-col items-start gap-2">
+        <InlineAlert Variant="InlineAlertVariant.Warning" Message="@UnsavedEdit(Kept)" />
+        <button type="button" class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)"
+                @onclick="() => _askingBack = true">
+            Go back to the saved text
+        </button>
+    </div>
+    <ConfirmDialog @bind-IsOpen="_askingBack" Title="Go back to the saved text?"
+                   Message="@($"The changes {(BesideGoesBack ? $"to this box and to {BesideName}" : "to this box")} that you have not saved are then gone for good.")"
+                   ConfirmText="Go back" IsDestructive="true" OnConfirm="OnGoBack" />
+}
+else if (Kept is { Sent: true })
+{
+    <div class="mt-2">
+        <InlineAlert Variant="InlineAlertVariant.Warning"
+                     Message="The text this box opened with may have been sent already: no answer came back when it was sent. If it would show on a page, reload that page to see whether it is there before you send it again." />
+    </div>
+}
+
+@code {
+    /// <summary>Null where there is nothing to say.</summary>
+    [Parameter] public KeptText? Kept { get; set; }
+
+    /// <summary>Whether the text is one of a text that the site has.</summary>
+    [Parameter] public bool IsEdit { get; set; }
+
+    /// <summary><see cref="EditorView.BesideName"/></summary>
+    [Parameter] public string? BesideName { get; set; }
+
+    /// <summary>What the site has beside the text.</summary>
+    [Parameter] public string? BesideSaved { get; set; }
+
+    /// <summary>Whether what stands beside the text goes back with it.</summary>
+    [Parameter] public bool BesideGoesBack { get; set; }
+
+    /// <summary>Raised once the member has agreed that the saved text takes the place of theirs.</summary>
+    [Parameter] public EventCallback OnGoBack { get; set; }
+
+    private bool _askingBack;
+
+    private string UnsavedEdit(KeptText kept)
+    {
+        string unsaved = $"This box {(kept.Beside is null ? "has" : $"and {BesideName} have")} changes that you made here earlier and have not saved.";
+        if (!kept.Newer && (kept.Beside is null || kept.BesideOf == BesideSaved)) return unsaved;
+        return $"{unsaved} What is saved has been changed since{(kept.Sent ? ", perhaps by your own save, which got no answer" : null)}, and saving these puts them in its place.";
+    }
+}

@@ -109,6 +109,7 @@
 
                         <RejectReasonPanel State="@_storyReject" RowId="@sub.StoryId"
                                            InputId="@($"reject-reason-{sub.StoryId}")"
+                                           KeepAs="@($"reject-story:{sub.StoryId}:{sub.SubmittedDate:O}")"
                                            MaxLength="ModerationConstants.MaxReasonLength"
                                            Busy="@(_actingStoryId is not null)"
                                            Held="@(_actingStoryId == sub.StoryId)"
@@ -167,6 +168,7 @@
 
                                 <RejectReasonPanel State="@_accountReject" RowId="@acc.UserExternalIdentityId"
                                                    InputId="@($"reject-account-reason-{acc.UserExternalIdentityId}")"
+                                                   KeepAs="@($"reject-account:{acc.UserExternalIdentityId}:{_accountToReject?.ProfileUrl}:{_accountToReject?.Handle}")"
                                                    MaxLength="ExternalVerificationConstants.MaxRejectionReasonLength"
                                                    Busy="@(_actingAccountId is not null)"
                                                    Held="@(_actingAccountId == acc.UserExternalIdentityId)"
@@ -224,6 +226,7 @@
 
                                 <RejectReasonPanel State="@_linkReject" RowId="@link.StoryExternalLinkId"
                                                    InputId="@($"reject-link-reason-{link.StoryExternalLinkId}")"
+                                                   KeepAs="@($"reject-link:{link.StoryExternalLinkId}")"
                                                    MaxLength="ExternalVerificationConstants.MaxRejectionReasonLength"
                                                    Busy="@(_actingLinkId is not null)"
                                                    Held="@(_actingLinkId == link.StoryExternalLinkId)"
@@ -414,7 +417,7 @@
         try
         {
             await ModerationService.ApproveStoryAsync(shown.StoryId, shown.SubmittedDate);
-            if (_storyReject.RejectingId == shown.StoryId) _storyReject.Cancel(); // given up for the approval
+            if (_storyReject.RejectingId == shown.StoryId) _storyReject.GiveUp(); // for the approval
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync);
         }
         catch (Exception ex) when (ex is ModerationValidationException or KeyNotFoundException)
@@ -441,7 +444,8 @@
         _actionErrors.Remove(SubmissionTab.Stories);
         try
         {
-            await ModerationService.RejectStoryAsync(storyId, _storyReject.Reason!, _storyToReject!.SubmittedDate);
+            await _storyReject.ReasonBox.UntilSentAsync(_storyReject.Reason,
+                ModerationService.RejectStoryAsync(storyId, _storyReject.Reason!, _storyToReject!.SubmittedDate));
             _storyReject.Cancel();
             await SubmissionsLoader.ReloadAsync(ReadSubmissionsAsync);
         }
@@ -476,7 +480,7 @@
         try
         {
             await ExternalVerificationService.ApproveAccountVerificationAsync(shown.UserExternalIdentityId, Reviewed(shown));
-            if (_accountReject.RejectingId == shown.UserExternalIdentityId) _accountReject.Cancel();
+            if (_accountReject.RejectingId == shown.UserExternalIdentityId) _accountReject.GiveUp();
             await AccountsLoader.ReloadAsync(ReadAccountsAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
@@ -503,8 +507,8 @@
         _actionErrors.Remove(SubmissionTab.Imports);
         try
         {
-            await ExternalVerificationService.RejectAccountVerificationAsync(
-                userExternalIdentityId, Reviewed(_accountToReject!), _accountReject.Reason!);
+            await _accountReject.ReasonBox.UntilSentAsync(_accountReject.Reason, ExternalVerificationService.RejectAccountVerificationAsync(
+                userExternalIdentityId, Reviewed(_accountToReject!), _accountReject.Reason!));
             _accountReject.Cancel();
             await AccountsLoader.ReloadAsync(ReadAccountsAsync);
         }
@@ -531,7 +535,7 @@
         try
         {
             await ExternalVerificationService.ApproveLinkVerificationAsync(storyExternalLinkId);
-            if (_linkReject.RejectingId == storyExternalLinkId) _linkReject.Cancel();
+            if (_linkReject.RejectingId == storyExternalLinkId) _linkReject.GiveUp();
             await LinksLoader.ReloadAsync(ReadLinksAsync);
         }
         catch (Exception ex) when (ex is ExternalVerificationValidationException or KeyNotFoundException)
@@ -555,7 +559,8 @@
         _actionErrors.Remove(SubmissionTab.Imports);
         try
         {
-            await ExternalVerificationService.RejectLinkVerificationAsync(storyExternalLinkId, _linkReject.Reason!);
+            await _linkReject.ReasonBox.UntilSentAsync(_linkReject.Reason,
+                ExternalVerificationService.RejectLinkVerificationAsync(storyExternalLinkId, _linkReject.Reason!));
             _linkReject.Cancel();
             await LinksLoader.ReloadAsync(ReadLinksAsync);
         }

@@ -54,12 +54,14 @@
 
             <div>
                 <label class="block text-sm font-medium text-text" for="tag-description">Description</label>
-                <textarea id="tag-description"
-                          class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
-                          rows="3"
-                          maxlength="500"
-                          @bind="_model.Description">
-                </textarea>
+                <KeptBox @ref="DescriptionBox" Name="@($"tag:{EditingTag?.TagId}")" Saved="@(EditingTag is null ? null : EditingTag.Description ?? "")">
+                    <textarea id="tag-description"
+                              class="mt-1 w-full rounded-md border border-(--color-border) bg-surface px-3 py-1.5 text-sm text-text focus:outline-none focus:ring-2 focus:ring-(--color-action-ink)"
+                              rows="3"
+                              maxlength="500"
+                              @bind="_model.Description">
+                    </textarea>
+                </KeptBox>
             </div>
 
             <div>
@@ -127,6 +129,9 @@
 
     /// <summary>True while the host is saving this tag.</summary>
     [Parameter] public bool Busy { get; set; }
+
+    /// <summary>Through which the host sends the description, or gives it up.</summary>
+    public KeptBox DescriptionBox { get; private set; } = null!;
 
     private TagEditorFormModel _model = new();
     private int? _filledTagId; // the tag the fields were filled for, null for a new one

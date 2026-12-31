@@ -88,9 +88,10 @@ It stands in its form's `SaveHold`.
 A stored draft on offer leaves the device only once it is restored or discarded. An action that leads away
 from the form without saving it asks `KeepAsync` before it stores anything, and where that answers false it does
 nothing and says so (`ChapterEditorPage`'s `+ Add alternate version`).
-An editor without a draft has its tab keep the text (`EditorView.KeepAs`; what its host owes the tab, and why:
-`DEFAULTS.md`). Such a text holds its page at an action that leads away from it (when, what the page does then,
-and why: `DEFAULTS.md`; the shape: `MessagesPage.LeaveConversationAsync`).
+An editor without a draft has its tab keep the text (`EditorView.KeepAs`), and so has a plain box of several lines, by the
+`KeptBox` around it (what the host of either owes the tab, and why: `DEFAULTS.md`). Such a text holds its page at an
+action that leads away from it (when, what the page does then, and why: `DEFAULTS.md`; the shape:
+`MessagesPage.LeaveConversationAsync`).
 A draft holds all that its form holds, the choices as well as the texts, and a restore puts all of it back, whatever
 a draft restored before has left in the form (`RestoredDraftTests` holds each editor to both). A restore names
 what can no longer be brought back, such as a tag deleted since (`OnRestore` answers with it, which no test asks

@@ -222,10 +222,10 @@ public class SecondPressTests
     private static Action<IRenderedComponent<DynamicComponent>> PressSave(string text) =>
         cut => cut.FindAll("button").First(b => b.TextContent.Trim() is var says && (says == text || says.EndsWith("ing…"))).Click();
 
-    private static Action<IRenderedComponent<DynamicComponent>> Choose(string css) =>
+    internal static Action<IRenderedComponent<DynamicComponent>> Choose(string css) =>
         cut => cut.Find(css).Change(cut.Find(css).QuerySelectorAll("option").Last().GetAttribute("value"));
 
-    private static Action<IRenderedComponent<DynamicComponent>> FromItsMenu(string action) => cut =>
+    internal static Action<IRenderedComponent<DynamicComponent>> FromItsMenu(string action) => cut =>
     {
         if (cut.FindAll("button").All(b => b.TextContent.Trim() != action)) Click("[aria-label='More actions']")(cut);
         AsStillEnabled(cut);
