@@ -3,7 +3,7 @@
 Claude, pending: work Claude can do entirely on its own.
 The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.md's copy of them.
 
-next id: TA-0641
+next id: TA-0642
 
 ## Entries
 
@@ -1507,4 +1507,10 @@ next id: TA-0641
 - do: `DraftBackupTests.AStoredDraft_WhoseReadIsLost_IsNotSavedOver_AndIsOfferedOnceItIsRead` passes on every run, and still fails where the draft is saved over or never offered
 - why: in one of three runs of the whole component tier by TA-0472's finisher on 2026-12-31, with the run's other copy at work beside it, the draft was not on offer a minute after the browser had answered; why is not known, and that item touches nothing of drafts; TA-0636 is about another test of the same class
 - code: TheCanalaveLibrary.Tests.RazorComponents/DraftAutosaveTests.cs
+- added: 2026-12-31
+
+### TA-0641 · bug · A double click on a result of a search box picks it twice on a slow connection
+- do: a double click on a result of a search box picks it once, also while the answer to the first click is on its way, so that a character of a story picked so is added once
+- why: on a circuit the results stand until that answer comes, and the page runs the second click too, with the same result; a story's characters may repeat, so it adds a second one, and the save is refused until the two have different names; seen by TA-0630's builder on 2026-12-31 on the running app's circuit for two clicks that a script sent at once, for a person's double click by reading: `single-click.js` drops a second click on the same button only where the button is marked for it, and the results are not; older than that item
+- code: TheCanalaveLibrary.SharedUI/Controls/CanalaveTypeahead.razor, TheCanalaveLibrary.SharedUI/wwwroot/js/single-click.js
 - added: 2026-12-31
