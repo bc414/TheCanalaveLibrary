@@ -1,5 +1,7 @@
 using System.Net;
 using FluentAssertions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace TheCanalaveLibrary.Tests.Integration;
 
@@ -51,6 +53,30 @@ public sealed class StaticSsrPageRenderTests(PostgresFixture postgres) : Integra
             "static-SSR Identity pages must render without a render mode — a 500 here is the defect class "
             + "(a persistence callback registered with no inferable render mode)");
         html.Should().Contain("<main", "the page must actually render its layout, not just return 200");
+    }
+
+    /// <summary>With none configured, the page said to every visitor how a developer sets one up.</summary>
+    [Theory]
+    [InlineData("/Account/Login", "Use another service to log in.")]
+    [InlineData("/Account/Register", "Use another service to register.")]
+    public async Task AnOutsideSignIn_IsSpokenOfOnlyWhereOneIsConfigured(string path, string heading)
+    {
+        using HttpClient client = Factory.CreateClient();
+        IAuthenticationSchemeProvider schemes = Factory.Services.GetRequiredService<IAuthenticationSchemeProvider>();
+
+        string without = await client.GetStringAsync(path);
+        schemes.AddScheme(new("Outside", "Outside service", typeof(PolicySchemeHandler)));
+        try
+        {
+            (await client.GetStringAsync(path)).Should().Contain(heading).And.Contain(">Outside service</button>");
+        }
+        finally
+        {
+            schemes.RemoveScheme("Outside");
+        }
+
+        without.Should().NotContain("another service").And.NotContain("local account")
+            .And.NotContain("ASP.NET").And.NotContain("PerformExternalLogin");
     }
 
     /// <summary>

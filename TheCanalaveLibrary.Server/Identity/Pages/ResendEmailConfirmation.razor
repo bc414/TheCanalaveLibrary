@@ -114,7 +114,16 @@
         var callbackUrl = NavigationManager.GetUriWithQueryParameters(
             NavigationManager.ToAbsoluteUri("Account/ConfirmEmail").AbsoluteUri,
             new Dictionary<string, object?> { ["userId"] = userId, ["code"] = code });
-        await EmailSender.SendConfirmationLinkAsync(user, Input.Email, HtmlEncoder.Default.Encode(callbackUrl));
+        try
+        {
+            await EmailSender.SendConfirmationLinkAsync(user, Input.Email, HtmlEncoder.Default.Encode(callbackUrl));
+        }
+        catch (Exception ex) when (!Input.CorrectsAddress) // A correction is stored by now, which the caller says.
+        {
+            Logger.LogError(ex, "The confirmation email that user {UserId} asked for again could not be sent", user.Id);
+            message = "Error: The email could not be sent. Please try again later.";
+            return;
+        }
 
         message = "Verification email sent. Please check your email.";
     }

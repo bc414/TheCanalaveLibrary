@@ -3,34 +3,27 @@
 
 @inject SignInManager<User> SignInManager
 
-@if (externalLogins.Length == 0)
+@if (externalLogins.Length > 0)
 {
-    <div>
-        <p class="text-sm text-(--color-text-muted)">
-            There are no external authentication services configured. See this
-            <a href="https://go.microsoft.com/fwlink/?LinkID=532715" class="text-(--color-action-ink) hover:underline">
-                article
-                about setting up this ASP.NET application to support logging in via external services
-            </a>.
-        </p>
-    </div>
-}
-else
-{
-    <form action="Account/PerformExternalLogin" method="post">
-        <div class="flex flex-wrap gap-2">
-            <AntiforgeryToken/>
-            <input type="hidden" name="ReturnUrl" value="@ReturnUrl"/>
-            @foreach (var provider in externalLogins)
-            {
-                <button type="submit" class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)" name="provider" value="@provider.Name" title="Log in using your @provider.DisplayName account">@provider.DisplayName</button>
-            }
-        </div>
-    </form>
+    <section class="flex flex-col gap-3">
+        <h3 class="text-base font-semibold text-(--color-text)">@Heading</h3>
+        <form action="Account/PerformExternalLogin" method="post">
+            <div class="flex flex-wrap gap-2">
+                <AntiforgeryToken/>
+                <input type="hidden" name="ReturnUrl" value="@ReturnUrl"/>
+                @foreach (var provider in externalLogins)
+                {
+                    <button type="submit" class="rounded-md border border-(--color-border) bg-(--color-surface) px-4 py-2 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover)" name="provider" value="@provider.Name" title="Log in using your @provider.DisplayName account">@provider.DisplayName</button>
+                }
+            </div>
+        </form>
+    </section>
 }
 
 @code {
     private AuthenticationScheme[] externalLogins = [];
+
+    [Parameter, EditorRequired] public string Heading { get; set; } = "";
 
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
 

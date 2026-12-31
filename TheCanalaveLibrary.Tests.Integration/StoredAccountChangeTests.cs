@@ -18,7 +18,8 @@ namespace TheCanalaveLibrary.Tests.Integration;
 /// <summary>
 /// A change of the account that was stored says so when what follows it fails: the renewal of the session, the account's
 /// read after it or the email. Each ended in the error page, so a member took the new password for refused and never saw
-/// the recovery codes. The changes are <see cref="SessionRenewalTests"/>' own. Tier: Integration.
+/// the recovery codes. The changes are <see cref="SessionRenewalTests"/>' own. An email asked for by itself that cannot be
+/// sent is said in place too. Tier: Integration.
 /// </summary>
 [Collection("Postgres")]
 public sealed class StoredAccountChangeTests(PostgresFixture postgres, StoredAccountChangeTests.FailingHost host)
@@ -48,7 +49,7 @@ public sealed class StoredAccountChangeTests(PostgresFixture postgres, StoredAcc
     public static TheoryData<string, string, string> Changes => new()
     {
         { "new password", "/Account/Manage/ChangePassword", "Your password has been changed." },
-        { "first password", "/Account/Manage/SetPassword", "Your password has been set." },
+        { "first password", "/Account/Manage/ChangePassword", "Your password has been set." },
         { "phone number", "/Account/Manage", "Your profile has been updated." },
         { "outside sign-in removed", "/Account/Manage/ExternalLogins", "The external login was removed." },
         { "two-factor off", TwoFactorPage, "2fa has been disabled." },
@@ -69,6 +70,20 @@ public sealed class StoredAccountChangeTests(PostgresFixture postgres, StoredAcc
         (await StoredAsync(userId)).SecurityStamp.Should().NotBe(before, "the change is stored");
         answer.Headers.Location!.PathAndQuery.Should().Be("/Account/Login?ReturnUrl=" + Uri.EscapeDataString(next));
         (await browser.Client.GetStringAsync(answer.Headers.Location)).Should().Contain(says).And.Contain(SignInAgain);
+    }
+
+    /// <summary>A page that sends its reader on takes the message without showing it, as the one for a first password did.</summary>
+    [Theory]
+    [MemberData(nameof(Changes))]
+    public async Task AChange_IsSaidOnThePageItLeadsTo(string change, string next, string says)
+    {
+        int userId = await _member.SeedForAsync(change);
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+
+        using HttpResponseMessage answer = await _member.DoAsync(change, browser.Client, userId);
+
+        answer.Headers.Location!.AbsolutePath.Should().Be(next);
+        (await browser.Client.GetStringAsync(answer.Headers.Location)).Should().Contain(says);
     }
 
     /// <summary>Nothing gave the account a new stamp, or all that failed is the store's own read after the save.</summary>
@@ -231,6 +246,29 @@ public sealed class StoredAccountChangeTests(PostgresFixture postgres, StoredAcc
         (await sent.Content.ReadAsStringAsync()).Should().Contain("Verification email sent.");
     }
 
+    [Theory]
+    [InlineData("/Account/ResendEmailConfirmation", "resend-email-confirmation", "Input.Email")]
+    [InlineData("/Account/ForgotPassword", "forgot-password", "Input.Email")]
+    [InlineData("/Account/Manage/Email", "change-email", "Input.NewEmail")]
+    [InlineData("/Account/Manage/Email", "send-verification", null)]
+    public async Task AnEmailAskedForThatCannotBeSent_IsSaidInPlace_WithTheAddressStillThere(string page, string form, string? field)
+    {
+        int userId = await SeedUserAsync("asking");
+        using SessionRenewalTests.Browser browser = await SessionRenewalTests.SignInAsync(host.Factory, userId);
+        // That form's button is there only while the address is not confirmed, and no member with such an address can sign in.
+        if (form is "send-verification") await ExecuteAsync($"""UPDATE "AspNetUsers" SET email_confirmed = false WHERE id = {userId}""");
+        string address = (await StoredAsync(userId)).Email!;
+        if (form is "change-email") address = "new-" + address;
+        host.NoMail = true;
+
+        using HttpResponseMessage answer = await RefusedAccountChangeTests.SubmitAsync(
+            browser.Client, page, form, field is null ? [] : new() { [field] = address });
+
+        answer.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await answer.Content.ReadAsStringAsync()).Should().Contain("The email could not be sent. Please try again later.")
+            .And.Contain($"value=\"{address}\"").And.NotContain("Please check your email.");
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────
 
     private static async Task ShouldLeadToResendAsync(HttpClient client, HttpResponseMessage answer)
@@ -336,7 +374,8 @@ public sealed class StoredAccountChangeTests(PostgresFixture postgres, StoredAcc
         public Task SendConfirmationLinkAsync(User user, string email, string confirmationLink) =>
             NoMail ? throw new InvalidOperationException("No mail server answers.") : Task.CompletedTask;
 
-        public Task SendPasswordResetLinkAsync(User user, string email, string resetLink) => Task.CompletedTask;
+        public Task SendPasswordResetLinkAsync(User user, string email, string resetLink) =>
+            SendConfirmationLinkAsync(user, email, resetLink);
 
         public Task SendPasswordResetCodeAsync(User user, string email, string resetCode) => Task.CompletedTask;
 

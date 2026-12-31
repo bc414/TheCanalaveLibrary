@@ -6,7 +6,7 @@ The rules for this list are in the plugin's instructions, `Members`, in CLAUDE.m
 In The Canalave Library: Brian rules on these after his hands-on pass of the running site, or in
 the abstract.
 
-next id: DF-0105
+next id: DF-0106
 
 ## Entries
 
@@ -615,3 +615,9 @@ next id: DF-0105
 - why: the text's own limit cannot make a narrower column wider, so a chapter looked the same at every width from 552 pixels to the highest allowed, and nothing fails when a new reading page gives itself a fixed column; the column of any other page is made for what else stands in it
 - code: TheCanalaveLibrary.SharedUI/RichText/ReaderDisplaySettings.cs, TheCanalaveLibrary.SharedUI/RichText/RichTextView.razor, TheCanalaveLibrary.SharedUI/Chapters/ChapterReadingPage.razor, TheCanalaveLibrary.SharedUI/BlogPosts/BlogPostPage.razor, .claude/skills/canalave-conventions/layer4-style.md
 - taken: 2026-12-30
+
+### DF-0105 · unseen · Whether a mail that could not be sent shows a stranger that the typed address has an account
+- default: the page for a forgotten password and the one that sends the confirmation again say so where the mail to an account could not be sent, so while mail is down a stranger can learn that the address has an account here; an address that gets no mail is always answered as if one had been sent
+- why: a member told that the mail went would wait for one that never comes, and registration already says when an address is taken
+- code: TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor
+- taken: 2026-12-31

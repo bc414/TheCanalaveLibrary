@@ -9,6 +9,7 @@
 @inject IEmailSender<User> EmailSender
 @inject NavigationManager NavigationManager
 @inject IdentityRedirectManager RedirectManager
+@inject ILogger<Email> Logger
 
 <PageTitle>Manage email</PageTitle>
 
@@ -98,9 +99,7 @@
             NavigationManager.ToAbsoluteUri("Account/ConfirmEmailChange").AbsoluteUri,
             new Dictionary<string, object?> { ["userId"] = userId, ["email"] = Input.NewEmail, ["code"] = code });
 
-        await EmailSender.SendConfirmationLinkAsync(user, Input.NewEmail, HtmlEncoder.Default.Encode(callbackUrl));
-
-        message = "Confirmation link to change email sent. Please check your email.";
+        await SendLinkAsync(user, Input.NewEmail, callbackUrl, "Confirmation link to change email sent. Please check your email.");
     }
 
     private async Task OnSendEmailVerificationAsync()
@@ -123,9 +122,21 @@
             NavigationManager.ToAbsoluteUri("Account/ConfirmEmail").AbsoluteUri,
             new Dictionary<string, object?> { ["userId"] = userId, ["code"] = code });
 
-        await EmailSender.SendConfirmationLinkAsync(user, email, HtmlEncoder.Default.Encode(callbackUrl));
+        await SendLinkAsync(user, email, callbackUrl, "Verification email sent. Please check your email.");
+    }
 
-        message = "Verification email sent. Please check your email.";
+    private async Task SendLinkAsync(User member, string address, string link, string sent)
+    {
+        try
+        {
+            await EmailSender.SendConfirmationLinkAsync(member, address, HtmlEncoder.Default.Encode(link));
+            message = sent;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "The confirmation email that user {UserId} asked for could not be sent", member.Id);
+            message = "Error: The email could not be sent. Please try again later.";
+        }
     }
 
     private sealed class InputModel

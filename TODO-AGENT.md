@@ -735,12 +735,6 @@ next id: TA-0633
 - code: TheCanalaveLibrary.Server/Identity/Pages/Manage/EnableAuthenticator.razor
 - added: 2026-12-24
 
-### TA-0394 · bug · The sign-in and register pages tell visitors how to set up an ASP.NET application
-- do: while no outside sign-in provider is configured, the sign-in and register pages say nothing of one: neither the heading `Use another service` nor the line that points to Microsoft's article
-- why: the template's note to its developer was left in; seen by the newcomer, the reader and the visitor on a phone of the use pass of 2026-12-24; which providers the site offers stays with TO-0013, whose `meanwhile:` this changes
-- code: TheCanalaveLibrary.Server/Identity/Shared/ExternalLoginPicker.razor, TheCanalaveLibrary.Server/Identity/Pages/Login.razor, TheCanalaveLibrary.Server/Identity/Pages/Register.razor, TODO-OWNER.md
-- added: 2026-12-24
-
 ### TA-0395 · bug · A chapter does not say which story it belongs to, nor lead to it
 - do: a chapter's reading page names its story and the story's author and links to both pages, and its tab title names the story; and a group's blog post names its group and links to it
 - why: the page and its title give the chapter's title and number alone, and its links lead to other chapters only, so whoever comes by a link or a notification cannot tell what they are reading or reach the story's page; seen by the newcomer, the reader, the author and the visitor on a phone of the use pass of 2026-12-24; the group's post by its author
@@ -1113,12 +1107,6 @@ next id: TA-0633
 - code: TheCanalaveLibrary.Server/Identity/Pages/ConfirmEmailChange.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/ExternalLogins.razor, TheCanalaveLibrary.Server/Identity/SentAgainMiddleware.cs, TheCanalaveLibrary.Server/Identity/CanalaveSignInManager.cs
 - added: 2026-12-27
 
-### TA-0533 · bug · A member who sets a first password is told nothing
-- do: once a first password is stored, the page that comes says that it has been set
-- why: the page sends the member back to itself with the message, and with a password stored it sends them on to the page that changes one, having taken the message without showing it; seen on 2026-12-27 by TA-0502's builder with a script on the running app, with one press of the button; older than that item
-- code: TheCanalaveLibrary.Server/Identity/Pages/Manage/SetPassword.razor
-- added: 2026-12-27
-
 ### TA-0534 · bug · A new password corrected before the second press is refused, and signs the member out
 - do: a new password whose form was sent, corrected and sent again before the first answer came is the one typed last, and the session it was made in stays signed in, as a phone number corrected so already does; so on the page that changes it, on the one that sets a first one and on the one the emailed link opens, and so with a registration whose username or password was corrected
 - why: the first press has stored what was typed first, so the second finds the old password, the emailed link, or the address no longer good: the member reads `Incorrect password.`, is asked to sign in on the account pages, and what they typed last signs nobody in; seen on 2026-12-27 by TA-0502's correctness reviewer with a script on the running app for the page that changes a password, the others by reading: a first password sends them on to that page without a word, the emailed link answers `Invalid token.` and a registration `Email is already taken.`; TA-0502 answers a form sent again as it was, and one corrected is a new one to it; older than that item; an address corrected on the register page is TA-0328
@@ -1154,12 +1142,6 @@ next id: TA-0633
 - do: in WebAssembly, where a change of something that is there already is sent and no answer to it reaches the browser, the page says that it may have been stored, as it does for a create, and pressing again is answered as the first press was: the moderators' actions, the review of an account's or a link's verification, a story's submission, the answer to a credit or an inspiration, a poll's close and a request for a revision
 - why: TA-0457 has only what makes something say so and be recognized when it is sent again; every other POST, and each PUT and DELETE, still reads `Something went wrong on our end. Please try again.`, and the second press of one that was stored is refused, as `This account is already active.` after a reinstatement, or tells somebody again who has read the first notice, as a second request for the same revision does; most of the others only store the same again; found by TA-0457's builder on 2026-12-28 by reading, the POSTs from the list in `CreatePostTests`, the PUTs and DELETEs not looked at one by one
 - code: TheCanalaveLibrary.Client/Http/ServerFaultHandler.cs, TheCanalaveLibrary.Client/Moderation/ClientModerationWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientExternalVerificationWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryWriteService.cs, TheCanalaveLibrary.Client/Stories/ClientStoryLineageWriteService.cs, TheCanalaveLibrary.Client/Collaboration/ClientStoryAcknowledgmentWriteService.cs, TheCanalaveLibrary.Client/BlogPosts/ClientPollWriteService.cs, TheCanalaveLibrary.Client/Recommendations/ClientRecommendationWriteService.cs, TheCanalaveLibrary.Tests.Unit/CreatePostTests.cs
-- added: 2026-12-28
-
-### TA-0557 · bug · A page that sends a mail when asked ends in the error page while the mail server does not answer
-- do: the page that sends the confirmation mail again, the one for a forgotten password and both forms of the account's email page say in place that the mail could not be sent and to try again later, with the address still in the form
-- why: none of them catches the failed send, but for the correction of an address on the first; a new member whose confirmation mail could not be sent is led to that first page, and pressing `Resend` while mail is still down shows `Something went wrong displaying this page.`; an address that no account has is answered as sent, so while mail is down the answers also differ by whether an account has the address, which the registration form tells anyway; the first seen by TA-0553's correctness reviewer on 2026-12-28 on the running site, the others by its finisher the same day by reading; older than that item, and nothing is stored or lost
-- code: TheCanalaveLibrary.Server/Identity/Pages/ResendEmailConfirmation.razor, TheCanalaveLibrary.Server/Identity/Pages/ForgotPassword.razor, TheCanalaveLibrary.Server/Identity/Pages/Manage/Email.razor
 - added: 2026-12-28
 
 ### TA-0562 · bug · An editor's Preview shows as a link what the save leaves out as one
