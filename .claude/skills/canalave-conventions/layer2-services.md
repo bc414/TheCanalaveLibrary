@@ -1874,7 +1874,9 @@ case). Reject is unguarded, so a moderator can always clear the queue.
 **Guard shape — every lifecycle write is conditional on the status it read.** One `ExecuteUpdateAsync`
 `WHERE story_id = @id AND story_status_id = @current`; 0 rows affected throws a user-facing validation
 exception ("reload" for the author, "already handled" for a moderator) instead of overwriting. This closes
-double-approve, approve-vs-withdraw and the author's own lost update. The author's move off `Rejected` is
+double-approve, approve-vs-withdraw and the author's own lost update. The author's move names the status its
+page showed: one shown as not published does not move once it is published, or submitted again, so a `Withdraw`
+from before the approval does not unpublish a story unasked. The author's move off `Rejected` is
 also conditional on the moderator's reason being the one the page showed, since the reason is shown only
 until then, and approve and reject on `SubmittedDate` being the one the queue showed, since a story
 submitted anew is `PendingApproval` again (`DEFAULTS.md` DF-0069). Approve wraps the status flip and the

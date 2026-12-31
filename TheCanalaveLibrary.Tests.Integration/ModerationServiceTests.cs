@@ -1123,7 +1123,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         int storyId = await SeedPendingStoryAsync(authorId, StoryStatusEnum.InProgress);
 
         SetActiveUser(authorId);
-        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.Draft, null);
+        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, null);
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         Func<Task> approve = () => GetMod().ApproveStoryAsync(storyId);
@@ -1153,8 +1153,8 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         SetActiveUser(FakeActiveUserContext.Moderator(await SeedUserAsync("OtherMod")));
         await GetMod().RejectStoryAsync(storyId, "First look.", shown);
         SetActiveUser(authorId);
-        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.Draft, "First look.");
-        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.PendingApproval, null);
+        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.Draft, StoryStatusEnum.Rejected, "First look.");
+        await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, null);
 
         SetActiveUser(FakeActiveUserContext.Moderator(_modId));
         await FluentActions.Awaiting(() => DecideAsync(shown))
@@ -1390,7 +1390,7 @@ public class ModerationServiceTests(PostgresFixture postgres) : IntegrationTestB
         int storyId = await SeedStoryAsync(authorId, status: StoryStatusEnum.Draft);
         await SeedChapterAsync(storyId);
         SetActiveUser(authorId);
-        (await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.PendingApproval, null))
+        (await GetStoryWrite().TransitionStatusAsync(storyId, StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, null))
             .Should().Be(StoryStatusEnum.InProgress, "a restored author publishes directly again");
     }
 

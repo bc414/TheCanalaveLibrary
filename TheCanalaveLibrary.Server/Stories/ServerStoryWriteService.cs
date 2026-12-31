@@ -203,11 +203,11 @@ public class ServerStoryWriteService(
         await writeDb.SaveChangesAsync();
     }
 
-    public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, string? rejectionReasonShown)
+    public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, StoryStatusEnum statusShown, string? rejectionReasonShown)
     {
         int userId = ActiveUser.RequireUserId();
 
-        if (!Enum.IsDefined(targetStatus))
+        if (!Enum.IsDefined(targetStatus) || !Enum.IsDefined(statusShown))
             throw new StoryValidationException(["That isn't a valid story status."]);
 
         var story = await writeDb.Stories
@@ -241,13 +241,22 @@ public class ServerStoryWriteService(
             throw new StoryValidationException(
                 ["This story was taken down by a moderator, so its status can't change unless the takedown is reversed."]);
 
+        StoryStatusEnum current = story.StoryStatusId;
+        // Withdraw and Return to draft ask nothing, so one pressed on a page from before the story was published, or sent again,
+        // would take it from the readers who can find it, or from the queue, unasked. One rejected since goes by its reason, below.
+        // Before the table, whose refusal of a Submit made as late would name the two statuses and not what has happened.
+        string? movedOn = StoryLifecycle.IsPublished(current) ? "published"
+            : current == StoryStatusEnum.PendingApproval ? "submitted for review" : null;
+        if (movedOn is not null && targetStatus != current && statusShown != current && !StoryLifecycle.IsPublished(statusShown))
+            throw new StoryValidationException(
+                [$"This story has been {movedOn} since you last saw it here, so its status was not changed."]);
+
         bool trusted = story.ApprovedStorySubmissions >= 1 && story.CanAutoApprove;
         StoryTransitionResult resolved = StoryLifecycle.ResolveAuthorTransition(
-            story.StoryStatusId, targetStatus, story.PostApprovalStatus, trusted, story.HasPublishedChapter);
+            current, targetStatus, story.PostApprovalStatus, trusted, story.HasPublishedChapter);
         if (!resolved.IsAllowed)
             throw new StoryValidationException([.. resolved.Errors]);
 
-        StoryStatusEnum current = story.StoryStatusId;
         StoryStatusEnum result = resolved.ResultingStatus;
         if (result == current)
             return current; // no-op: same-status request writes nothing

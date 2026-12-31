@@ -29,12 +29,12 @@ public sealed class ClientStoryWriteService(HttpClient http) : ClientStoryReadSe
         await ThrowIfWriteFailedAsync(response);
     }
 
-    public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, string? rejectionReasonShown)
+    public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, StoryStatusEnum statusShown, string? rejectionReasonShown)
     {
         // Numeric enum on the wire: minimal API's enum TryParse accepts it, and an undefined value
         // (e.g. 99) still reaches the service's own Enum.IsDefined check → 400.
         HttpResponseMessage response = await Http.PostAsJsonAsync(
-            $"api/stories/{storyId}/status?target={(short)targetStatus}", rejectionReasonShown);
+            $"api/stories/{storyId}/status?target={(short)targetStatus}&shown={(short)statusShown}", rejectionReasonShown);
         await ThrowIfWriteFailedAsync(response);
         return await response.Content.ReadFromJsonAsync<StoryStatusEnum>();
     }

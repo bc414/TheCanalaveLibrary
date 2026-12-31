@@ -85,7 +85,7 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
 
         HttpClient client = Factory.CreateClient();
         HttpResponseMessage response = await client.PostAsync(
-            $"/api/stories/{storyId}/status?target={(short)StoryStatusEnum.PendingApproval}", null);
+            $"/api/stories/{storyId}/status?target={(short)StoryStatusEnum.PendingApproval}&shown={(short)StoryStatusEnum.Draft}", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadFromJsonAsync<StoryStatusEnum>()).Should().Be(StoryStatusEnum.PendingApproval,
@@ -93,16 +93,18 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData((short)StoryStatusEnum.Rejected)] // illegal: only a moderator rejects
-    [InlineData((short)99)]                       // undefined enum value — binds, then the service refuses
-    public async Task PostStatus_IllegalOrUndefinedTarget_Returns400(short target)
+    [InlineData((short)StoryStatusEnum.Rejected, (short)StoryStatusEnum.Draft)] // illegal: only a moderator rejects
+    [InlineData((short)99, (short)StoryStatusEnum.Draft)]                       // undefined enum value — binds, then the service refuses
+    [InlineData((short)StoryStatusEnum.PendingApproval, (short)99)]
+    public async Task PostStatus_IllegalOrUndefinedStatus_Returns400(short target, short shown)
     {
         int authorId = await SeedUserAsync("author");
         int storyId  = await SeedStoryAsync(authorId, status: StoryStatusEnum.Draft);
+        await SeedChapterAsync(storyId);
         SetActiveUser(authorId);
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsync($"/api/stories/{storyId}/status?target={target}", null);
+        HttpResponseMessage response = await client.PostAsync($"/api/stories/{storyId}/status?target={target}&shown={shown}", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -115,7 +117,7 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         SetActiveUser(FakeActiveUserContext.Anonymous());
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsync($"/api/stories/{storyId}/status?target=1", null);
+        HttpResponseMessage response = await client.PostAsync($"/api/stories/{storyId}/status?target=1&shown=0", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -128,7 +130,7 @@ public class StoryEndpointsTests(PostgresFixture postgres) : IntegrationTestBase
         SetActiveUser(await SeedUserAsync("other"));
 
         HttpClient client = Factory.CreateClient();
-        HttpResponseMessage response = await client.PostAsync($"/api/stories/{storyId}/status?target=1", null);
+        HttpResponseMessage response = await client.PostAsync($"/api/stories/{storyId}/status?target=1&shown=0", null);
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }

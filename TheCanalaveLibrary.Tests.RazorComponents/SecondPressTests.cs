@@ -369,9 +369,9 @@ public class SecondPressTests
                 c => [of<RecommendationSection>(c).Recs![0].RecommendationId],
                 ("GetForStoryAsync", new List<RecommendationDto> { Rec with { Status = RecommendationStatusEnum.Approved } }),
                 AcceptedActionReloadTests.Cards(RecommendationStatusEnum.Rejected)),
-            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [(StoryStatusEnum.PendingApproval, (string?)null)],
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [(StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, (string?)null)],
                 ("TransitionStatusAsync", StoryStatusEnum.PendingApproval)),
-            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [(StoryStatusEnum.PendingApproval, (string?)null)],
+            new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "TransitionStatusAsync", "HandleTransitionAsync", _ => [(StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, (string?)null)],
                 ("TransitionStatusAsync", StoryStatusEnum.InProgress)), // a trusted author's
             new(typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "RequestLinkVerificationAsync", "HandleRequestLinkVerification", _ => [(71, (string?)null)],
                 ("GetStoryForEditAsync", new StoryEditDTO { ExternalLinks = [new() { StoryExternalLinkId = 71, VerificationRequested = true }] })),

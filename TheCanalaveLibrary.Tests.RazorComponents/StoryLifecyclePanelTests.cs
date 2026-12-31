@@ -16,7 +16,8 @@ namespace TheCanalaveLibrary.Tests.RazorComponents;
 public class StoryLifecyclePanelTests : BunitContext
 {
     private readonly List<StoryStatusEnum> _requested = [];
-    private string? _reasonShown; // with the last request
+    private StoryStatusEnum? _statusShown; // with the last request, as the reason
+    private string? _reasonShown;
 
     private IRenderedComponent<StoryLifecyclePanel> RenderPanel(
         StoryStatusEnum status,
@@ -29,10 +30,10 @@ public class StoryLifecyclePanelTests : BunitContext
             p.Add(c => c.SavedPostApprovalStatus, savedPostApproval);
             p.Add(c => c.RejectionReason, rejectionReason);
             p.Add(c => c.IsBusy, isBusy);
-            p.Add(c => c.OnTransition, EventCallback.Factory.Create<(StoryStatusEnum Target, string? RejectionReasonShown)>(this, press =>
+            p.Add(c => c.OnTransition, EventCallback.Factory.Create<(StoryStatusEnum Target, StoryStatusEnum StatusShown, string? RejectionReasonShown)>(this, press =>
             {
                 _requested.Add(press.Target);
-                _reasonShown = press.RejectionReasonShown;
+                (_statusShown, _reasonShown) = (press.StatusShown, press.RejectionReasonShown);
             }));
         });
 
@@ -82,6 +83,7 @@ public class StoryLifecyclePanelTests : BunitContext
         Button(cut, "Withdraw").Click();
 
         _requested.Should().Equal(StoryStatusEnum.Draft);
+        _statusShown.Should().Be(StoryStatusEnum.PendingApproval);
     }
 
     [Fact]
@@ -95,7 +97,7 @@ public class StoryLifecyclePanelTests : BunitContext
         Button(cut, "Return to draft to revise").Click();
 
         _requested.Should().Equal(StoryStatusEnum.Draft);
-        _reasonShown.Should().Be("Needs a real summary.");
+        (_statusShown, _reasonShown).Should().Be((StoryStatusEnum.Rejected, "Needs a real summary."));
     }
 
     [Fact]

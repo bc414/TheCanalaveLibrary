@@ -3,7 +3,7 @@
 @* Author lifecycle controls for one story (WU-StoryLifecycle, owner ruling) — rendered by
    StoryEditorPage in edit mode, above the properties form. Presentational: no @inject; the page owns
    the TransitionStatusAsync call, the resulting-status update and all feedback. Every button raises
-   OnTransition with the TARGET status; the server's transition table (StoryLifecycle) decides what
+   OnTransition with the TARGET status and the one shown beside it; the server's transition table (StoryLifecycle) decides what
    actually happens — e.g. a trusted author's "Submit" lands published, not PendingApproval — and the
    page re-renders this panel from the RESULTING status.
 
@@ -15,6 +15,9 @@
    it back means submitting again, which for an author whose auto-approve was revoked re-enters the
    moderator queue. Outer Margin Rule: no outer margin on the root. *@
 
+@{
+    StoryStatusEnum statusShown = CurrentStatus; // beside the buttons: on a circuit, a press on one can come after the story is shown as something else
+}
 <section class="rounded-xl border border-(--color-border) bg-(--color-surface) p-4" aria-labelledby="story-lifecycle-heading">
     <h2 id="story-lifecycle-heading" class="mb-1 text-lg font-semibold text-(--color-text)">Publication</h2>
     <p class="mb-3 text-sm text-(--color-text-muted)">
@@ -37,7 +40,7 @@
         <button type="button"
                 class="rounded-md bg-(--color-mission) px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-(--color-mission-hover) disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled="@(IsBusy || !CanSubmit)"
-                @onclick="() => RaiseAsync(StoryStatusEnum.PendingApproval)">
+                @onclick="() => RaiseAsync(StoryStatusEnum.PendingApproval, statusShown)">
             Submit for publication
         </button>
     }
@@ -49,7 +52,7 @@
         <button type="button" data-single-click
                 class="rounded-md border border-(--color-border) bg-(--color-surface) px-3 py-1.5 text-sm text-(--color-text) transition-colors hover:bg-(--color-surface-hover) disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled="@IsBusy"
-                @onclick="() => RaiseAsync(StoryStatusEnum.Draft)">
+                @onclick="() => RaiseAsync(StoryStatusEnum.Draft, statusShown)">
             Withdraw
         </button>
     }
@@ -66,7 +69,7 @@
         <button type="button" data-single-click
                 class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50 disabled:cursor-not-allowed"
                 disabled="@IsBusy"
-                @onclick="() => RaiseAsync(StoryStatusEnum.Draft, reasonShown)">
+                @onclick="() => RaiseAsync(StoryStatusEnum.Draft, statusShown, reasonShown)">
             Return to draft to revise
         </button>
     }
@@ -87,7 +90,7 @@
             <button type="button"
                     class="rounded-md bg-(--color-action) px-3 py-1.5 text-sm font-medium text-(--color-text) transition-colors hover:bg-(--color-action-hover) disabled:opacity-50 disabled:cursor-not-allowed"
                     disabled="@(IsBusy || _selectedPublishedStatus == CurrentStatus)"
-                    @onclick="() => RaiseAsync(_selectedPublishedStatus)">
+                    @onclick="() => RaiseAsync(_selectedPublishedStatus, statusShown)">
                 Update status
             </button>
             <button type="button"
@@ -106,7 +109,7 @@
                        Message="Readers will no longer be able to find or read it, and it goes back to being a draft. To bring it back you'll submit it again, which may need a moderator's review before it goes live."
                        ConfirmText="Unpublish"
                        IsDestructive="true"
-                       OnConfirm="() => RaiseAsync(StoryStatusEnum.Draft)" />
+                       OnConfirm="() => RaiseAsync(StoryStatusEnum.Draft, statusShown)" />
     }
 </section>
 
@@ -128,9 +131,9 @@
     /// removal, which commits on its own) — disables every button.</summary>
     [Parameter] public bool IsBusy { get; set; }
 
-    /// <summary>Raised with the requested target status and the moderator's reason as it was shown beside the button, null
-    /// on a story shown as anything but Rejected.</summary>
-    [Parameter, EditorRequired] public EventCallback<(StoryStatusEnum Target, string? RejectionReasonShown)> OnTransition { get; set; }
+    /// <summary>Raised with the requested target status, and with the story's status and the moderator's reason as they were
+    /// shown beside the button, the reason null on a story shown as anything but Rejected.</summary>
+    [Parameter, EditorRequired] public EventCallback<(StoryStatusEnum Target, StoryStatusEnum StatusShown, string? RejectionReasonShown)> OnTransition { get; set; }
 
     private StoryStatusEnum _selectedPublishedStatus;
     private StoryStatusEnum? _lastSeenStatus;
@@ -149,6 +152,6 @@
         }
     }
 
-    private Task RaiseAsync(StoryStatusEnum target, string? rejectionReasonShown = null) =>
-        OnTransition.InvokeAsync((target, rejectionReasonShown));
+    private Task RaiseAsync(StoryStatusEnum target, StoryStatusEnum statusShown, string? rejectionReasonShown = null) =>
+        OnTransition.InvokeAsync((target, statusShown, rejectionReasonShown));
 }

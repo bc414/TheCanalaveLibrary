@@ -446,9 +446,9 @@ else
     /// Lifecycle move from <see cref="StoryLifecyclePanel"/>. Updates the status in place from the
     /// RESULTING status the server returns (a trusted author's submit publishes directly).
     /// </summary>
-    private async Task HandleTransitionAsync((StoryStatusEnum Target, string? RejectionReasonShown) press)
+    private async Task HandleTransitionAsync((StoryStatusEnum Target, StoryStatusEnum StatusShown, string? RejectionReasonShown) press)
     {
-        (StoryStatusEnum target, string? rejectionReasonShown) = press;
+        (StoryStatusEnum target, StoryStatusEnum statusShown, string? rejectionReasonShown) = press;
         // Never start a second write under one in flight (see CoverChangeBlocked).
         if (!StoryId.HasValue || CoverChangeBlocked) return;
         // Moved already: the browser may not have the answer yet, and a second submit would be refused over it.
@@ -470,7 +470,7 @@ else
                 _viewModel.ClearServerErrors();
                 saved = await SaveEditAsync(storyId, changesOnly: true);
             }
-            StoryStatusEnum result = await StoryWriteService.TransitionStatusAsync(storyId, target, rejectionReasonShown);
+            StoryStatusEnum result = await StoryWriteService.TransitionStatusAsync(storyId, target, statusShown, rejectionReasonShown);
             _currentStatus = result;
             if (result != StoryStatusEnum.Rejected) _rejectionReason = null;
             _lifecycleNotice = result switch
@@ -845,7 +845,7 @@ else
     {
         if (CoverChangeBlocked) return;
         CloseDeleteDialog();
-        await HandleTransitionAsync((StoryStatusEnum.Draft, null)); // offered on a published story alone
+        await HandleTransitionAsync((StoryStatusEnum.Draft, _currentStatus, null)); // offered on a published story alone
     }
 
     // Links whose review is being asked for. A second press for one is ignored, so no refusal answered late stays over

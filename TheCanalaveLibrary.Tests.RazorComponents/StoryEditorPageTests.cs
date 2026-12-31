@@ -213,6 +213,26 @@ public class StoryEditorPageTests : BunitContext
         cut.Markup.Should().NotContain("Moved back to draft.");
     }
 
+    /// <summary>A move names the status its button was drawn with, so the server refuses each press from before the story was
+    /// published, and the next one there is asks first.</summary>
+    [Fact]
+    public async Task AWithdrawal_OfAStoryPublishedSince_SaysSo_AndShowsItAsPublished_ToALatePressToo()
+    {
+        IRenderedComponent<StoryEditorPage> cut = RenderEditor(StoryStatusEnum.PendingApproval);
+        Func<Task> withdraw = cut.FindButton("Withdraw").AsDrawn();
+        _reads.EditDto!.StoryStatusId = StoryStatusEnum.InProgress;
+        _writes.Failure = new StoryValidationException(["Published since."]);
+
+        await withdraw();
+        await withdraw(); // made before the browser had the new status
+
+        cut.Markup.Should().Contain("Published since.").And.NotContain("Moved back to draft.");
+        ShownStatus(cut).Should().Be(StoryDisplayFormat.StatusLabel(StoryStatusEnum.InProgress));
+        await ClickAsync(cut, "Unpublish");
+        cut.Find("[role=dialog]").TextContent.Should().Contain("Unpublish this story?");
+        _writes.StatusesShown.Should().Equal(StoryStatusEnum.PendingApproval, StoryStatusEnum.PendingApproval);
+    }
+
     /// <summary>A move names the reason shown beside its button, so the server refuses one over a reason not yet read.</summary>
     [Fact]
     public async Task AWithdrawal_OfAStoryRejectedSince_ShowsTheReason_ForTheNextPressToName()
@@ -866,7 +886,7 @@ public class StoryEditorPageTests : BunitContext
 
             await cut.Find("form").SubmitAsync(); // a click that beat the re-render
             await cut.InvokeAsync(() => cut.FindComponent<StoryLifecyclePanel>().Instance
-                .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, null)));
+                .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, null)));
             _writes.Calls.Should().Equal([$"Upload:{StoryId}:image/png:{CoverBytes.Length}"],
                 "no save starts while the cover call runs");
             _writes.Requested.Should().BeEmpty("no status change starts while the cover call runs");
@@ -899,7 +919,7 @@ public class StoryEditorPageTests : BunitContext
         PickCover(cut); // events that beat the re-render
         await cut.InvokeAsync(() => cut.FindComponent<StoryPropertiesForm>().Instance.OnRemoveCover.InvokeAsync());
         await cut.InvokeAsync(() => cut.FindComponent<StoryLifecyclePanel>().Instance
-            .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, null)));
+            .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, null)));
         _writes.Calls.Should().Equal(["Update"], "no cover call starts under a save");
         _writes.Requested.Should().BeEmpty("no status change starts under a save");
 
@@ -1211,7 +1231,7 @@ public class StoryEditorPageTests : BunitContext
             await cut.Find("form").SubmitAsync();
             await cut.InvokeAsync(() => cut.FindComponent<StoryPropertiesForm>().Instance.OnRemoveCover.InvokeAsync());
             await cut.InvokeAsync(() => cut.FindComponent<StoryLifecyclePanel>().Instance
-                .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, null)));
+                .OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, null)));
             Task secondDelete = cut.InvokeAsync(() => cut.FindComponent<StoryDeleteDialog>().Instance.OnConfirmDelete.InvokeAsync());
             _writes.Calls.Should().Equal([$"Delete:{StoryId}"], "no save, cover call or second delete under a delete");
             _writes.Requested.Should().BeEmpty();
@@ -2186,6 +2206,7 @@ public class StoryEditorPageTests : BunitContext
         public TaskCompletionSource? TransitionGate { get; set; }
 
         public List<StoryStatusEnum> Requested { get; } = [];
+        public List<StoryStatusEnum> StatusesShown { get; } = [];
         public List<string?> ReasonsShown { get; } = [];
 
         /// <summary>What was stored when the last transition came.</summary>
@@ -2199,9 +2220,10 @@ public class StoryEditorPageTests : BunitContext
         /// in call order.</summary>
         public List<string> Calls { get; } = [];
 
-        public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, string? rejectionReasonShown)
+        public async Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, StoryStatusEnum statusShown, string? rejectionReasonShown)
         {
             Requested.Add(targetStatus);
+            StatusesShown.Add(statusShown);
             ReasonsShown.Add(rejectionReasonShown);
             SavedByTransition = _saved;
             if (TransitionGate is not null) await TransitionGate.Task;

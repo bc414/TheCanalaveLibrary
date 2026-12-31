@@ -23,17 +23,21 @@ public interface IStoryWriteService
     /// the published set stamps <c>PublishedDate</c> (never re-stamped). Never touches
     /// <c>LastUpdatedDate</c>; never writes <c>IsTakenDown</c>, and refuses every move while it is set
     /// (a taken-down story's status is frozen). See <c>layer2-services.md</c> §"Story Lifecycle".
+    /// A story whose page showed it as not published (<paramref name="statusShown"/>) does not move once it has been
+    /// published, or submitted again, since: Withdraw and Return to draft would take it from readers, who may have found it,
+    /// without the question Unpublish asks.
     /// A rejected story moves only where <paramref name="rejectionReasonShown"/>, null where the caller's page showed no
     /// rejection, is the moderator's reason as it is stored: the reason is shown only until then.
     /// </summary>
     /// <returns>The status the story actually landed on — lets the UI tell "Published" from
     /// "Submitted for review".</returns>
-    /// <exception cref="StoryValidationException">Undefined or illegal target, no valid
+    /// <exception cref="StoryValidationException">An undefined status, an illegal target, no valid
     /// <c>PostApprovalStatus</c> or no published chapter at submit, the story is taken down, the status changed since it
-    /// was read, or the story was rejected for a reason other than the one shown.</exception>
+    /// was read, or the story was published, submitted again, or rejected for another reason since the caller's page showed
+    /// it.</exception>
     /// <exception cref="KeyNotFoundException">No story with <paramref name="storyId"/>.</exception>
     /// <exception cref="UnauthorizedAccessException">Caller is not the story's author.</exception>
-    Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, string? rejectionReasonShown);
+    Task<StoryStatusEnum> TransitionStatusAsync(int storyId, StoryStatusEnum targetStatus, StoryStatusEnum statusShown, string? rejectionReasonShown);
 
     /// <summary>
     /// Uploads a new cover image for <paramref name="storyId"/> and <b>commits it at once</b>: stores

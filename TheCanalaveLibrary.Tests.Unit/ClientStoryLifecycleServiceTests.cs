@@ -19,16 +19,16 @@ namespace TheCanalaveLibrary.Tests.Unit;
 public class ClientStoryLifecycleServiceTests
 {
     [Fact]
-    public async Task TransitionStatusAsync_PostsNumericTarget_AndReturnsTheResultingStatus()
+    public async Task TransitionStatusAsync_PostsNumericStatuses_AndReturnsTheResultingStatus()
     {
         // The server answers with the RESULTING status (a trusted submit lands published).
         var handler = new CannedHandler(HttpStatusCode.OK, ((short)StoryStatusEnum.Completed).ToString());
         ClientStoryWriteService svc = new(NewClient(handler));
 
-        StoryStatusEnum result = await svc.TransitionStatusAsync(7, StoryStatusEnum.PendingApproval, null);
+        StoryStatusEnum result = await svc.TransitionStatusAsync(7, StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, null);
 
         handler.LastRequest!.Method.Should().Be(HttpMethod.Post);
-        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/stories/7/status?target=1");
+        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/api/stories/7/status?target=1&shown=0");
         result.Should().Be(StoryStatusEnum.Completed);
     }
 
@@ -38,7 +38,7 @@ public class ClientStoryLifecycleServiceTests
         var handler = new CannedHandler(HttpStatusCode.BadRequest, """{"detail":"Story validation failed."}""");
         ClientStoryWriteService svc = new(NewClient(handler));
 
-        Func<Task> act = () => svc.TransitionStatusAsync(7, StoryStatusEnum.Rejected, null);
+        Func<Task> act = () => svc.TransitionStatusAsync(7, StoryStatusEnum.Rejected, StoryStatusEnum.PendingApproval, null);
 
         await act.Should().ThrowAsync<StoryValidationException>();
     }

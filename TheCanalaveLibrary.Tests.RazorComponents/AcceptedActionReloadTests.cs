@@ -435,7 +435,7 @@ public class AcceptedActionReloadTests
         new("a selection's sharing", typeof(SavedTagSelectionLoadFlyout), [], "GetMySelectionsAsync", Press("Load saved"), Share(0)),
         new("a selection's copy", typeof(ProfilePage), OnTheSelectionsTab, "GetPublicSelectionsByUserAsync", Press("Add to my filters")),
         new("a story's status", typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetStoryForEditAsync",
-            Raise<StoryLifecyclePanel>(p => p.OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, null)))),
+            Raise<StoryLifecyclePanel>(p => p.OnTransition.InvokeAsync((StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, null)))),
         new("a link's review", typeof(StoryEditorPage), new() { ["StoryId"] = 7 }, "GetMyExternalAccountsAsync", RequestReview(71)),
         new("a default version", typeof(ChapterEditorPage), OnAChapter, "GetChapterForEditAsync", Press("Set as default")),
     ];

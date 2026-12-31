@@ -163,12 +163,32 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         HttpClient http = Factory.CreateClient();
         ClientStoryWriteService client = new(http);
 
-        (await client.Awaiting(c => c.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, shown)).Should().ThrowAsync<StoryValidationException>())
+        (await client.Awaiting(c => c.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, shown is null ? StoryStatusEnum.PendingApproval : StoryStatusEnum.Rejected, shown)).Should().ThrowAsync<StoryValidationException>())
             .Which.Errors.Should().ContainSingle().Which.Should().StartWith("A moderator has reviewed this story since you last saw it here");
 
         StoryEditDTO now = (await new ClientStoryReadService(http).GetStoryForEditAsync(storyId))!;
         now.StoryStatusId.Should().Be(StoryStatusEnum.Rejected);
-        (await client.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, now.RejectionReason)).Should().Be(StoryStatusEnum.Draft);
+        (await client.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, now.StoryStatusId, now.RejectionReason)).Should().Be(StoryStatusEnum.Draft);
+    }
+
+    /// <summary>Withdraw, Return to draft and Submit on a page from before a moderator, or the author's other tab, moved the
+    /// story on. Unpublish, on a page that shows it as published, still takes it back, whatever its status is by then.</summary>
+    [Theory]
+    [InlineData(StoryStatusEnum.PendingApproval, StoryStatusEnum.InProgress, StoryStatusEnum.Draft, "published")]
+    [InlineData(StoryStatusEnum.Rejected, StoryStatusEnum.OpenBeta, StoryStatusEnum.Draft, "published")]
+    [InlineData(StoryStatusEnum.Rejected, StoryStatusEnum.PendingApproval, StoryStatusEnum.Draft, "submitted for review")]
+    [InlineData(StoryStatusEnum.Draft, StoryStatusEnum.Completed, StoryStatusEnum.PendingApproval, "published")]
+    public async Task AStoryThatHasMovedOn_IsLeftAsItIs_ByAPageThatShowedItAsNotPublished_ThroughTheWasmClient(
+        StoryStatusEnum shown, StoryStatusEnum stored, StoryStatusEnum target, string movedOn)
+    {
+        int storyId = await SeedStoryAsync(_authorId, status: stored);
+        ClientStoryWriteService client = new(Factory.CreateClient());
+
+        (await client.Awaiting(c => c.TransitionStatusAsync(storyId, target, shown, null)).Should().ThrowAsync<StoryValidationException>())
+            .Which.Errors.Should().Equal($"This story has been {movedOn} since you last saw it here, so its status was not changed.");
+
+        (await LoadAsync(storyId)).StoryStatusId.Should().Be(stored);
+        (await client.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, StoryStatusEnum.InProgress, null)).Should().Be(StoryStatusEnum.Draft);
     }
 
     // ── Illegal moves ─────────────────────────────────────────────────────────────
@@ -355,7 +375,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
                 InterleavingCommandInterceptor.CreateService<ServerStoryWriteService>(scope, ConnectionString, moderatorApproves);
             await using (writeDb)
             {
-                (await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, null))
+                (await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, StoryStatusEnum.PendingApproval, null))
                         .Should().ThrowAsync<StoryValidationException>())
                     .Which.Errors.Should().ContainSingle(e => e.Contains("just changed"));
             }
@@ -379,7 +399,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
                 InterleavingCommandInterceptor.CreateService<ServerStoryWriteService>(scope, ConnectionString, moderatorTakesDown);
             await using (writeDb)
             {
-                await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, null))
+                await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, StoryStatusEnum.InProgress, null))
                     .Should().ThrowAsync<StoryValidationException>();
             }
         }
@@ -403,7 +423,7 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
                 InterleavingCommandInterceptor.CreateService<ServerStoryWriteService>(scope, ConnectionString, moderatorRejectsAnew);
             await using (writeDb)
             {
-                await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, "Needs a summary."))
+                await write.Invoking(w => w.TransitionStatusAsync(storyId, StoryStatusEnum.Draft, StoryStatusEnum.Rejected, "Needs a summary."))
                     .Should().ThrowAsync<StoryValidationException>();
             }
         }
@@ -438,11 +458,14 @@ public class StoryLifecycleTests(PostgresFixture postgres) : IntegrationTestBase
         return storyId;
     }
 
+    /// <summary>A press on a page that shows the story as it is.</summary>
     private async Task<StoryStatusEnum> TransitionAsync(int storyId, StoryStatusEnum target)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
+        StoryStatusEnum shown = await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Stories
+            .Where(s => s.StoryId == storyId).Select(s => s.StoryStatusId).SingleOrDefaultAsync();
         IStoryWriteService write = scope.ServiceProvider.GetRequiredService<IStoryWriteService>();
-        return await write.TransitionStatusAsync(storyId, target, null);
+        return await write.TransitionStatusAsync(storyId, target, shown, null);
     }
 
     private async Task<Story> LoadAsync(int storyId)

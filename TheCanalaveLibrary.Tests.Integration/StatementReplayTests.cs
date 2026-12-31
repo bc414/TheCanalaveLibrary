@@ -240,7 +240,7 @@ public class StatementReplayTests(PostgresFixture postgres) : IntegrationTestBas
 
         SetActiveUser(_authorId);
         StoryStatusEnum? answered = null;
-        await LosingTheReplyAsync<ServerStoryWriteService>(async svc => answered = await svc.TransitionStatusAsync(storyId, target, null));
+        await LosingTheReplyAsync<ServerStoryWriteService>(async svc => answered = await svc.TransitionStatusAsync(storyId, target, from, null));
         answered.Should().Be(expected);
     }
 
